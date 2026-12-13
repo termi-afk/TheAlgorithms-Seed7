@@ -17,7 +17,11 @@ if ! "$s7c" -l "$root/lib" "$base.sd7" >"$base.build.log" 2>&1; then
   exit 1
 fi
 
-output=$("./$base.exe" 2>&1)
+exe="./$base.exe"
+if [ ! -x "$exe" ]; then
+  exe="./$base"
+fi
+output=$("$exe" 2>&1)
 status=$?
 if [ "$status" -eq 0 ] && printf '%s\n' "$output" | grep -q '^PASS '; then
   echo "PASS $rel"
