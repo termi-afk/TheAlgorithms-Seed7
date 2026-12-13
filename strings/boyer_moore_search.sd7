@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Boyer-Moore search (bad character heuristic)                    *)
+(*  Ported from TheAlgorithms/Python: strings/boyer_moore_search.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the 0-based index of the last occurrence of ``ch`` in
+ *  ``pattern``, or -1 when it is absent.
+ *)
+const func integer: matchInPattern (in string: pattern, in char: ch) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: i is 0;
+  begin
+    i := length(pattern);
+    while i >= 1 do
+      if pattern[i] = ch then
+        position := i - 1;
+        i := 0;
+      else
+        i -:= 1;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Return the 1-based position of the rightmost mismatch between the
+ *  pattern and the text block starting at ``currentPos``, or 0 when
+ *  the block matches completely.
+ *)
+const func integer: mismatchInText (in string: text, in string: pattern,
+                                    in integer: currentPos) is func
+  result
+    var integer: mismatchPos is 0;
+  local
+    var integer: i is 0;
+  begin
+    i := length(pattern);
+    while i >= 1 do
+      if pattern[i] <> text[currentPos + i - 1] then
+        mismatchPos := currentPos + i - 1;
+        i := 0;
+      else
+        i -:= 1;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Return every 0-based starting position of ``pattern`` in ``text``.
+ *)
+const func array integer: badCharacterHeuristic (in string: text,
+                                                 in string: pattern) is func
+  result
+    var array integer: positions is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: mismatchPos is 0;
+    var integer: matchPos is 0;
+    var integer: candidate is 1;
+    var integer: textLen is 0;
+    var integer: patLen is 0;
+  begin
+    textLen := length(text);
+    patLen := length(pattern);
+    i := 1;
+    while i <= textLen - patLen + 1 do
+      mismatchPos := mismatchInText(text, pattern, i);
+      if mismatchPos = 0 then
+        positions &:= i - 1;
+        i +:= 1;
+      else
+        matchPos := matchInPattern(pattern, text[mismatchPos]);
+        if matchPos >= 0 then
+          candidate := mismatchPos - matchPos;
+        else
+          candidate := mismatchPos + 1;
+        end if;
+        if candidate > i then
+          i := candidate;
+        else
+          i +:= 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(badCharacterHeuristic("ABAABA", "AB") = [] (0, 3),
+          "ABAABA/AB finds two matches");
+    check(badCharacterHeuristic("AAAAA", "AB") = (0 times 0),
+          "AAAAA/AB finds no match");
+    check(badCharacterHeuristic("ABABAB", "ABA") = [] (0, 2),
+          "ABABAB/ABA finds overlapping matches");
+    check(badCharacterHeuristic("", "AB") = (0 times 0), "empty text");
+    check(badCharacterHeuristic("AAAAAA", "AA") = [] (0, 1, 2, 3, 4),
+          "AAAAAA/AA finds every start");
+    check(badCharacterHeuristic("ABCDEF", "XY") = (0 times 0),
+          "ABCDEF/XY finds no match");
+    check(badCharacterHeuristic("ABAABA", "ABA") = [] (0, 3),
+          "ABAABA/ABA finds overlapping matches");
+    check(matchInPattern("AB", 'B') = 1, "match_in_pattern returns last index");
+    finishTests("boyer_moore_search");
+  end func;

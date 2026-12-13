@@ -1,0 +1,142 @@
+(********************************************************************)
+(*  Autocomplete using a trie                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/autocomplete_using_trie.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: trieNode is new struct
+    var boolean: terminal is FALSE;
+    var array integer: childChars is 0 times 0;
+    var array integer: childNodes is 0 times 0;
+  end struct;
+
+const func integer: findChild (in array trieNode: nodes, in integer: node,
+                               in integer: charCode) is func
+  result
+    var integer: child is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(nodes[node].childChars) do
+      if nodes[node].childChars[index] = charCode then
+        child := nodes[node].childNodes[index];
+      end if;
+    end for;
+  end func;
+
+const proc: insertWord (inout array trieNode: nodes, in string: text) is func
+  local
+    var integer: current is 1;
+    var integer: index is 1;
+    var integer: code is 0;
+    var integer: child is 0;
+    var trieNode: fresh is trieNode.value;
+  begin
+    for index range 1 to length(text) do
+      code := ord(text[index]);
+      child := findChild(nodes, current, code);
+      if child = 0 then
+        nodes &:= fresh;
+        child := length(nodes);
+        nodes[current].childChars &:= code;
+        nodes[current].childNodes &:= child;
+      end if;
+      current := child;
+    end for;
+    nodes[current].terminal := TRUE;
+  end func;
+
+const func array string: elements (in array trieNode: nodes, in integer: node,
+                                   in string: suffix) is func
+  result
+    var array string: result is 0 times "";
+  local
+    var integer: index is 1;
+    var integer: child is 0;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(nodes[node].childChars) do
+      ch := chr(nodes[node].childChars[index]);
+      child := nodes[node].childNodes[index];
+      if nodes[child].terminal then
+        result &:= suffix & str(ch) & " ";
+      end if;
+      result &:= elements(nodes, child, suffix & str(ch));
+    end for;
+  end func;
+
+const func array string: findWords (in array trieNode: nodes,
+                                    in string: prefix) is func
+  result
+    var array string: matches is 0 times "";
+  local
+    var integer: current is 1;
+    var integer: index is 1;
+    var integer: child is 0;
+    var string: suffix is "";
+  begin
+    for index range 1 to length(prefix) do
+      child := findChild(nodes, current, ord(prefix[index]));
+      if child = 0 then
+        current := 0;
+      else
+        current := child;
+      end if;
+    end for;
+    if current <> 0 then
+      if nodes[current].terminal then
+        suffix := " ";
+      end if;
+      matches := elements(nodes, current, "");
+      for index range 1 to length(matches) do
+        matches[index] := prefix & matches[index];
+      end for;
+      if suffix = " " then
+        matches &:= prefix & suffix;
+      end if;
+    end if;
+  end func;
+
+const func boolean: containsString (in array string: values,
+                                    in string: wanted) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = wanted then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array trieNode: nodes is 0 times trieNode.value;
+    var array string: matches is 0 times "";
+    const array string: words is [] ("depart", "detergent", "daring", "dog",
+                                     "deer", "deal");
+    var integer: index is 1;
+  begin
+    nodes &:= trieNode.value;
+    for index range 1 to length(words) do
+      insertWord(nodes, words[index]);
+    end for;
+    check(findChild(nodes, 1, ord('d')) <> 0, "root has a d child");
+    check(findChild(nodes, 1, ord('z')) = 0, "root has no z child");
+    check(not containsString(findWords(nodes, "de"), "dog "),
+          "de does not autocomplete dog");
+    matches := findWords(nodes, "de");
+    check(length(matches) > 0, "de has autocomplete matches");
+    matches := findWords(nodes, "dea");
+    check(containsString(matches, "deal "), "dea autocompletes to deal");
+    matches := findWords(nodes, "det");
+    check(containsString(matches, "detergent "), "det autocompletes to detergent");
+    matches := findWords(nodes, "x");
+    check(length(matches) = 0, "unknown prefix has no matches");
+    finishTests("autocomplete_using_trie");
+  end func;

@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Z-function                                                      *)
+(*  Ported from TheAlgorithms/Python: strings/z_function.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  For each position compute the length of the longest substring
+ *  starting there which is also a prefix of the whole string.
+ *)
+const func array integer: zFunction (in string: inputStr) is func
+  result
+    var array integer: zResult is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: leftPointer is 0;
+    var integer: rightPointer is 0;
+    var integer: minEdge is 0;
+  begin
+    n := length(inputStr);
+    if n > 0 then
+      zResult := [1 .. n] times 0;
+      leftPointer := 0;
+      rightPointer := 0;
+      for i range 1 to n - 1 do
+        if i <= rightPointer then
+          minEdge := rightPointer - i + 1;
+          if zResult[i - leftPointer + 1] < minEdge then
+            minEdge := zResult[i - leftPointer + 1];
+          end if;
+          zResult[i + 1] := minEdge;
+        end if;
+        while i + zResult[i + 1] < n and
+              inputStr[zResult[i + 1] + 1] = inputStr[i + zResult[i + 1] + 1] do
+          zResult[i + 1] +:= 1;
+        end while;
+        if i + zResult[i + 1] - 1 > rightPointer then
+          leftPointer := i;
+          rightPointer := i + zResult[i + 1] - 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Count the occurrences of ``pattern`` in ``inputStr`` using the
+ *  Z-function of the concatenation of both.
+ *)
+const func integer: findPattern (in string: pattern, in string: inputStr) is func
+  result
+    var integer: count is 0;
+  local
+    var array integer: zResult is 0 times 0;
+    var integer: patternLength is 0;
+    var integer: i is 1;
+  begin
+    patternLength := length(pattern);
+    zResult := zFunction(pattern & inputStr);
+    for i range patternLength + 1 to length(zResult) do
+      if zResult[i] >= patternLength then
+        count +:= 1;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(zFunction("abracadabra") = [] (0, 0, 0, 1, 0, 1, 0, 4, 0, 0, 1),
+          "z-function of abracadabra");
+    check(zFunction("aaaa") = [] (0, 3, 2, 1), "z-function of aaaa");
+    check(zFunction("zxxzxxz") = [] (0, 0, 0, 4, 0, 0, 1),
+          "z-function of zxxzxxz");
+    check(findPattern("abr", "abracadabra") = 2, "finds abr twice");
+    check(findPattern("a", "aaaa") = 4, "finds a four times");
+    check(findPattern("xz", "zxxzxxz") = 2, "finds xz twice");
+    check(findPattern("aa", "a") = 0, "no occurrence of aa");
+    finishTests("z_function");
+  end func;

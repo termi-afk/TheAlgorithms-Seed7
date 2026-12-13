@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  Jaro-Winkler distance                                           *)
+(*  Ported from TheAlgorithms/Python: strings/jaro_winkler.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func string: matchedCharacters (in string: first, in string: second) is func
+  result
+    var string: matched is "";
+  local
+    var array boolean: used is 0 times FALSE;
+    var integer: limit is 0;
+    var integer: index is 1;
+    var integer: position is 1;
+    var integer: left is 0;
+    var integer: right is 0;
+    var boolean: found is FALSE;
+  begin
+    used := length(second) times FALSE;
+    limit := length(first);
+    if length(second) < limit then
+      limit := length(second);
+    end if;
+    limit := limit div 2;
+    for index range 1 to length(first) do
+      left := index - 1 - limit;
+      if left < 0 then
+        left := 0;
+      end if;
+      right := index + limit;
+      if right > length(second) then
+        right := length(second);
+      end if;
+      found := FALSE;
+      for position range left + 1 to right do
+        if not used[position] and second[position] = first[index] and
+           not found then
+          used[position] := TRUE;
+          matched &:= first[index];
+          found := TRUE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func float: jaroWinkler (in string: str1, in string: str2) is func
+  result
+    var float: score is 0.0;
+  local
+    var string: matching1 is "";
+    var string: matching2 is "";
+    var integer: matchCount is 0;
+    var integer: transpositions is 0;
+    var integer: index is 1;
+    var integer: prefixLength is 0;
+    var float: jaro is 0.0;
+    var integer: mismatches is 0;
+  begin
+    if length(str1) <> 0 and length(str2) <> 0 then
+      matching1 := matchedCharacters(str1, str2);
+      matching2 := matchedCharacters(str2, str1);
+      matchCount := length(matching1);
+      for index range 1 to matchCount do
+        if matching1[index] <> matching2[index] then
+          mismatches +:= 1;
+        end if;
+      end for;
+      transpositions := mismatches div 2;
+      if matchCount = 0 then
+        jaro := 0.0;
+      else
+        jaro := (1.0 / 3.0) *
+                (flt(matchCount) / flt(length(str1)) +
+                 flt(matchCount) / flt(length(str2)) +
+                 flt(matchCount - transpositions) / flt(matchCount));
+      end if;
+      for index range 1 to 4 do
+        if index <= length(str1) and index <= length(str2) and
+           str1[index] = str2[index] then
+          prefixLength +:= 1;
+        else
+          index := 4;
+        end if;
+      end for;
+      score := jaro + 0.1 * flt(prefixLength) * (1.0 - jaro);
+    end if;
+  end func;
+
+const func boolean: closeTo (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(closeTo(jaroWinkler("martha", "marhta"), 0.9611111111111111),
+          "martha and marhta score 0.961111");
+    check(closeTo(jaroWinkler("CRATE", "TRACE"), 0.7333333333333334),
+          "CRATE and TRACE score 0.733333");
+    check(closeTo(jaroWinkler("test", "dbdbdbdb"), 0.0),
+          "no matches score 0");
+    check(closeTo(jaroWinkler("test", "test"), 1.0), "identical strings score 1");
+    check(closeTo(jaroWinkler("hello world", "HeLLo W0rlD"), 0.6363636363636364),
+          "mixed case hello world score 0.636364");
+    check(closeTo(jaroWinkler("test", ""), 0.0), "empty second string scores 0");
+    check(closeTo(jaroWinkler("hello", "world"), 0.4666666666666666),
+          "hello and world score 0.466667");
+    check(closeTo(jaroWinkler("hell**o", "*world"), 0.4365079365079365),
+          "punctuation example score 0.436508");
+    check(closeTo(jaroWinkler("aa ", "aa"), 0.911111),
+          "trailing space cannot be reused");
+    finishTests("jaro_winkler");
+  end func;

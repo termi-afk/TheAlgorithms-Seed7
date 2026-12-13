@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Damerau-Levenshtein distance                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/damerau_levenshtein_distance.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: min2 (in integer: first, in integer: second) is
+  return first < second ? first : second;
+
+const func integer: damerauLevenshteinDistance (in string: firstString,
+                                                in string: secondString) is func
+  result
+    var integer: distance is 0;
+  local
+    var array array integer: dp is 0 times [] (0);
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: cost is 0;
+    var integer: best is 0;
+  begin
+    dp := 0 times [] (0);
+    for i range 0 to length(firstString) do
+      dp &:= (length(secondString) + 1) times 0;
+      dp[i + 1][1] := i;
+    end for;
+    for j range 0 to length(secondString) do
+      dp[1][j + 1] := j;
+    end for;
+    for i range 1 to length(firstString) do
+      for j range 1 to length(secondString) do
+        if firstString[i] = secondString[j] then
+          cost := 0;
+        else
+          cost := 1;
+        end if;
+        best := min2(dp[i][j + 1] + 1,
+                     min2(dp[i + 1][j] + 1, dp[i][j] + cost));
+        if i > 1 and j > 1 and
+           firstString[i - 1] = secondString[j] and
+           firstString[i] = secondString[j - 1] then
+          best := min2(best, dp[i - 1][j - 1] + cost);
+        end if;
+        dp[i + 1][j + 1] := best;
+      end for;
+    end for;
+    distance := dp[length(firstString) + 1][length(secondString) + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(damerauLevenshteinDistance("cat", "cut") = 1, "cat to cut is 1");
+    check(damerauLevenshteinDistance("kitten", "sitting") = 3,
+          "kitten to sitting is 3");
+    check(damerauLevenshteinDistance("hello", "world") = 4,
+          "hello to world is 4");
+    check(damerauLevenshteinDistance("book", "back") = 2, "book to back is 2");
+    check(damerauLevenshteinDistance("container", "containment") = 3,
+          "container to containment is 3");
+    check(damerauLevenshteinDistance("ab", "ba") = 1,
+          "one transposition costs 1");
+    check(damerauLevenshteinDistance("", "abc") = 3, "empty to abc is 3");
+    check(damerauLevenshteinDistance("same", "same") = 0,
+          "identical strings have distance 0");
+    finishTests("damerau_levenshtein_distance");
+  end func;

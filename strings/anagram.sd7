@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Anagram check                                                   *)
+(*  Ported from TheAlgorithms/Python: strings/check_anagrams.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func string: removeSpaces (in string: s) is func
+  result
+    var string: stripped is "";
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(s) do
+      if s[i] <> ' ' then
+        stripped &:= s[i];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Two strings are anagrams if they consist of the same letters
+ *  (ignoring case and whitespace), arranged differently.
+ *)
+const func boolean: checkAnagrams (in string: firstStr, in string: secondStr) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var string: first is "";
+    var string: second is "";
+    var array integer: count is [0 .. 255] times 0;
+    var integer: i is 1;
+  begin
+    first := removeSpaces(lower(firstStr));
+    second := removeSpaces(lower(secondStr));
+    if length(first) <> length(second) then
+      ok := FALSE;
+    else
+      for i range 1 to length(first) do
+        count[ord(first[i])] +:= 1;
+        count[ord(second[i])] -:= 1;
+      end for;
+      for i range 0 to 255 do
+        if count[i] <> 0 then
+          ok := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(checkAnagrams("Silent", "Listen"), "Silent and Listen are anagrams");
+    check(checkAnagrams("This is a string", "Is this a string"),
+          "word reordering with different case is an anagram");
+    check(checkAnagrams("This is    a      string", "Is     this a string"),
+          "extra whitespace is ignored");
+    check(not checkAnagrams("There", "Their"), "There and Their are not anagrams");
+    check(not checkAnagrams("abc", "abcd"), "different lengths are not anagrams");
+    check(checkAnagrams("", ""), "two empty strings are anagrams");
+    finishTests("anagram");
+  end func;

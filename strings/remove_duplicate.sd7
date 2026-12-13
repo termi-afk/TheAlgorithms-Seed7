@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Remove duplicate words                                          *)
+(*  Ported from TheAlgorithms/Python: strings/remove_duplicate.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func array string: splitWords (in string: sentence) is func
+  result
+    var array string: words is 0 times "";
+  local
+    var string: current is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(sentence) do
+      ch := sentence[index];
+      if ch = ' ' or ch = '\t' or ch = '\n' or ch = '\r' then
+        if length(current) <> 0 then
+          words &:= current;
+          current := "";
+        end if;
+      else
+        current &:= ch;
+      end if;
+    end for;
+    if length(current) <> 0 then
+      words &:= current;
+    end if;
+  end func;
+
+(**
+ *  Remove duplicate words and return them sorted lexicographically.
+ *)
+const func string: removeDuplicates (in string: sentence) is func
+  result
+    var string: result is "";
+  local
+    var array string: words is 0 times "";
+    var array string: uniqueWords is 0 times "";
+    var integer: index is 1;
+    var integer: other is 1;
+    var boolean: found is FALSE;
+  begin
+    words := splitWords(sentence);
+    for index range 1 to length(words) do
+      found := FALSE;
+      for other range 1 to length(uniqueWords) do
+        if uniqueWords[other] = words[index] then
+          found := TRUE;
+        end if;
+      end for;
+      if not found then
+        uniqueWords &:= words[index];
+      end if;
+    end for;
+    uniqueWords := sort(uniqueWords);
+    for index range 1 to length(uniqueWords) do
+      if index > 1 then
+        result &:= " ";
+      end if;
+      result &:= uniqueWords[index];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(removeDuplicates("Python is great and Java is also great") =
+          "Java Python also and great is",
+          "duplicates are removed and words sorted");
+    check(removeDuplicates("Python   is      great and Java is also great") =
+          "Java Python also and great is",
+          "multiple spaces are handled");
+    check(removeDuplicates("") = "", "empty sentence gives empty result");
+    check(removeDuplicates("b a b a") = "a b", "repeated two-word input");
+    finishTests("remove_duplicate");
+  end func;

@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  Smallest and largest words                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/largest_smallest_words.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: wordPair is new struct
+    var string: smallest is "";
+    var string: largest is "";
+  end struct;
+
+const func array string: splitWords (in string: sentence) is func
+  result
+    var array string: words is 0 times "";
+  local
+    var string: current is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(sentence) do
+      ch := sentence[index];
+      if ch = ' ' or ch = '\t' or ch = '\n' or ch = '\r' then
+        if length(current) <> 0 then
+          words &:= current;
+          current := "";
+        end if;
+      else
+        current &:= ch;
+      end if;
+    end for;
+    if length(current) <> 0 then
+      words &:= current;
+    end if;
+  end func;
+
+const func string: stripPunctuation (in string: word) is func
+  result
+    var string: stripped is "";
+  local
+    var integer: first is 1;
+    var integer: last is 0;
+  begin
+    last := length(word);
+    while first <= last and pos(".,!?()[]{}", word[first]) <> 0 do
+      first +:= 1;
+    end while;
+    while last >= first and pos(".,!?()[]{}", word[last]) <> 0 do
+      last -:= 1;
+    end while;
+    if first <= last then
+      stripped := word[first .. last];
+    end if;
+  end func;
+
+const func wordPair: findSmallestAndLargestWords (in string: inputString) is func
+  result
+    var wordPair: pair is wordPair.value;
+  local
+    var array string: words is 0 times "";
+    var integer: index is 1;
+    var string: word is "";
+    var boolean: haveWord is FALSE;
+  begin
+    words := splitWords(inputString);
+    for index range 1 to length(words) do
+      word := stripPunctuation(words[index]);
+      if length(word) <> 0 then
+        if not haveWord then
+          pair.smallest := word;
+          pair.largest := word;
+          haveWord := TRUE;
+        else
+          if length(word) < length(pair.smallest) then
+            pair.smallest := word;
+          end if;
+          if length(word) > length(pair.largest) then
+            pair.largest := word;
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var wordPair: pair is wordPair.value;
+  begin
+    pair := findSmallestAndLargestWords("My name is abc");
+    check(pair.smallest = "My" and pair.largest = "name", "My/name");
+    pair := findSmallestAndLargestWords("Hello guys");
+    check(pair.smallest = "guys" and pair.largest = "Hello", "guys/Hello");
+    pair := findSmallestAndLargestWords("OnlyOneWord");
+    check(pair.smallest = "OnlyOneWord" and pair.largest = "OnlyOneWord",
+          "single word is both");
+    pair := findSmallestAndLargestWords("");
+    check(pair.smallest = "" and pair.largest = "", "no words give empty pair");
+    pair := findSmallestAndLargestWords("(alpha). beta! gamma?");
+    check(pair.smallest = "beta" and pair.largest = "alpha",
+          "punctuation is stripped");
+    finishTests("largest_smallest_words");
+  end func;

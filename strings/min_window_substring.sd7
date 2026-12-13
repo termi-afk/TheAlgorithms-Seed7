@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Minimum window substring                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/min_window_substring.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: charCounts is hash [char] integer;
+
+(**
+ *  Return the smallest substring of ``searchStr`` containing every
+ *  character of ``targetLetters`` (with multiplicity), or "".
+ *)
+const func string: minWindow (in string: searchStr,
+                              in string: targetLetters) is func
+  result
+    var string: found is "";
+  local
+    var integer: targetCount is 0;
+    var integer: searchLen is 0;
+    var charCounts: charDict is charCounts.value;
+    var integer: index is 1;
+    var integer: windowStart is 0;
+    var integer: windowEnd is 0;
+    var integer: minStart is 0;
+    var integer: minEnd is 0;
+    var integer: minWindowLen is 0;
+    var boolean: exists is FALSE;
+    var boolean: stopSliding is FALSE;
+    var integer: temp is 0;
+    var char: current is ' ';
+  begin
+    targetCount := length(targetLetters);
+    searchLen := length(searchStr);
+    if searchLen >= targetCount then
+      for index range 1 to targetCount do
+        current := targetLetters[index];
+        if current in charDict then
+          charDict @:= [current] charDict[current] + 1;
+        else
+          charDict @:= [current] 1;
+        end if;
+      end for;
+      windowStart := 0;
+      windowEnd := 0;
+      minWindowLen := searchLen + 1;
+      while windowEnd < searchLen do
+        while targetCount > 0 and windowEnd < searchLen do
+          current := searchStr[windowEnd + 1];
+          if current in charDict then
+            charDict @:= [current] charDict[current] - 1;
+            if charDict[current] >= 0 then
+              targetCount -:= 1;
+            end if;
+          end if;
+          windowEnd +:= 1;
+        end while;
+        temp := windowEnd - windowStart;
+        if targetCount = 0 and temp < minWindowLen then
+          minStart := windowStart;
+          minEnd := windowEnd;
+          exists := TRUE;
+          minWindowLen := temp;
+        end if;
+        stopSliding := FALSE;
+        while targetCount = 0 and windowStart < windowEnd and not stopSliding do
+          current := searchStr[windowStart + 1];
+          windowStart +:= 1;
+          if current in charDict then
+            charDict @:= [current] charDict[current] + 1;
+            if charDict[current] > 0 then
+              stopSliding := TRUE;
+            end if;
+          end if;
+        end while;
+        temp := windowEnd - windowStart + 1;
+        if temp < minWindowLen and targetCount = 0 then
+          minStart := windowStart - 1;
+          minEnd := windowEnd;
+          minWindowLen := temp;
+        end if;
+        targetCount := 1;
+      end while;
+      if exists then
+        found := searchStr[minStart + 1 .. minEnd];
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(minWindow("Hello World", "lWl") = "llo W", "minimum window is llo W");
+    check(minWindow("Hello World", "f") = "", "missing target gives empty string");
+    check(minWindow("ADOBECODEBANC", "ABC") = "BANC",
+          "minimum window is BANC");
+    check(minWindow("a", "a") = "a", "single matching character");
+    check(minWindow("a", "aa") = "", "not enough characters");
+    check(minWindow("ab", "b") = "b", "single target at end");
+    finishTests("min_window_substring");
+  end func;

@@ -1,0 +1,158 @@
+(********************************************************************)
+(*  Aho-Corasick multi-pattern search                               *)
+(*  Ported from TheAlgorithms/Python: strings/aho_corasick.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: transitionMap is hash [char] integer;
+const type: searchResults is hash [string] array integer;
+
+const func integer: findNextState (in array transitionMap: transitions,
+                                   in integer: currentState,
+                                   in char: character) is func
+  result
+    var integer: nextState is 0;
+  begin
+    if character in transitions[currentState] then
+      nextState := transitions[currentState][character];
+    end if;
+  end func;
+
+const proc: addKeyword (inout array transitionMap: transitions,
+                        inout array integer: failStates,
+                        inout array array string: outputs,
+                        inout array string: stateChars,
+                        in string: keyword) is func
+  local
+    var integer: currentState is 1;
+    var integer: index is 1;
+    var integer: nextState is 0;
+    var integer: newNode is 0;
+    var char: character is ' ';
+  begin
+    for index range 1 to length(keyword) do
+      character := keyword[index];
+      nextState := findNextState(transitions, currentState, character);
+      if nextState = 0 then
+        newNode := length(transitions) + 1;
+        transitions &:= transitionMap.value;
+        failStates &:= 0;
+        outputs &:= 0 times "";
+        stateChars &:= "";
+        transitions[currentState] @:= [character] newNode;
+        stateChars[currentState] &:= str(character);
+        currentState := newNode;
+      else
+        currentState := nextState;
+      end if;
+    end for;
+    outputs[currentState] &:= keyword;
+  end func;
+
+const proc: setFailTransitions (inout array transitionMap: transitions,
+                               inout array integer: failStates,
+                               inout array array string: outputs,
+                               inout array string: stateChars) is func
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 1;
+    var integer: index is 1;
+    var integer: child is 0;
+    var integer: state is 0;
+    var char: character is ' ';
+  begin
+    for index range 1 to length(stateChars[1]) do
+      child := transitions[1][stateChars[1][index]];
+      queue &:= child;
+      failStates[child] := 1;
+    end for;
+    while head <= length(queue) do
+      current := queue[head];
+      head +:= 1;
+      for index range 1 to length(stateChars[current]) do
+        character := stateChars[current][index];
+        child := transitions[current][character];
+        queue &:= child;
+        state := failStates[current];
+        while not (character in transitions[state]) and state <> 1 do
+          state := failStates[state];
+        end while;
+        if character in transitions[state] then
+          failStates[child] := transitions[state][character];
+        else
+          failStates[child] := 1;
+        end if;
+        outputs[child] := outputs[child] & outputs[failStates[child]];
+      end for;
+    end while;
+  end func;
+
+const func searchResults: searchIn (
+    in array transitionMap: transitions,
+    in array integer: failStates,
+    in array array string: outputs,
+    in string: text) is func
+  result
+    var searchResults: result is searchResults.value;
+  local
+    var integer: currentState is 1;
+    var integer: index is 1;
+    var integer: outIndex is 1;
+    var string: outputKey is "";
+    var integer: position is 0;
+    var char: character is ' ';
+  begin
+    for index range 1 to length(text) do
+      character := text[index];
+      while not (character in transitions[currentState]) and
+            currentState <> 1 do
+        currentState := failStates[currentState];
+      end while;
+      if character in transitions[currentState] then
+        currentState := transitions[currentState][character];
+        for outIndex range 1 to length(outputs[currentState]) do
+          outputKey := outputs[currentState][outIndex];
+          position := index - length(outputKey);
+          if outputKey in result then
+            result[outputKey] &:= position;
+          else
+            result @:= [outputKey] [] (position);
+          end if;
+        end for;
+      else
+        currentState := 1;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array transitionMap: transitions is 0 times transitionMap.value;
+    var array integer: failStates is 0 times 0;
+    var array array string: outputs is 0 times [] ("");
+    var array string: stateChars is 0 times "";
+    var searchResults: result is searchResults.value;
+    const array string: keywords is [] ("what", "hat", "ver", "er");
+    var integer: index is 1;
+  begin
+    transitions &:= transitionMap.value;
+    failStates &:= 0;
+    outputs &:= 0 times "";
+    stateChars &:= "";
+    for index range 1 to length(keywords) do
+      addKeyword(transitions, failStates, outputs, stateChars, keywords[index]);
+    end for;
+    setFailTransitions(transitions, failStates, outputs, stateChars);
+    check(findNextState(transitions, 1, 'w') <> 0, "root has a w transition");
+    check(findNextState(transitions, 1, 'z') = 0, "root has no z transition");
+    result := searchIn(transitions, failStates, outputs,
+                       "whatever, err ... , wherever");
+    check(result["what"] = [] (0), "what starts at 0");
+    check(result["hat"] = [] (1), "hat starts at 1");
+    check(result["ver"] = [] (5, 25), "ver starts at 5 and 25");
+    check(result["er"] = [] (6, 10, 22, 26), "er starts at 6, 10, 22 and 26");
+    finishTests("aho_corasick");
+  end func;

@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Barcode validator (GS1 check digit)                             *)
+(*  Ported from TheAlgorithms/Python: strings/barcode_validator.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Compute the check digit of a barcode after dropping its last digit.
+ *  Digits are weighted 3, 1, 3, ... from the right.
+ *)
+const func integer: getCheckDigit (in integer: barcode) is func
+  result
+    var integer: checkDigit is 0;
+  local
+    var integer: remaining is 0;
+    var integer: sum is 0;
+    var boolean: checker is FALSE;
+    var integer: multiplier is 1;
+  begin
+    remaining := barcode div 10;
+    while remaining <> 0 do
+      if checker then
+        multiplier := 1;
+      else
+        multiplier := 3;
+      end if;
+      sum +:= multiplier * (remaining mod 10);
+      remaining := remaining div 10;
+      checker := not checker;
+    end while;
+    checkDigit := (10 - (sum mod 10)) mod 10;
+  end func;
+
+const func boolean: isNumericText (in string: text) is func
+  result
+    var boolean: numeric is length(text) <> 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      if text[index] < '0' or text[index] > '9' then
+        numeric := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isValidBarcode (in integer: barcode) is
+  return length(str(barcode)) = 13 and
+         getCheckDigit(barcode) = barcode mod 10;
+
+(**
+ *  Convert a textual barcode; returns -1 when it contains letters.
+ *)
+const func integer: getBarcode (in string: barcode) is func
+  result
+    var integer: value is -1;
+  local
+    var integer: index is 1;
+    var boolean: digitsOnly is TRUE;
+    var integer: digit is 0;
+  begin
+    for index range 1 to length(barcode) do
+      if barcode[index] < '0' or barcode[index] > '9' then
+        digitsOnly := FALSE;
+      end if;
+    end for;
+    if digitsOnly and length(barcode) <> 0 then
+      value := 0;
+      for index range 1 to length(barcode) do
+        digit := ord(barcode[index]) - ord('0');
+        value := value * 10 + digit;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(getCheckDigit(8718452538119) = 9, "check digit of 8718452538119 is 9");
+    check(getCheckDigit(87184523) = 5, "check digit of 87184523 is 5");
+    check(getCheckDigit(87193425381086) = 9,
+          "check digit of 87193425381086 is 9");
+    check(getCheckDigit(0) = 0, "check digit of zero is zero");
+    check(isValidBarcode(8718452538119), "8718452538119 is a valid barcode");
+    check(not isValidBarcode(87184525), "87184525 is too short");
+    check(not isValidBarcode(87193425381089), "wrong check digit is invalid");
+    check(not isValidBarcode(0), "zero is not a 13 digit barcode");
+    check(getBarcode("8718452538119") = 8718452538119,
+          "textual barcode is converted");
+    check(getBarcode("dwefgiweuf") = -1, "letters are rejected");
+    finishTests("barcode_validator");
+  end func;

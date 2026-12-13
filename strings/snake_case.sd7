@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  camelCase to snake_case                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/camel_case_to_snake_case.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isUpperChar (in char: ch) is
+  return ch >= 'A' and ch <= 'Z';
+
+const func boolean: isLowerChar (in char: ch) is
+  return ch >= 'a' and ch <= 'z';
+
+const func boolean: isDigitChar (in char: ch) is
+  return ch >= '0' and ch <= '9';
+
+const func boolean: isAlphaChar (in char: ch) is
+  return isUpperChar(ch) or isLowerChar(ch);
+
+const func boolean: isAlphaNum (in char: ch) is
+  return isAlphaChar(ch) or isDigitChar(ch);
+
+(**
+ *  Transform a camelCase (or PascalCase) string to snake_case.
+ *)
+const func string: camelToSnakeCase (in string: inputStr) is func
+  result
+    var string: snakeStr is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(inputStr) do
+      ch := inputStr[index];
+      if isUpperChar(ch) then
+        snakeStr &:= "_";
+        snakeStr &:= lower(ch);
+      elsif index > 1 and isDigitChar(inputStr[index - 1]) and isLowerChar(ch) then
+        snakeStr &:= "_";
+        snakeStr &:= ch;
+      elsif index > 1 and isAlphaChar(inputStr[index - 1]) and isDigitChar(ch) then
+        snakeStr &:= "_";
+        snakeStr &:= lower(ch);
+      elsif not isAlphaNum(ch) then
+        snakeStr &:= "_";
+      else
+        snakeStr &:= ch;
+      end if;
+    end for;
+    if length(snakeStr) > 0 and snakeStr[1] = '_' then
+      if length(snakeStr) > 1 then
+        snakeStr := snakeStr[2 .. length(snakeStr)];
+      else
+        snakeStr := "";
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(camelToSnakeCase("someRandomString") = "some_random_string",
+          "someRandomString");
+    check(camelToSnakeCase("SomeRandomStr#ng") = "some_random_str_ng",
+          "SomeRandomStr#ng");
+    check(camelToSnakeCase("123someRandom123String123") =
+          "123_some_random_123_string_123", "digits around camel case");
+    check(camelToSnakeCase("123SomeRandom123String123") =
+          "123_some_random_123_string_123", "PascalCase with digits");
+    check(camelToSnakeCase("already_snake") = "already_snake",
+          "snake case is preserved");
+    finishTests("snake_case");
+  end func;

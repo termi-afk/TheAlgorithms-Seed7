@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Text justification                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/text_justification.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array string: splitWords (in string: text) is func
+  result
+    var array string: words is 0 times "";
+  local
+    var string: current is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(text) do
+      ch := text[index];
+      if ch = ' ' or ch = '\t' or ch = '\n' or ch = '\r' then
+        if length(current) <> 0 then
+          words &:= current;
+          current := "";
+        end if;
+      else
+        current &:= ch;
+      end if;
+    end for;
+    if length(current) <> 0 then
+      words &:= current;
+    end if;
+  end func;
+
+const func string: justifyLine (in array string: line, in integer: width,
+                                in integer: maxWidth) is func
+  result
+    var string: justified is "";
+  local
+    var integer: overallSpaces is 0;
+    var integer: wordCount is 0;
+    var integer: gaps is 0;
+    var integer: baseSpaces is 0;
+    var integer: extraSpaces is 0;
+    var integer: index is 1;
+    var integer: spaces is 0;
+    var integer: spaceIndex is 1;
+  begin
+    overallSpaces := maxWidth - width;
+    wordCount := length(line);
+    if wordCount = 1 then
+      justified := line[1];
+      for index range 1 to overallSpaces do
+        justified &:= " ";
+      end for;
+    else
+      gaps := wordCount - 1;
+      baseSpaces := overallSpaces div gaps;
+      extraSpaces := overallSpaces mod gaps;
+      for index range 1 to gaps do
+        justified &:= line[index];
+        if index <= extraSpaces then
+          spaces := baseSpaces + 1;
+        else
+          spaces := baseSpaces;
+        end if;
+        for spaceIndex range 1 to spaces do
+          justified &:= " ";
+        end for;
+      end for;
+      justified &:= line[wordCount];
+    end if;
+  end func;
+
+const func array string: textJustification (in string: text,
+                                            in integer: maxWidth) is func
+  result
+    var array string: answer is 0 times "";
+  local
+    var array string: words is 0 times "";
+    var array string: line is 0 times "";
+    var integer: width is 0;
+    var integer: index is 1;
+    var integer: remainingSpaces is 0;
+    var string: lastLine is "";
+  begin
+    words := splitWords(text);
+    width := 0;
+    for index range 1 to length(words) do
+      if width + length(words[index]) + length(line) <= maxWidth then
+        line &:= words[index];
+        width +:= length(words[index]);
+      else
+        answer &:= justifyLine(line, width, maxWidth);
+        line := [] (words[index]);
+        width := length(words[index]);
+      end if;
+    end for;
+    if length(line) <> 0 then
+      remainingSpaces := maxWidth - width - length(line);
+      for index range 1 to length(line) do
+        if index > 1 then
+          lastLine &:= " ";
+        end if;
+        lastLine &:= line[index];
+      end for;
+      for index range 1 to remainingSpaces + 1 do
+        lastLine &:= " ";
+      end for;
+      answer &:= lastLine;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(textJustification("This is an example of text justification.", 16) =
+          [] ("This    is    an", "example  of text", "justification.  "),
+          "justifies the example sentence to width 16");
+    check(textJustification("Two roads diverged in a yellow wood", 16) =
+          [] ("Two        roads", "diverged   in  a", "yellow wood     "),
+          "justifies the road sentence to width 16");
+    check(textJustification("hello", 10) = [] ("hello     "),
+          "single word is left justified");
+    check(textJustification("", 5) = (0 times ""),
+          "empty text gives no lines");
+    finishTests("text_justification");
+  end func;

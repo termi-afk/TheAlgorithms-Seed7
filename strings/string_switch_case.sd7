@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  String case conversion functions                                *)
+(*  Ported from TheAlgorithms/Python: strings/string_switch_case.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isAlphaNum (in char: ch) is
+  return (ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z') or
+         (ch >= '0' and ch <= '9');
+
+const func array string: splitWords (in string: text) is func
+  result
+    var array string: words is 0 times "";
+  local
+    var string: current is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(text) do
+      ch := text[index];
+      if isAlphaNum(ch) then
+        current &:= ch;
+      elsif length(current) <> 0 then
+        words &:= current;
+        current := "";
+      end if;
+    end for;
+    if length(current) <> 0 then
+      words &:= current;
+    end if;
+  end func;
+
+const func string: capitalizeWord (in string: word) is func
+  result
+    var string: capitalized is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(word) do
+      ch := word[index];
+      if index = 1 then
+        if ch >= 'a' and ch <= 'z' then
+          ch := chr(ord(ch) - 32);
+        end if;
+      elsif ch >= 'A' and ch <= 'Z' then
+        ch := chr(ord(ch) + 32);
+      end if;
+      capitalized &:= ch;
+    end for;
+  end func;
+
+const func string: toSimpleCase (in string: text) is func
+  result
+    var string: simple is "";
+  local
+    var array string: words is 0 times "";
+    var integer: index is 1;
+  begin
+    words := splitWords(text);
+    for index range 1 to length(words) do
+      simple &:= capitalizeWord(words[index]);
+    end for;
+  end func;
+
+const func string: toComplexCase (in string: text, in boolean: upperCase,
+                                  in string: separator) is func
+  result
+    var string: complex is "";
+  local
+    var array string: words is 0 times "";
+    var integer: index is 1;
+    var integer: charIndex is 1;
+    var char: ch is ' ';
+  begin
+    words := splitWords(text);
+    for index range 1 to length(words) do
+      if index > 1 then
+        complex &:= separator;
+      end if;
+      for charIndex range 1 to length(words[index]) do
+        ch := words[index][charIndex];
+        if upperCase then
+          if ch >= 'a' and ch <= 'z' then
+            ch := chr(ord(ch) - 32);
+          end if;
+        else
+          if ch >= 'A' and ch <= 'Z' then
+            ch := chr(ord(ch) + 32);
+          end if;
+        end if;
+        complex &:= ch;
+      end for;
+    end for;
+  end func;
+
+const func string: toPascalCase (in string: text) is
+  return toSimpleCase(text);
+
+const func string: toCamelCase (in string: text) is func
+  result
+    var string: camel is "";
+  local
+    var string: simple is "";
+  begin
+    simple := toSimpleCase(text);
+    if length(simple) <> 0 then
+      camel := simple;
+      if camel[1] >= 'A' and camel[1] <= 'Z' then
+        camel := str(chr(ord(camel[1]) + 32)) & camel[2 ..];
+      end if;
+    end if;
+  end func;
+
+const func string: toSnakeCase (in string: text, in boolean: upperCase) is
+  return toComplexCase(text, upperCase, "_");
+
+const func string: toKebabCase (in string: text, in boolean: upperCase) is
+  return toComplexCase(text, upperCase, "-");
+
+const proc: main is func
+  begin
+    check(toSimpleCase("one two 31235three4four") =
+          "OneTwo31235three4four", "simple case joins capitalized words");
+    check(toSimpleCase("This should be combined") =
+          "ThisShouldBeCombined", "simple case of a normal sentence");
+    check(toSimpleCase("special characters :, ', %, ^, $, are ignored") =
+          "SpecialCharactersAreIgnored", "punctuation is ignored");
+    check(toPascalCase("one two 31235three4four") =
+          "OneTwo31235three4four", "Pascal case");
+    check(toCamelCase("one two 31235three4four") =
+          "oneTwo31235three4four", "camel case");
+    check(toSnakeCase("one two 31235three4four", TRUE) =
+          "ONE_TWO_31235THREE4FOUR", "uppercase snake case");
+    check(toSnakeCase("one two 31235three4four", FALSE) =
+          "one_two_31235three4four", "lowercase snake case");
+    check(toKebabCase("one two 31235three4four", TRUE) =
+          "ONE-TWO-31235THREE4FOUR", "uppercase kebab case");
+    check(toKebabCase("one two 31235three4four", FALSE) =
+          "one-two-31235three4four", "lowercase kebab case");
+    finishTests("string_switch_case");
+  end func;

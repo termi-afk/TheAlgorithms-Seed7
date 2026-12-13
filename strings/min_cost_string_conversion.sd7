@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Minimum cost string conversion                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/min_cost_string_conversion.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: transformTables is new struct
+    var array array integer: costs is 0 times [] (0);
+    var array array string: operations is 0 times [] ("");
+  end struct;
+
+const func transformTables: computeTransformTables (
+    in string: sourceString,
+    in string: destinationString,
+    in integer: copyCost,
+    in integer: replaceCost,
+    in integer: deleteCost,
+    in integer: insertCost) is func
+  result
+    var transformTables: tables is transformTables.value;
+  local
+    var integer: sourceLength is 0;
+    var integer: destinationLength is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    sourceLength := length(sourceString);
+    destinationLength := length(destinationString);
+    tables.costs := 0 times [] (0);
+    tables.operations := 0 times [] ("");
+    for i range 0 to sourceLength do
+      tables.costs &:= (destinationLength + 1) times 0;
+      tables.operations &:= (destinationLength + 1) times "0";
+    end for;
+    for i range 1 to sourceLength do
+      tables.costs[i + 1][1] := i * deleteCost;
+      tables.operations[i + 1][1] := "D" & str(sourceString[i]);
+    end for;
+    for j range 1 to destinationLength do
+      tables.costs[1][j + 1] := j * insertCost;
+      tables.operations[1][j + 1] := "I" & str(destinationString[j]);
+    end for;
+    for i range 1 to sourceLength do
+      for j range 1 to destinationLength do
+        if sourceString[i] = destinationString[j] then
+          tables.costs[i + 1][j + 1] := tables.costs[i][j] + copyCost;
+          tables.operations[i + 1][j + 1] := "C" & str(sourceString[i]);
+        else
+          tables.costs[i + 1][j + 1] := tables.costs[i][j] + replaceCost;
+          tables.operations[i + 1][j + 1] :=
+              "R" & str(sourceString[i]) & str(destinationString[j]);
+        end if;
+        if tables.costs[i][j + 1] + deleteCost <
+           tables.costs[i + 1][j + 1] then
+          tables.costs[i + 1][j + 1] := tables.costs[i][j + 1] + deleteCost;
+          tables.operations[i + 1][j + 1] := "D" & str(sourceString[i]);
+        end if;
+        if tables.costs[i + 1][j] + insertCost <
+           tables.costs[i + 1][j + 1] then
+          tables.costs[i + 1][j + 1] := tables.costs[i + 1][j] + insertCost;
+          tables.operations[i + 1][j + 1] :=
+              "I" & str(destinationString[j]);
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: assembleTransformation (in array array string: ops, in integer: i,
+                                    in integer: j,
+                                    inout array string: sequence) is func
+  local
+    var string: operation is "";
+  begin
+    if i = 0 and j = 0 then
+      sequence := 0 times "";
+    else
+      operation := ops[i + 1][j + 1];
+      if operation[1] = 'C' or operation[1] = 'R' then
+        assembleTransformation(ops, i - 1, j - 1, sequence);
+      elsif operation[1] = 'D' then
+        assembleTransformation(ops, i - 1, j, sequence);
+      else
+        assembleTransformation(ops, i, j - 1, sequence);
+      end if;
+      sequence &:= operation;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var transformTables: tables is transformTables.value;
+    var array string: sequence is 0 times "";
+    var array array string: literalOps is 0 times [] ("");
+  begin
+    tables := computeTransformTables("cat", "cut", 1, 2, 3, 3);
+    check(tables.costs[1][1 .. 4] = [] (0, 3, 6, 9),
+          "first cost row is 0, 3, 6, 9");
+    check(tables.costs[3][1 .. 4] = [] (6, 4, 3, 6),
+          "third cost row is 6, 4, 3, 6");
+    check(tables.operations[1][1 .. 4] = [] ("0", "Ic", "Iu", "It"),
+          "first operation row");
+    check(tables.operations[4][1 .. 4] = [] ("Dt", "Dt", "Rtu", "Ct"),
+          "last operation row");
+    tables := computeTransformTables("", "", 1, 2, 3, 3);
+    check(tables.costs = [] ([] (0)), "empty conversion cost table");
+    check(tables.operations = [] ([] ("0")), "empty conversion operation table");
+    literalOps := [] ([] ("0", "Ic", "Iu", "It"),
+                      [] ("Dc", "Cc", "Iu", "It"),
+                      [] ("Da", "Da", "Rau", "Rat"),
+                      [] ("Dt", "Dt", "Rtu", "Ct"));
+    assembleTransformation(literalOps, 3, 3, sequence);
+    check(sequence = [] ("Cc", "Rau", "Ct"), "assembled full transformation");
+    assembleTransformation(literalOps, 3, 2, sequence);
+    check(sequence = [] ("Cc", "Da", "Rtu"),
+          "assembled transformation for cat to cu");
+    literalOps := [] ([] ("0"));
+    assembleTransformation(literalOps, 0, 0, sequence);
+    check(sequence = (0 times ""), "empty operation table assembles to nothing");
+    finishTests("min_cost_string_conversion");
+  end func;

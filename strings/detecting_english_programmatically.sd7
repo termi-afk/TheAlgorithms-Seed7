@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Detect English programmatically                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/detecting_english_programmatically.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LETTERS_AND_SPACE is
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ \t\n";
+
+(**
+ *  Explicit dictionary standing in for the upstream dictionary.txt fixture.
+ *)
+const type: wordSet is hash [string] boolean;
+
+const func wordSet: buildDictionary is func
+  result
+    var wordSet: dictionary is wordSet.value;
+  local
+    const array string: words is [] ("HELLO", "WORLD", "THE", "QUICK", "BROWN",
+      "FOX", "JUMPS", "OVER", "LAZY", "DOG", "PYTHON", "IS", "AN", "AMAZING",
+      "COMPUTER", "SCIENCE", "ALGORITHM", "STRING", "SEARCH");
+    var integer: index is 1;
+  begin
+    for index range 1 to length(words) do
+      dictionary @:= [words[index]] TRUE;
+    end for;
+  end func;
+
+var wordSet: ENGLISH_WORDS is wordSet.value;
+
+const func string: removeNonLetters (in string: message) is func
+  result
+    var string: cleaned is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(message) do
+      if pos(LETTERS_AND_SPACE, message[index]) <> 0 then
+        cleaned &:= message[index];
+      end if;
+    end for;
+  end func;
+
+const func array string: upperWords (in string: message) is func
+  result
+    var array string: words is 0 times "";
+  local
+    var string: current is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(message) do
+      ch := message[index];
+      if ch = ' ' or ch = '\t' or ch = '\n' then
+        if length(current) <> 0 then
+          words &:= current;
+          current := "";
+        end if;
+      else
+        if ch >= 'a' and ch <= 'z' then
+          ch := chr(ord(ch) - 32);
+        end if;
+        current &:= ch;
+      end if;
+    end for;
+    if length(current) <> 0 then
+      words &:= current;
+    end if;
+  end func;
+
+const func integer: getEnglishCount (in string: message) is func
+  result
+    var integer: percentage is 0;
+  local
+    var array string: possibleWords is 0 times "";
+    var integer: index is 1;
+    var integer: matches is 0;
+  begin
+    possibleWords := upperWords(removeNonLetters(message));
+    if length(possibleWords) <> 0 then
+      for index range 1 to length(possibleWords) do
+        if possibleWords[index] in ENGLISH_WORDS then
+          matches +:= 1;
+        end if;
+      end for;
+      percentage := matches * 100 div length(possibleWords);
+    end if;
+  end func;
+
+const func boolean: isEnglish (in string: message, in integer: wordPercentage,
+                               in integer: letterPercentage) is func
+  result
+    var boolean: english is FALSE;
+  local
+    var integer: lettersCount is 0;
+    var integer: lettersPercentage is 0;
+  begin
+    if length(message) <> 0 then
+      lettersCount := length(removeNonLetters(message));
+      lettersPercentage := lettersCount * 100 div length(message);
+      english := getEnglishCount(message) >= wordPercentage and
+                 lettersPercentage >= letterPercentage;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: number is 0;
+  begin
+    ENGLISH_WORDS := buildDictionary;
+    check(removeNonLetters("Hi! how are you?") = "Hi how are you",
+          "punctuation is removed");
+    check(removeNonLetters("P^y%t)h@o*n") = "Python", "Python is recovered");
+    check(removeNonLetters("1+1=2") = "", "digits are removed");
+    check(removeNonLetters("www.google.com/") = "wwwgooglecom",
+          "dots and slashes are removed");
+    check(removeNonLetters("") = "", "empty message stays empty");
+    check(getEnglishCount("Hello World") = 100, "Hello World is all English");
+    check(getEnglishCount("llold HorWd") = 0, "misspelled words are unknown");
+    check(isEnglish("Hello World", 20, 85), "Hello World is English");
+    check(not isEnglish("llold HorWd", 20, 85), "garbled text is not English");
+    check(not isEnglish("", 20, 85), "empty message is not English");
+    finishTests("detecting_english_programmatically");
+  end func;

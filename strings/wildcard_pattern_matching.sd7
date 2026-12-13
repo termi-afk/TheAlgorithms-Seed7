@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Wildcard pattern matching ('.' and '*')                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/wildcard_pattern_matching.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: matchPattern (in string: inputString,
+                                  in string: pattern) is func
+  result
+    var boolean: matches is FALSE;
+  local
+    var array array integer: dp is 0 times [] (0);
+    var integer: lenString is 0;
+    var integer: lenPattern is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    lenString := length(inputString) + 1;
+    lenPattern := length(pattern) + 1;
+    dp := 0 times [] (0);
+    for i range 1 to lenString do
+      dp &:= (lenPattern) times 0;
+    end for;
+    dp[1][1] := 1;
+    for j range 2 to lenPattern do
+      if pattern[j - 1] = '*' and j >= 3 then
+        dp[1][j] := dp[1][j - 2];
+      else
+        dp[1][j] := 0;
+      end if;
+    end for;
+    for i range 2 to lenString do
+      for j range 2 to lenPattern do
+        if inputString[i - 1] = pattern[j - 1] or pattern[j - 1] = '.' then
+          dp[i][j] := dp[i - 1][j - 1];
+        elsif pattern[j - 1] = '*' then
+          if j = 2 then
+            dp[i][j] := 0;
+          elsif dp[i][j - 2] = 1 then
+            dp[i][j] := 1;
+          elsif pattern[j - 2] = inputString[i - 1] or pattern[j - 2] = '.' then
+            dp[i][j] := dp[i - 1][j];
+          else
+            dp[i][j] := 0;
+          end if;
+        else
+          dp[i][j] := 0;
+        end if;
+      end for;
+    end for;
+    matches := dp[lenString][lenPattern] = 1;
+  end func;
+
+const proc: main is func
+  begin
+    check(matchPattern("aab", "c*a*b"), "aab matches c*a*b");
+    check(not matchPattern("dabc", "*abc"), "pattern may not start with *");
+    check(not matchPattern("aaa", "aa"), "aaa does not match aa");
+    check(matchPattern("aaa", "a.a"), "aaa matches a.a");
+    check(not matchPattern("aaab", "aa*"), "aaab does not match aa*");
+    check(matchPattern("aaab", ".*"), "aaab matches .*");
+    check(not matchPattern("a", "bbbb"), "a does not match bbbb");
+    check(not matchPattern("", "bbbb"), "empty string does not match bbbb");
+    check(not matchPattern("a", ""), "a does not match empty pattern");
+    check(matchPattern("", ""), "empty matches empty");
+    finishTests("wildcard_pattern_matching");
+  end func;

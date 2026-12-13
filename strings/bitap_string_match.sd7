@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Bitap string match                                              *)
+(*  Ported from TheAlgorithms/Python: strings/bitap_string_match.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Shift-and implementation of Bitap.  The Python version stores the
+ *  state in an integer with inverted bits; here each bit is an element
+ *  of a boolean array, which is the same computation without assuming
+ *  a machine word size.
+ *)
+const func integer: bitapStringMatch (in string: text, in string: pattern) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: patternLength is 0;
+    var array boolean: state is 0 times FALSE;
+    var array array boolean: patternMask is 0 times [] (FALSE);
+    var integer: index is 1;
+    var integer: code is 0;
+    var integer: bit is 0;
+    var boolean: stillSearching is TRUE;
+  begin
+    patternLength := length(pattern);
+    if patternLength = 0 then
+      position := 0;
+    elsif patternLength <= length(text) then
+      state := (patternLength + 2) times TRUE;
+      state[1] := FALSE;
+      patternMask := 26 times ((patternLength + 2) times TRUE);
+      for index range 1 to patternLength do
+        code := ord(pattern[index]) - ord('a') + 1;
+        if code >= 1 and code <= 26 then
+          patternMask[code][index] := FALSE;
+        end if;
+      end for;
+      index := 1;
+      while index <= length(text) and stillSearching do
+        code := ord(text[index]) - ord('a') + 1;
+        if code < 1 or code > 26 then
+          code := 1;
+        end if;
+        for bit range 1 to patternLength + 2 do
+          state[bit] := state[bit] or patternMask[code][bit];
+        end for;
+        for bit range patternLength + 2 downto 2 do
+          state[bit] := state[bit - 1];
+        end for;
+        state[1] := FALSE;
+        if not state[patternLength + 1] then
+          position := index - patternLength;
+          stillSearching := FALSE;
+        end if;
+        index +:= 1;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(bitapStringMatch("abdabababc", "ababc") = 5, "ababc starts at 5");
+    check(bitapStringMatch("aaaaaaaaaaaaaaaaaa", "a") = 0, "single a at 0");
+    check(bitapStringMatch("zxywsijdfosdfnso", "zxywsijdfosdfnso") = 0,
+          "identical strings match at 0");
+    check(bitapStringMatch("abdabababc", "") = 0, "empty pattern matches at 0");
+    check(bitapStringMatch("abdabababc", "c") = 9, "c is found at 9");
+    check(bitapStringMatch("abdabababc", "fofosdfo") = -1,
+          "absent pattern gives -1");
+    check(bitapStringMatch("abdab", "fofosdfo") = -1,
+          "pattern longer than text gives -1");
+    finishTests("bitap_string_match");
+  end func;

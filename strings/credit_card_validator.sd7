@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Credit card validator (Luhn algorithm)                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/credit_card_validator.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isAllDigits (in string: text) is func
+  result
+    var boolean: digits is length(text) <> 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      if text[index] < '0' or text[index] > '9' then
+        digits := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: validateInitialDigits (in string: cardNumber) is
+  return length(cardNumber) >= 2 and
+         (cardNumber[1 .. 2] = "34" or cardNumber[1 .. 2] = "35" or
+          cardNumber[1 .. 2] = "37" or cardNumber[1] = '4' or
+          cardNumber[1] = '5' or cardNumber[1] = '6');
+
+(**
+ *  Apply the Luhn checksum to a digit-only card number.
+ *)
+const func boolean: luhnValidation (in string: cardNumber) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var string: number is "";
+    var integer: total is 0;
+    var integer: index is 0;
+    var integer: digit is 0;
+    var integer: halfLen is -1;
+  begin
+    number := cardNumber;
+    halfLen := length(number) - 2;
+    index := halfLen;
+    while index >= 0 do
+      digit := ord(number[index + 1]) - ord('0');
+      digit *:= 2;
+      if digit > 9 then
+        digit := digit mod 10;
+        digit +:= 1;
+      end if;
+      number := number[1 .. index] & str(digit) & number[index + 2 ..];
+      total +:= digit;
+      index -:= 2;
+    end while;
+    index := length(number) - 1;
+    while index >= 0 do
+      total +:= ord(number[index + 1]) - ord('0');
+      index -:= 2;
+    end while;
+    valid := total mod 10 = 0;
+  end func;
+
+const func boolean: validateCreditCardNumber (in string: cardNumber) is
+  return isAllDigits(cardNumber) and
+         length(cardNumber) >= 13 and length(cardNumber) <= 16 and
+         validateInitialDigits(cardNumber) and
+         luhnValidation(cardNumber);
+
+const proc: main is func
+  begin
+    check(validateInitialDigits("4111111111111111"), "4 prefix is accepted");
+    check(validateInitialDigits("34"), "34 prefix is accepted");
+    check(validateInitialDigits("37"), "37 prefix is accepted");
+    check(not validateInitialDigits("14"), "14 prefix is rejected");
+    check(not validateInitialDigits("76"), "76 prefix is rejected");
+    check(luhnValidation("4111111111111111"), "4111111111111111 passes Luhn");
+    check(luhnValidation("36111111111111"), "36111111111111 passes Luhn");
+    check(not luhnValidation("41111111111111"), "41111111111111 fails Luhn");
+    check(validateCreditCardNumber("4111111111111111"),
+          "4111111111111111 is a valid card");
+    check(not validateCreditCardNumber("helloworld$"),
+          "letters are rejected");
+    check(not validateCreditCardNumber("32323"), "too short is rejected");
+    check(not validateCreditCardNumber("36111111111111"),
+          "13 digits with accepted prefix but bad Luhn is rejected");
+    finishTests("credit_card_validator");
+  end func;

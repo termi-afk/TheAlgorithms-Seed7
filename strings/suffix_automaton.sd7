@@ -1,0 +1,181 @@
+(********************************************************************)
+(*  Suffix automaton                                                *)
+(*  Ported from TheAlgorithms/Python: strings/suffix_automaton.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: transitionMap is hash [char] integer;
+
+const type: suffixAutomaton is new struct
+    var array integer: stateLength is 0 times 0;
+    var array integer: suffixLink is 0 times 0;
+    var array transitionMap: transitions is 0 times transitionMap.value;
+    var integer: lastState is 1;
+    var string: text is "";
+  end struct;
+
+const proc: extendAutomaton (inout suffixAutomaton: sam, in char: ch) is func
+  local
+    var integer: current is 0;
+    var integer: previous is 0;
+    var integer: nextState is 0;
+    var integer: clone is 0;
+  begin
+    current := length(sam.stateLength) + 1;
+    sam.stateLength &:= sam.stateLength[sam.lastState] + 1;
+    sam.suffixLink &:= 0;
+    sam.transitions &:= transitionMap.value;
+    previous := sam.lastState;
+    while previous <> 0 and not (ch in sam.transitions[previous]) do
+      sam.transitions[previous] @:= [ch] current;
+      previous := sam.suffixLink[previous];
+    end while;
+    if previous = 0 then
+      sam.suffixLink[current] := 1;
+    else
+      nextState := sam.transitions[previous][ch];
+      if sam.stateLength[previous] + 1 = sam.stateLength[nextState] then
+        sam.suffixLink[current] := nextState;
+      else
+        clone := length(sam.stateLength) + 1;
+        sam.stateLength &:= sam.stateLength[previous] + 1;
+        sam.suffixLink &:= sam.suffixLink[nextState];
+        sam.transitions &:= sam.transitions[nextState];
+        while previous <> 0 and sam.transitions[previous][ch] = nextState do
+          sam.transitions[previous] @:= [ch] clone;
+          previous := sam.suffixLink[previous];
+        end while;
+        sam.suffixLink[nextState] := clone;
+        sam.suffixLink[current] := clone;
+      end if;
+    end if;
+    sam.lastState := current;
+  end func;
+
+const func suffixAutomaton: buildSuffixAutomaton (in string: text) is func
+  result
+    var suffixAutomaton: sam is suffixAutomaton.value;
+  local
+    var integer: index is 1;
+  begin
+    sam.stateLength := [] (0);
+    sam.suffixLink := [] (0);
+    sam.transitions := 0 times transitionMap.value;
+    sam.transitions &:= transitionMap.value;
+    sam.lastState := 1;
+    sam.text := text;
+    for index range 1 to length(text) do
+      extendAutomaton(sam, text[index]);
+    end for;
+  end func;
+
+const func boolean: containsPattern (in suffixAutomaton: sam,
+                                     in string: pattern) is func
+  result
+    var boolean: found is TRUE;
+  local
+    var integer: current is 1;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(pattern) do
+      if pattern[index] in sam.transitions[current] then
+        current := sam.transitions[current][pattern[index]];
+      else
+        found := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func integer: countDistinctSubstrings (in suffixAutomaton: sam) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: state is 2;
+  begin
+    for state range 2 to length(sam.stateLength) do
+      total +:= sam.stateLength[state] - sam.stateLength[sam.suffixLink[state]];
+    end for;
+  end func;
+
+const func integer: countOccurrences (in suffixAutomaton: sam,
+                                      in string: pattern) is func
+  result
+    var integer: occurrences is 0;
+  local
+    var integer: current is 1;
+    var integer: index is 1;
+    var array integer: counts is 0 times 0;
+    var array integer: order is 0 times 0;
+    var integer: state is 0;
+    var integer: other is 0;
+    var integer: temp is 0;
+    var boolean: found is TRUE;
+  begin
+    for index range 1 to length(pattern) do
+      if pattern[index] in sam.transitions[current] then
+        current := sam.transitions[current][pattern[index]];
+      else
+        found := FALSE;
+      end if;
+    end for;
+    if found then
+      counts := length(sam.stateLength) times 0;
+      order := 0 times 0;
+      for state range 1 to length(sam.stateLength) do
+        order &:= state;
+      end for;
+      for index range 2 to length(order) do
+        other := index;
+        while other > 1 and
+              sam.stateLength[order[other]] >
+              sam.stateLength[order[other - 1]] do
+          temp := order[other];
+          order[other] := order[other - 1];
+          order[other - 1] := temp;
+          other -:= 1;
+        end while;
+      end for;
+      current := 1;
+      for index range 1 to length(sam.text) do
+        current := sam.transitions[current][sam.text[index]];
+        counts[current] := 1;
+      end for;
+      for index range 1 to length(order) do
+        state := order[index];
+        if sam.suffixLink[state] <> 0 then
+          counts[sam.suffixLink[state]] +:= counts[state];
+        end if;
+      end for;
+      current := 1;
+      for index range 1 to length(pattern) do
+        current := sam.transitions[current][pattern[index]];
+      end for;
+      occurrences := counts[current];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var suffixAutomaton: sam is suffixAutomaton.value;
+  begin
+    sam := buildSuffixAutomaton("abacaba");
+    check(containsPattern(sam, "abac"), "abacaba contains abac");
+    check(containsPattern(sam, "caba"), "abacaba contains caba");
+    check(not containsPattern(sam, "xyz"), "abacaba does not contain xyz");
+    check(countDistinctSubstrings(sam) = 21,
+          "abacaba has 21 distinct substrings");
+    check(countOccurrences(sam, "aba") = 2, "aba occurs twice in abacaba");
+    check(countOccurrences(sam, "a") = 4, "a occurs four times in abacaba");
+    sam := buildSuffixAutomaton("banana");
+    check(containsPattern(sam, "nan"), "banana contains nan");
+    check(not containsPattern(sam, "apple"), "banana does not contain apple");
+    check(countOccurrences(sam, "an") = 2, "an occurs twice in banana");
+    check(countOccurrences(sam, "na") = 2, "na occurs twice in banana");
+    check(countOccurrences(sam, "banana") = 1, "banana occurs once");
+    sam := buildSuffixAutomaton("abc");
+    check(countDistinctSubstrings(sam) = 6, "abc has 6 distinct substrings");
+    finishTests("suffix_automaton");
+  end func;

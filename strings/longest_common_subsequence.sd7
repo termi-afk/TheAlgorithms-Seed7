@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Longest common subsequence                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      dynamic_programming/longest_common_subsequence.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: lcsResult is new struct
+    var integer: lcsLength is 0;
+    var string: sequence is "";
+  end struct;
+
+const func integer: max3 (in integer: a, in integer: b, in integer: c) is func
+  result
+    var integer: largest is 0;
+  begin
+    largest := a;
+    if b > largest then
+      largest := b;
+    end if;
+    if c > largest then
+      largest := c;
+    end if;
+  end func;
+
+(**
+ *  Find the longest common subsequence of ``x`` and ``y``.
+ *  Returns both its length and the subsequence itself.
+ *)
+const func lcsResult: longestCommonSubsequence (in string: x, in string: y) is func
+  result
+    var lcsResult: outcome is lcsResult.value;
+  local
+    var array array integer: dp is [0 .. 0] times [0 .. 0] times 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: match is 0;
+    var string: sequence is "";
+  begin
+    m := length(x);
+    n := length(y);
+    dp := [0 .. m] times [0 .. n] times 0;
+    for i range 1 to m do
+      for j range 1 to n do
+        if x[i] = y[j] then
+          match := 1;
+        else
+          match := 0;
+        end if;
+        dp[i][j] := max3(dp[i - 1][j], dp[i][j - 1],
+                         dp[i - 1][j - 1] + match);
+      end for;
+    end for;
+    i := m;
+    j := n;
+    while i > 0 and j > 0 do
+      if x[i] = y[j] then
+        match := 1;
+      else
+        match := 0;
+      end if;
+      if dp[i][j] = dp[i - 1][j - 1] + match then
+        if match = 1 then
+          sequence := str(x[i]) & sequence;
+        end if;
+        i -:= 1;
+        j -:= 1;
+      elsif dp[i][j] = dp[i - 1][j] then
+        i -:= 1;
+      else
+        j -:= 1;
+      end if;
+    end while;
+    outcome.lcsLength := dp[m][n];
+    outcome.sequence := sequence;
+  end func;
+
+const proc: main is func
+  local
+    var array string: xs is [] ("programming", "physics", "computer", "",
+                                "abc", "", "abc", "abc", "a", "a",
+                                "abcdef", "ABCD");
+    var array string: ys is [] ("gaming", "smartphone", "food", "abc",
+                                "", "", "def", "abc", "a", "b",
+                                "ace", "ACBD");
+    var array integer: lengths is [] (6, 2, 1, 0, 0, 0, 0, 3, 1, 0, 3, 3);
+    var array string: sequences is [] ("gaming", "ph", "o", "", "", "", "",
+                                       "abc", "a", "", "ace", "ABD");
+    var boolean: allMatch is TRUE;
+    var lcsResult: outcome is lcsResult.value;
+    var integer: i is 1;
+  begin
+    for i range 1 to length(xs) do
+      outcome := longestCommonSubsequence(xs[i], ys[i]);
+      allMatch := allMatch and outcome.lcsLength = lengths[i];
+      allMatch := allMatch and outcome.sequence = sequences[i];
+    end for;
+    check(allMatch, "all upstream LCS examples match");
+    outcome := longestCommonSubsequence("AGGTAB", "GXTXAYB");
+    check(outcome.lcsLength = 4, "AGGTAB/GXTXAYB length");
+    check(outcome.sequence = "GTAB", "AGGTAB/GXTXAYB subsequence");
+    finishTests("longest_common_subsequence");
+  end func;

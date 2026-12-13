@@ -1,0 +1,187 @@
+(********************************************************************)
+(*  Byte-pair encoding tokenizer                                    *)
+(*  Ported from TheAlgorithms/Python: strings/bpe_tokenizer.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: tokenizer is new struct
+    var integer: numMerges is 20;
+    var array integer: mergeFirst is 0 times 0;
+    var array integer: mergeSecond is 0 times 0;
+    var array integer: mergeIndex is 0 times 0;
+  end struct;
+
+const func integer: pairCount (in array integer: ids, in integer: first,
+                               in integer: second) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(ids) - 1 do
+      if ids[index] = first and ids[index + 1] = second then
+        count +:= 1;
+      end if;
+    end for;
+  end func;
+
+const proc: collectPairCounts (in array integer: ids,
+                               inout array integer: firstElements,
+                               inout array integer: secondElements,
+                               inout array integer: counts) is func
+  local
+    var integer: index is 1;
+    var integer: pair is 1;
+    var boolean: found is FALSE;
+  begin
+    firstElements := 0 times 0;
+    secondElements := 0 times 0;
+    counts := 0 times 0;
+    if length(ids) >= 2 then
+      for index range 1 to length(ids) - 1 do
+        found := FALSE;
+        for pair range 1 to length(firstElements) do
+          if firstElements[pair] = ids[index] and
+             secondElements[pair] = ids[index + 1] then
+            counts[pair] +:= 1;
+            found := TRUE;
+          end if;
+        end for;
+        if not found then
+          firstElements &:= ids[index];
+          secondElements &:= ids[index + 1];
+          counts &:= 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Replace non-overlapping occurrences of the pair (first, second)
+ *  with the new token ``newIndex``.
+ *)
+const func array integer: mergePair (in array integer: ids, in integer: first,
+                                     in integer: second,
+                                     in integer: newIndex) is func
+  result
+    var array integer: merged is 0 times 0;
+  local
+    var integer: index is 1;
+  begin
+    while index <= length(ids) do
+      if index < length(ids) and ids[index] = first and
+         ids[index + 1] = second then
+        merged &:= newIndex;
+        index +:= 2;
+      else
+        merged &:= ids[index];
+        index +:= 1;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Encode text as code points and greedily apply at most numMerges
+ *  byte-pair merges.  The upstream fixture is ASCII, for which code
+ *  points and UTF-8 bytes coincide.
+ *)
+const func array integer: encodeText (inout tokenizer: tok,
+                                      in string: text) is func
+  result
+    var array integer: ids is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: mergeStep is 1;
+    var integer: maxMerges is 0;
+    var integer: best is 0;
+    var array integer: firstElements is 0 times 0;
+    var array integer: secondElements is 0 times 0;
+    var array integer: counts is 0 times 0;
+    var integer: newIndex is 0;
+  begin
+    for index range 1 to length(text) do
+      ids &:= ord(text[index]);
+    end for;
+    tok.mergeFirst := 0 times 0;
+    tok.mergeSecond := 0 times 0;
+    tok.mergeIndex := 0 times 0;
+    maxMerges := length(ids) - 1;
+    if maxMerges < 0 then
+      maxMerges := 0;
+    end if;
+    if tok.numMerges < maxMerges then
+      maxMerges := tok.numMerges;
+    end if;
+    for mergeStep range 1 to maxMerges do
+      collectPairCounts(ids, firstElements, secondElements, counts);
+      if length(counts) <> 0 then
+        best := 1;
+        for index range 2 to length(counts) do
+          if counts[index] > counts[best] then
+            best := index;
+          end if;
+        end for;
+        if counts[best] > 1 then
+          newIndex := 255 + mergeStep;
+          ids := mergePair(ids, firstElements[best], secondElements[best],
+                           newIndex);
+          tok.mergeFirst &:= firstElements[best];
+          tok.mergeSecond &:= secondElements[best];
+          tok.mergeIndex &:= newIndex;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const type: vocabulary is hash [integer] string;
+
+const func string: decodeTokens (in tokenizer: tok,
+                                 in array integer: ids) is func
+  result
+    var string: text is "";
+  local
+    var vocabulary: vocab is vocabulary.value;
+    var integer: index is 1;
+  begin
+    for index range 0 to 255 do
+      vocab @:= [index] str(chr(index));
+    end for;
+    for index range 1 to length(tok.mergeFirst) do
+      vocab @:= [tok.mergeIndex[index]] vocab[tok.mergeFirst[index]] &
+                 vocab[tok.mergeSecond[index]];
+    end for;
+    for index range 1 to length(ids) do
+      text &:= vocab[ids[index]];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var tokenizer: tok is tokenizer.value;
+    var array integer: ids is 0 times 0;
+  begin
+    check(pairCount([] (2, 3, 6, 2, 3, 6, 2, 5), 2, 3) = 2,
+          "pair (2,3) occurs twice");
+    check(pairCount([] (2, 3, 6, 2, 3, 6, 2, 5), 3, 6) = 2,
+          "pair (3,6) occurs twice");
+    check(pairCount([] (2, 3, 6, 2, 3, 6, 2, 5), 2, 5) = 1,
+          "pair (2,5) occurs once");
+    check(mergePair([] (2, 3, 6, 2, 3, 6, 2, 5), 2, 3, 256) =
+          [] (256, 6, 256, 6, 2, 5), "merge replaces non-overlapping pairs");
+    ids := encodeText(tok, "I am JonSnow.");
+    check(ids = [] (73, 32, 97, 109, 32, 74, 111, 110, 83, 110, 111, 119, 46),
+          "I am JonSnow. encodes to its ASCII code points");
+    check(decodeTokens(tok, [] (73, 32, 97, 109)) = "I am",
+          "raw tokens decode to text");
+    tok := tokenizer.value;
+    ids := encodeText(tok, "ababab");
+    check(length(ids) < 6, "repeated pairs are merged");
+    check(decodeTokens(tok, ids) = "ababab", "merged tokens decode back");
+    tok := tokenizer.value;
+    ids := encodeText(tok, "");
+    check(ids = (0 times 0), "empty text encodes to no tokens");
+    check(decodeTokens(tok, ids) = "", "no tokens decode to empty text");
+    finishTests("bpe_tokenizer");
+  end func;

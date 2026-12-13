@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Booth's minimal string rotation                                 *)
+(*  Ported from TheAlgorithms/Python: strings/booths_algorithm.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the lexicographically minimal rotation of a non-empty string.
+ *  Uses Booth's linear-time failure-function algorithm.
+ *)
+const func string: findMinimalRotation (in string: source) is func
+  result
+    var string: rotation is "";
+  local
+    var integer: n is 0;
+    var string: doubled is "";
+    var array integer: failure is 0 times 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var char: sj is ' ';
+  begin
+    n := length(source);
+    if n > 0 then
+      doubled := source & source;
+      failure := (2 * n) times -1;
+      k := 0;
+      for j range 1 to 2 * n - 1 do
+        sj := doubled[j + 1];
+        i := failure[j - k];
+        while i <> -1 and sj <> doubled[k + i + 2] do
+          if sj < doubled[k + i + 2] then
+            k := j - i - 1;
+          end if;
+          i := failure[i + 1];
+        end while;
+        if i = -1 and sj <> doubled[k + 1] then
+          if sj < doubled[k + 1] then
+            k := j;
+          end if;
+          failure[j - k + 1] := -1;
+        else
+          failure[j - k + 1] := i + 1;
+        end if;
+      end for;
+      rotation := doubled[k + 1 .. k + n];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(findMinimalRotation("baca") = "abac", "baca rotates to abac");
+    check(findMinimalRotation("aaab") = "aaab", "aaab is already minimal");
+    check(findMinimalRotation("abcd") = "abcd", "abcd is already minimal");
+    check(findMinimalRotation("dcba") = "adcb", "dcba rotates to adcb");
+    check(findMinimalRotation("aabaa") = "aaaab", "aabaa rotates to aaaab");
+    check(findMinimalRotation("bca") = "abc", "bca rotates to abc");
+    check(findMinimalRotation("a") = "a", "single character is unchanged");
+    check(findMinimalRotation("") = "", "empty string stays empty");
+    finishTests("booths_algorithm");
+  end func;

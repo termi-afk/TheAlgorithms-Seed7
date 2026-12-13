@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Spanish national id (DNI) validator                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/is_spain_national_id.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LOOKUP_LETTERS is "TRWAGMYFPDXBNJZSQVHLCKE";
+
+(**
+ *  Validate 8 digits followed by the letter whose index is
+ *  number mod 23.  A single dash before the letter is tolerated.
+ *)
+const func boolean: isSpainNationalId (in string: spanishId) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var string: cleaned is "";
+    var integer: index is 1;
+    var integer: number is 0;
+    var integer: digit is 0;
+    var boolean: digitsOk is TRUE;
+    var char: letter is ' ';
+  begin
+    for index range 1 to length(spanishId) do
+      if spanishId[index] <> '-' then
+        cleaned &:= spanishId[index];
+      end if;
+    end for;
+    if length(cleaned) = 9 then
+      for index range 1 to 8 do
+        letter := cleaned[index];
+        if letter < '0' or letter > '9' then
+          digitsOk := FALSE;
+        else
+          digit := ord(letter) - ord('0');
+          number := number * 10 + digit;
+        end if;
+      end for;
+      letter := cleaned[9];
+      if letter >= 'a' and letter <= 'z' then
+        letter := chr(ord(letter) - 32);
+      end if;
+      if digitsOk and not (letter >= '0' and letter <= '9') then
+        valid := letter = LOOKUP_LETTERS[number mod 23 + 1];
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isSpainNationalId("12345678Z"), "12345678Z is valid");
+    check(isSpainNationalId("12345678z"), "lowercase letter is accepted");
+    check(isSpainNationalId("12345678-Z"), "a dash is tolerated");
+    check(not isSpainNationalId("12345678x"), "wrong letter is rejected");
+    check(not isSpainNationalId("12345678I"), "I is not the right letter");
+    check(not isSpainNationalId("12345678"), "missing letter is rejected");
+    check(not isSpainNationalId("123456709"), "all digits is rejected");
+    check(not isSpainNationalId("1234Z"), "too short is rejected");
+    finishTests("is_spain_national_id");
+  end func;

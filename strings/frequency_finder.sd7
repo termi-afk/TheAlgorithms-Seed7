@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Letter frequency finder                                         *)
+(*  Ported from TheAlgorithms/Python: strings/frequency_finder.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ETAOIN is "ETAOINSHRDLCUMWFGYPBVKJXQZ";
+const string: LETTERS is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+const func array integer: getLetterCount (in string: message) is func
+  result
+    var array integer: letterCount is 26 times 0;
+  local
+    var integer: index is 1;
+    var integer: code is 0;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(message) do
+      ch := message[index];
+      if ch >= 'a' and ch <= 'z' then
+        ch := chr(ord(ch) - 32);
+      end if;
+      if ch >= 'A' and ch <= 'Z' then
+        letterCount[ord(ch) - ord('A') + 1] +:= 1;
+      end if;
+    end for;
+  end func;
+
+const func integer: etaPosition (in char: ch) is
+  return pos(ETAOIN, ch);
+
+(**
+ *  Build the frequency order used by the upstream script: letters are
+ *  grouped by count (descending) and inside a group sorted by their
+ *  position in ETAOIN, descending.
+ *)
+const func string: getFrequencyOrder (in string: message) is func
+  result
+    var string: freqOrder is "";
+  local
+    var array integer: counts is 26 times 0;
+    var integer: freq is 0;
+    var integer: maxFreq is 0;
+    var integer: index is 1;
+    var integer: other is 1;
+    var array integer: group is 0 times 0;
+    var integer: temp is 0;
+    var char: ch is ' ';
+    var char: otherCh is ' ';
+  begin
+    counts := getLetterCount(message);
+    for index range 1 to 26 do
+      if counts[index] > maxFreq then
+        maxFreq := counts[index];
+      end if;
+    end for;
+    for freq range maxFreq downto 0 do
+      group := 0 times 0;
+      for index range 1 to 26 do
+        if counts[index] = freq then
+          group &:= ord(LETTERS[index]);
+        end if;
+      end for;
+      for index range 2 to length(group) do
+        other := index;
+        while other > 1 and etaPosition(chr(group[other])) >
+                            etaPosition(chr(group[other - 1])) do
+          temp := group[other];
+          group[other] := group[other - 1];
+          group[other - 1] := temp;
+          other -:= 1;
+        end while;
+      end for;
+      for index range 1 to length(group) do
+        freqOrder &:= str(chr(group[index]));
+      end for;
+    end for;
+  end func;
+
+const func integer: englishFreqMatchScore (in string: message) is func
+  result
+    var integer: matchScore is 0;
+  local
+    var string: freqOrder is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    freqOrder := getFrequencyOrder(message);
+    for index range 1 to 6 do
+      ch := ETAOIN[index];
+      if pos(freqOrder[1 .. 6], ch) <> 0 then
+        matchScore +:= 1;
+      end if;
+    end for;
+    for index range length(ETAOIN) - 5 to length(ETAOIN) do
+      ch := ETAOIN[index];
+      if pos(freqOrder[length(freqOrder) - 5 ..], ch) <> 0 then
+        matchScore +:= 1;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: counts is 26 times 0;
+  begin
+    counts := getLetterCount("Hello World");
+    check(counts[ord('L') - ord('A') + 1] = 3, "Hello World has three Ls");
+    check(counts[ord('O') - ord('A') + 1] = 2, "Hello World has two Os");
+    check(counts[ord('H') - ord('A') + 1] = 1, "Hello World has one H");
+    check(getFrequencyOrder("Hello World") = "LOWDRHEZQXJKVBPYGFMUCSNIAT",
+          "frequency order of Hello World");
+    check(getFrequencyOrder("Hello@") = "LHOEZQXJKVBPYGFWMUCDRSNIAT",
+          "frequency order of Hello@");
+    check(getFrequencyOrder("h") = "HZQXJKVBPYGFWMUCLDRSNIOATE",
+          "frequency order of h");
+    check(englishFreqMatchScore("Hello World") = 1,
+          "match score of Hello World is 1");
+    finishTests("frequency_finder");
+  end func;

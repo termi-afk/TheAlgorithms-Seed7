@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  Top k frequent words                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  strings/top_k_frequent_words.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: wordCounts is hash [string] integer;
+
+const func array string: topKFrequentWords (in array string: words,
+                                            in integer: kValue) is func
+  result
+    var array string: topWords is 0 times "";
+  local
+    var wordCounts: countByWord is wordCounts.value;
+    var array string: distinctWords is 0 times "";
+    var integer: index is 1;
+    var integer: other is 1;
+    var integer: limit is 0;
+    var string: word is "";
+    var string: temp is "";
+  begin
+    for index range 1 to length(words) do
+      word := words[index];
+      if word in countByWord then
+        countByWord @:= [word] countByWord[word] + 1;
+      else
+        countByWord @:= [word] 1;
+        distinctWords &:= word;
+      end if;
+    end for;
+    for index range 2 to length(distinctWords) do
+      other := index;
+      while other > 1 and
+            countByWord[distinctWords[other]] >
+            countByWord[distinctWords[other - 1]] do
+        temp := distinctWords[other];
+        distinctWords[other] := distinctWords[other - 1];
+        distinctWords[other - 1] := temp;
+        other -:= 1;
+      end while;
+    end for;
+    limit := kValue;
+    if limit > length(distinctWords) then
+      limit := length(distinctWords);
+    end if;
+    for index range 1 to limit do
+      topWords &:= distinctWords[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const array string: sample is [] ("a", "b", "c", "a", "c", "c");
+  begin
+    check(topKFrequentWords(sample, 3) = [] ("c", "a", "b"),
+          "top three are c, a, b");
+    check(topKFrequentWords(sample, 2) = [] ("c", "a"),
+          "top two are c, a");
+    check(topKFrequentWords(sample, 1) = [] ("c"), "top one is c");
+    check(topKFrequentWords(sample, 0) = (0 times ""),
+          "asking for zero words gives none");
+    check(topKFrequentWords(0 times "", 1) = (0 times ""),
+          "empty word list gives none");
+    check(topKFrequentWords([] ("a", "a"), 2) = [] ("a"),
+          "k larger than distinct words is clipped");
+    check(topKFrequentWords([] ("x", "y", "x", "z", "y", "x"), 2) =
+          [] ("x", "y"), "x and y are the most frequent");
+    finishTests("top_k_frequent_words");
+  end func;

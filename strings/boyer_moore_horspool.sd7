@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Boyer-Moore-Horspool string search                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/boyer_moore_horspool.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array integer: buildShiftTable (in string: pattern) is func
+  result
+    var array integer: table is 256 times 0;
+  local
+    var integer: patternLength is 0;
+    var integer: index is 1;
+  begin
+    patternLength := length(pattern);
+    table := 256 times patternLength;
+    for index range 1 to patternLength - 1 do
+      table[ord(pattern[index]) + 1] := patternLength - index;
+    end for;
+  end func;
+
+const func integer: boyerMooreHorspoolSearch (in string: text,
+                                              in string: pattern) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: patternLength is 0;
+    var integer: textLength is 0;
+    var array integer: table is 256 times 0;
+    var integer: start is 0;
+    var integer: offset is 0;
+    var boolean: found is FALSE;
+    var boolean: matching is FALSE;
+  begin
+    patternLength := length(pattern);
+    textLength := length(text);
+    if patternLength = 0 then
+      position := 0;
+    elsif patternLength <= textLength then
+      table := buildShiftTable(pattern);
+      start := 0;
+      while start <= textLength - patternLength and not found do
+        offset := patternLength - 1;
+        matching := TRUE;
+        while offset >= 0 and matching do
+          if text[start + offset + 1] <> pattern[offset + 1] then
+            matching := FALSE;
+          else
+            offset -:= 1;
+          end if;
+        end while;
+        if matching then
+          position := start;
+          found := TRUE;
+        else
+          start +:= table[ord(text[start + patternLength]) + 1];
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: table is 256 times 0;
+  begin
+    table := buildShiftTable("abcab");
+    check(table[ord('a') + 1] = 1, "a shifts by 1");
+    check(table[ord('b') + 1] = 3, "b shifts by 3");
+    check(table[ord('c') + 1] = 2, "c shifts by 2");
+    check(table[ord('z') + 1] = 5, "unknown char shifts by pattern length");
+    check(buildShiftTable("a")[ord('a') + 1] = 1, "single char table");
+    check(boyerMooreHorspoolSearch("ABAAABCD", "ABC") = 4, "ABC found at 4");
+    check(boyerMooreHorspoolSearch("hello world", "world") = 6,
+          "world found at 6");
+    check(boyerMooreHorspoolSearch("hello world", "Python") = -1,
+          "absent pattern gives -1");
+    check(boyerMooreHorspoolSearch("aaaaa", "aa") = 0, "overlapping prefix at 0");
+    check(boyerMooreHorspoolSearch("anything", "") = 0,
+          "empty pattern matches at 0");
+    check(boyerMooreHorspoolSearch("", "x") = -1, "empty text gives -1");
+    finishTests("boyer_moore_horspool");
+  end func;

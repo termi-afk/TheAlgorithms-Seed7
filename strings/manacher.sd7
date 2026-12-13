@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Manacher's longest palindromic substring                        *)
+(*  Ported from TheAlgorithms/Python: strings/manacher.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Find the longest palindromic substring in linear time.
+ *)
+const func string: palindromicString (in string: inputString) is func
+  result
+    var string: outputString is "";
+  local
+    var integer: maxLength is 0;
+    var string: newInputString is "";
+    var integer: left is 0;
+    var integer: right is 0;
+    var array integer: lengths is 0 times 0;
+    var integer: newLength is 0;
+    var integer: start is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: index is 1;
+  begin
+    if length(inputString) > 0 then
+      for index range 1 to length(inputString) - 1 do
+        newInputString &:= str(inputString[index]) & "|";
+      end for;
+      newInputString &:= inputString[length(inputString)];
+      newLength := length(newInputString);
+      lengths := newLength times 1;
+      left := 0;
+      right := 0;
+      for j range 0 to newLength - 1 do
+        if j > right then
+          k := 1;
+        else
+          k := lengths[left + right - j + 1] div 2;
+          if right - j + 1 < k then
+            k := right - j + 1;
+          end if;
+        end if;
+        while j - k >= 0 and j + k < newLength and
+              newInputString[j + k + 1] = newInputString[j - k + 1] do
+          k +:= 1;
+        end while;
+        lengths[j + 1] := 2 * k - 1;
+        if j + k - 1 > right then
+          left := j - k + 1;
+          right := j + k - 1;
+        end if;
+        if maxLength < lengths[j + 1] then
+          maxLength := lengths[j + 1];
+          start := j;
+        end if;
+      end for;
+      for index range start - maxLength div 2 + 1 to
+                        start + maxLength div 2 + 1 do
+        if newInputString[index] <> '|' then
+          outputString &:= newInputString[index];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(palindromicString("abbbaba") = "abbba",
+          "longest palindrome of abbbaba is abbba");
+    check(palindromicString("ababa") = "ababa",
+          "ababa is itself a palindrome");
+    check(palindromicString("forgeeksskeegfor") = "geeksskeeg",
+          "longest palindrome of forgeeksskeegfor");
+    check(palindromicString("a") = "a", "single char is its own palindrome");
+    check(palindromicString("abc") = "b", "three distinct chars give b");
+    check(palindromicString("") = "", "empty string gives empty result");
+    finishTests("manacher");
+  end func;

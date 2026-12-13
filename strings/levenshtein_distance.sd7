@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Levenshtein distance                                            *)
+(*  Ported from TheAlgorithms/Python: strings/levenshtein_distance.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: min3 (in integer: a, in integer: b, in integer: c) is func
+  result
+    var integer: smallest is 0;
+  begin
+    smallest := a;
+    if b < smallest then
+      smallest := b;
+    end if;
+    if c < smallest then
+      smallest := c;
+    end if;
+  end func;
+
+(**
+ *  Compute the Levenshtein edit distance between two words.
+ *)
+const func integer: levenshteinDistance (in string: firstWord, in string: secondWord) is func
+  result
+    var integer: distance is 0;
+  local
+    var string: first is "";
+    var string: second is "";
+    var string: temp is "";
+    var array integer: previousRow is 0 times 0;
+    var array integer: currentRow is 0 times 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: insertions is 0;
+    var integer: deletions is 0;
+    var integer: substitutions is 0;
+  begin
+    first := firstWord;
+    second := secondWord;
+    if length(first) < length(second) then
+      temp := first;
+      first := second;
+      second := temp;
+    end if;
+    m := length(first);
+    n := length(second);
+    if n = 0 then
+      distance := m;
+    else
+      previousRow := [0 .. n] times 0;
+      currentRow := [0 .. n] times 0;
+      for j range 0 to n do
+        previousRow[j] := j;
+      end for;
+      for i range 1 to m do
+        currentRow[0] := i;
+        for j range 1 to n do
+          insertions := previousRow[j] + 1;
+          deletions := currentRow[j - 1] + 1;
+          if first[i] = second[j] then
+            substitutions := previousRow[j - 1];
+          else
+            substitutions := previousRow[j - 1] + 1;
+          end if;
+          currentRow[j] := min3(insertions, deletions, substitutions);
+        end for;
+        previousRow := currentRow;
+      end for;
+      distance := previousRow[n];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(levenshteinDistance("planet", "planetary") = 3, "planet/planetary");
+    check(levenshteinDistance("", "test") = 4, "empty/test");
+    check(levenshteinDistance("book", "back") = 2, "book/back");
+    check(levenshteinDistance("book", "book") = 0, "book/book");
+    check(levenshteinDistance("test", "") = 4, "test/empty");
+    check(levenshteinDistance("", "") = 0, "empty/empty");
+    check(levenshteinDistance("orchestration", "container") = 10,
+          "orchestration/container");
+    check(levenshteinDistance("kitten", "sitting") = 3, "kitten/sitting");
+    finishTests("levenshtein_distance");
+  end func;

@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Knuth-Morris-Pratt pattern search                               *)
+(*  Ported from TheAlgorithms/Python: strings/knuth_morris_pratt.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  For every prefix of ``pattern`` compute the length of its longest
+ *  proper prefix which is also a suffix.
+ *)
+const func array integer: getFailureArray (in string: pattern) is func
+  result
+    var array integer: failure is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 2;
+  begin
+    if length(pattern) > 0 then
+      failure := [1 .. length(pattern)] times 0;
+      while j <= length(pattern) do
+        if pattern[i + 1] = pattern[j] then
+          i +:= 1;
+          failure[j] := i;
+          j +:= 1;
+        elsif i > 0 then
+          i := failure[i];
+        else
+          failure[j] := 0;
+          j +:= 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Return the 0-based index of the first occurrence of ``pattern``
+ *  in ``text``, or -1 when it does not occur.
+ *)
+const func integer: knuthMorrisPratt (in string: text, in string: pattern) is func
+  result
+    var integer: position is -1;
+  local
+    var array integer: failure is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if length(pattern) > 0 then
+      failure := getFailureArray(pattern);
+      while i < length(text) and position = -1 do
+        if pattern[j + 1] = text[i + 1] then
+          if j = length(pattern) - 1 then
+            position := i - j;
+          else
+            j +:= 1;
+            i +:= 1;
+          end if;
+        elsif j > 0 then
+          j := failure[j];
+        else
+          i +:= 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: pythonFind (in string: haystack, in string: needle) is func
+  result
+    var integer: index is -1;
+  local
+    var integer: foundPos is 0;
+  begin
+    foundPos := pos(haystack, needle);
+    if foundPos <> 0 then
+      index := foundPos - 1;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: kmp is "knuth_morris_pratt";
+    var array string: needles is [] ("kn", "h_m", "rr", "tt", "not there");
+    var boolean: allMatch is TRUE;
+    var integer: i is 1;
+  begin
+    for i range 1 to length(needles) do
+      allMatch := allMatch and
+        (knuthMorrisPratt(kmp, needles[i]) = pythonFind(kmp, needles[i]));
+    end for;
+    check(allMatch, "matches Python str.find for all needles");
+    check(knuthMorrisPratt("alskfjaldsabc1abc1abc12k23adsfabcabc", "abc1abc12") = 14,
+          "finds abc1abc12 in text1");
+    check(knuthMorrisPratt("ABABZABABYABABX", "ABABX") = 10, "finds ABABX");
+    check(knuthMorrisPratt("ABAAAAAB", "AAAB") = 4, "finds AAAB");
+    check(knuthMorrisPratt("abcxabcdabxabcdabcdabcy", "abcdabcy") = 15,
+          "finds abcdabcy");
+    check(knuthMorrisPratt("abc", "zzz") = -1, "returns -1 for absent pattern");
+    check(getFailureArray("aabaabaaa") = [] (0, 1, 0, 1, 2, 3, 4, 5, 2),
+          "failure array for aabaabaaa");
+    finishTests("knuth_morris_pratt");
+  end func;

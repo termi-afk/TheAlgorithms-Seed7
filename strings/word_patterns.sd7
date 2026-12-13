@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Word patterns                                                   *)
+(*  Ported from TheAlgorithms/Python: strings/word_patterns.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: letterNumbers is hash [char] string;
+
+(**
+ *  Return the numerical pattern of character appearances, e.g.
+ *  "pattern" -> "0.1.2.2.3.4.5".
+ *)
+const func string: getWordPattern (in string: word) is func
+  result
+    var string: pattern is "";
+  local
+    var letterNumbers: letterNums is letterNumbers.value;
+    var string: upperWord is "";
+    var integer: index is 1;
+    var integer: nextNum is 0;
+    var char: ch is ' ';
+    var string: numberText is "";
+  begin
+    for index range 1 to length(word) do
+      ch := word[index];
+      if ch >= 'a' and ch <= 'z' then
+        ch := chr(ord(ch) - 32);
+      end if;
+      upperWord &:= ch;
+    end for;
+    for index range 1 to length(upperWord) do
+      ch := upperWord[index];
+      if ch in letterNums then
+        numberText := letterNums[ch];
+      else
+        numberText := str(nextNum);
+        letterNums @:= [ch] numberText;
+        nextNum +:= 1;
+      end if;
+      if index > 1 then
+        pattern &:= ".";
+      end if;
+      pattern &:= numberText;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(getWordPattern("") = "", "empty word has empty pattern");
+    check(getWordPattern(" ") = "0", "space is a character");
+    check(getWordPattern("pattern") = "0.1.2.2.3.4.5",
+          "pattern maps to 0.1.2.2.3.4.5");
+    check(getWordPattern("word pattern") = "0.1.2.3.4.5.6.7.7.8.2.9",
+          "two-word pattern is computed over the whole string");
+    check(getWordPattern("get word pattern") = "0.1.2.3.4.5.6.7.3.8.9.2.2.1.6.10",
+          "three-word pattern is computed over the whole string");
+    check(getWordPattern("AAB") = "0.0.1", "case is folded before numbering");
+    finishTests("word_patterns");
+  end func;

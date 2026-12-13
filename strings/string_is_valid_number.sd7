@@ -1,0 +1,132 @@
+(********************************************************************)
+(*  Valid number DFA                                                *)
+(*  Ported from TheAlgorithms/Python: strings/string_is_valid_number.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: INITIAL is 0;
+const integer: SIGNED is 1;
+const integer: WHOLE is 2;
+const integer: FRACTIONAL is 3;
+const integer: FRACTION is 4;
+const integer: EXPONENTIAL is 5;
+const integer: EXP_SIGN is 6;
+const integer: EXP_NUMBER is 7;
+
+const integer: NUMERIC is 1;
+const integer: SIGN is 2;
+const integer: EXPONENT is 3;
+const integer: DECIMAL is 4;
+
+const func integer: classifyChar (in char: ch) is func
+  result
+    var integer: charType is 0;
+  begin
+    if ch >= '0' and ch <= '9' then
+      charType := NUMERIC;
+    elsif ch = '+' or ch = '-' then
+      charType := SIGN;
+    elsif ch = 'e' or ch = 'E' then
+      charType := EXPONENT;
+    elsif ch = '.' then
+      charType := DECIMAL;
+    end if;
+  end func;
+
+const func integer: nextState (in integer: state, in integer: charType) is func
+  result
+    var integer: next is -1;
+  begin
+    case state of
+      when {INITIAL}:
+        case charType of
+          when {NUMERIC}: next := WHOLE;
+          when {SIGN}: next := SIGNED;
+          when {DECIMAL}: next := FRACTIONAL;
+        end case;
+      when {SIGNED}:
+        case charType of
+          when {NUMERIC}: next := WHOLE;
+          when {DECIMAL}: next := FRACTIONAL;
+        end case;
+      when {WHOLE}:
+        case charType of
+          when {NUMERIC}: next := WHOLE;
+          when {DECIMAL}: next := FRACTION;
+          when {EXPONENT}: next := EXPONENTIAL;
+        end case;
+      when {FRACTIONAL}:
+        if charType = NUMERIC then
+          next := FRACTION;
+        end if;
+      when {FRACTION}:
+        case charType of
+          when {NUMERIC}: next := FRACTION;
+          when {EXPONENT}: next := EXPONENTIAL;
+        end case;
+      when {EXPONENTIAL}:
+        case charType of
+          when {NUMERIC}: next := EXP_NUMBER;
+          when {SIGN}: next := EXP_SIGN;
+        end case;
+      when {EXP_SIGN}:
+        if charType = NUMERIC then
+          next := EXP_NUMBER;
+        end if;
+      when {EXP_NUMBER}:
+        if charType = NUMERIC then
+          next := EXP_NUMBER;
+        end if;
+      otherwise:
+        next := -1;
+    end case;
+  end func;
+
+const func boolean: isValidNumber (in string: numberString) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var integer: state is INITIAL;
+    var integer: index is 1;
+    var integer: charType is 0;
+  begin
+    for index range 1 to length(numberString) do
+      charType := classifyChar(numberString[index]);
+      if charType = 0 then
+        state := -1;
+      else
+        state := nextState(state, charType);
+      end if;
+      if state = -1 then
+        index := length(numberString);
+      end if;
+    end for;
+    valid := state = WHOLE or state = FRACTION or state = EXP_NUMBER;
+  end func;
+
+const proc: main is func
+  begin
+    check(isValidNumber("2"), "2 is valid");
+    check(isValidNumber("0089"), "0089 is valid");
+    check(isValidNumber("-0.1"), "-0.1 is valid");
+    check(isValidNumber("+3.14"), "+3.14 is valid");
+    check(isValidNumber("4."), "4. is valid");
+    check(isValidNumber("-.9"), "-.9 is valid");
+    check(isValidNumber("2e10"), "2e10 is valid");
+    check(isValidNumber("-90E3"), "-90E3 is valid");
+    check(isValidNumber("3e+7"), "3e+7 is valid");
+    check(isValidNumber("+6e-1"), "+6e-1 is valid");
+    check(isValidNumber("53.5e93"), "53.5e93 is valid");
+    check(isValidNumber("-123.456e789"), "-123.456e789 is valid");
+    check(not isValidNumber("abc"), "abc is invalid");
+    check(not isValidNumber("1a"), "1a is invalid");
+    check(not isValidNumber("1e"), "1e is invalid");
+    check(not isValidNumber("e3"), "e3 is invalid");
+    check(not isValidNumber("99e2.5"), "99e2.5 is invalid");
+    check(not isValidNumber("--6"), "--6 is invalid");
+    check(not isValidNumber("-+3"), "-+3 is invalid");
+    check(not isValidNumber("."), ". is invalid");
+    finishTests("string_is_valid_number");
+  end func;

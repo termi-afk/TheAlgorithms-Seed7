@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Pangram check                                                   *)
+(*  Ported from TheAlgorithms/Python: strings/is_pangram.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: DEFAULT_SENTENCE is
+  "The quick brown fox jumps over the lazy dog";
+
+(**
+ *  A pangram contains all 26 letters of the alphabet at least once.
+ *)
+const func boolean: isPangram (in string: inputStr) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var array boolean: seen is [0 .. 25] times FALSE;
+    var integer: i is 1;
+    var char: ch is ' ';
+  begin
+    for i range 1 to length(inputStr) do
+      ch := lower(inputStr[i]);
+      if ch >= 'a' and ch <= 'z' then
+        seen[ord(ch) - ord('a')] := TRUE;
+      end if;
+    end for;
+    for i range 0 to 25 do
+      if not seen[i] then
+        ok := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPangram is
+  return isPangram(DEFAULT_SENTENCE);
+
+const func boolean: isPangramFaster (in string: inputStr) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var array boolean: flag is [0 .. 25] times FALSE;
+    var integer: i is 1;
+    var char: ch is ' ';
+  begin
+    for i range 1 to length(inputStr) do
+      ch := inputStr[i];
+      if ch >= 'a' and ch <= 'z' then
+        flag[ord(ch) - ord('a')] := TRUE;
+      elsif ch >= 'A' and ch <= 'Z' then
+        flag[ord(ch) - ord('A')] := TRUE;
+      end if;
+    end for;
+    for i range 0 to 25 do
+      if not flag[i] then
+        ok := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPangramFastest (in string: inputStr) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var array boolean: seen is [0 .. 25] times FALSE;
+    var integer: i is 1;
+    var integer: distinct is 0;
+    var char: ch is ' ';
+  begin
+    for i range 1 to length(inputStr) do
+      ch := lower(inputStr[i]);
+      if ch >= 'a' and ch <= 'z' and not seen[ord(ch) - ord('a')] then
+        seen[ord(ch) - ord('a')] := TRUE;
+        distinct +:= 1;
+      end if;
+    end for;
+    ok := distinct = 26;
+  end func;
+
+const proc: main is func
+  local
+    var array string: sentences is [] (
+      "The quick brown fox jumps over the lazy dog",
+      "Waltz, bad nymph, for quick jigs vex.",
+      "Jived fox nymph grabs quick waltz.",
+      "My name is Unknown",
+      "The quick brown fox jumps over the la_y dog");
+    var array boolean: expected is [] (TRUE, TRUE, TRUE, FALSE, FALSE);
+    var boolean: fasterMatches is TRUE;
+    var boolean: fastestMatches is TRUE;
+    var integer: i is 1;
+  begin
+    check(isPangram(sentences[1]), "quick brown fox is a pangram");
+    check(isPangram(sentences[2]), "Waltz bad nymph is a pangram");
+    check(isPangram(sentences[3]), "Jived fox nymph is a pangram");
+    check(not isPangram(sentences[4]), "My name is Unknown is not a pangram");
+    check(not isPangram(sentences[5]), "la_y dog is not a pangram");
+    check(isPangram, "default sentence is a pangram");
+    for i range 1 to length(sentences) do
+      fasterMatches := fasterMatches and (isPangramFaster(sentences[i]) = expected[i]);
+      fastestMatches := fastestMatches and
+        (isPangramFastest(sentences[i]) = expected[i]);
+    end for;
+    check(fasterMatches, "is_pangram_faster matches all expectations");
+    check(fastestMatches, "is_pangram_fastest matches all expectations");
+    finishTests("is_pangram");
+  end func;

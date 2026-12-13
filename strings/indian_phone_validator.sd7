@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Indian phone number validator                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/indian_phone_validator.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: indianPhoneValidator (in string: phone) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    const array string: plusPrefixes is [] ("+91-", "+91 ", "+91", "");
+    const array string: zeroPrefixes is [] ("", "0");
+    const array string: codePrefixes is [] ("", "91");
+    var integer: plusIdx is 1;
+    var integer: zeroIdx is 1;
+    var integer: codeIdx is 1;
+    var string: prefix is "";
+    var string: rest is "";
+    var integer: start is 1;
+    var boolean: digitsOk is TRUE;
+  begin
+    for plusIdx range 1 to 4 do
+      for zeroIdx range 1 to 2 do
+        for codeIdx range 1 to 2 do
+          prefix := plusPrefixes[plusIdx] & zeroPrefixes[zeroIdx] &
+                    codePrefixes[codeIdx];
+          if length(phone) >= length(prefix) and
+             phone[1 .. length(prefix)] = prefix then
+            rest := phone[length(prefix) + 1 ..];
+            if length(rest) = 10 and
+               (rest[1] = '7' or rest[1] = '8' or rest[1] = '9') then
+              digitsOk := TRUE;
+              for start range 1 to 10 do
+                if rest[start] < '0' or rest[start] > '9' then
+                  digitsOk := FALSE;
+                end if;
+              end for;
+              if digitsOk then
+                valid := TRUE;
+              end if;
+            end if;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(not indianPhoneValidator("+91123456789"), "11 digit +91 number fails");
+    check(indianPhoneValidator("+919876543210"), "+919876543210 is valid");
+    check(not indianPhoneValidator("01234567896"), "leading 1 area digit fails");
+    check(indianPhoneValidator("919876543218"), "919876543218 is valid");
+    check(not indianPhoneValidator("+91-1234567899"), "bad area digit fails");
+    check(indianPhoneValidator("+91-9876543218"), "+91-9876543218 is valid");
+    check(not indianPhoneValidator("987654321"), "nine digits fail");
+    check(not indianPhoneValidator("+91987654321x"), "letters fail");
+    finishTests("indian_phone_validator");
+  end func;

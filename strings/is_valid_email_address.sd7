@@ -1,0 +1,125 @@
+(********************************************************************)
+(*  Email address validator                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/is_valid_email_address.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LOCAL_SYMBOLS is ".!#$%&'*+-/=?^_`{|}~";
+const string: LETTERS is "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const string: DIGITS is "0123456789";
+
+const func boolean: isLocalChar (in char: ch) is
+  return pos(LETTERS, ch) <> 0 or pos(DIGITS, ch) <> 0 or
+         pos(LOCAL_SYMBOLS, ch) <> 0;
+
+const func boolean: isDomainChar (in char: ch) is
+  return pos(LETTERS, ch) <> 0 or pos(DIGITS, ch) <> 0 or
+         ch = '.' or ch = '-';
+
+const func integer: countChar (in string: text, in char: ch) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = ch then
+        count +:= 1;
+      end if;
+    end for;
+  end func;
+
+const func integer: findChar (in string: text, in char: ch) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = ch and position = -1 then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isStacked (in string: text) is func
+  result
+    var boolean: stacked is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) - 1 do
+      if text[index] = '.' and text[index + 1] = '.' then
+        stacked := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isDotted (in string: text) is
+  return length(text) <> 0 and
+         (text[1] = '.' or text[length(text)] = '.' or isStacked(text));
+
+const func boolean: isValidEmailAddress (in string: email) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var integer: atPos is -1;
+    var string: localPart is "";
+    var string: domain is "";
+    var integer: index is 1;
+    var boolean: charsOk is TRUE;
+  begin
+    if countChar(email, '@') = 1 then
+      atPos := findChar(email, '@');
+      localPart := email[1 .. atPos - 1];
+      domain := email[atPos + 1 .. length(email)];
+      if length(localPart) <= 64 and length(domain) <= 255 and
+         length(localPart) <> 0 and length(domain) <> 0 then
+        for index range 1 to length(localPart) do
+          if not isLocalChar(localPart[index]) then
+            charsOk := FALSE;
+          end if;
+        end for;
+        if charsOk and not isDotted(localPart) then
+          charsOk := TRUE;
+          for index range 1 to length(domain) do
+            if not isDomainChar(domain[index]) then
+              charsOk := FALSE;
+            end if;
+          end for;
+          if charsOk and domain[1] <> '-' and
+             domain[length(domain)] <> '-' and not isDotted(domain) then
+            valid := TRUE;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isValidEmailAddress("simple@example.com"), "simple address is valid");
+    check(isValidEmailAddress("very.common@example.com"),
+          "dotted local part is valid");
+    check(isValidEmailAddress("disposable.style.email.with+symbol@example.com"),
+          "plus symbol is allowed");
+    check(isValidEmailAddress("other-email-with-hyphen@and.subdomains.example.com"),
+          "hyphens in subdomains are allowed");
+    check(isValidEmailAddress("user.name+tag+sorting@example.com"),
+          "multiple plus tags are allowed");
+    check(isValidEmailAddress("admin@mailserver1"),
+          "domain without dot is allowed");
+    check(isValidEmailAddress("example@s.example"), "single letter domain");
+    check(not isValidEmailAddress("Abc.example.com"), "missing @ is invalid");
+    check(not isValidEmailAddress("A@b@c@example.com"),
+          "multiple @ signs are invalid");
+    check(not isValidEmailAddress("abc@example..com"),
+          "consecutive dots are invalid");
+    check(not isValidEmailAddress("i.like.underscores@but_its_not_allowed_in_this_part"),
+          "underscore in domain is invalid");
+    check(not isValidEmailAddress(""), "empty address is invalid");
+    finishTests("is_valid_email_address");
+  end func;

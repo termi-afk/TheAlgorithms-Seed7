@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Pig Latin                                                       *)
+(*  Ported from TheAlgorithms/Python: strings/pig_latin.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isVowel (in char: ch) is
+  return pos("aeiou", ch) <> 0;
+
+const func string: toLowerAscii (in string: word) is func
+  result
+    var string: lowered is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(word) do
+      ch := word[index];
+      if ch >= 'A' and ch <= 'Z' then
+        ch := chr(ord(ch) + 32);
+      end if;
+      lowered &:= ch;
+    end for;
+  end func;
+
+(**
+ *  Convert one word to Pig Latin following the upstream rules.
+ *  Blank input yields an empty string.
+ *)
+const func string: pigLatin (in string: word) is func
+  result
+    var string: converted is "";
+  local
+    var string: lowered is "";
+    var integer: index is 1;
+    var boolean: foundVowel is FALSE;
+  begin
+    if length(trim(word)) <> 0 then
+      lowered := toLowerAscii(word);
+      if isVowel(lowered[1]) then
+        converted := lowered & "way";
+      else
+        index := 1;
+        while index <= length(lowered) and not foundVowel do
+          if isVowel(lowered[index]) then
+            foundVowel := TRUE;
+          else
+            index +:= 1;
+          end if;
+        end while;
+        if not foundVowel then
+          index := length(lowered);
+        end if;
+        converted := lowered[index .. length(lowered)] &
+                     lowered[1 .. index - 1] & "ay";
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(pigLatin("pig") = "igpay", "pig becomes igpay");
+    check(pigLatin("latin") = "atinlay", "latin becomes atinlay");
+    check(pigLatin("banana") = "ananabay", "banana becomes ananabay");
+    check(pigLatin("friends") = "iendsfray", "friends becomes iendsfray");
+    check(pigLatin("smile") = "ilesmay", "smile becomes ilesmay");
+    check(pigLatin("string") = "ingstray", "string becomes ingstray");
+    check(pigLatin("eat") = "eatway", "vowel initial word gets way");
+    check(pigLatin("omelet") = "omeletway", "omelet becomes omeletway");
+    check(pigLatin(" ") = "", "blank input gives empty string");
+    finishTests("pig_latin");
+  end func;

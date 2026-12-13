@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Rabin-Karp pattern search                                       *)
+(*  Ported from TheAlgorithms/Python: strings/rabin_karp.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: ALPHABET_SIZE is 256;
+const integer: MODULUS is 1000003;
+
+const func integer: positiveMod (in integer: value, in integer: modulus) is func
+  result
+    var integer: remainder is 0;
+  begin
+    remainder := value mod modulus;
+    if remainder < 0 then
+      remainder +:= modulus;
+    end if;
+  end func;
+
+(**
+ *  Return TRUE if ``pattern`` occurs in ``text``.
+ *)
+const func boolean: rabinKarp (in string: pattern, in string: text) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: pLen is 0;
+    var integer: tLen is 0;
+    var integer: pHash is 0;
+    var integer: textHash is 0;
+    var integer: modulusPower is 1;
+    var integer: i is 1;
+  begin
+    pLen := length(pattern);
+    tLen := length(text);
+    if pLen <= tLen then
+      for i range 1 to pLen do
+        pHash := positiveMod(ord(pattern[i]) + pHash * ALPHABET_SIZE, MODULUS);
+        textHash := positiveMod(ord(text[i]) + textHash * ALPHABET_SIZE, MODULUS);
+        if i <> pLen then
+          modulusPower := positiveMod(modulusPower * ALPHABET_SIZE, MODULUS);
+        end if;
+      end for;
+      i := 1;
+      while i <= tLen - pLen + 1 and not found do
+        if textHash = pHash and text[i .. i + pLen - 1] = pattern then
+          found := TRUE;
+        elsif i < tLen - pLen + 1 then
+          textHash := positiveMod((textHash - ord(text[i]) * modulusPower) *
+                                  ALPHABET_SIZE + ord(text[i + pLen]), MODULUS);
+          i +:= 1;
+        else
+          i +:= 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(rabinKarp("abc1abc12", "alskfjaldsabc1abc1abc12k23adsfabcabc"),
+          "finds abc1abc12 in text1");
+    check(not rabinKarp("abc1abc12", "alskfjaldsk23adsfabcabc"),
+          "rejects text2");
+    check(rabinKarp("ABABX", "ABABZABABYABABX"), "finds ABABX");
+    check(rabinKarp("AAAB", "ABAAAAAB"), "finds AAAB");
+    check(rabinKarp("abcdabcy", "abcxabcdabxabcdabcdabcy"), "finds abcdabcy");
+    check(rabinKarp("Lü", "Lüsai"), "finds UTF-8 pattern Lü");
+    check(not rabinKarp("Lue", "Lüsai"), "rejects Lue");
+    check(rabinKarp("", "anything"), "empty pattern occurs");
+    finishTests("rabin_karp");
+  end func;

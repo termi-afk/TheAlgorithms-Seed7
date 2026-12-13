@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Polish national id (PESEL) validator                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/is_polish_national_id.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isAllDigits (in string: text) is func
+  result
+    var boolean: digits is length(text) <> 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      if text[index] < '0' or text[index] > '9' then
+        digits := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPolishNationalId (in string: inputStr) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    const array integer: multipliers is [] (1, 3, 7, 9, 1, 3, 7, 9, 1, 3);
+    var integer: number is 0;
+    var integer: index is 1;
+    var integer: month is 0;
+    var integer: day is 0;
+    var integer: subtotal is 0;
+    var integer: expectedDigit is 0;
+  begin
+    if isAllDigits(inputStr) then
+      if length(inputStr) >= 1 and length(inputStr) <= 11 then
+        for index range 1 to length(inputStr) do
+          number := number * 10 + ord(inputStr[index]) - ord('0');
+        end for;
+        if number >= 10100000 and number <= 99923199999 and
+           length(inputStr) >= 6 then
+          month := (ord(inputStr[3]) - ord('0')) * 10 +
+                   (ord(inputStr[4]) - ord('0'));
+          day := (ord(inputStr[5]) - ord('0')) * 10 +
+                 (ord(inputStr[6]) - ord('0'));
+          if (month >= 1 and month <= 12) or
+             (month >= 21 and month <= 32) or
+             (month >= 41 and month <= 52) or
+             (month >= 61 and month <= 72) or
+             (month >= 81 and month <= 92) then
+            if day >= 1 and day <= 31 then
+              if length(inputStr) >= 11 then
+                for index range 1 to 10 do
+                  subtotal +:= ((ord(inputStr[index]) - ord('0')) *
+                                multipliers[index]) mod 10;
+                end for;
+                expectedDigit := 10 - subtotal mod 10;
+                valid := expectedDigit = ord(inputStr[11]) - ord('0');
+              end if;
+            end if;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isPolishNationalId("02070803628"), "02070803628 is a valid PESEL");
+    check(not isPolishNationalId("02150803629"), "wrong month is rejected");
+    check(not isPolishNationalId("02075503622"), "wrong day is rejected");
+    check(not isPolishNationalId("-99012212349"), "negative value is rejected");
+    check(not isPolishNationalId("990122123499999"),
+          "out of range value is rejected");
+    check(not isPolishNationalId("02070803621"), "wrong checksum is rejected");
+    check(not isPolishNationalId("abc"), "letters are rejected");
+    check(not isPolishNationalId("0207080362"), "too short is rejected");
+    finishTests("is_polish_national_id");
+  end func;

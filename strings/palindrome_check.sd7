@@ -1,0 +1,119 @@
+(********************************************************************)
+(*  Palindrome check                                                *)
+(*  Ported from TheAlgorithms/Python: strings/palindrome.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isAlphaNum (in char: ch) is
+  return (ch >= 'a' and ch <= 'z') or
+         (ch >= 'A' and ch <= 'Z') or
+         (ch >= '0' and ch <= '9');
+
+(**
+ *  Return TRUE if ``s`` reads the same forwards and backwards.
+ *)
+const func boolean: isPalindrome (in string: s) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: start_i is 1;
+    var integer: end_i is 0;
+  begin
+    end_i := length(s);
+    while start_i < end_i and ok do
+      if s[start_i] = s[end_i] then
+        start_i +:= 1;
+        end_i -:= 1;
+      else
+        ok := FALSE;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Traverse only the first half of the string.
+ *)
+const func boolean: isPalindromeTraversal (in string: s) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(s) div 2 do
+      if s[i] <> s[length(s) - i + 1] then
+        ok := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPalindromeRange (in string: s, in integer: lo, in integer: hi) is func
+  result
+    var boolean: ok is TRUE;
+  begin
+    if lo < hi then
+      if s[lo] = s[hi] then
+        ok := isPalindromeRange(s, lo + 1, hi - 1);
+      else
+        ok := FALSE;
+      end if;
+    end if;
+  end func;
+
+const func boolean: isPalindromeRecursive (in string: s) is
+  return isPalindromeRange(s, 1, length(s));
+
+const func boolean: isPalindromeSlice (in string: s) is
+  return s = reverse(s);
+
+(**
+ *  Ignore case, spaces and punctuation, as in the upstream doctests.
+ *)
+const func boolean: isPalindromeIgnoreCaseAndSpaces (in string: s) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var string: filtered is "";
+    var integer: i is 1;
+  begin
+    for i range 1 to length(s) do
+      if isAlphaNum(s[i]) then
+        filtered &:= lower(s[i]);
+      end if;
+    end for;
+    ok := isPalindrome(filtered);
+  end func;
+
+const proc: main is func
+  local
+    var array string: words is [] ("MALAYALAM", "String", "rotor", "level", "A",
+                                   "BB", "ABC", "amanaplanacanalpanama", "abcdba", "AB");
+    var array boolean: expected is [] (TRUE, FALSE, TRUE, TRUE, TRUE,
+                                       TRUE, FALSE, TRUE, FALSE, FALSE);
+    var boolean: allMatch is TRUE;
+    var integer: i is 1;
+  begin
+    for i range 1 to length(words) do
+      allMatch := allMatch and (isPalindrome(words[i]) = expected[i]);
+      allMatch := allMatch and (isPalindromeTraversal(words[i]) = expected[i]);
+      allMatch := allMatch and (isPalindromeRecursive(words[i]) = expected[i]);
+      allMatch := allMatch and (isPalindromeSlice(words[i]) = expected[i]);
+    end for;
+    check(allMatch, "all palindrome variants match the upstream test data");
+    check(isPalindrome(""), "empty string is a palindrome");
+    check(isPalindromeRecursive(""), "empty string is a recursive palindrome");
+    check(isPalindromeIgnoreCaseAndSpaces("A man a plan a canal Panama"),
+          "ignores case and spaces: canal Panama");
+    check(isPalindromeIgnoreCaseAndSpaces("Was it a car or a cat I saw?"),
+          "ignores case and spaces: car or cat");
+    check(not isPalindromeIgnoreCaseAndSpaces("Hello World"),
+          "Hello World is not a palindrome");
+    check(isPalindromeIgnoreCaseAndSpaces("Never Odd or Even"),
+          "ignores case and spaces: Never Odd or Even");
+    check(isPalindromeIgnoreCaseAndSpaces(" !?. "),
+          "punctuation only is a palindrome");
+    check(not isPalindromeIgnoreCaseAndSpaces("1a2"),
+          "1a2 is not a palindrome");
+    finishTests("palindrome_check");
+  end func;

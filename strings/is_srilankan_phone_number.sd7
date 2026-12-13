@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Sri Lankan phone number validator                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      strings/is_srilankan_phone_number.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isDigit (in char: ch) is
+  return ch >= '0' and ch <= '9';
+
+const func boolean: isSriLankanPhoneNumber (in string: phone) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    const array string: prefixes is [] ("0", "94", "+94", "0094");
+    var integer: variant is 1;
+    var integer: start is 1;
+    var boolean: prefixMatches is FALSE;
+    var char: secondDigit is ' ';
+  begin
+    for variant range 1 to length(prefixes) do
+      start := 1;
+      prefixMatches := FALSE;
+      if length(phone) >= length(prefixes[variant]) and
+         phone[1 .. length(prefixes[variant])] = prefixes[variant] then
+        start := length(prefixes[variant]) + 1;
+        prefixMatches := TRUE;
+      end if;
+      if prefixMatches and start <= length(phone) and phone[start] = '7' then
+        start +:= 1;
+        if start <= length(phone) then
+          secondDigit := phone[start];
+          if secondDigit = '0' or secondDigit = '1' or secondDigit = '2' or
+             secondDigit = '4' or secondDigit = '5' or secondDigit = '6' or
+             secondDigit = '7' or secondDigit = '8' then
+            start +:= 1;
+            if start <= length(phone) and
+               (phone[start] = '-' or phone[start] = ' ') then
+              start +:= 1;
+            end if;
+            if start + 6 = length(phone) then
+              valid := TRUE;
+              while start <= length(phone) do
+                if not isDigit(phone[start]) then
+                  valid := FALSE;
+                end if;
+                start +:= 1;
+              end while;
+            end if;
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(isSriLankanPhoneNumber("+94773283048"), "+94773283048 is valid");
+    check(isSriLankanPhoneNumber("+9477-3283048"), "dash separator is valid");
+    check(isSriLankanPhoneNumber("0718382399"), "0718382399 is valid");
+    check(isSriLankanPhoneNumber("0094702343221"), "0094 prefix is valid");
+    check(isSriLankanPhoneNumber("075 3201568"), "space separator is valid");
+    check(not isSriLankanPhoneNumber("07779209245"), "too many digits fails");
+    check(not isSriLankanPhoneNumber("0957651234"), "invalid operator fails");
+    check(not isSriLankanPhoneNumber("+9477328304"), "too short fails");
+    finishTests("is_srilankan_phone_number");
+  end func;

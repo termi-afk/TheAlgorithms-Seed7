@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Anagram grouping by frequency signature                         *)
+(*  Ported from TheAlgorithms/Python: strings/anagrams.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: charCounts is hash [char] integer;
+
+(**
+ *  Explicit word list standing in for the upstream words.txt fixture.
+ *)
+var array string: wordList is [] ("test", "sett", "stet", "final", "finaltest",
+                                  "listen", "silent", "enlist");
+
+const func string: signature (in string: word) is func
+  result
+    var string: sign is "";
+  local
+    var charCounts: frequencies is charCounts.value;
+    var integer: index is 1;
+    var integer: code is 0;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(word) do
+      ch := word[index];
+      if ch in frequencies then
+        frequencies @:= [ch] frequencies[ch] + 1;
+      else
+        frequencies @:= [ch] 1;
+      end if;
+    end for;
+    for code range 0 to 255 do
+      ch := chr(code);
+      if ch in frequencies then
+        sign &:= str(ch) & str(frequencies[ch]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return every dictionary word with the same signature as ``myWord``.
+ *)
+const func array string: anagram (in string: myWord) is func
+  result
+    var array string: matches is 0 times "";
+  local
+    var string: wanted is "";
+    var integer: index is 1;
+  begin
+    wanted := signature(myWord);
+    for index range 1 to length(wordList) do
+      if signature(wordList[index]) = wanted then
+        matches &:= wordList[index];
+      end if;
+    end for;
+    matches := sort(matches);
+  end func;
+
+const proc: main is func
+  begin
+    check(signature("test") = "e1s1t2", "signature of test is e1s1t2");
+    check(signature("this is a test") = " 3a1e1h1i2s3t3",
+          "signature includes spaces and their count");
+    check(signature("finaltest") = "a1e1f1i1l1n1s1t2",
+          "signature of finaltest");
+    check(anagram("test") = [] ("sett", "stet", "test"),
+          "test groups with sett and stet");
+    check(anagram("final") = [] ("final"), "final has only itself");
+    check(anagram("listen") = [] ("enlist", "listen", "silent"),
+          "listen groups with silent and enlist");
+    check(anagram("this is a test") = (0 times ""),
+          "phrase is not in the word list");
+    finishTests("anagrams");
+  end func;
