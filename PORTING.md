@@ -7,7 +7,7 @@ by file stem, so documented name adaptations count as unported here.
 The upstream repository also contains `__init__.py`, test, benchmark and
 documentation files; those are excluded from the counts.
 
-**1290 of 1296 upstream modules matched.**
+**1294 of 1296 upstream modules matched.**
 
 | Category | Upstream | Ported | Remaining | Notes |
 | --- | ---: | ---: | ---: | --- |
@@ -52,8 +52,8 @@ documentation files; those are excluded from the counts.
 | `neural_network` | 24 | 24 | 0 |  |
 | `computer_vision` | 11 | 11 | 0 |  |
 | `digital_image_processing` | 20 | 20 | 0 |  |
-| `web_programming` | 35 | 33 | 2 |  |
-| `file_transfer` | 2 | 0 | 2 |  |
+| `web_programming` | 35 | 35 | 0 |  |
+| `file_transfer` | 2 | 2 | 0 |  |
 
 ## Method
 
@@ -64,19 +64,13 @@ documentation files; those are excluded from the counts.
 
 ## Deliberately not ported
 
-These upstream modules are not algorithms that can be expressed with the
-Seed7 standard library; they are thin wrappers around an external stack.
+Two upstream modules are not algorithms and have no meaningful Seed7 port:
 
 | Upstream | Reason |
 | --- | --- |
-| `web_programming/` | HTTP/API clients (requests, Selenium, praw, yfinance, ...) |
-| `file_transfer/` | TCP socket file transfer |
-| `machine_learning/*` sklearn wrappers | No portable kernel; the pure algorithms are ported separately |
-| `maths/first_fundamental_form.py`, `matrix/similar_matrices.py` | Require SymPy symbolic algebra |
-| `digital_image_processing/rotation/rotation.py` | Entirely OpenCV affine warp calls |
-| `sorts/odd_even_transposition_parallel.py` | Multiprocessing wrapper; the single-threaded algorithm is ported |
-| plotting/render-only code | No GUI/plotting stack in the test environment |
+| `other/cheap_progress.py` | Terminal progress-bar formatting/iterator wrapper |
+| `other/pipeline.py` | Python higher-order callable-composition idiom |
 
-Remaining gaps in the table are mostly modules ported under a different
-local name (for example `check_anagrams.py` is covered by `anagram.sd7`)
-or variants of an algorithm already present.
+Everything algorithmic is ported. Network modules are ports of their
+request-building/response-parsing or chunk-protocol cores, with transport
+left to the caller; plotting and browser-launching shells are omitted.

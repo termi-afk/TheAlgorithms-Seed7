@@ -1424,10 +1424,11 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `digital_image_processing/sepia.sd7`
 * `digital_image_processing/sobel_filter.sd7`
 
-## web_programming (33)
+## web_programming (35)
 
 * `web_programming/co2_emission.sd7`
 * `web_programming/covid_stats_via_xpath.sd7`
+* `web_programming/crawl_google_results.sd7`
 * `web_programming/crawl_google_scholar_citation.sd7`
 * `web_programming/crypto_price.sd7`
 * `web_programming/crypto_price_tracker.sd7`
@@ -1451,6 +1452,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `web_programming/giphy.sd7`
 * `web_programming/instagram_crawler.sd7`
 * `web_programming/instagram_pic.sd7`
+* `web_programming/instagram_video.sd7`
 * `web_programming/nasa_data.sd7`
 * `web_programming/open_google_results.sd7`
 * `web_programming/random_anime_character.sd7`
@@ -1459,3 +1461,8 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `web_programming/search_books_by_isbn.sd7`
 * `web_programming/slack_message.sd7`
 * `web_programming/world_covid19_stats.sd7`
+
+## file_transfer (2)
+
+* `file_transfer/receive_file.sd7`
+* `file_transfer/send_file.sd7`

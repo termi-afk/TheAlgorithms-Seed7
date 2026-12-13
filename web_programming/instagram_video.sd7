@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Instagram video URL, filename and save logic                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/instagram_video.py                              *)
+(*                                                                  *)
+(*  The upstream module performs two HTTP GETs and saves the bytes. *)
+(*  HTTP transport is omitted; URL construction, the timestamped    *)
+(*  filename and the byte-preserving write are ported and tested.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "osfiles.s7i";
+  include "test.s7i";
+
+const func string: videoDownloadUrl (in string: url) is
+  return "https://downloadgram.net/wp-json/wppress/video-downloader/video?url=" & url;
+
+const func string: pad2 (in integer: number) is func
+  result
+    var string: padded is str(number);
+  begin
+    if number < 10 then
+      padded := "0" & padded;
+    end if;
+  end func;
+
+(**
+ *  Build the upstream ``YYYY-MM-DD_HH-MM-SS.mp4`` name.
+ *)
+const func string: videoFileName (in integer: year, in integer: month,
+                                  in integer: day, in integer: hour,
+                                  in integer: minute,
+                                  in integer: second) is
+  return str(year) & "-" & pad2(month) & "-" & pad2(day) & "_" &
+         pad2(hour) & "-" & pad2(minute) & "-" & pad2(second) & ".mp4";
+
+const proc: writeBytes (in string: fileName, in string: content) is func
+  local
+    var file: outputFile is STD_NULL;
+  begin
+    outputFile := open(fileName, "w");
+    if outputFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    write(outputFile, content);
+    close(outputFile);
+  end func;
+
+const func string: readBytes (in string: fileName) is func
+  result
+    var string: content is "";
+  local
+    var file: inputFile is STD_NULL;
+    var char: ch is EOF;
+  begin
+    inputFile := open(fileName, "r");
+    if inputFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    ch := getc(inputFile);
+    while ch <> EOF do
+      content &:= str(ch);
+      ch := getc(inputFile);
+    end while;
+    close(inputFile);
+  end func;
+
+const proc: main is func
+  local
+    var string: url is "https://www.instagram.com/reel/example/";
+    var string: payload is "fake-mp4-bytes" & str(char(0)) & str(char(255));
+    var string: fileName is "";
+    var string: readBack is "";
+  begin
+    check(videoDownloadUrl(url) =
+          "https://downloadgram.net/wp-json/wppress/video-downloader/video?url=" & url,
+          "download URL prefixes the video URL");
+    fileName := videoFileName(2026, 12, 13, 21, 5, 9);
+    check(fileName = "2026-12-13_21-05-09.mp4", "timestamped mp4 name");
+    check(videoFileName(2026, 1, 2, 3, 4, 5) = "2026-01-02_03-04-05.mp4",
+          "single-digit fields are zero padded");
+    writeBytes(fileName, payload);
+    readBack := readBytes(fileName);
+    check(readBack = payload, "video bytes are saved unchanged");
+    removeFile(fileName);
+    finishTests("instagram_video");
+  end func;

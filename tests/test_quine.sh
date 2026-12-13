@@ -8,7 +8,10 @@ dir=$(dirname "$source_file")
 base=$(basename "$source_file" .sd7)
 
 cd "$dir" || exit 1
-if ! "$s7c" -l "$root/lib" "$base.sd7" >"$base.build.log" 2>&1; then
+rm -f "$base.exe" "$base"
+if ! "$s7c" -l "$root/lib" "$base.sd7" >"$base.build.log" 2>&1 ||
+   grep -q 'errors found' "$base.build.log" ||
+   { [ ! -x "$base.exe" ] && [ ! -x "$base" ]; }; then
   echo "FAIL other/quine.sd7 (compile)"
   grep -m 3 '\*\*\*' "$base.build.log" >&2 || tail -3 "$base.build.log" >&2
   exit 1

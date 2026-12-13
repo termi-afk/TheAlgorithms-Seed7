@@ -13,16 +13,17 @@ usable in CI without any test framework.
 
 ## Status
 
-1,332 programs cover the upstream algorithms: sorts, searches, data
+1,336 programs cover the upstream algorithms: sorts, searches, data
 structures, graphs, maths, strings, dynamic programming, greedy algorithms,
 backtracking, bit manipulation, ciphers, conversions, hashes, matrices,
 geometry, divide and conquer, scheduling, physics, electronics, finance,
 machine learning, neural networks, image kernels, Project Euler and more.
 
-1,290 of the 1,296 non-boilerplate upstream modules have a same-name port. The
-six remaining modules are not algorithms: two CLI/idiom utilities (`other/`)
-and four network transports (`web_programming/`, `file_transfer/`).
-`PORTING.md` contains the per-category table and the full exclusion list.
+1,294 of the 1,296 non-boilerplate upstream modules have a same-name port. The
+two remaining modules are not algorithms: a terminal progress-bar formatter
+and a Python callable-composition idiom (`other/`). Network modules port their
+request-building/response-parsing or chunk-protocol cores; transport is left
+to the caller. `PORTING.md` contains the per-category table.
 
 ## Requirements
 
@@ -81,6 +82,7 @@ shared assertion module available to the include statement.
 | `boolean_algebra/`, `cellular_automata/`, `data_compression/` | Discrete and encoded computations |
 | `physics/`, `electronics/`, `financial/`, `blockchain/` | Applied formulas and simulations |
 | `machine_learning/`, `neural_network/` | Numerical cores and activation/optimiser functions |
+| `web_programming/`, `file_transfer/` | Request/response parsers and chunked file protocol cores |
 | `project_euler/` | Self-contained Project Euler solutions |
 | `other/` | Small classics that fit no other category |
 

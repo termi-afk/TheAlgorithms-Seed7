@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Google result link extraction                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/crawl_google_results.py                         *)
+(*                                                                  *)
+(*  Fetching and browser launching are transport/UI; URL building   *)
+(*  and link extraction are ported and tested against a fixture.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func string: searchUrl (in string: query) is
+  return "https://www.google.com/search?q=" & query;
+
+const func string: attributeValue (in string: tag,
+                                   in string: attributeName) is func
+  result
+    var string: value is "";
+  local
+    var integer: namePos is 0;
+    var integer: valueStart is 0;
+    var integer: valueEnd is 0;
+  begin
+    namePos := pos(tag, attributeName & "=\"");
+    if namePos <> 0 then
+      valueStart := namePos + length(attributeName) + 2;
+      valueEnd := pos(tag, "\"", valueStart);
+      if valueEnd > valueStart then
+        value := tag[valueStart .. pred(valueEnd)];
+      end if;
+    end if;
+  end func;
+
+const func array string: resultLinks (in string: html,
+                                      in integer: limit) is func
+  result
+    var array string: links is 0 times "";
+  local
+    var boolean: done is FALSE;
+    var integer: searchPos is 1;
+    var integer: anchorPos is 0;
+    var integer: tagEnd is 0;
+    var integer: closePos is 0;
+    var string: tag is "";
+    var string: href is "";
+    var string: text is "";
+  begin
+    while not done and length(links) < limit do
+      anchorPos := pos(html, "<a", searchPos);
+      if anchorPos = 0 then
+        done := TRUE;
+      else
+        tagEnd := pos(html, ">", anchorPos);
+        if tagEnd = 0 then
+          done := TRUE;
+        else
+          tag := html[anchorPos .. tagEnd];
+          if pos(tag, "class=\"eZt8xd\"") <> 0 then
+            closePos := pos(html, "</a>", tagEnd);
+            if closePos <> 0 then
+              href := attributeValue(tag, "href");
+              text := html[tagEnd + 1 .. pred(closePos)];
+              if text = "Maps" then
+                links &:= href;
+              else
+                links &:= "https://google.com" & href;
+              end if;
+            end if;
+          end if;
+          searchPos := tagEnd + 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var string: html is
+        "<html><body>" &
+        "<a class=\"eZt8xd\" href=\"/url?q=one\">One</a>" &
+        "<a class=\"other\" href=\"/ignored\">Ignore</a>" &
+        "<a class=\"eZt8xd\" href=\"/url?q=two\">Two</a>" &
+        "<a class=\"eZt8xd\" href=\"https://maps.example\">Maps</a>" &
+        "<a class=\"eZt8xd\" href=\"/url?q=four\">Four</a>" &
+        "<a class=\"eZt8xd\" href=\"/url?q=five\">Five</a>" &
+        "<a class=\"eZt8xd\" href=\"/url?q=six\">Six</a>" &
+        "</body></html>";
+    var array string: links is 0 times "";
+  begin
+    check(searchUrl("seed7 algorithms") =
+          "https://www.google.com/search?q=seed7 algorithms",
+          "search URL preserves the query");
+    links := resultLinks(html, 5);
+    check(length(links) = 5, "only the first five results are returned");
+    check(links[1] = "https://google.com/url?q=one", "first link is prefixed");
+    check(links[2] = "https://google.com/url?q=two", "second link is prefixed");
+    check(links[3] = "https://maps.example", "Maps link is not prefixed");
+    check(links[4] = "https://google.com/url?q=four", "fourth link is prefixed");
+    check(links[5] = "https://google.com/url?q=five", "fifth link is prefixed");
+    finishTests("crawl_google_results");
+  end func;

@@ -130,25 +130,19 @@ def main() -> None:
         "",
         "## Deliberately not ported",
         "",
-        "These upstream modules are not algorithms that can be expressed with the",
-        "Seed7 standard library; they are thin wrappers around an external stack.",
+        "Two upstream modules are not algorithms and have no meaningful Seed7 port:",
         "",
         "| Upstream | Reason |",
         "| --- | --- |",
-        "| `web_programming/` | HTTP/API clients (requests, Selenium, praw, yfinance, ...) |",
-        "| `file_transfer/` | TCP socket file transfer |",
-        "| `machine_learning/*` sklearn wrappers | No portable kernel; the pure algorithms are ported separately |",
-        "| `maths/first_fundamental_form.py`, `matrix/similar_matrices.py` | Require SymPy symbolic algebra |",
-        "| `digital_image_processing/rotation/rotation.py` | Entirely OpenCV affine warp calls |",
-        "| `sorts/odd_even_transposition_parallel.py` | Multiprocessing wrapper; the single-threaded algorithm is ported |",
-        "| plotting/render-only code | No GUI/plotting stack in the test environment |",
+        "| `other/cheap_progress.py` | Terminal progress-bar formatting/iterator wrapper |",
+        "| `other/pipeline.py` | Python higher-order callable-composition idiom |",
         "",
-        "Remaining gaps in the table are mostly modules ported under a different",
-        "local name (for example `check_anagrams.py` is covered by `anagram.sd7`)",
-        "or variants of an algorithm already present.",
+        "Everything algorithmic is ported. Network modules are ports of their",
+        "request-building/response-parsing or chunk-protocol cores, with transport",
+        "left to the caller; plotting and browser-launching shells are omitted.",
         "",
     ]
-    (ROOT / "PORTING.md").write_text("\n".join(porting), encoding="utf-8")
+    (ROOT / "PORTING.md").write_text("\n".join(porting), encoding="utf-8", newline="\n")
 
     directory = [
         "# Directory",
@@ -165,7 +159,7 @@ def main() -> None:
         for program in programs:
             directory.append(f"* `{program.relative_to(ROOT).as_posix()}`")
         directory.append("")
-    (ROOT / "DIRECTORY.md").write_text("\n".join(directory), encoding="utf-8")
+    (ROOT / "DIRECTORY.md").write_text("\n".join(directory), encoding="utf-8", newline="\n")
     print(f"{ported_total}/{upstream_total} upstream modules matched")
 
 
