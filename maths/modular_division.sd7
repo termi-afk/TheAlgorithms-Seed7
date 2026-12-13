@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Modular division                                                *)
+(*  Ported from TheAlgorithms/Python: maths/modular_division.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array integer: extendedGcd (in integer: a, in integer: b) is func
+  result
+    var array integer: triple is [] (0, 0, 0);
+  local
+    var array integer: next is [] (0, 0, 0);
+    var integer: d is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    if b = 0 then
+      triple := [] (a, 1, 0);
+    else
+      next := extendedGcd(b, a mod b);
+      d := next[1];
+      x := next[3];
+      y := next[2] - next[3] * (a div b);
+      triple := [] (d, x, y);
+    end if;
+  end func;
+
+const func array integer: extendedEuclid (in integer: a, in integer: b) is func
+  result
+    var array integer: coefficients is [] (0, 0);
+  local
+    var array integer: next is [] (0, 0);
+    var integer: k is 0;
+  begin
+    if b = 0 then
+      coefficients := [] (1, 0);
+    else
+      next := extendedEuclid(b, a mod b);
+      k := a div b;
+      coefficients := [] (next[2], next[1] - k * next[2]);
+    end if;
+  end func;
+
+const func integer: greatestCommonDivisor (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: temp is 0;
+  begin
+    x := a;
+    y := b;
+    if x < y then
+      temp := x;
+      x := y;
+      y := temp;
+    end if;
+    while y <> 0 and x mod y <> 0 do
+      temp := y;
+      y := x mod y;
+      x := temp;
+    end while;
+    if y = 0 then
+      divisor := x;
+    else
+      divisor := y;
+    end if;
+  end func;
+
+const func integer: invertModulo (in integer: a, in integer: n) is func
+  result
+    var integer: b is 0;
+  local
+    var array integer: coefficients is [] (0, 0);
+  begin
+    coefficients := extendedEuclid(a, n);
+    b := coefficients[1];
+    if b < 0 then
+      b := (b mod n + n) mod n;
+    end if;
+  end func;
+
+const func integer: modularDivision (in integer: a, in integer: b,
+    in integer: n) is func
+  result
+    var integer: x is 0;
+  local
+    var array integer: triple is [] (0, 0, 0);
+  begin
+    triple := extendedGcd(n, a);
+    x := (b * triple[3]) mod n;
+  end func;
+
+const func integer: modularDivision2 (in integer: a, in integer: b,
+    in integer: n) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: s is 0;
+  begin
+    s := invertModulo(a, n);
+    x := (b * s) mod n;
+  end func;
+
+const proc: main is func
+  begin
+    check(extendedGcd(10, 6) = [] (2, -1, 2), "extended gcd of 10 and 6");
+    check(extendedGcd(7, 5) = [] (1, -2, 3), "extended gcd of 7 and 5");
+    check(extendedEuclid(10, 6) = [] (-1, 2), "extended Euclid of 10 and 6");
+    check(extendedEuclid(7, 5) = [] (-2, 3), "extended Euclid of 7 and 5");
+    check(greatestCommonDivisor(7, 5) = 1, "gcd of 7 and 5");
+    check(greatestCommonDivisor(121, 11) = 11, "gcd of 121 and 11");
+    check(invertModulo(2, 5) = 3, "inverse of 2 modulo 5");
+    check(invertModulo(8, 7) = 1, "inverse of 8 modulo 7");
+    check(modularDivision(4, 8, 5) = 2, "modular division 4, 8, 5");
+    check(modularDivision(3, 8, 5) = 1, "modular division 3, 8, 5");
+    check(modularDivision(4, 11, 5) = 4, "modular division 4, 11, 5");
+    check(modularDivision2(4, 8, 5) = 2, "modular division 2 with 4, 8, 5");
+    check(modularDivision2(3, 8, 5) = 1, "modular division 2 with 3, 8, 5");
+    finishTests("modular_division");
+  end func;

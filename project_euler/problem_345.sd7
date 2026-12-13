@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Matrix sum                                                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_345/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const array integer: MATRIX_1 is [] (
+    7,  53, 183, 439, 863,
+  497, 383, 563,  79, 973,
+  287,  63, 343, 169, 583,
+  627, 343, 773, 959, 943,
+  767, 473, 103, 699, 303);
+
+const array integer: MATRIX_2 is [] (
+    7,  53, 183, 439, 863, 497, 383, 563,  79, 973, 287,  63, 343, 169, 583,
+  627, 343, 773, 959, 943, 767, 473, 103, 699, 303, 957, 703, 583, 639, 913,
+  447, 283, 463,  29,  23, 487, 463, 993, 119, 883, 327, 493, 423, 159, 743,
+  217, 623,   3, 399, 853, 407, 103, 983,  89, 463, 290, 516, 212, 462, 350,
+  960, 376, 682, 962, 300, 780, 486, 502, 912, 800, 250, 346, 172, 812, 350,
+  870, 456, 192, 162, 593, 473, 915,  45, 989, 873, 823, 965, 425, 329, 803,
+  973, 965, 905, 919, 133, 673, 665, 235, 509, 613, 673, 815, 165, 992, 326,
+  322, 148, 972, 962, 286, 255, 941, 541, 265, 323, 925, 281, 601,  95, 973,
+  445, 721,  11, 525, 473,  65, 511, 164, 138, 672,  18, 428, 154, 448, 848,
+  414, 456, 310, 312, 798, 104, 566, 520, 302, 248, 694, 976, 430, 392, 198,
+  184, 829, 373, 181, 631, 101, 969, 613, 840, 740, 778, 458, 284, 760, 390,
+  821, 461, 843, 513,  17, 901, 711, 993, 293, 157, 274,  94, 192, 156, 574,
+   34, 124,   4, 878, 450, 476, 712, 914, 838, 669, 875, 299, 823, 329, 699,
+  815, 559, 813, 459, 522, 788, 168, 586, 966, 232, 308, 833, 251, 631, 107,
+  813, 883, 451, 509, 615,  77, 281, 613, 459, 205, 380, 274, 302,  35, 805);
+
+(**
+ *  Maximum sum choosing one entry from each row and each column.
+ *  ``memo`` is a flat (n * 32768) entry table holding -1 for unseen
+ *  states.
+ *)
+const func integer: maxSum (in array integer: matrix,
+                             in integer: n,
+                             in integer: row,
+                             in integer: columns,
+                             inout array integer: memo) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: index is 0;
+    var integer: column is 0;
+    var integer: bit is 0;
+    var integer: candidate is 0;
+  begin
+    if row = n then
+      best := 0;
+    else
+      index := row * 32768 + columns + 1;
+      if memo[index] >= 0 then
+        best := memo[index];
+      else
+        for column range 0 to n - 1 do
+          bit := 1 << column;
+          if (columns div bit) mod 2 = 0 then
+            candidate := matrix[row * n + column + 1] +
+                         maxSum(matrix, n, row + 1, columns + bit, memo);
+            if candidate > best then
+              best := candidate;
+            end if;
+          end if;
+        end for;
+        memo[index] := best;
+      end if;
+    end if;
+  end func;
+
+const func integer: solution (in array integer: matrix,
+                              in integer: n) is func
+  result
+    var integer: best is 0;
+  local
+    var array integer: memo is 0 times 0;
+  begin
+    memo := (n * 32768) times (-1);
+    best := maxSum(matrix, n, 0, 0, memo);
+  end func;
+
+const proc: main is func
+  begin
+    check(solution([] (7), 1) = 7, "a one by one matrix");
+    check(solution([] (1, 2, 3, 4), 2) = 5, "2 by 2 chooses 1 + 4");
+    check(solution(MATRIX_1, 5) = 3315, "5 by 5 example");
+    check(solution(MATRIX_2, 15) = 13938, "problem 345");
+    finishTests("problem_345");
+  end func;

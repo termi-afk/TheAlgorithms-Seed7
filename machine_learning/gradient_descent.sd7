@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Gradient descent for a linear hypothesis                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/gradient_descent.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: M is 5;
+const float: LEARNING_RATE is 0.009;
+
+const array array integer: TRAIN_INPUTS is [] ([] (5, 2, 3), [] (6, 5, 9),
+    [] (11, 12, 13), [] (1, 1, 1), [] (11, 12, 13));
+const array integer: TRAIN_OUTPUTS is [] (15, 25, 41, 8, 41);
+
+const func float: hypothesisValue (in array float: parameters,
+                                   in array integer: values) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    value := parameters[1];
+    for index range 1 to length(values) do
+      value +:= flt(values[index]) * parameters[index + 1];
+    end for;
+  end func;
+
+const func float: trainingError (in array float: parameters,
+                                 in integer: example) is
+  return hypothesisValue(parameters, TRAIN_INPUTS[example]) -
+         flt(TRAIN_OUTPUTS[example]);
+
+(**
+ *  Sum of the cost derivative.  ``index = 0`` is the bias term, otherwise
+ *  1-based feature index.
+ *)
+const func float: summationOfCostDerivative (in array float: parameters,
+                                             in integer: index) is func
+  result
+    var float: summation is 0.0;
+  local
+    var integer: example is 1;
+  begin
+    for example range 1 to M do
+      if index = 0 then
+        summation +:= trainingError(parameters, example);
+      else
+        summation +:= trainingError(parameters, example) *
+                      flt(TRAIN_INPUTS[example][index]);
+      end if;
+    end for;
+  end func;
+
+const func float: getCostDerivative (in array float: parameters,
+                                     in integer: index) is
+  return summationOfCostDerivative(parameters, index) / flt(M);
+
+const proc: main is func
+  local
+    var array float: parameters is [] (2.0, 4.0, 1.0, 5.0);
+    var array float: nextParameters is 0 times 0.0;
+    var integer: iteration is 0;
+    var integer: index is 1;
+    var float: maxChange is 1.0;
+    var float: loss is 0.0;
+    var float: previousLoss is 0.0;
+  begin
+    check(hypothesisValue(parameters, [] (5, 2, 3)) = 39.0, "hypothesis value");
+    check(trainingError(parameters, 1) = 24.0, "first training error");
+    check(summationOfCostDerivative(parameters, 0) = 243.0, "bias derivative sum");
+    check(summationOfCostDerivative(parameters, 1) = 2234.0,
+          "first feature derivative sum");
+    check(getCostDerivative(parameters, 0) = 48.6, "bias derivative");
+    check(getCostDerivative(parameters, 1) = 446.8, "feature derivative");
+    for index range 1 to M do
+      loss +:= trainingError(parameters, index) ** 2;
+    end for;
+    previousLoss := loss;
+    while iteration < 5000 and maxChange > 0.000002 do
+      nextParameters := length(parameters) times 0.0;
+      maxChange := 0.0;
+      for index range 0 to 3 do
+        nextParameters[index + 1] := parameters[index + 1] -
+            LEARNING_RATE * getCostDerivative(parameters, index);
+        if abs(nextParameters[index + 1] - parameters[index + 1]) > maxChange then
+          maxChange := abs(nextParameters[index + 1] - parameters[index + 1]);
+        end if;
+      end for;
+      parameters := nextParameters;
+      incr(iteration);
+    end while;
+    loss := 0.0;
+    for index range 1 to M do
+      loss +:= trainingError(parameters, index) ** 2;
+    end for;
+    check(loss < previousLoss, "training reduces loss");
+    check(iteration > 1 and iteration <= 5000, "training terminates");
+    check(abs(parameters[1]) >= 0.0 and length(parameters) = 4,
+          "valid parameter vector");
+    check(hypothesisValue(parameters, [] (515, 22, 13)) > 0.0,
+          "test prediction positive");
+    finishTests("gradient_descent");
+  end func;

@@ -1,0 +1,245 @@
+(********************************************************************)
+(*  Multinomial Naive Bayes text classifier                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/naive_bayes_text_classification.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "hash.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: wordCounts is hash [string] integer;
+
+const func boolean: containsString (in array string: values, in string: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: scan is 1;
+  begin
+    for scan range 1 to length(values) do
+      if values[scan] = value then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func array string: tokenize (in string: text) is func
+  result
+    var array string: tokens is 0 times "";
+  local
+    var string: cleaned is "";
+    var string: allowed is "abcdefghijklmnopqrstuvwxyz0123456789'";
+    var string: lowered is "";
+    var integer: index is 1;
+    var array string: parts is 0 times "";
+  begin
+    lowered := lower(text);
+    for index range 1 to length(lowered) do
+      if pos(allowed, lowered[index]) <> 0 then
+        cleaned &:= str(lowered[index]);
+      else
+        cleaned &:= " ";
+      end if;
+    end for;
+    parts := split(cleaned, " ");
+    for index range 1 to length(parts) do
+      if length(parts[index]) > 0 then
+        tokens &:= [] (parts[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Fit a multinomial Naive Bayes model.  Classes are sorted; ``tokenCounts``
+ *  is filled with one hash per class.
+ *)
+const proc: fitNaiveBayes (in array string: texts, in array string: labels,
+                           in float: alpha,
+                           inout array string: classes,
+                           inout array wordCounts: tokenCounts,
+                           inout array integer: totals,
+                           inout array float: logPriors) is func
+  local
+    var integer: index is 1;
+    var integer: classIndex is 1;
+    var array integer: documentCounts is 0 times 0;
+    var array string: sortedLabels is 0 times "";
+    var string: current is "";
+    var integer: scan is 1;
+    var array string: tokens is 0 times "";
+    var integer: token is 1;
+    var integer: found is 0;
+  begin
+    sortedLabels := labels;
+    for index range 2 to length(sortedLabels) do
+      current := sortedLabels[index];
+      scan := index - 1;
+      while scan >= 1 and sortedLabels[scan] > current do
+        sortedLabels[scan + 1] := sortedLabels[scan];
+        decr(scan);
+      end while;
+      sortedLabels[scan + 1] := current;
+    end for;
+    classes := 0 times "";
+    for index range 1 to length(sortedLabels) do
+      if not containsString(classes, sortedLabels[index]) then
+        classes &:= [] (sortedLabels[index]);
+      end if;
+    end for;
+    documentCounts := length(classes) times 0;
+    tokenCounts := 0 times wordCounts.value;
+    totals := length(classes) times 0;
+    for classIndex range 1 to length(classes) do
+      tokenCounts &:= [] (wordCounts.value);
+    end for;
+    for index range 1 to length(texts) do
+      found := 0;
+      for classIndex range 1 to length(classes) do
+        if classes[classIndex] = labels[index] then
+          found := classIndex;
+        end if;
+      end for;
+      if found <> 0 then
+        incr(documentCounts[found]);
+        tokens := tokenize(texts[index]);
+        totals[found] +:= length(tokens);
+        for token range 1 to length(tokens) do
+          if tokens[token] in tokenCounts[found] then
+            tokenCounts[found] @:= [tokens[token]] tokenCounts[found][tokens[token]] + 1;
+          else
+            tokenCounts[found] @:= [tokens[token]] 1;
+          end if;
+        end for;
+      end if;
+    end for;
+    logPriors := length(classes) times 0.0;
+    for classIndex range 1 to length(classes) do
+      logPriors[classIndex] := log(flt(documentCounts[classIndex]) /
+                                   flt(length(texts)));
+    end for;
+  end func;
+
+(**
+ *  Posterior probabilities (normalized in log space).
+ *)
+const func array float: predictProba (in string: text,
+                                      in array string: classes,
+                                      in array wordCounts: tokenCounts,
+                                      in array integer: totals,
+                                      in array float: logPriors,
+                                      in float: alpha) is func
+  result
+    var array float: probabilities is 0 times 0.0;
+  local
+    var array string: tokens is 0 times "";
+    var array float: scores is 0 times 0.0;
+    var integer: classIndex is 1;
+    var integer: token is 1;
+    var integer: count is 0;
+    var float: denominator is 0.0;
+    var float: total is 0.0;
+    var float: maximum is 0.0;
+    var integer: vocabularySize is 0;
+  begin
+    tokens := tokenize(text);
+    scores := length(classes) times 0.0;
+    vocabularySize := 0;
+    for classIndex range 1 to length(classes) do
+      vocabularySize +:= length(tokenCounts[classIndex]);
+    end for;
+    if vocabularySize > 0 then
+      vocabularySize := vocabularySize div length(classes);
+    end if;
+    for classIndex range 1 to length(classes) do
+      scores[classIndex] := logPriors[classIndex];
+      denominator := flt(totals[classIndex]) + alpha * flt(vocabularySize);
+      for token range 1 to length(tokens) do
+        count := 0;
+        if tokens[token] in tokenCounts[classIndex] then
+          count := tokenCounts[classIndex][tokens[token]];
+        end if;
+        scores[classIndex] +:= log((flt(count) + alpha) / denominator);
+      end for;
+    end for;
+    maximum := scores[1];
+    for classIndex range 2 to length(scores) do
+      if scores[classIndex] > maximum then
+        maximum := scores[classIndex];
+      end if;
+    end for;
+    total := 0.0;
+    for classIndex range 1 to length(scores) do
+      scores[classIndex] := exp(scores[classIndex] - maximum);
+      total +:= scores[classIndex];
+    end for;
+    probabilities := length(scores) times 0.0;
+    for classIndex range 1 to length(scores) do
+      probabilities[classIndex] := scores[classIndex] / total;
+    end for;
+  end func;
+
+const func string: predictClass (in string: text, in array string: classes,
+                                 in array wordCounts: tokenCounts,
+                                 in array integer: totals,
+                                 in array float: logPriors,
+                                 in float: alpha) is func
+  result
+    var string: answer is "";
+  local
+    var array float: probabilities is 0 times 0.0;
+    var integer: best is 1;
+    var integer: index is 1;
+  begin
+    probabilities := predictProba(text, classes, tokenCounts, totals, logPriors,
+                                  alpha);
+    for index range 2 to length(probabilities) do
+      if probabilities[index] > probabilities[best] then
+        best := index;
+      end if;
+    end for;
+    answer := classes[best];
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var array string: texts is [] ("buy cheap meds now",
+        "cheap meds available online", "win cash prizes now",
+        "project meeting schedule attached",
+        "let us discuss the project timeline",
+        "team meeting moved to monday");
+    var array string: labels is [] ("spam", "spam", "spam",
+                                    "ham", "ham", "ham");
+    var array string: classes is 0 times "";
+    var array wordCounts: tokenCounts is 0 times wordCounts.value;
+    var array integer: totals is 0 times 0;
+    var array float: logPriors is 0 times 0.0;
+    var array float: probabilities is 0 times 0.0;
+  begin
+    check(tokenize("Hello, NLP world!") = [] ("hello", "nlp", "world"),
+          "tokenization");
+    check(tokenize("it's 42") = [] ("it's", "42"), "digits and apostrophes");
+    fitNaiveBayes(texts, labels, 1.0, classes, tokenCounts, totals, logPriors);
+    check(classes = [] ("ham", "spam"), "sorted classes");
+    check(length(classes) = 2, "two classes");
+    probabilities := predictProba("cheap meds available now", classes,
+                                  tokenCounts, totals, logPriors, 1.0);
+    check(near(probabilities[1] + probabilities[2], 1.0), "probabilities sum to one");
+    check(probabilities[2] > probabilities[1], "spam scores higher for spam text");
+    probabilities := predictProba("", classes, tokenCounts, totals, logPriors, 1.0);
+    check(near(probabilities[1], 0.5) and near(probabilities[2], 0.5),
+          "empty text falls back to priors");
+    check(predictClass("free cheap meds", classes, tokenCounts, totals,
+                       logPriors, 1.0) = "spam", "predicts spam");
+    check(predictClass("project meeting schedule", classes, tokenCounts, totals,
+                       logPriors, 1.0) = "ham", "predicts ham");
+    check(predictClass("team meeting about project timeline", classes,
+                       tokenCounts, totals, logPriors, 1.0) = "ham",
+          "second ham prediction");
+    finishTests("naive_bayes_text_classification");
+  end func;

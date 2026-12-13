@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Even tree                                                       *)
+(*  Ported from TheAlgorithms/Python: graphs/even_tree.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Return the number of vertices in the subtree rooted at ``start``.
+ *  A subtree of even size can be cut from its parent.
+ *)
+const func integer: dfsSize (in intMatrix: tree, in integer: start,
+                             inout array boolean: visited,
+                             inout integer: cuts) is func
+  result
+    var integer: size is 1;
+  local
+    var integer: index is 1;
+    var integer: vertex is 0;
+  begin
+    visited[start + 1] := TRUE;
+    for index range 1 to length(tree[start + 1]) do
+      vertex := tree[start + 1][index];
+      if not visited[vertex + 1] then
+        size +:= dfsSize(tree, vertex, visited, cuts);
+      end if;
+    end for;
+    if size mod 2 = 0 then
+      cuts +:= 1;
+    end if;
+  end func;
+
+(**
+ *  Maximum number of edges removable so every component has even size.
+ *)
+const func integer: evenTree (in intMatrix: tree) is func
+  result
+    var integer: removable is 0;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: cuts is 0;
+    var integer: rootSize is 0;
+  begin
+    visited := length(tree) times FALSE;
+    if length(tree) > 0 then
+      rootSize := dfsSize(tree, 0, visited, cuts);
+    end if;
+    removable := cuts - 1;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: tree is 0 times 0 times 0;
+  begin
+    tree := [] ([] (1, 2, 5), [] (0, 4, 6), [] (0, 3), [] (2),
+                [] (1), [] (1, 7), [] (1), [] (5, 8, 9), [] (7),
+                [] (7));
+    check(evenTree(tree) = 2, "sample tree allows two removed edges");
+
+    tree := [] ([] (1), [] (0));
+    check(evenTree(tree) = 0, "a two vertex tree is already even");
+    check(evenTree([] ([] (1), [] (0), [] (3), [] (2))) = 0,
+          "two disjoint edges need no cut");
+
+    tree := [] ([] (1, 2), [] (0), [] (0));
+    check(evenTree(tree) = -1, "an odd three vertex star cannot be decomposed");
+    check(evenTree([] (0 times 0)) = -1,
+          "an empty tree has no removable edge");
+    finishTests("even_tree");
+  end func;

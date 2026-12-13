@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Fibonacci numbers                                               *)
+(*  Ported from TheAlgorithms/Python: maths/fibonacci.py            *)
+(*  Includes the iterative and the fast doubling algorithms.        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Calculate the first n (0-indexed) Fibonacci numbers iteratively.
+ *  fibIterative(0) = [0], fibIterative(1) = [0, 1].
+ *)
+const func array integer: fibIterative (in integer: n) is func
+  result
+    var array integer: fib is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    if n < 0 then
+      fib := 0 times 0;
+    elsif n = 0 then
+      fib := [] (0);
+    else
+      fib := [] (0, 1);
+      for i range 1 to n - 1 do
+        fib &:= [] (fib[length(fib)] + fib[length(fib) - 1]);
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Return the pair (F(n), F(n + 1)) with fast doubling.
+ *)
+const func array integer: fibPair (in integer: n) is func
+  result
+    var array integer: pair is 0 times 0;
+  local
+    var array integer: half is 0 times 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    if n = 0 then
+      pair := [] (0, 1);
+    else
+      half := fibPair(n div 2);
+      a := half[1];
+      b := half[2];
+      c := a * (2 * b - a);
+      if n mod 2 = 0 then
+        pair := [] (c, a * a + b * b);
+      else
+        pair := [] (a * a + b * b, c + a * a + b * b);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return the n-th Fibonacci number with the fast doubling method.
+ *)
+const func integer: fibFastDoubling (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var array integer: pair is 0 times 0;
+  begin
+    pair := fibPair(n);
+    value := pair[1];
+  end func;
+
+const proc: main is func
+  begin
+    check(fibIterative(0) = [] (0), "iterative fib(0) = [0]");
+    check(fibIterative(1) = [] (0, 1), "iterative fib(1) = [0, 1]");
+    check(fibIterative(5) = [] (0, 1, 1, 2, 3, 5),
+          "iterative fib(5) = [0, 1, 1, 2, 3, 5]");
+    check(fibIterative(10) = [] (0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55),
+          "iterative fib(10) = [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55]");
+    check(fibFastDoubling(0) = 0, "fast doubling fib(0) = 0");
+    check(fibFastDoubling(1) = 1, "fast doubling fib(1) = 1");
+    check(fibFastDoubling(5) = 5, "fast doubling fib(5) = 5");
+    check(fibFastDoubling(10) = 55, "fast doubling fib(10) = 55");
+    check(fibFastDoubling(30) = 832040, "fast doubling fib(30) = 832040");
+    check(fibFastDoubling(50) = 12586269025, "fast doubling fib(50) = 12586269025");
+    finishTests("fibonacci");
+  end func;

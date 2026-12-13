@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Exponential moving average                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/exponential_moving_average.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Yield the exponential moving averages of the given stock prices.
+ *  The first window uses the running simple average, after that
+ *  st = alpha*xt + (1-alpha)*st_prev with alpha = 2/(1+window).
+ *)
+const func array float: exponentialMovingAverage (in array float: stockPrices,
+                                                  in integer: windowSize) is func
+  result
+    var array float: averages is 0 times 0.0;
+  local
+    var float: alpha is 0.0;
+    var float: movingAverage is 0.0;
+    var integer: index is 1;
+  begin
+    if windowSize <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    alpha := 2.0 / (1.0 + float(windowSize));
+    for index range 1 to length(stockPrices) do
+      if index = 1 or windowSize = 1 then
+        movingAverage := stockPrices[index];
+      elsif index <= windowSize + 1 then
+        movingAverage := (movingAverage + stockPrices[index]) * 0.5;
+      else
+        movingAverage := alpha * stockPrices[index] +
+                         (1.0 - alpha) * movingAverage;
+      end if;
+      averages &:= movingAverage;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: averages is 0 times 0.0;
+  begin
+    averages := exponentialMovingAverage(
+      [] (2.0, 5.0, 3.0, 8.2, 6.0, 9.0, 10.0), 3);
+    check(length(averages) = 7, "one average per price");
+    check(abs(averages[1] - 2.0) < 1.0E-12, "first average is the first price");
+    check(abs(averages[2] - 3.5) < 1.0E-12, "second average averages two prices");
+    check(abs(averages[3] - 3.25) < 1.0E-12, "third average averages three prices");
+    check(abs(averages[4] - 5.725) < 1.0E-12, "first exponential step");
+    check(abs(averages[5] - 5.8625) < 1.0E-12, "second exponential step");
+    check(abs(averages[6] - 7.43125) < 1.0E-12, "third exponential step");
+    check(abs(averages[7] - 8.715625) < 1.0E-12, "fourth exponential step");
+    check(exponentialMovingAverage([] (10.1, 20.02, 30.003), 1) =
+          [] (10.1, 20.02, 30.003),
+          "a window of one returns the input");
+    finishTests("exponential_moving_average");
+  end func;

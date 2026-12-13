@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Pressure conversions                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/pressure_conversions.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: pressureFromFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "atm" then factor := 1.0;
+    elsif unit = "pascal" then factor := 0.0000098;
+    elsif unit = "bar" then factor := 0.986923;
+    elsif unit = "kilopascal" then factor := 0.00986923;
+    elsif unit = "megapascal" then factor := 9.86923;
+    elsif unit = "psi" then factor := 0.068046;
+    elsif unit = "inHg" then factor := 0.0334211;
+    elsif unit = "torr" then factor := 0.00131579;
+    end if;
+  end func;
+
+const func float: pressureToFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "atm" then factor := 1.0;
+    elsif unit = "pascal" then factor := 101325.0;
+    elsif unit = "bar" then factor := 1.01325;
+    elsif unit = "kilopascal" then factor := 101.325;
+    elsif unit = "megapascal" then factor := 0.101325;
+    elsif unit = "psi" then factor := 14.6959;
+    elsif unit = "inHg" then factor := 29.9213;
+    elsif unit = "torr" then factor := 760.0;
+    end if;
+  end func;
+
+(**
+ *  Convert a value between pressure units.
+ *)
+const func float: pressureConversion (in float: value, in string: fromType,
+                                      in string: toType) is func
+  result
+    var float: converted is 0.0;
+  begin
+    converted := value * pressureFromFactor(fromType) * pressureToFactor(toType);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(pressureConversion(4.0, "atm", "pascal"), 405300.0), "atm to pascal");
+    check(near(pressureConversion(1.0, "pascal", "psi"), 0.00014401982), "pascal to psi");
+    check(near(pressureConversion(1.0, "bar", "atm"), 0.986923), "bar to atm");
+    check(near(pressureConversion(3.0, "kilopascal", "bar"), 0.0299999919),
+          "kilopascal to bar");
+    check(near(pressureConversion(2.0, "megapascal", "psi"), 290.074434314),
+          "megapascal to psi");
+    check(near(pressureConversion(4.0, "psi", "torr"), 206.85984), "psi to torr");
+    check(near(pressureConversion(1.0, "inHg", "atm"), 0.0334211), "inHg to atm");
+    check(near(pressureConversion(1.0, "torr", "psi"), 0.019336718261), "torr to psi");
+    finishTests("pressure_conversions");
+  end func;

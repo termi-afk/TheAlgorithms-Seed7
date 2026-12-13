@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  Langton's ant                                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  cellular_automata/langtons_ant.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: boolMatrix is array array boolean;
+
+const type: LangtonsAnt is new struct
+    var boolMatrix: board is 0 times [] (TRUE);
+    var integer: antRow is 1;
+    var integer: antCol is 1;
+    var integer: antDirection is 3;
+    var integer: width is 0;
+    var integer: height is 0;
+  end struct;
+
+(**
+ *  Build a white board.  Ant positions are 0-based, matching upstream;
+ *  converting to Seed7's 1-based array access happens at the boundary.
+ *)
+const func LangtonsAnt: createLangtonsAnt (in integer: width,
+                                           in integer: height) is func
+  result
+    var LangtonsAnt: ant is LangtonsAnt.value;
+  local
+    var array boolean: row is 0 times FALSE;
+    var integer: rowIndex is 1;
+    var integer: columnIndex is 1;
+  begin
+    ant.width := width;
+    ant.height := height;
+    for rowIndex range 1 to height do
+      row := 0 times FALSE;
+      for columnIndex range 1 to width do
+        row &:= TRUE;
+      end for;
+      ant.board &:= row;
+    end for;
+    ant.antRow := width div 2;
+    ant.antCol := height div 2;
+    ant.antDirection := 3;
+  end func;
+
+(**
+ *  Perform one ant step: turn, move, then flip the square just left.
+ *)
+const proc: moveAnt (inout LangtonsAnt: ant) is func
+  local
+    var integer: row is 0;
+    var integer: column is 0;
+    var integer: moveRow is 0;
+    var integer: moveColumn is 0;
+    var boolean: white is FALSE;
+  begin
+    row := ant.antRow;
+    column := ant.antCol;
+    white := ant.board[row + 1][column + 1];
+    if white then
+      ant.antDirection := (ant.antDirection + 1) mod 4;
+    else
+      ant.antDirection := (ant.antDirection + 3) mod 4;
+    end if;
+    case ant.antDirection of
+      when {0}: moveRow := -1; moveColumn := 0;
+      when {1}: moveRow := 0; moveColumn := 1;
+      when {2}: moveRow := 1; moveColumn := 0;
+      otherwise: moveRow := 0; moveColumn := -1;
+    end case;
+    ant.antRow := row + moveRow;
+    ant.antCol := column + moveColumn;
+    ant.board[row + 1][column + 1] := not white;
+  end func;
+
+const proc: main is func
+  local
+    var LangtonsAnt: ant is LangtonsAnt.value;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: trueCount is 0;
+  begin
+    ant := createLangtonsAnt(2, 2);
+    check(ant.antRow = 1 and ant.antCol = 1, "ant starts in the centre");
+    check(ant.antDirection = 3, "ant starts facing left");
+    check(ant.board = [] ([] (TRUE, TRUE), [] (TRUE, TRUE)),
+          "board starts white");
+    moveAnt(ant);
+    check(ant.board[2][2] = FALSE and ant.antRow = 0 and ant.antCol = 1,
+          "first move turns right and flips the start square");
+    check(ant.antDirection = 0, "white square turns clockwise");
+    moveAnt(ant);
+    check(ant.board[1][2] = FALSE and ant.antRow = 0 and ant.antCol = 2,
+          "second move flips another square");
+    ant := createLangtonsAnt(5, 5);
+    for row range 1 to 20 do
+      moveAnt(ant);
+    end for;
+    trueCount := 0;
+    for row range 1 to 5 do
+      for column range 1 to 5 do
+        if ant.board[row][column] then
+          incr(trueCount);
+        end if;
+      end for;
+    end for;
+    check(trueCount < 25, "running flips squares to black");
+    finishTests("langtons_ant");
+  end func;

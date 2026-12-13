@@ -1,0 +1,130 @@
+(********************************************************************)
+(*  Armstrong numbers                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/special_numbers/armstrong_numbers.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return base ** exponent for non-negative exponents.
+ *)
+const func integer: intPower (in integer: base, in integer: exponent) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to exponent do
+      value *:= base;
+    end for;
+  end func;
+
+(**
+ *  Return the number of decimal digits of a positive integer.
+ *)
+const func integer: digitCount (in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: rest is 0;
+  begin
+    rest := n;
+    while rest > 0 do
+      count +:= 1;
+      rest := rest div 10;
+    end while;
+  end func;
+
+(**
+ *  An Armstrong number equals the sum of its digits, each raised to
+ *  the power of the number of digits.
+ *)
+const func boolean: armstrongNumber (in integer: n) is func
+  result
+    var boolean: isArmstrong is FALSE;
+  local
+    var integer: total is 0;
+    var integer: digits is 0;
+    var integer: rest is 0;
+  begin
+    if n >= 1 then
+      digits := digitCount(n);
+      rest := n;
+      while rest > 0 do
+        total +:= intPower(rest mod 10, digits);
+        rest := rest div 10;
+      end while;
+      isArmstrong := n = total;
+    end if;
+  end func;
+
+(**
+ *  A pluperfect number adds the digit count raised per distinct digit.
+ *)
+const func boolean: pluperfectNumber (in integer: n) is func
+  result
+    var boolean: isPluperfect is FALSE;
+  local
+    var array integer: histogram is [] (0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    var integer: digitTotal is 0;
+    var integer: total is 0;
+    var integer: rest is 0;
+    var integer: digit is 0;
+  begin
+    if n >= 1 then
+      rest := n;
+      while rest > 0 do
+        digit := rest mod 10;
+        rest := rest div 10;
+        histogram[digit + 1] +:= 1;
+        digitTotal +:= 1;
+      end while;
+      for digit range 0 to 9 do
+        total +:= histogram[digit + 1] * intPower(digit, digitTotal);
+      end for;
+      isPluperfect := n = total;
+    end if;
+  end func;
+
+(**
+ *  A narcissistic number equals the sum of its digits each raised to
+ *  the number of digits.
+ *)
+const func boolean: narcissisticNumber (in integer: n) is func
+  result
+    var boolean: isNarcissistic is FALSE;
+  local
+    var integer: exponent is 0;
+    var integer: total is 0;
+    var integer: rest is 0;
+  begin
+    if n >= 1 then
+      exponent := digitCount(n);
+      rest := n;
+      while rest > 0 do
+        total +:= intPower(rest mod 10, exponent);
+        rest := rest div 10;
+      end while;
+      isNarcissistic := n = total;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(armstrongNumber(1), "1 is an Armstrong number");
+    check(armstrongNumber(153), "153 is an Armstrong number");
+    check(armstrongNumber(370), "370 is an Armstrong number");
+    check(armstrongNumber(371), "371 is an Armstrong number");
+    check(armstrongNumber(1634), "1634 is an Armstrong number");
+    check(armstrongNumber(24678051), "24678051 is an Armstrong number");
+    check(not armstrongNumber(0), "0 is not an Armstrong number");
+    check(not armstrongNumber(200), "200 is not an Armstrong number");
+    check(pluperfectNumber(153) and pluperfectNumber(1634),
+          "1634 and 153 are pluperfect numbers");
+    check(narcissisticNumber(370) and not narcissisticNumber(200),
+          "narcissistic check distinguishes 370 and 200");
+    finishTests("armstrong_numbers");
+  end func;

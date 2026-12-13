@@ -1,0 +1,193 @@
+(********************************************************************)
+(*  Is sum tree                                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/is_sum_tree.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: BinTree is new struct
+    var array integer: data is 0 times 0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var integer: root is 0;
+  end struct;
+
+const proc: clearTree (inout BinTree: tree) is func
+  begin
+    tree.data := 0 times 0;
+    tree.left := 0 times 0;
+    tree.right := 0 times 0;
+    tree.root := 0;
+  end func;
+
+const func integer: addNode (inout BinTree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    tree.data &:= [] (value);
+    tree.left &:= [] (0);
+    tree.right &:= [] (0);
+    node := length(tree.data);
+  end func;
+
+const proc: inorder (in BinTree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.data[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const func array integer: inorderList (in BinTree: tree) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    inorder(tree, tree.root, values);
+  end func;
+
+const func integer: nodeCount (in BinTree: tree, in integer: node) is func
+  result
+    var integer: count is 0;
+  begin
+    if node <> 0 then
+      count := 1 + nodeCount(tree, tree.left[node]) +
+                     nodeCount(tree, tree.right[node]);
+    end if;
+  end func;
+
+(**
+ *  Sum of all values in the subtree rooted at ``node``.
+ *)
+const func integer: subtreeSum (in BinTree: tree, in integer: node) is func
+  result
+    var integer: total is 0;
+  begin
+    if node <> 0 then
+      total := tree.data[node] + subtreeSum(tree, tree.left[node]) +
+                                  subtreeSum(tree, tree.right[node]);
+    end if;
+  end func;
+
+(**
+ *  A leaf is a sum node.  An inner node is a sum node when its value
+ *  equals the sum of its subtrees and both subtrees are sum trees.
+ *)
+const func boolean: isSumNode (in BinTree: tree, in integer: node) is func
+  result
+    var boolean: valid is TRUE;
+  begin
+    if node <> 0 then
+      if tree.left[node] = 0 and tree.right[node] = 0 then
+        valid := TRUE;
+      else
+        valid := tree.data[node] =
+                   subtreeSum(tree, tree.left[node]) +
+                   subtreeSum(tree, tree.right[node]) and
+                 isSumNode(tree, tree.left[node]) and
+                 isSumNode(tree, tree.right[node]);
+      end if;
+    end if;
+  end func;
+
+(**
+ *        11
+ *      /     \
+ *     2       29
+ *    / \     /  \
+ *   1   7  15    40
+ *                  \
+ *                   35
+ *)
+const func BinTree: buildTree is func
+  result
+    var BinTree: tree is BinTree.value;
+  local
+    var integer: root is 0;
+    var integer: two is 0;
+    var integer: fourty is 0;
+    var integer: child is 0;
+  begin
+    clearTree(tree);
+    root := addNode(tree, 11);
+    tree.root := root;
+    two := addNode(tree, 2);
+    tree.left[root] := two;
+    fourty := addNode(tree, 29);
+    tree.right[root] := fourty;
+    child := addNode(tree, 1);
+    tree.left[two] := child;
+    child := addNode(tree, 7);
+    tree.right[two] := child;
+    child := addNode(tree, 15);
+    tree.left[fourty] := child;
+    child := addNode(tree, 40);
+    tree.right[fourty] := child;
+    child := addNode(tree, 35);
+    tree.left[tree.right[fourty]] := child;
+  end func;
+
+(**
+ *       26
+ *      /  \
+ *    10    3
+ *   /  \    \
+ *  4    6    3
+ *)
+const func BinTree: buildSumTree is func
+  result
+    var BinTree: tree is BinTree.value;
+  local
+    var integer: root is 0;
+    var integer: ten is 0;
+    var integer: three is 0;
+    var integer: child is 0;
+  begin
+    clearTree(tree);
+    root := addNode(tree, 26);
+    tree.root := root;
+    ten := addNode(tree, 10);
+    tree.left[root] := ten;
+    three := addNode(tree, 3);
+    tree.right[root] := three;
+    child := addNode(tree, 4);
+    tree.left[ten] := child;
+    child := addNode(tree, 6);
+    tree.right[ten] := child;
+    child := addNode(tree, 3);
+    tree.right[three] := child;
+  end func;
+
+const proc: main is func
+  local
+    var BinTree: tree is BinTree.value;
+    var integer: root is 0;
+    var integer: child is 0;
+  begin
+    clearTree(tree);
+    root := addNode(tree, 3);
+    tree.root := root;
+    check(isSumNode(tree, tree.root), "leaf node is a sum node");
+    child := addNode(tree, 1);
+    tree.left[root] := child;
+    check(not isSumNode(tree, tree.root), "one child cannot match the value");
+    child := addNode(tree, 2);
+    tree.right[root] := child;
+    check(isSumNode(tree, tree.root), "3 equals 1 + 2");
+
+    tree := buildTree;
+    check(nodeCount(tree, tree.root) = 8, "tree has 8 nodes");
+    check(inorderList(tree) = [] (1, 2, 7, 11, 15, 29, 35, 40),
+          "tree in-order traversal");
+    check(not isSumNode(tree, tree.root), "tree is not a sum tree");
+
+    tree := buildSumTree;
+    check(nodeCount(tree, tree.root) = 6, "sum tree has 6 nodes");
+    check(inorderList(tree) = [] (4, 10, 6, 26, 3, 3),
+          "sum tree in-order traversal");
+    check(isSumNode(tree, tree.root), "sum tree is a sum tree");
+    finishTests("is_sum_tree");
+  end func;

@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Print a linked list in reverse                                  *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  print_reverse.py                                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+var integer: tail is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+    tail := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const proc: appendItem (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    if tail <> 0 then
+      nexts[tail] := node;
+    else
+      head := node;
+    end if;
+    tail := node;
+  end func;
+
+const proc: extendList (in array integer: elements) is func
+  local
+    var integer: value is 0;
+  begin
+    for value range elements do
+      appendItem(value);
+    end for;
+  end func;
+
+const func string: listString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= " -> ";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func string: inReverse is func
+  result
+    var string: rendered is "";
+  local
+    var array integer: collected is 0 times 0;
+    var integer: index is 0;
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      collected &:= [] (values[node]);
+      node := nexts[node];
+    end while;
+    for index range length(collected) downto 1 do
+      if rendered <> "" then
+        rendered &:= " <- ";
+      end if;
+      rendered &:= str(collected[index]);
+    end for;
+  end func;
+
+const func integer: listLength is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    resetList;
+    check(listString = "", "empty list renders as an empty string");
+    check(inReverse = "", "empty list reversed is empty");
+    appendItem(1);
+    check(listString = "1", "single append");
+    extendList([] (2, 3, 4, 5));
+    check(listString = "1 -> 2 -> 3 -> 4 -> 5", "extend appends in order");
+    check(inReverse = "5 <- 4 <- 3 <- 2 <- 1", "reverse rendering");
+    check(listLength = 5, "length counts the nodes");
+
+    resetList;
+    extendList([] (69, 88, 73));
+    check(inReverse = "73 <- 88 <- 69", "documented reverse example");
+
+    resetList;
+    extendList([] (14, 52, 14, 12, 43));
+    check(listString = "14 -> 52 -> 14 -> 12 -> 43", "duplicate values render");
+    check(inReverse = "43 <- 12 <- 14 <- 52 <- 14", "duplicates reverse in place");
+    finishTests("print_reverse");
+  end func;

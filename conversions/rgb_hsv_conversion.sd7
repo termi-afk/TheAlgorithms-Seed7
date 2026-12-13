@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  RGB to HSV conversion                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/rgb_hsv_conversion.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert a HSV color (hue 0..360, saturation 0..1, value 0..1) to RGB.
+ *)
+const func array integer: hsvToRgb (in float: hue, in float: saturation,
+                                    in float: value) is func
+  result
+    var array integer: rgb is 0 times 0;
+  local
+    var float: chroma is 0.0;
+    var float: hueSection is 0.0;
+    var float: second is 0.0;
+    var float: matchValue is 0.0;
+    var float: remainder is 0.0;
+    var integer: red is 0;
+    var integer: green is 0;
+    var integer: blue is 0;
+  begin
+    chroma := value * saturation;
+    hueSection := hue / 60.0;
+    remainder := hueSection - 2.0 * floor(hueSection / 2.0);
+    second := chroma * (1.0 - abs(remainder - 1.0));
+    matchValue := value - chroma;
+    if hueSection >= 0.0 and hueSection <= 1.0 then
+      red := round(255.0 * (chroma + matchValue));
+      green := round(255.0 * (second + matchValue));
+      blue := round(255.0 * matchValue);
+    elsif hueSection > 1.0 and hueSection <= 2.0 then
+      red := round(255.0 * (second + matchValue));
+      green := round(255.0 * (chroma + matchValue));
+      blue := round(255.0 * matchValue);
+    elsif hueSection > 2.0 and hueSection <= 3.0 then
+      red := round(255.0 * matchValue);
+      green := round(255.0 * (chroma + matchValue));
+      blue := round(255.0 * (second + matchValue));
+    elsif hueSection > 3.0 and hueSection <= 4.0 then
+      red := round(255.0 * matchValue);
+      green := round(255.0 * (second + matchValue));
+      blue := round(255.0 * (chroma + matchValue));
+    elsif hueSection > 4.0 and hueSection <= 5.0 then
+      red := round(255.0 * (second + matchValue));
+      green := round(255.0 * matchValue);
+      blue := round(255.0 * (chroma + matchValue));
+    else
+      red := round(255.0 * (chroma + matchValue));
+      green := round(255.0 * matchValue);
+      blue := round(255.0 * (second + matchValue));
+    end if;
+    rgb := [] (red, green, blue);
+  end func;
+
+(**
+ *  Convert an RGB color (0..255) to HSV.
+ *)
+const func array float: rgbToHsv (in integer: red, in integer: green,
+                                  in integer: blue) is func
+  result
+    var array float: hsv is 0 times 0.0;
+  local
+    var float: floatRed is 0.0;
+    var float: floatGreen is 0.0;
+    var float: floatBlue is 0.0;
+    var float: value is 0.0;
+    var float: chroma is 0.0;
+    var float: saturation is 0.0;
+    var float: hue is 0.0;
+  begin
+    floatRed := flt(red) / 255.0;
+    floatGreen := flt(green) / 255.0;
+    floatBlue := flt(blue) / 255.0;
+    value := floatRed;
+    if floatGreen > value then value := floatGreen; end if;
+    if floatBlue > value then value := floatBlue; end if;
+    chroma := value;
+    if floatRed < chroma then chroma := floatRed; end if;
+    if floatGreen < chroma then chroma := floatGreen; end if;
+    if floatBlue < chroma then chroma := floatBlue; end if;
+    chroma := value - chroma;
+    if value = 0.0 then
+      saturation := 0.0;
+    else
+      saturation := chroma / value;
+    end if;
+    if chroma = 0.0 then
+      hue := 0.0;
+    elsif value = floatRed then
+      hue := 60.0 * (0.0 + (floatGreen - floatBlue) / chroma);
+    elsif value = floatGreen then
+      hue := 60.0 * (2.0 + (floatBlue - floatRed) / chroma);
+    else
+      hue := 60.0 * (4.0 + (floatRed - floatGreen) / chroma);
+    end if;
+    hue := hue - floor(hue / 360.0) * 360.0;
+    if hue < 0.0 then
+      hue +:= 360.0;
+    end if;
+    hsv := [] (hue, saturation, value);
+  end func;
+
+const func boolean: approximatelyEqualHsv (in array float: first,
+                                           in array float: second) is
+  return abs(first[1] - second[1]) < 0.2 and
+         abs(first[2] - second[2]) < 0.002 and
+         abs(first[3] - second[3]) < 0.002;
+
+const proc: main is func
+  begin
+    check(hsvToRgb(0.0, 0.0, 0.0) = [] (0, 0, 0), "black");
+    check(hsvToRgb(0.0, 0.0, 1.0) = [] (255, 255, 255), "white");
+    check(hsvToRgb(0.0, 1.0, 1.0) = [] (255, 0, 0), "red");
+    check(hsvToRgb(60.0, 1.0, 1.0) = [] (255, 255, 0), "yellow");
+    check(hsvToRgb(120.0, 1.0, 1.0) = [] (0, 255, 0), "green");
+    check(hsvToRgb(240.0, 1.0, 1.0) = [] (0, 0, 255), "blue");
+    check(hsvToRgb(180.0, 0.5, 0.5) = [] (64, 128, 128), "teal");
+    check(approximatelyEqualHsv(rgbToHsv(193, 196, 224), [] (234.0, 0.14, 0.88)),
+          "rgb to hsv");
+    check(approximatelyEqualHsv(rgbToHsv(128, 32, 80), [] (330.0, 0.75, 0.5)),
+          "dark pink rgb to hsv");
+    finishTests("rgb_hsv_conversion");
+  end func;

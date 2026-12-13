@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Matrix chain multiplication                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/matrix_chain_multiplication.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INFINITY is 1000000000;
+
+(**
+ *  Minimum number of scalar multiplications needed to multiply the
+ *  matrix chain described by ``dimensions``.  Matrix ``i`` has the
+ *  dimensions ``dimensions[i] x dimensions[i + 1]``.
+ *  Time complexity: O(n^3), space complexity: O(n^2).
+ *)
+const func integer: matrixChainMultiply (in array integer: dimensions) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: n is 0;
+    var array array integer: dp is 0 times [] (0);
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: cost is 0;
+  begin
+    n := length(dimensions);
+    if n < 2 then
+      best := 0;
+    else
+      dp := n times (n times INFINITY);
+      for i range (n - 1) downto 1 do
+        for j range i to (n - 1) do
+          if i = j then
+            dp[i][j] := 0;
+          else
+            dp[i][j] := INFINITY;
+            for k range i to (j - 1) do
+              cost := dp[i][k] + dp[k + 1][j] +
+                      dimensions[i] * dimensions[k + 1] * dimensions[j + 1];
+              if cost < dp[i][j] then
+                dp[i][j] := cost;
+              end if;
+            end for;
+          end if;
+        end for;
+      end for;
+      best := dp[1][n - 1];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: countTo99 is 0 times 0;
+    var integer: i is 1;
+  begin
+    check(matrixChainMultiply([] (1, 2, 3, 4, 3)) = 30, "first doctest");
+    check(matrixChainMultiply([] (10)) = 0, "single dimension");
+    check(matrixChainMultiply([] (10, 20)) = 0, "single matrix");
+    check(matrixChainMultiply([] (19, 2, 19)) = 722, "one multiplication");
+    countTo99 := 99 times 0;
+    for i range 1 to 99 do
+      countTo99[i] := i;
+    end for;
+    check(matrixChainMultiply(countTo99) = 323398, "dimensions one to 99");
+    finishTests("matrix_chain_multiplication");
+  end func;

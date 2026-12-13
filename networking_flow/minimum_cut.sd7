@@ -1,0 +1,130 @@
+(********************************************************************)
+(*  Minimum cut of a flow network                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      networking_flow/minimum_cut.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const type: cutEdge is new struct
+    var integer: from is 0;
+    var integer: target is 0;
+  end struct;
+
+const func boolean: bfs (in intMatrix: graph, in integer: source,
+                         in integer: sink, inout array integer: parent) is func
+  result
+    var boolean: reached is FALSE;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: node is 0;
+    var integer: neighbor is 0;
+  begin
+    visited := length(graph) times FALSE;
+    queue := [] (source);
+    visited[source + 1] := TRUE;
+    while head <= length(queue) do
+      node := queue[head];
+      incr(head);
+      for neighbor range 0 to length(graph) - 1 do
+        if not visited[neighbor + 1] and graph[node + 1][neighbor + 1] > 0 then
+          queue &:= neighbor;
+          visited[neighbor + 1] := TRUE;
+          parent[neighbor + 1] := node;
+        end if;
+      end for;
+    end while;
+    reached := visited[sink + 1];
+  end func;
+
+const func array cutEdge: mincut (in intMatrix: graph, in integer: source,
+                                  in integer: sink) is func
+  result
+    var array cutEdge: res is 0 times cutEdge.value;
+  local
+    var intMatrix: residual is 0 times [] (0);
+    var array integer: parent is 0 times 0;
+    var integer: pathFlow is 0;
+    var integer: s is 0;
+    var integer: v is 0;
+    var integer: u is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: row is 1;
+    var integer: maximum is 0;
+    var cutEdge: edge is cutEdge.value;
+  begin
+    residual := 0 times [] (0);
+    for row range 1 to length(graph) do
+      residual &:= graph[row];
+    end for;
+    parent := length(residual) times -1;
+    while bfs(residual, source, sink, parent) do
+      maximum := 0;
+      for row range 1 to length(residual) do
+        for j range 1 to length(residual[row]) do
+          maximum := max(maximum, residual[row][j]);
+        end for;
+      end for;
+      pathFlow := maximum;
+      s := sink;
+      while s <> source do
+        pathFlow := min(pathFlow, residual[parent[s + 1] + 1][s + 1]);
+        s := parent[s + 1];
+      end while;
+      v := sink;
+      while v <> source do
+        u := parent[v + 1];
+        residual[u + 1][v + 1] -:= pathFlow;
+        residual[v + 1][u + 1] +:= pathFlow;
+        v := parent[v + 1];
+      end while;
+    end while;
+    for i range 1 to length(graph) do
+      for j range 1 to length(graph[i]) do
+        if graph[i][j] > 0 and residual[i][j] = 0 then
+          edge.from := i - 1;
+          edge.target := j - 1;
+          res &:= edge;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times [] (0);
+    var array cutEdge: cut is 0 times cutEdge.value;
+    var integer: total is 0;
+    var integer: index is 1;
+  begin
+    graph := [] ([] (0, 16, 13, 0, 0, 0),
+                 [] (0, 0, 10, 12, 0, 0),
+                 [] (0, 4, 0, 0, 14, 0),
+                 [] (0, 0, 9, 0, 0, 20),
+                 [] (0, 0, 0, 7, 0, 4),
+                 [] (0, 0, 0, 0, 0, 0));
+    cut := mincut(graph, 0, 5);
+    check(length(cut) = 3 and cut[1].from = 1 and cut[1].target = 3 and
+          cut[2].from = 4 and cut[2].target = 3 and
+          cut[3].from = 4 and cut[3].target = 5,
+          "classic minimum cut edges");
+    total := 0;
+    for index range 1 to length(cut) do
+      total +:= graph[cut[index].from + 1][cut[index].target + 1];
+    end for;
+    check(total = 23, "cut capacity equals the maximum flow");
+    cut := mincut([] ([] (0, 7), [] (0, 0)), 0, 1);
+    check(length(cut) = 1 and cut[1].from = 0 and cut[1].target = 1,
+          "single saturated edge is the cut");
+    check(graph[1][2] = 16, "input graph is not modified");
+    cut := mincut([] ([] (0, 0), [] (0, 0)), 0, 1);
+    check(length(cut) = 0, "unreachable sink has no cut edges");
+    finishTests("minimum_cut");
+  end func;

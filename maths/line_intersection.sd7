@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Line segment intersection                                       *)
+(*  Ported from TheAlgorithms/Python: maths/line_intersection.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: determinant (in float: m00, in float: m01, in float: m10,
+    in float: m11) is
+  return m00 * m11 - m10 * m01;
+
+const func array float: lineCoefficients (in float: x1, in float: y1,
+    in float: x2, in float: y2) is func
+  result
+    var array float: coefficients is [] (0.0, 0.0, 0.0);
+  local
+    var float: a is 0.0;
+    var float: c is 0.0;
+  begin
+    if x1 = x2 then
+      coefficients := [] (1.0, 0.0, x1);
+    else
+      a := (y2 - y1) / (x2 - x1);
+      c := y2 - a * x2;
+      coefficients := [] (a, -1.0, c);
+    end if;
+  end func;
+
+const func array float: segmentIntersection (in float: v1x, in float: v1y,
+    in float: v2x, in float: v2y, in float: v1px, in float: v1py,
+    in float: v2px, in float: v2py, in boolean: asSegments) is func
+  result
+    var array float: point is 0 times 0.0;
+  local
+    var array float: firstLine is 0 times 0.0;
+    var array float: secondLine is 0 times 0.0;
+    var float: d is 0.0;
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: minX is 0.0;
+    var float: maxX is 0.0;
+    var float: minY is 0.0;
+    var float: maxY is 0.0;
+  begin
+    firstLine := lineCoefficients(v1x, v1y, v2x, v2y);
+    secondLine := lineCoefficients(v1px, v1py, v2px, v2py);
+    d := determinant(firstLine[1], firstLine[2], secondLine[1], secondLine[2]);
+    if d <> 0.0 then
+      dx := determinant(-firstLine[3], firstLine[2], -secondLine[3],
+          secondLine[2]);
+      dy := determinant(firstLine[1], -firstLine[3], secondLine[1],
+          -secondLine[3]);
+      x := dx / d;
+      y := dy / d;
+      if asSegments then
+        minX := v1x;
+        if v2x < minX then minX := v2x; end if;
+        maxX := v1x;
+        if v2x > maxX then maxX := v2x; end if;
+        minY := v1y;
+        if v2y < minY then minY := v2y; end if;
+        maxY := v1y;
+        if v2y > maxY then maxY := v2y; end if;
+        if x < minX or x > maxX or y < minY or y > maxY then
+          point := 0 times 0.0;
+        else
+          minX := v1px;
+          if v2px < minX then minX := v2px; end if;
+          maxX := v1px;
+          if v2px > maxX then maxX := v2px; end if;
+          minY := v1py;
+          if v2py < minY then minY := v2py; end if;
+          maxY := v1py;
+          if v2py > maxY then maxY := v2py; end if;
+          if x < minX or x > maxX or y < minY or y > maxY then
+            point := 0 times 0.0;
+          else
+            point := [] (x, y);
+          end if;
+        end if;
+      else
+        point := [] (x, y);
+      end if;
+    end if;
+  end func;
+
+const func boolean: close (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: point is 0 times 0.0;
+  begin
+    check(determinant(1.0, 0.0, 0.0, 1.0) = 1.0, "identity determinant");
+    check(determinant(1.0, 2.0, 1.0, 2.0) = 0.0, "equal rows determinant");
+    check(determinant(1.0, 2.0, 3.0, 4.0) = -2.0, "determinant is -2");
+    check(determinant(10.0, 20.0, 30.0, 40.0) = -200.0, "large determinant");
+    check(lineCoefficients(1.0, 0.0, 1.0, 2.0) = [] (1.0, 0.0, 1.0),
+        "vertical line coefficients");
+    point := segmentIntersection(0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, TRUE);
+    check(length(point) = 2 and close(point[1], 0.5) and close(point[2], 0.5),
+        "diagonals intersect at (0.5, 0.5)");
+    check(length(segmentIntersection(0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0,
+        TRUE)) = 0, "parallel segments do not intersect");
+    check(length(segmentIntersection(0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0,
+        TRUE)) = 0, "parallel vertical lines do not intersect");
+    point := segmentIntersection(0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 1.0, FALSE);
+    check(length(point) = 2, "infinite lines still intersect");
+    check(length(segmentIntersection(0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0,
+        FALSE)) = 0, "parallel infinite lines do not intersect");
+    finishTests("line_intersection");
+  end func;

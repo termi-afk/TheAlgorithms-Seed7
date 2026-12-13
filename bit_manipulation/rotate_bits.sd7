@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Rotate bits                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  bit_manipulation/rotate_bits.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: mask is 4294967295;
+
+const func integer: pow2 (in integer: exponent) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: iteration is 1;
+  begin
+    for iteration range 1 to exponent do
+      value *:= 2;
+    end for;
+  end func;
+
+(**
+ *  Rotate the lower 32 bits of ``x`` left by ``k`` positions.
+ *)
+const func integer: rotateLeft32 (in integer: x, in integer: k) is func
+  result
+    var integer: rotated is 0;
+  local
+    var integer: amount is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+  begin
+    amount := k mod 32;
+    low := ((x mod (mask + 1)) << amount) mod (mask + 1);
+    high := (x mod (mask + 1)) div pow2(32 - amount);
+    rotated := low + high;
+  end func;
+
+(**
+ *  Rotate the lower 32 bits of ``x`` right by ``k`` positions.
+ *)
+const func integer: rotateRight32 (in integer: x, in integer: k) is func
+  result
+    var integer: rotated is 0;
+  local
+    var integer: amount is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+  begin
+    amount := k mod 32;
+    low := (x mod (mask + 1)) div pow2(amount);
+    high := (((x mod (mask + 1)) mod pow2(amount)) << (32 - amount)) mod (mask + 1);
+    rotated := low + high;
+  end func;
+
+const proc: main is func
+  begin
+    check(rotateLeft32(1, 1) = 2, "rotate 1 left by 1");
+    check(rotateLeft32(2147483648, 1) = 1, "rotate high bit left");
+    check(rotateLeft32(16#12345678, 8) = 16#34567812, "rotate 0x12345678 left by 8");
+    check(rotateLeft32(7, 0) = 7, "rotate by zero is identity");
+    check(rotateRight32(2, 1) = 1, "rotate 2 right by 1");
+    check(rotateRight32(1, 1) = 2147483648, "rotate one right by 1");
+    check(rotateRight32(16#12345678, 8) = 16#78123456, "rotate 0x12345678 right by 8");
+    check(rotateRight32(7, 0) = 7, "right rotate by zero is identity");
+    finishTests("rotate_bits");
+  end func;

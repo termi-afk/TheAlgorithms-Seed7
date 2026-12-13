@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Atbash cipher                                                   *)
+(*  Ported from TheAlgorithms/Python: ciphers/atbash.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LETTERS is
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const string: LETTERS_REVERSED is
+  "zyxwvutsrqponmlkjihgfedcbaZYXWVUTSRQPONMLKJIHGFEDCBA";
+
+(**
+ *  Slow Atbash implementation based on character codes.
+ *)
+const func string: atbashSlow (in string: sequence) is func
+  result
+    var string: output is "";
+  local
+    var integer: i is 1;
+    var integer: extract is 0;
+  begin
+    for i range 1 to length(sequence) do
+      extract := ord(sequence[i]);
+      if extract >= 65 and extract <= 90 then
+        output &:= chr(155 - extract);
+      elsif extract >= 97 and extract <= 122 then
+        output &:= chr(219 - extract);
+      else
+        output &:= sequence[i];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Atbash via a reversed alphabet lookup.
+ *)
+const func string: atbash (in string: sequence) is func
+  result
+    var string: output is "";
+  local
+    var integer: i is 1;
+    var integer: index is 0;
+  begin
+    for i range 1 to length(sequence) do
+      index := pos(LETTERS, str(sequence[i]));
+      if index = 0 then
+        output &:= sequence[i];
+      else
+        output &:= LETTERS_REVERSED[index];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(atbashSlow("ABCDEFG") = "ZYXWVUT", "atbash_slow ABCDEFG");
+    check(atbashSlow("aW;;123BX") = "zD;;123YC", "atbash_slow mixed input");
+    check(atbash("ABCDEFG") = "ZYXWVUT", "atbash ABCDEFG");
+    check(atbash("aW;;123BX") = "zD;;123YC", "atbash mixed input");
+    check(atbash(atbash("testStringtest")) = "testStringtest",
+          "atbash is its own inverse");
+    check(atbash("with space") = "drgs hkzxv", "atbash with a space");
+    finishTests("atbash");
+  end func;

@@ -1,0 +1,242 @@
+(********************************************************************)
+(*  2D matrix operations                                            *)
+(*  Ported from TheAlgorithms/Python: matrix/matrix_operation.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+const type: FloatMatrix is array array float;
+
+const func IntMatrix: add (in IntMatrix: a, in IntMatrix: b) is func
+  result
+    var IntMatrix: sum is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    sum := length(a) times (length(a[1]) times 0);
+    for row range 1 to length(a) do
+      for column range 1 to length(a[1]) do
+        sum[row][column] := a[row][column] + b[row][column];
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: subtract (in IntMatrix: a, in IntMatrix: b) is func
+  result
+    var IntMatrix: difference is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    difference := length(a) times (length(a[1]) times 0);
+    for row range 1 to length(a) do
+      for column range 1 to length(a[1]) do
+        difference[row][column] := a[row][column] - b[row][column];
+      end for;
+    end for;
+  end func;
+
+const func FloatMatrix: scalarMultiply (in IntMatrix: matrix,
+                                        in float: factor) is func
+  result
+    var FloatMatrix: product is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    product := length(matrix) times (length(matrix[1]) times 0.0);
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[1]) do
+        product[row][column] := float(matrix[row][column]) * factor;
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: multiply (in IntMatrix: a, in IntMatrix: b) is func
+  result
+    var IntMatrix: product is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: inner is 1;
+  begin
+    product := length(a) times (length(b[1]) times 0);
+    for row range 1 to length(a) do
+      for column range 1 to length(b[1]) do
+        for inner range 1 to length(b) do
+          product[row][column] := product[row][column] +
+                                  a[row][inner] * b[inner][column];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: identity (in integer: n) is func
+  result
+    var IntMatrix: identityMatrix is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+  begin
+    identityMatrix := n times (n times 0);
+    for row range 1 to n do
+      identityMatrix[row][row] := 1;
+    end for;
+  end func;
+
+const func IntMatrix: transpose (in IntMatrix: matrix) is func
+  result
+    var IntMatrix: transposed is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    transposed := length(matrix[1]) times (length(matrix) times 0);
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[1]) do
+        transposed[column][row] := matrix[row][column];
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: minor (in IntMatrix: matrix,
+                             in integer: row, in integer: column) is func
+  result
+    var IntMatrix: reduced is 0 times 0 times 0;
+  local
+    var integer: sourceRow is 1;
+    var integer: sourceColumn is 1;
+    var integer: targetRow is 1;
+    var integer: targetColumn is 1;
+  begin
+    reduced := (length(matrix) - 1) times ((length(matrix[1]) - 1) times 0);
+    targetRow := 1;
+    for sourceRow range 1 to length(matrix) do
+      if sourceRow <> row then
+        targetColumn := 1;
+        for sourceColumn range 1 to length(matrix[1]) do
+          if sourceColumn <> column then
+            reduced[targetRow][targetColumn] := matrix[sourceRow][sourceColumn];
+            targetColumn := targetColumn + 1;
+          end if;
+        end for;
+        targetRow := targetRow + 1;
+      end if;
+    end for;
+  end func;
+
+const func integer: determinant (in IntMatrix: matrix) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: column is 1;
+  begin
+    if length(matrix) = 1 then
+      value := matrix[1][1];
+    else
+      value := 0;
+      for column range 1 to length(matrix[1]) do
+        if column mod 2 = 1 then
+          value := value + matrix[1][column] * determinant(minor(matrix, 1, column));
+        else
+          value := value - matrix[1][column] * determinant(minor(matrix, 1, column));
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: permanent (in IntMatrix: matrix) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: column is 1;
+  begin
+    if length(matrix) = 1 then
+      value := matrix[1][1];
+    else
+      value := 0;
+      for column range 1 to length(matrix[1]) do
+        value := value + matrix[1][column] * permanent(minor(matrix, 1, column));
+      end for;
+    end if;
+  end func;
+
+const func FloatMatrix: inverse (in IntMatrix: matrix) is func
+  result
+    var FloatMatrix: resultMatrix is 0 times 0 times 0.0;
+  local
+    var integer: det is 0;
+    var IntMatrix: cofactors is 0 times 0 times 0;
+    var IntMatrix: adjugate is 0 times 0 times 0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    det := determinant(matrix);
+    if det <> 0 then
+      cofactors := length(matrix) times (length(matrix[1]) times 0);
+      for row range 1 to length(matrix) do
+        for column range 1 to length(matrix[1]) do
+          if (row + column) mod 2 = 0 then
+            cofactors[row][column] := determinant(minor(matrix, row, column));
+          else
+            cofactors[row][column] := -determinant(minor(matrix, row, column));
+          end if;
+        end for;
+      end for;
+      adjugate := transpose(cofactors);
+      resultMatrix := length(matrix) times (length(matrix[1]) times 0.0);
+      for row range 1 to length(matrix) do
+        for column range 1 to length(matrix[1]) do
+          resultMatrix[row][column] := float(adjugate[row][column]) / float(det);
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func boolean: matrixClose (in FloatMatrix: a, in FloatMatrix: b) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    if length(a) <> length(b) then
+      equal := FALSE;
+    else
+      for row range 1 to length(a) do
+        for column range 1 to length(a[row]) do
+          if abs(a[row][column] - b[row][column]) > 1.0E-9 then
+            equal := FALSE;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const IntMatrix: A is [] ([] (1, 2), [] (3, 4));
+    const IntMatrix: B is [] ([] (2, 3), [] (4, 5));
+  begin
+    check(add(A, B) = [] ([] (3, 5), [] (7, 9)), "matrix addition");
+    check(subtract(A, B) = [] ([] (-1, -1), [] (-1, -1)), "matrix subtraction");
+    check(multiply(A, [] ([] (5, 5), [] (7, 5))) = [] ([] (19, 15), [] (43, 35)),
+          "matrix multiplication");
+    check(identity(3) = [] ([] (1, 0, 0), [] (0, 1, 0), [] (0, 0, 1)),
+          "identity matrix");
+    check(transpose(A) = [] ([] (1, 3), [] (2, 4)), "transpose");
+    check(minor([] ([] (1, 2), [] (3, 4)), 2, 2) = [] ([] (1)), "minor");
+    check(determinant(A) = -2, "determinant of 2x2");
+    check(permanent(A) = 10, "permanent of 2x2");
+    check(matrixClose(inverse(A), [] ([] (-2.0, 1.0), [] (1.5, -0.5))),
+          "inverse of 2x2");
+    check(matrixClose(scalarMultiply(A, 2.0),
+                      [] ([] (2.0, 4.0), [] (6.0, 8.0))),
+          "scalar multiplication");
+    check(length(inverse([] ([] (1, 1), [] (1, 1)))) = 0,
+          "singular matrix has no inverse");
+    finishTests("matrix_operation");
+  end func;

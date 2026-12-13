@@ -1,0 +1,145 @@
+(********************************************************************)
+(*  IPv6 address validation                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/is_ipv6_address_valid.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isValidGroup (in string: group) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    if length(group) < 1 or length(group) > 4 then
+      valid := FALSE;
+    else
+      for index range 1 to length(group) do
+        ch := group[index];
+        if not ((ch >= '0' and ch <= '9') or (ch >= 'a' and ch <= 'f') or
+            (ch >= 'A' and ch <= 'F')) then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func array string: nonEmptyGroups (in string: part) is func
+  result
+    var array string: groups is 0 times "";
+  local
+    var array string: pieces is 0 times "";
+    var integer: index is 1;
+  begin
+    if length(part) > 0 then
+      pieces := split(part, ":");
+      for index range 1 to length(pieces) do
+        if length(pieces[index]) > 0 then
+          groups &:= pieces[index];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: isIpV6AddressValid (in string: address) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: doubleColonCount is 0;
+    var integer: searchPosition is 1;
+    var integer: foundPosition is 0;
+    var array string: parts is 0 times "";
+    var array string: leftGroups is 0 times "";
+    var array string: rightGroups is 0 times "";
+    var integer: totalGroups is 0;
+    var integer: index is 1;
+    var array string: allGroups is 0 times "";
+  begin
+    if length(address) = 0 then
+      valid := FALSE;
+    elsif (address[1] = ':' and not (length(address) >= 2 and
+        address[1 .. 2] = "::")) or
+        (address[length(address)] = ':' and not (length(address) >= 2 and
+        address[length(address) - 1 ..] = "::")) then
+      valid := FALSE;
+    elsif pos(address, ":::") <> 0 then
+      valid := FALSE;
+    else
+      searchPosition := 1;
+      while searchPosition <= length(address) - 1 do
+        foundPosition := pos(address[searchPosition ..], "::");
+        if foundPosition = 0 then
+          searchPosition := length(address);
+        else
+          incr(doubleColonCount);
+          searchPosition := searchPosition + foundPosition;
+        end if;
+      end while;
+      if doubleColonCount > 1 then
+        valid := FALSE;
+      elsif doubleColonCount = 0 then
+        parts := split(address, ":");
+        if length(parts) <> 8 then
+          valid := FALSE;
+        else
+          for index range 1 to 8 do
+            if length(parts[index]) = 0 or not isValidGroup(parts[index]) then
+              valid := FALSE;
+            end if;
+          end for;
+        end if;
+      else
+        foundPosition := pos(address, "::");
+        if foundPosition = 1 then
+          leftGroups := 0 times "";
+        else
+          leftGroups := nonEmptyGroups(address[1 .. foundPosition - 1]);
+        end if;
+        if foundPosition + 2 > length(address) then
+          rightGroups := 0 times "";
+        else
+          rightGroups := nonEmptyGroups(address[foundPosition + 2 ..]);
+        end if;
+        totalGroups := length(leftGroups) + length(rightGroups);
+        if totalGroups >= 8 then
+          valid := FALSE;
+        else
+          allGroups := leftGroups & rightGroups;
+          for index range 1 to length(allGroups) do
+            if not isValidGroup(allGroups[index]) then
+              valid := FALSE;
+            end if;
+          end for;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isIpV6AddressValid("2001:0db8:85a3:0000:0000:8a2e:0370:7334"),
+        "full address");
+    check(isIpV6AddressValid("2001:db8:85a3:0:0:8A2E:0370:7334"),
+        "address with uppercase hex");
+    check(isIpV6AddressValid("2001:db8:85a3::8A2E:0370:7334"),
+        "compressed address");
+    check(isIpV6AddressValid("::1"), "loopback address");
+    check(isIpV6AddressValid("2001:db8::"), "trailing compression");
+    check(isIpV6AddressValid("::"), "all groups compressed");
+    check(not isIpV6AddressValid(""), "empty address is invalid");
+    check(not isIpV6AddressValid("2001:db8:85a3:::8a2e:370:7334"),
+        "triple colon is invalid");
+    check(not isIpV6AddressValid("2001:db8:85a3:0:0:8a2e:370:7334:abcd"),
+        "nine groups are invalid");
+    check(not isIpV6AddressValid("2001:db8:85a3:0:0:8a2e:0370:g334"),
+        "non-hex character is invalid");
+    check(not isIpV6AddressValid("2001:db8:85a3:0:0:8a2e:0370:"),
+        "trailing colon is invalid");
+    check(not isIpV6AddressValid(":2001:db8::1"), "leading colon is invalid");
+    check(not isIpV6AddressValid("a::b:c:d:e:f:g:h"),
+        "compression of zero groups is invalid");
+    finishTests("is_ipv6_address_valid");
+  end func;

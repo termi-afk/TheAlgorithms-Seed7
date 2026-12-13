@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Greedy knapsack (fractional)                                    *)
+(*  Ported from TheAlgorithms/Python: knapsack/greedy_knapsack.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Maximum profit for a fractional knapsack: sort items by profit per
+ *  unit weight and take the most valuable fractions first.
+ *)
+const func float: calcProfit (in array integer: profit,
+                              in array integer: weight,
+                              in integer: maxWeight) is func
+  result
+    var float: gain is 0.0;
+  local
+    var array float: profitByWeight is 0 times 0.0;
+    var array float: sortedProfitByWeight is 0 times 0.0;
+    var integer: length is 0;
+    var integer: limit is 0;
+    var integer: i is 1;
+    var float: biggest is 0.0;
+    var integer: index is 1;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to length(profit) do
+      profitByWeight &:= flt(profit[i]) / flt(weight[i]);
+    end for;
+    sortedProfitByWeight := sort(profitByWeight);
+    length := length(sortedProfitByWeight);
+    limit := 0;
+    i := 1;
+    while limit <= maxWeight and i <= length do
+      biggest := sortedProfitByWeight[length - i + 1];
+      index := 1;
+      found := FALSE;
+      while index <= length(profitByWeight) and not found do
+        if profitByWeight[index] = biggest then
+          found := TRUE;
+        else
+          incr(index);
+        end if;
+      end while;
+      profitByWeight[index] := -1.0;
+      if maxWeight - limit >= weight[index] then
+        limit +:= weight[index];
+        gain +:= flt(profit[index]);
+      else
+        gain +:= flt(maxWeight - limit) / flt(weight[index]) *
+                 flt(profit[index]);
+        limit := maxWeight + 1;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(calcProfit([] (1, 2, 3), [] (3, 4, 5), 15) - 6.0) < 1.0e-9,
+          "takes every item when capacity is large");
+    check(abs(calcProfit([] (10, 9, 8), [] (3, 4, 5), 25) - 27.0) < 1.0e-9,
+          "takes every item of the second sample");
+    check(abs(calcProfit([] (60, 100, 120), [] (10, 20, 30), 50) - 240.0) <
+          1.0e-9, "takes whole items in value density order");
+    check(abs(calcProfit([] (10, 20), [] (5, 5), 5) - 20.0) < 1.0e-9,
+          "takes the higher density item only");
+    check(abs(calcProfit([] (12, 10), [] (3, 5), 4) - 14.0) <
+          1.0e-9, "takes a fraction of the next item");
+    check(abs(calcProfit([] (5), [] (10), 100) - 5.0) < 1.0e-9,
+          "single item fits completely");
+    finishTests("greedy_knapsack");
+  end func;

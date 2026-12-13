@@ -1,0 +1,121 @@
+(********************************************************************)
+(*  XOR linked list                                                 *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  xor_linked_list.py                                              *)
+(*                                                                  *)
+(*  Seed7 has no pointers, so node ids are pool indices and the     *)
+(*  single link field stores ``previous id >< next id``.            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bin32.s7i";
+  include "test.s7i";
+
+const func integer: xorInt (in integer: first, in integer: second) is
+  return integer(bin32(first) >< bin32(second));
+
+var array integer: values is 0 times 0;
+var array integer: both is 0 times 0;
+var integer: head is 0;
+var integer: tail is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    both := 0 times 0;
+    head := 0;
+    tail := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    both &:= [] (0);
+    node := length(values);
+  end func;
+
+const proc: insertValue (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    if head = 0 then
+      head := node;
+      tail := node;
+    else
+      both[node] := tail;
+      both[tail] := xorInt(both[tail], node);
+      tail := node;
+    end if;
+  end func;
+
+const func array integer: toList is func
+  result
+    var array integer: result is 0 times 0;
+  local
+    var integer: previousId is 0;
+    var integer: current is 0;
+    var integer: currentId is 0;
+    var integer: nextId is 0;
+  begin
+    previousId := 0;
+    current := head;
+    while current <> 0 do
+      result &:= [] (values[current]);
+      currentId := current;
+      nextId := xorInt(previousId, both[current]);
+      previousId := currentId;
+      current := nextId;
+    end while;
+  end func;
+
+const func integer: listLength is func
+  result
+    var integer: count is 0;
+  local
+    var integer: previousId is 0;
+    var integer: current is 0;
+    var integer: currentId is 0;
+    var integer: nextId is 0;
+  begin
+    previousId := 0;
+    current := head;
+    while current <> 0 do
+      incr(count);
+      currentId := current;
+      nextId := xorInt(previousId, both[current]);
+      previousId := currentId;
+      current := nextId;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    resetList;
+    check(listLength = 0, "new XOR list is empty");
+    check(toList = (0 times 0), "empty XOR list converts to an empty array");
+
+    insertValue(10);
+    check(toList = [] (10), "single insert");
+    insertValue(20);
+    insertValue(30);
+    check(toList = [] (10, 20, 30), "three inserts traverse forward");
+    check(listLength = 3, "length after three inserts");
+    check(values[tail] = 30, "tail holds the last value");
+
+    insertValue(40);
+    check(toList = [] (10, 20, 30, 40), "four inserts traverse forward");
+    check(both[head] = 2, "head XOR field points to the second node");
+
+    resetList;
+    insertValue(5);
+    insertValue(6);
+    insertValue(7);
+    insertValue(8);
+    check(toList = [] (5, 6, 7, 8), "second XOR list");
+    check(listLength = 4, "second XOR list length");
+    finishTests("xor_linked_list");
+  end func;

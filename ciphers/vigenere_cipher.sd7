@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Vigenere cipher                                                  *)
+(*  Ported from TheAlgorithms/Python: ciphers/vigenere_cipher.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LETTERS is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Translate a message with the Vigenere cipher. Case is preserved
+ *  and the key advances only on letters.
+ *)
+const func string: translateMessage (in string: keyword, in string: message,
+                                     in boolean: encrypting) is func
+  result
+    var string: translated is "";
+  local
+    var string: keyText is "";
+    var integer: keyIndex is 1;
+    var integer: index is 1;
+    var integer: position is 0;
+    var integer: shift is 0;
+    var char: result is ' ';
+  begin
+    keyText := upper(keyword);
+    if length(keyText) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(message) do
+      position := pos(LETTERS, str(upper(message[index])));
+      if position = 0 then
+        translated &:= message[index];
+      else
+        shift := pos(LETTERS, str(keyText[keyIndex])) - 1;
+        if encrypting then
+          result := LETTERS[(position - 1 + shift) mod 26 + 1];
+        else
+          result := LETTERS[(position - 1 - shift + 26) mod 26 + 1];
+        end if;
+        if message[index] >= 'a' and message[index] <= 'z' then
+          translated &:= lower(str(result));
+        else
+          translated &:= result;
+        end if;
+        keyIndex := keyIndex mod length(keyText) + 1;
+      end if;
+    end for;
+  end func;
+
+const func string: encryptMessage (in string: keyword,
+                                   in string: message) is
+  return translateMessage(keyword, message, TRUE);
+
+const func string: decryptMessage (in string: keyword,
+                                   in string: message) is
+  return translateMessage(keyword, message, FALSE);
+
+const proc: main is func
+  begin
+    check(encryptMessage("HDarji", "This is Harshil Darji from Dharmaj.") =
+          "Akij ra Odrjqqs Gaisq muod Mphumrs.",
+          "encrypt with HDarji");
+    check(decryptMessage("HDarji", "Akij ra Odrjqqs Gaisq muod Mphumrs.") =
+          "This is Harshil Darji from Dharmaj.",
+          "decrypt with HDarji");
+    check(encryptMessage("LEMON", "ATTACKATDAWN") = "LXFOPVEFRNHR",
+          "classic LEMON test vector");
+    check(decryptMessage("LEMON", "LXFOPVEFRNHR") = "ATTACKATDAWN",
+          "classic decrypt test vector");
+    check(decryptMessage("HDarji", encryptMessage("HDarji", "Mixed Case!")) =
+          "Mixed Case!", "round trip preserves case");
+    finishTests("vigenere_cipher");
+  end func;

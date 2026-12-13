@@ -1,0 +1,150 @@
+(********************************************************************)
+(*  Graph centrality and median node                                *)
+(*  Ported from TheAlgorithms/Python: graphs/graph_centrality.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+const float: INFINITY is 1.0e30;
+
+const type: nodeValue is new struct
+    var integer: node is -1;
+    var float: value is 0.0;
+  end struct;
+
+const func floatMatrix: floydWarshall (in floatMatrix: graph) is func
+  result
+    var floatMatrix: distances is 0 times (0 times 0.0);
+  local
+    var integer: k is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: size is 1;
+  begin
+    distances := graph;
+    size := length(distances);
+    for k range 1 to size do
+      for i range 1 to size do
+        for j range 1 to size do
+          if distances[i][k] + distances[k][j] < distances[i][j] then
+            distances[i][j] := distances[i][k] + distances[k][j];
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Node with minimal eccentricity and node with maximal harmonic closeness.
+ *)
+const func array nodeValue: centralAndMedian (in floatMatrix: distances) is func
+  result
+    var array nodeValue: answer is 0 times nodeValue.value;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: eccentricity is 0.0;
+    var float: closeness is 0.0;
+    var boolean: reachable is FALSE;
+    var nodeValue: central is nodeValue.value;
+    var nodeValue: median is nodeValue.value;
+    var nodeValue: current is nodeValue.value;
+  begin
+    if length(distances) = 1 then
+      central.node := 0;
+      median.node := 0;
+      if central.node = -1 then
+        central.value := INFINITY;
+      end if;
+      if median.node = -1 then
+        median.value := INFINITY;
+      end if;
+      answer := [] (central, median);
+    else
+      for i range 1 to length(distances) do
+        eccentricity := 0.0;
+        closeness := 0.0;
+        reachable := FALSE;
+        for j range 1 to length(distances) do
+          if i <> j and distances[i][j] < INFINITY then
+            reachable := TRUE;
+            if distances[i][j] > eccentricity then
+              eccentricity := distances[i][j];
+            end if;
+            closeness +:= 1.0 / distances[i][j];
+          end if;
+        end for;
+        if not reachable then
+          eccentricity := INFINITY;
+          closeness := INFINITY;
+        end if;
+        current.node := i - 1;
+        current.value := eccentricity;
+        if reachable and
+           (central.node = -1 or eccentricity < central.value) then
+          central := current;
+        end if;
+        current.value := closeness;
+        if reachable and (median.node = -1 or closeness > median.value) then
+          median := current;
+        end if;
+      end for;
+      if central.node = -1 then
+        central.value := INFINITY;
+      end if;
+      if median.node = -1 then
+        median.value := INFINITY;
+      end if;
+      answer := [] (central, median);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: graph is 0 times (0 times 0.0);
+    var array nodeValue: answer is 0 times nodeValue.value;
+  begin
+    graph := [] ([] (0.0));
+    answer := centralAndMedian(floydWarshall(graph));
+    check(answer[1].node = 0 and answer[1].value = 0.0,
+          "isolated single node is central with eccentricity zero");
+    check(answer[2].node = 0 and answer[2].value = 0.0,
+          "isolated single node is its own median");
+
+    graph := [] ([] (0.0, 5.0), [] (5.0, 0.0));
+    answer := centralAndMedian(floydWarshall(graph));
+    check(answer[1].node = 0 and answer[1].value = 5.0,
+          "two node path has eccentricity five");
+    check(answer[2].node = 0 and answer[2].value = 0.2,
+          "two node path has closeness 0.2");
+
+    graph := [] ([] (0.0, 1.0, 1.0), [] (1.0, 0.0, 1.0),
+                 [] (1.0, 1.0, 0.0));
+    answer := centralAndMedian(floydWarshall(graph));
+    check(answer[1].node = 0 and answer[1].value = 1.0,
+          "triangle central node has eccentricity one");
+    check(answer[2].node = 0 and answer[2].value = 2.0,
+          "triangle median has closeness two");
+
+    graph := [] ([] (0.0, 1.0, 2.0, INFINITY),
+                 [] (INFINITY, 0.0, INFINITY, 3.0),
+                 [] (INFINITY, INFINITY, 0.0, 1.0),
+                 [] (INFINITY, INFINITY, INFINITY, 0.0));
+    answer := centralAndMedian(floydWarshall(graph));
+    check(answer[1].node = 2 and answer[1].value = 1.0,
+          "DAG central node is 2");
+    check(answer[2].node = 0 and abs(answer[2].value - 1.8333333333) < 1.0e-9,
+          "DAG median has harmonic closeness 11/6");
+
+    graph := [] ([] (0.0, INFINITY, INFINITY),
+                 [] (INFINITY, 0.0, INFINITY),
+                 [] (INFINITY, INFINITY, 0.0));
+    answer := centralAndMedian(floydWarshall(graph));
+    check(answer[1].node = -1 and answer[1].value = INFINITY,
+          "disconnected graph has no central node");
+    finishTests("graph_centrality");
+  end func;

@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  SGD with momentum                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/optimizers/momentum_sgd.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func array float: momentumUpdate (in array float: params,
+                                        in array float: gradients,
+                                        inout array float: velocity,
+                                        in float: learningRate,
+                                        in float: momentum) is func
+  result
+    var array float: updated is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if length(velocity) <> length(params) then
+      velocity := length(params) times 0.0;
+    end if;
+    updated := length(params) times 0.0;
+    for index range 1 to length(params) do
+      velocity[index] := momentum * velocity[index] -
+                         learningRate * gradients[index];
+      updated[index] := params[index] + velocity[index];
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: params is [] (1.0, 2.0);
+    var array float: velocity is 0 times 0.0;
+    var array float: updated is 0 times 0.0;
+    var integer: iteration is 1;
+  begin
+    updated := momentumUpdate(params, [] (0.1, 0.2), velocity, 0.1, 0.9);
+    check(near(updated[1], 0.99), "first parameter");
+    check(near(updated[2], 1.98), "second parameter");
+    check(near(velocity[1], -0.01), "velocity recorded");
+    updated := momentumUpdate(updated, [] (0.1, 0.2), velocity, 0.1, 0.9);
+    check(near(velocity[1], -0.019), "velocity accumulates");
+    check(near(updated[1], 0.971), "momentum accelerates descent");
+    params := [] (5.0);
+    velocity := 0 times 0.0;
+    for iteration range 1 to 20 do
+      params[1] := momentumUpdate(params, [] (2.0 * params[1]), velocity,
+                                  0.1, 0.9)[1];
+    end for;
+    check(params[1] < 0.2, "minimizes x^2");
+    finishTests("momentum_sgd");
+  end func;

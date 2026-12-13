@@ -1,0 +1,141 @@
+(********************************************************************)
+(*  Segment tree (range maximum query and range assignment)         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/segment_tree.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: NO_VALUE is -1000000000;
+
+const type: SegmentTree is new struct
+    var array integer: a is 0 times 0;
+    var array integer: st is 0 times 0;
+    var integer: n is 0;
+  end struct;
+
+const func integer: leftChild (in integer: idx) is
+  return idx * 2;
+
+const func integer: rightChild (in integer: idx) is
+  return idx * 2 + 1;
+
+const proc: build (inout SegmentTree: tree, in integer: idx,
+                   in integer: left, in integer: right) is func
+  local
+    var integer: mid is 0;
+  begin
+    if left = right then
+      tree.st[idx] := tree.a[left];
+    else
+      mid := (left + right) div 2;
+      build(tree, leftChild(idx), left, mid);
+      build(tree, rightChild(idx), mid + 1, right);
+      tree.st[idx] := max(tree.st[leftChild(idx)], tree.st[rightChild(idx)]);
+    end if;
+  end func;
+
+(**
+ *  Create a segment tree for ``values`` (an empty array stays empty).
+ *)
+const func SegmentTree: createSegmentTree (in array integer: values) is func
+  result
+    var SegmentTree: tree is SegmentTree.value;
+  begin
+    tree.a := values;
+    tree.n := length(values);
+    if tree.n > 0 then
+      tree.st := (4 * tree.n + 1) times 0;
+      build(tree, 1, 1, tree.n);
+    end if;
+  end func;
+
+const proc: updateRecursive (inout SegmentTree: tree, in integer: idx,
+                             in integer: left, in integer: right,
+                             in integer: a, in integer: b,
+                             in integer: value) is func
+  local
+    var integer: mid is 0;
+  begin
+    if right < a or left > b then
+      noop;
+    elsif left = right then
+      tree.st[idx] := value;
+    else
+      mid := (left + right) div 2;
+      updateRecursive(tree, leftChild(idx), left, mid, a, b, value);
+      updateRecursive(tree, rightChild(idx), mid + 1, right, a, b, value);
+      tree.st[idx] := max(tree.st[leftChild(idx)], tree.st[rightChild(idx)]);
+    end if;
+  end func;
+
+(**
+ *  Assign ``value`` to every element in [a, b].
+ *)
+const func boolean: update (inout SegmentTree: tree, in integer: a,
+                            in integer: b, in integer: value) is func
+  result
+    var boolean: done is TRUE;
+  begin
+    updateRecursive(tree, 1, 1, tree.n, a, b, value);
+  end func;
+
+const func integer: queryRecursive (in SegmentTree: tree, in integer: idx,
+                                    in integer: left, in integer: right,
+                                    in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: mid is 0;
+    var integer: first is 0;
+    var integer: second is 0;
+  begin
+    if right < a or left > b then
+      value := NO_VALUE;
+    elsif left >= a and right <= b then
+      value := tree.st[idx];
+    else
+      mid := (left + right) div 2;
+      first := queryRecursive(tree, leftChild(idx), left, mid, a, b);
+      second := queryRecursive(tree, rightChild(idx), mid + 1, right, a, b);
+      value := max(first, second);
+    end if;
+  end func;
+
+const func integer: query (in SegmentTree: tree, in integer: a,
+                           in integer: b) is
+  return queryRecursive(tree, 1, 1, tree.n, a, b);
+
+const proc: main is func
+  local
+    var SegmentTree: tree is SegmentTree.value;
+    var array integer: values is [] (1, 2, 3);
+  begin
+    tree := createSegmentTree(values);
+    check(leftChild(1) = 2 and leftChild(2) = 4, "left child indices");
+    check(rightChild(1) = 3 and rightChild(2) = 5, "right child indices");
+    check(query(tree, 1, 3) = 3, "maximum of [1, 3]");
+
+    values := [] (1, 2, 3, 4, 5);
+    tree := createSegmentTree(values);
+    check(query(tree, 1, 3) = 3 and query(tree, 1, 5) = 5,
+          "queries on a five element tree");
+    check(update(tree, 2, 4, 10), "range update reports success");
+    check(query(tree, 1, 5) = 10, "maximum after the range update");
+    check(query(tree, 1, 1) = 1 and query(tree, 3, 3) = 10,
+          "individual elements after the range update");
+
+    values := [] (1, 2, -4, 7, 3, -5, 6, 11, -20, 9, 14, 15, 5, 2, -8);
+    tree := createSegmentTree(values);
+    check(query(tree, 4, 6) = 7, "maximum of [4, 6]");
+    check(query(tree, 7, 11) = 14 and query(tree, 7, 12) = 15,
+          "maximum of [7, 11] and [7, 12]");
+    check(update(tree, 1, 3, 111) and query(tree, 1, 15) = 111,
+          "update replaces the maximum");
+    check(update(tree, 7, 8, 235) and query(tree, 7, 8) = 235,
+          "second range update");
+    check(query(tree, 1, 1) = 111 and query(tree, 15, 15) = -8,
+          "show data endpoints");
+    finishTests("segment_tree");
+  end func;

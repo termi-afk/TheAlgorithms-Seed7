@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  Playfair cipher                                                  *)
+(*  Ported from TheAlgorithms/Python: ciphers/playfair_cipher.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: PLAYFAIR_ALPHABET is "ABCDEFGHIKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Uppercase the letters of the input, insert X between repeated
+ *  letters and pad an odd length with X.
+ *)
+const func string: prepareInput (in string: dirty) is func
+  result
+    var string: clean is "";
+  local
+    var string: letters is "";
+    var integer: index is 1;
+  begin
+    for index range 1 to length(dirty) do
+      if (dirty[index] >= 'a' and dirty[index] <= 'z') or
+         (dirty[index] >= 'A' and dirty[index] <= 'Z') then
+        letters &:= upper(str(dirty[index]));
+      end if;
+    end for;
+    if length(letters) < 2 then
+      clean := letters;
+    else
+      for index range 1 to length(letters) - 1 do
+        clean &:= letters[index];
+        if letters[index] = letters[index + 1] then
+          clean &:= "X";
+        end if;
+      end for;
+      clean &:= letters[length(letters)];
+      if odd(length(clean)) then
+        clean &:= "X";
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Build the 25 character Playfair table.
+ *)
+const func string: generateTable (in string: keyword) is func
+  result
+    var string: table is "";
+  local
+    var char: letter is ' ';
+  begin
+    for letter range upper(keyword) do
+      if pos(PLAYFAIR_ALPHABET, str(letter)) <> 0 and
+         pos(table, str(letter)) = 0 then
+        table &:= letter;
+      end if;
+    end for;
+    for letter range PLAYFAIR_ALPHABET do
+      if pos(table, str(letter)) = 0 then
+        table &:= letter;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Encode a plaintext with the Playfair cipher.
+ *)
+const func string: playfairEncode (in string: plaintext,
+                                   in string: keyword) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: table is "";
+    var string: text is "";
+    var integer: index is 1;
+    var integer: row1 is 0;
+    var integer: row2 is 0;
+    var integer: col1 is 0;
+    var integer: col2 is 0;
+  begin
+    table := generateTable(keyword);
+    text := prepareInput(plaintext);
+    while index < length(text) do
+      row1 := (pos(table, str(text[index])) - 1) mdiv 5;
+      col1 := (pos(table, str(text[index])) - 1) mod 5;
+      row2 := (pos(table, str(text[index + 1])) - 1) mdiv 5;
+      col2 := (pos(table, str(text[index + 1])) - 1) mod 5;
+      if row1 = row2 then
+        ciphertext &:= table[row1 * 5 + (col1 + 1) mod 5 + 1];
+        ciphertext &:= table[row2 * 5 + (col2 + 1) mod 5 + 1];
+      elsif col1 = col2 then
+        ciphertext &:= table[(row1 + 1) mod 5 * 5 + col1 + 1];
+        ciphertext &:= table[(row2 + 1) mod 5 * 5 + col2 + 1];
+      else
+        ciphertext &:= table[row1 * 5 + col2 + 1];
+        ciphertext &:= table[row2 * 5 + col1 + 1];
+      end if;
+      index +:= 2;
+    end while;
+  end func;
+
+(**
+ *  Decode a Playfair ciphertext.
+ *)
+const func string: playfairDecode (in string: ciphertext,
+                                   in string: keyword) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: table is "";
+    var integer: index is 1;
+    var integer: row1 is 0;
+    var integer: row2 is 0;
+    var integer: col1 is 0;
+    var integer: col2 is 0;
+  begin
+    table := generateTable(keyword);
+    while index < length(ciphertext) do
+      row1 := (pos(table, str(ciphertext[index])) - 1) mdiv 5;
+      col1 := (pos(table, str(ciphertext[index])) - 1) mod 5;
+      row2 := (pos(table, str(ciphertext[index + 1])) - 1) mdiv 5;
+      col2 := (pos(table, str(ciphertext[index + 1])) - 1) mod 5;
+      if row1 = row2 then
+        plaintext &:= table[row1 * 5 + (col1 + 4) mod 5 + 1];
+        plaintext &:= table[row2 * 5 + (col2 + 4) mod 5 + 1];
+      elsif col1 = col2 then
+        plaintext &:= table[(row1 + 4) mod 5 * 5 + col1 + 1];
+        plaintext &:= table[(row2 + 4) mod 5 * 5 + col2 + 1];
+      else
+        plaintext &:= table[row1 * 5 + col2 + 1];
+        plaintext &:= table[row2 * 5 + col1 + 1];
+      end if;
+      index +:= 2;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(prepareInput("Hello") = "HELXLO", "insert X between repeats");
+    check(prepareInput("attack on the left flank") = "ATXTACKONTHELEFTFLANKX",
+          "prepare attack text");
+    check(generateTable("MONARCHY") = "MONARCHYBDEFGIKLPQSTUVWXZ",
+          "MONARCHY table");
+    check(playfairEncode("Hello", "MONARCHY") = "CFSUPM",
+          "encode Hello");
+    check(playfairEncode("attack on the left flank", "EMERGENCY") =
+          "DQZSBYFSDZFMFNLOHFDRSG", "encode attack text");
+    check(playfairEncode("Sorry!", "SPECIAL") = "AVXETX", "encode Sorry!");
+    check(playfairDecode("BMZFAZRZDH", "HAZARD") = "FIREHAZARD",
+          "decode BMZFAZRZDH");
+    check(playfairDecode("HNBWBPQT", "AUTOMOBILE") = "DRIVINGX",
+          "decode HNBWBPQT");
+    finishTests("playfair_cipher");
+  end func;

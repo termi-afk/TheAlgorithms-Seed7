@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Sherman-Morrison formula                                        *)
+(*  Ported from TheAlgorithms/Python: matrix/sherman_morrison.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: FloatMatrix is array array float;
+
+(**
+ *  Compute (A + u v^T)^(-1) given A^(-1) = ``ainverse``.
+ *  Returns an empty matrix when the update is not invertible.
+ *)
+const func FloatMatrix: shermanMorrison (in FloatMatrix: ainverse,
+                                         in array float: u,
+                                         in array float: v) is func
+  result
+    var FloatMatrix: inverse is 0 times 0 times 0.0;
+  local
+    var integer: n is 0;
+    var array float: uVector is 0 times 0.0;
+    var array float: vVector is 0 times 0.0;
+    var float: factor is 1.0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: inner is 1;
+  begin
+    n := length(ainverse);
+    uVector := n times 0.0;
+    vVector := n times 0.0;
+    for row range 1 to n do
+      for inner range 1 to n do
+        uVector[row] := uVector[row] + ainverse[row][inner] * u[inner];
+        vVector[row] := vVector[row] + v[inner] * ainverse[inner][row];
+      end for;
+    end for;
+    for inner range 1 to n do
+      factor := factor + v[inner] * uVector[inner];
+    end for;
+    if factor = 0.0 then
+      inverse := 0 times 0 times 0.0;
+    else
+      inverse := n times (n times 0.0);
+      for row range 1 to n do
+        for column range 1 to n do
+          inverse[row][column] := ainverse[row][column] -
+                                  uVector[row] * vVector[column] / factor;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func boolean: matrixClose (in FloatMatrix: a, in FloatMatrix: b) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    if length(a) <> length(b) then
+      equal := FALSE;
+    else
+      for row range 1 to length(a) do
+        for column range 1 to length(a[row]) do
+          if abs(a[row][column] - b[row][column]) > 1.0E-9 then
+            equal := FALSE;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var FloatMatrix: identityMatrix is 0 times 0 times 0.0;
+    var FloatMatrix: resultMatrix is 0 times 0 times 0.0;
+    var integer: row is 1;
+  begin
+    identityMatrix := 3 times (3 times 0.0);
+    for row range 1 to 3 do
+      identityMatrix[row][row] := 1.0;
+    end for;
+    resultMatrix := shermanMorrison(identityMatrix,
+                                    [] (1.0, 2.0, -3.0),
+                                    [] (4.0, -2.0, 5.0));
+    check(matrixClose(resultMatrix,
+                      [] ([] (1.2857142857142856, -0.14285714285714285,
+                              0.3571428571428571),
+                          [] (0.5714285714285714, 0.7142857142857143,
+                              0.7142857142857142),
+                          [] (-0.8571428571428571, 0.42857142857142855,
+                              -0.0714285714285714))),
+          "sherman morrison on identity");
+    check(matrixClose(shermanMorrison(identityMatrix,
+                                      [] (0.0, 0.0, 0.0),
+                                      [] (1.0, 2.0, 3.0)),
+                      identityMatrix),
+          "zero update leaves inverse unchanged");
+    check(length(shermanMorrison(identityMatrix,
+                                 [] (1.0, 0.0, 0.0),
+                                 [] (-1.0, 0.0, 0.0))) = 0,
+          "singular update returns no inverse");
+    check(matrixClose(shermanMorrison([] ([] (0.5, 0.0), [] (0.0, 0.25)),
+                                      [] (2.0, 1.0), [] (1.0, 2.0)),
+                      [] ([] (0.3, -0.2), [] (-0.05, 0.2))),
+          "sherman morrison on 2x2");
+    finishTests("sherman_morrison");
+  end func;

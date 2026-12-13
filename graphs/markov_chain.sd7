@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Markov chain on an undirected graph                             *)
+(*  Ported from TheAlgorithms/Python: graphs/markov_chain.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Run ``steps`` transitions of a Markov chain and count visits.
+ *  ``transitions`` is a matrix of transition probabilities.
+ *)
+const func array integer: getTransitions (in integer: start,
+                                          in floatMatrix: transitions,
+                                          in integer: steps) is func
+  result
+    var array integer: visits is 0 times 0;
+  local
+    var integer: node is 0;
+    var integer: iteration is 1;
+    var integer: destination is 1;
+    var float: probability is 0.0;
+    var float: threshold is 0.0;
+    var boolean: moved is FALSE;
+  begin
+    visits := length(transitions) times 0;
+    visits[start + 1] := 1;
+    node := start;
+    for iteration range 1 to steps do
+      probability := 0.0;
+      threshold := flt(rand(1, 999999)) / 1000000.0;
+      moved := FALSE;
+      for destination range 1 to length(transitions[node + 1]) do
+        probability +:= transitions[node + 1][destination];
+        if not moved and probability > threshold then
+          node := destination - 1;
+          visits[node + 1] +:= 1;
+          moved := TRUE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: transitions is 0 times (0 times 0.0);
+    var array integer: visits is 0 times 0;
+  begin
+    transitions := [] ([] (0.9, 0.075, 0.025),
+                       [] (0.15, 0.8, 0.05),
+                       [] (0.25, 0.25, 0.5));
+    check(transitions[1][1] + transitions[1][2] + transitions[1][3] > 0.999,
+          "row probabilities sum to one");
+
+    visits := getTransitions(0, transitions, 5000);
+    check(visits[1] > visits[2], "state a is visited more often than b");
+    check(visits[2] > visits[3], "state b is visited more often than c");
+    check(visits[1] + visits[2] + visits[3] = 5001,
+          "every iteration including the start is counted");
+
+    transitions := [] ([] (1.0, 0.0), [] (1.0, 0.0));
+    visits := getTransitions(0, transitions, 10);
+    check(visits[1] = 11, "absorbing state counts every iteration");
+
+    transitions := [] ([] (0.0, 1.0), [] (1.0, 0.0));
+    visits := getTransitions(0, transitions, 4);
+    check(visits[1] = 3 and visits[2] = 2,
+          "alternating chain alternates deterministically");
+    finishTests("markov_chain");
+  end func;

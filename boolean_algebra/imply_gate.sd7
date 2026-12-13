@@ -1,0 +1,51 @@
+(********************************************************************)
+(*  IMPLY gate                                                      *)
+(*  Ported from TheAlgorithms/Python: boolean_algebra/imply_gate.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  IMPLY gate: true unless input1 is true and input2 is false.
+ *)
+const func integer: implyGate (in integer: input1, in integer: input2) is func
+  result
+    var integer: output is 0;
+  begin
+    if input1 = 0 or input2 = 1 then
+      output := 1;
+    end if;
+  end func;
+
+(**
+ *  Fold implication over a list from left to right:
+ *  (((a -> b) -> c) -> d) ...
+ *)
+const func integer: recursiveImplyList (in array integer: inputList) is func
+  result
+    var integer: output is 0;
+  local
+    var array integer: rest is 0 times 0;
+  begin
+    output := implyGate(inputList[1], inputList[2]);
+    if length(inputList) > 2 then
+      rest &:= output;
+      rest &:= inputList[3 ..];
+      output := recursiveImplyList(rest);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(implyGate(0, 0) = 1, "0 IMPLY 0 is 1");
+    check(implyGate(0, 1) = 1, "0 IMPLY 1 is 1");
+    check(implyGate(1, 0) = 0, "1 IMPLY 0 is 0");
+    check(implyGate(1, 1) = 1, "1 IMPLY 1 is 1");
+    check(recursiveImplyList([] (0, 0)) = 1, "two zeros");
+    check(recursiveImplyList([] (1, 0)) = 0, "one then zero");
+    check(recursiveImplyList([] (0, 1, 0)) = 0, "0 1 0 folds left");
+    check(recursiveImplyList([] (1, 0, 0)) = 1, "1 0 0 folds left");
+    check(recursiveImplyList([] (1, 1, 0)) = 0, "1 1 0 folds left");
+    finishTests("imply_gate");
+  end func;

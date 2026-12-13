@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Token bucket rate limiter                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/token_bucket.py                                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: tokenBucket is new struct
+    var integer: rate is 0;
+    var integer: capacity is 0;
+    var integer: frequency is 1;
+    var integer: tokens is 0;
+    var integer: lastChecked is 0;
+  end struct;
+
+(**
+ *  Add tokens that have accrued since the last refill.
+ *)
+const proc: addTokens (inout tokenBucket: bucket, in integer: currentTime) is func
+  local
+    var integer: elapsedTime is 0;
+    var integer: periods is 0;
+  begin
+    elapsedTime := currentTime - bucket.lastChecked;
+    if elapsedTime >= bucket.frequency then
+      periods := elapsedTime div bucket.frequency;
+      bucket.tokens := bucket.tokens + periods * bucket.rate;
+      if bucket.tokens > bucket.capacity then
+        bucket.tokens := bucket.capacity;
+      end if;
+      bucket.lastChecked +:= periods * bucket.frequency;
+    end if;
+  end func;
+
+(**
+ *  Consume one token when available.
+ *)
+const func boolean: allowRequest (inout tokenBucket: bucket,
+                                  in integer: currentTime) is func
+  result
+    var boolean: allowed is FALSE;
+  begin
+    addTokens(bucket, currentTime);
+    if bucket.tokens >= 1 then
+      decr(bucket.tokens);
+      allowed := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var tokenBucket: bucket is tokenBucket.value;
+  begin
+    bucket.rate := 1;
+    bucket.capacity := 2;
+    bucket.frequency := 60;
+    bucket.tokens := 2;
+    bucket.lastChecked := 0;
+    check(bucket.tokens = 2, "bucket starts full");
+    check(allowRequest(bucket, 1), "first request passes");
+    check(allowRequest(bucket, 2), "second request passes");
+    check(not allowRequest(bucket, 3), "third request is dropped");
+    check(bucket.tokens = 0, "no tokens remain");
+    check(allowRequest(bucket, 61), "a token accrues after one period");
+    check(not allowRequest(bucket, 62), "second request in new period is dropped");
+    check(allowRequest(bucket, 181), "another token after two more periods");
+    finishTests("token_bucket");
+  end func;

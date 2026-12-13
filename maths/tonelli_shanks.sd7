@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Tonelli-Shanks modular square roots                             *)
+(*  Ported from TheAlgorithms/Python: maths/tonelli_shanks.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Modular exponentiation base^exponent mod modulus.
+ *)
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(**
+ *  Legendre symbol (residue / prime).
+ *)
+const func integer: legendreSymbol (in integer: residue, in integer: prime) is func
+  result
+    var integer: symbol is 0;
+  begin
+    if prime > 2 and prime mod 2 = 1 then
+      symbol := powMod(residue mod prime, (prime - 1) div 2, prime);
+      if symbol = prime - 1 then
+        symbol := -1;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return the smaller non-negative square root of residue modulo the
+ *  odd prime, or -1 when no root exists / the modulus is invalid.
+ *)
+const func integer: tonelliShanks (in integer: residue, in integer: prime) is func
+  result
+    var integer: root is -1;
+  local
+    var integer: a is 0;
+    var integer: q is 0;
+    var integer: s is 0;
+    var integer: nonResidue is 0;
+    var integer: c is 0;
+    var integer: r is 0;
+    var integer: t is 0;
+    var integer: remainingS is 0;
+    var integer: testPower is 0;
+    var integer: leastI is 0;
+    var integer: i is 0;
+    var integer: b is 0;
+    var integer: other is 0;
+  begin
+    if prime > 2 and prime mod 2 = 1 then
+      a := residue mod prime;
+      if a = 0 then
+        root := 0;
+      elsif legendreSymbol(a, prime) = 1 then
+        if prime mod 4 = 3 then
+          root := powMod(a, (prime + 1) div 4, prime);
+          other := prime - root;
+          if other < root then
+            root := other;
+          end if;
+        else
+          q := prime - 1;
+          s := 0;
+          while q mod 2 = 0 do
+            q := q div 2;
+            s +:= 1;
+          end while;
+          nonResidue := 2;
+          while legendreSymbol(nonResidue, prime) <> -1 do
+            nonResidue +:= 1;
+          end while;
+          c := powMod(nonResidue, q, prime);
+          r := powMod(a, (q + 1) div 2, prime);
+          t := powMod(a, q, prime);
+          remainingS := s;
+          while t <> 1 do
+            testPower := t;
+            leastI := 0;
+            i := 1;
+            while i <= remainingS - 1 do
+              testPower := powMod(testPower, 2, prime);
+              if testPower = 1 then
+                leastI := i;
+                i := remainingS;
+              end if;
+              i +:= 1;
+            end while;
+            b := powMod(c, 1 << (remainingS - leastI - 1), prime);
+            r := (r * b) mod prime;
+            c := powMod(b, 2, prime);
+            t := (t * c) mod prime;
+            remainingS := leastI;
+          end while;
+          other := prime - r;
+          if other < r then
+            r := other;
+          end if;
+          root := r;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(legendreSymbol(2, 7) = 1, "Legendre (2/7) = 1");
+    check(legendreSymbol(3, 7) = -1, "Legendre (3/7) = -1");
+    check(legendreSymbol(14, 7) = 0, "Legendre (14/7) = 0");
+    check(legendreSymbol(5, 11) = 1, "Legendre (5/11) = 1");
+    check(tonelliShanks(5, 41) = 13, "sqrt of 5 mod 41 is 13");
+    check(tonelliShanks(2, 7) = 3, "sqrt of 2 mod 7 is 3");
+    check(tonelliShanks(10, 13) = 6, "sqrt of 10 mod 13 is 6");
+    check(tonelliShanks(0, 11) = 0, "sqrt of 0 is 0");
+    check(tonelliShanks(8, 17) = 5, "sqrt of 8 mod 17 is 5");
+    check(tonelliShanks(3, 7) = -1, "3 is not a quadratic residue mod 7");
+    check(tonelliShanks(5, 4) = -1, "4 is not an odd prime modulus");
+    check(tonelliShanks(5, 1) = -1, "1 is not an odd prime modulus");
+    check(powMod(tonelliShanks(5, 41), 2, 41) = 5, "root squared gives 5");
+    finishTests("tonelli_shanks");
+  end func;

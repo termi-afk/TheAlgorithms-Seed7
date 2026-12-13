@@ -1,0 +1,134 @@
+(********************************************************************)
+(*  Dijkstra on a binary grid                                       *)
+(*  Ported from TheAlgorithms/Python: graphs/dijkstra_binary_grid.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: boolMatrix is array array boolean;
+const integer: INFINITY is 1000000000;
+
+const type: gridResult is new struct
+    var integer: distance is INFINITY;
+    var intMatrix: path is 0 times (0 times 0);
+  end struct;
+
+(**
+ *  Shortest path on a grid where 1 is walkable and 0 is an obstacle.
+ *  Each step costs one; diagonal moves are optional.
+ *)
+const func gridResult: dijkstraGrid (in intMatrix: grid,
+                                     in integer: sourceX,
+                                     in integer: sourceY,
+                                     in integer: destinationX,
+                                     in integer: destinationY,
+                                     in boolean: allowDiagonal) is func
+  result
+    var gridResult: resultValue is gridResult.value;
+  local
+    var intMatrix: distances is 0 times (0 times 0);
+    var intMatrix: parentX is 0 times (0 times 0);
+    var intMatrix: parentY is 0 times (0 times 0);
+    var boolMatrix: visited is 0 times (0 times FALSE);
+    var array integer: dx is [] (-1, 1, 0, 0);
+    var array integer: dy is [] (0, 0, -1, 1);
+    var integer: bestDistance is 0;
+    var integer: bestX is 0;
+    var integer: bestY is 0;
+    var integer: direction is 1;
+    var integer: nx is 0;
+    var integer: ny is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var boolean: finished is FALSE;
+  begin
+    distances := length(grid) times (length(grid[1]) times INFINITY);
+    parentX := length(grid) times (length(grid[1]) times -1);
+    parentY := length(grid) times (length(grid[1]) times -1);
+    visited := length(grid) times (length(grid[1]) times FALSE);
+    if allowDiagonal then
+      dx &:= [] (-1, -1, 1, 1);
+      dy &:= [] (-1, 1, -1, 1);
+    end if;
+    if sourceX >= 0 and sourceX < length(grid[1]) and
+       sourceY >= 0 and sourceY < length(grid) and
+       grid[sourceY + 1][sourceX + 1] = 1 then
+      distances[sourceY + 1][sourceX + 1] := 0;
+      while not finished do
+        bestDistance := INFINITY;
+        bestX := -1;
+        bestY := -1;
+        for y range 0 to length(grid) - 1 do
+          for x range 0 to length(grid[1]) - 1 do
+            if not visited[y + 1][x + 1] and
+               distances[y + 1][x + 1] < bestDistance then
+              bestDistance := distances[y + 1][x + 1];
+              bestX := x;
+              bestY := y;
+            end if;
+          end for;
+        end for;
+        if bestX = -1 or (bestX = destinationX and bestY = destinationY) then
+          finished := TRUE;
+        else
+          visited[bestY + 1][bestX + 1] := TRUE;
+          for direction range 1 to length(dx) do
+            nx := bestX + dx[direction];
+            ny := bestY + dy[direction];
+            if nx >= 0 and nx < length(grid[1]) and
+               ny >= 0 and ny < length(grid) and
+               grid[ny + 1][nx + 1] = 1 and
+               distances[bestY + 1][bestX + 1] + 1 <
+               distances[ny + 1][nx + 1] then
+              distances[ny + 1][nx + 1] := distances[bestY + 1][bestX + 1] + 1;
+              parentX[ny + 1][nx + 1] := bestX;
+              parentY[ny + 1][nx + 1] := bestY;
+            end if;
+          end for;
+        end if;
+      end while;
+      if distances[destinationY + 1][destinationX + 1] < INFINITY then
+        resultValue.distance := distances[destinationY + 1][destinationX + 1];
+        x := destinationX;
+        y := destinationY;
+        while x <> sourceX or y <> sourceY do
+          resultValue.path := [] ([] (y, x)) & resultValue.path;
+          direction := parentX[y + 1][x + 1];
+          y := parentY[y + 1][x + 1];
+          x := direction;
+        end while;
+        resultValue.path := [] ([] (sourceY, sourceX)) & resultValue.path;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+    var gridResult: resultValue is gridResult.value;
+  begin
+    grid := [] ([] (1, 1, 1), [] (0, 1, 0), [] (0, 1, 1));
+    resultValue := dijkstraGrid(grid, 0, 0, 2, 2, FALSE);
+    check(resultValue.distance = 4, "four-directional grid distance is four");
+    check(resultValue.path = [] ([] (0, 0), [] (0, 1), [] (1, 1),
+                                 [] (2, 1), [] (2, 2)),
+          "four-directional path avoids obstacles");
+
+    resultValue := dijkstraGrid(grid, 0, 0, 2, 2, TRUE);
+    check(resultValue.distance = 2, "diagonal grid distance is two");
+    check(resultValue.path = [] ([] (0, 0), [] (1, 1), [] (2, 2)),
+          "diagonal path is the grid diagonal");
+
+    grid := [] ([] (1, 1, 1), [] (0, 0, 1), [] (0, 1, 1));
+    resultValue := dijkstraGrid(grid, 0, 0, 2, 2, FALSE);
+    check(resultValue.distance = 4, "corridor grid distance is four");
+
+    grid := [] ([] (1, 0), [] (0, 1));
+    resultValue := dijkstraGrid(grid, 0, 0, 1, 1, FALSE);
+    check(resultValue.distance = INFINITY, "blocked goal is unreachable");
+    check(resultValue.path = 0 times (0 times 0), "unreachable goal has no path");
+    finishTests("dijkstra_binary_grid");
+  end func;

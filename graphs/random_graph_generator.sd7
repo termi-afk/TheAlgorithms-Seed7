@@ -1,0 +1,219 @@
+(********************************************************************)
+(*  Random graph generator                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/random_graph_generator.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(* Small deterministic linear congruential generator so that the
+   generator is reproducible without relying on a library seed. *)
+var integer: randomState is 1;
+
+const proc: seedRandom (in integer: seed) is func
+  begin
+    randomState := seed;
+  end func;
+
+const func float: nextRandom is func
+  result
+    var float: value is 0.0;
+  begin
+    randomState := (randomState * 1103515245 + 12345) mod 2147483648;
+    value := float(randomState) / 2147483648.0;
+  end func;
+
+(**
+ *  Complete undirected graph on ``vertices`` vertices; vertex ``i``
+ *  is connected to every other vertex in ascending order.
+ *)
+const proc: completeGraph (in integer: vertices,
+                          inout array array integer: graph) is func
+  local
+    var integer: source is 1;
+    var integer: target is 1;
+  begin
+    graph := vertices times (0 times 0);
+    for source range 1 to vertices do
+      for target range 1 to vertices do
+        if source <> target then
+          graph[source] &:= target;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Generate a random graph as adjacency lists.  Every pair of distinct
+ *  vertices is connected with the given probability.  A probability of
+ *  at least 1 gives a complete graph, a probability of at most 0 gives
+ *  an empty graph.
+ *)
+const proc: randomGraph (in integer: vertices,
+                        in float: probability,
+                        in boolean: directed,
+                        inout array array integer: graph) is func
+  local
+    var integer: source is 1;
+    var integer: target is 1;
+  begin
+    if probability >= 1.0 then
+      completeGraph(vertices, graph);
+    else
+      graph := vertices times (0 times 0);
+      if probability > 0.0 then
+        for source range 1 to vertices do
+          for target range source + 1 to vertices do
+            if nextRandom < probability then
+              graph[source] &:= target;
+              if not directed then
+                graph[target] &:= source;
+              end if;
+            end if;
+          end for;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func boolean: arrayEqual (in array integer: left,
+                                in array integer: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index] <> right[index] then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: graphsEqual (in array array integer: left,
+                                 in array array integer: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if not arrayEqual(left[index], right[index]) then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: hasEdge (in array array integer: graph,
+                             in integer: source,
+                             in integer: target) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph[source]) do
+      if graph[source][index] = target then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func integer: edgeCount (in array array integer: graph) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph) do
+      count +:= length(graph[index]);
+    end for;
+  end func;
+
+const func boolean: isSymmetric (in array array integer: graph) is func
+  result
+    var boolean: symmetric is TRUE;
+  local
+    var integer: source is 1;
+    var integer: index is 1;
+  begin
+    for source range 1 to length(graph) do
+      for index range 1 to length(graph[source]) do
+        if not hasEdge(graph, graph[source][index], source) then
+          symmetric := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func boolean: onlyForwardEdges (in array array integer: graph) is func
+  result
+    var boolean: forward is TRUE;
+  local
+    var integer: source is 1;
+    var integer: index is 1;
+  begin
+    for source range 1 to length(graph) do
+      for index range 1 to length(graph[source]) do
+        if graph[source][index] <= source then
+          forward := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+    var array array integer: other is 0 times (0 times 0);
+  begin
+    seedRandom(7);
+    randomGraph(4, 0.0, FALSE, graph);
+    check(length(graph) = 4 and edgeCount(graph) = 0,
+          "probability zero yields an empty graph");
+
+    randomGraph(3, 1.0, FALSE, graph);
+    check(graphsEqual(graph, [] ([] (2, 3), [] (1, 3), [] (1, 2))),
+          "probability one yields the complete graph");
+
+    randomGraph(4, 1.0, TRUE, graph);
+    check(arrayEqual(graph[1], [] (2, 3, 4)) and
+          edgeCount(graph) = 12 and
+          arrayEqual(graph[4], [] (1, 2, 3)),
+          "probability one yields the complete graph in both directions");
+
+    completeGraph(5, graph);
+    check(edgeCount(graph) = 20 and isSymmetric(graph),
+          "complete graph on five vertices has twenty directed edges");
+
+    seedRandom(1);
+    randomGraph(6, 0.5, FALSE, graph);
+    seedRandom(1);
+    randomGraph(6, 0.5, FALSE, other);
+    check(graphsEqual(graph, other), "the same seed reproduces the graph");
+
+    check(isSymmetric(graph), "undirected graphs have symmetric edges");
+    check(edgeCount(graph) mod 2 = 0,
+          "undirected edge count is even");
+
+    seedRandom(1);
+    randomGraph(6, 0.5, TRUE, graph);
+    check(onlyForwardEdges(graph),
+          "directed graphs contain only forward edges");
+
+    seedRandom(3);
+    randomGraph(8, 0.3, FALSE, graph);
+    check(length(graph) = 8 and edgeCount(graph) > 0 and isSymmetric(graph),
+          "a random undirected graph is a list of eight vertices");
+
+    finishTests("random_graph_generator");
+  end func;

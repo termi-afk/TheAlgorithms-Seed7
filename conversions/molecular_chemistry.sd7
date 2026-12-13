@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Molecular chemistry                                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/molecular_chemistry.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert molarity to normality: moles / volume * nfactor.
+ *)
+const func float: molarityToNormality (in integer: nfactor, in float: moles,
+                                       in float: volume) is func
+  result
+    var float: normality is 0.0;
+  begin
+    normality := flt(round(moles / volume * flt(nfactor)));
+  end func;
+
+(**
+ *  Convert moles to pressure with the ideal gas law (atm).
+ *)
+const func float: molesToPressure (in float: volume, in float: moles,
+                                   in float: temperature) is func
+  result
+    var float: pressure is 0.0;
+  begin
+    pressure := flt(round(moles * 0.0821 * temperature / volume));
+  end func;
+
+(**
+ *  Convert moles to volume with the ideal gas law (litres).
+ *)
+const func float: molesToVolume (in float: pressure, in float: moles,
+                                 in float: temperature) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := flt(round(moles * 0.0821 * temperature / pressure));
+  end func;
+
+(**
+ *  Convert pressure and volume to temperature (kelvin).
+ *)
+const func float: pressureAndVolumeToTemperature (in float: pressure,
+                                                  in float: moles,
+                                                  in float: volume) is func
+  result
+    var float: temperature is 0.0;
+  begin
+    temperature := flt(round(pressure * volume / (0.0821 * moles)));
+  end func;
+
+(**
+ *  Convert a mass in grams to moles using the molar mass.
+ *)
+const func float: massToMoles (in float: mass, in float: molarMass) is func
+  result
+    var float: moles is 0.0;
+  begin
+    moles := round10(mass / molarMass, 2);
+  end func;
+
+(**
+ *  Convert moles to molecules using Avogadro's constant.
+ *)
+const func float: molesToMolecules (in float: moles) is func
+  result
+    var float: molecules is 0.0;
+  begin
+    molecules := moles * 6.022e23;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(molarityToNormality(2, 3.1, 0.31), 20.0), "molarity to normality");
+    check(near(molarityToNormality(1, 2.0, 0.5), 4.0), "one equivalent");
+    check(near(molesToPressure(1.0, 1.0, 100.0), 8.0), "ideal gas pressure");
+    check(near(molesToVolume(1.0, 1.0, 100.0), 8.0), "ideal gas volume");
+    check(near(pressureAndVolumeToTemperature(1.0, 1.0, 8.0), 97.0), "temperature");
+    check(near(massToMoles(36.0, 18.0), 2.0), "water is two moles");
+    check(near(molesToMolecules(2.0), 1.2044e24), "two moles of molecules");
+    finishTests("molecular_chemistry");
+  end func;

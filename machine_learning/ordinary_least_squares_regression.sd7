@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Ordinary least squares regression                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/ordinary_least_squares_regression.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Return ``[intercept, slope]`` of the least squares line.
+ *)
+const func array float: olsRegression (in array float: xPoint,
+                                       in array float: yPoint) is func
+  result
+    var array float: parameters is 0 times 0.0;
+  local
+    var float: xMean is 0.0;
+    var float: yMean is 0.0;
+    var float: numerator is 0.0;
+    var float: denominator is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(xPoint) do
+      xMean +:= xPoint[index];
+      yMean +:= yPoint[index];
+    end for;
+    xMean /:= flt(length(xPoint));
+    yMean /:= flt(length(yPoint));
+    for index range 1 to length(xPoint) do
+      numerator +:= (xPoint[index] - xMean) * (yPoint[index] - yMean);
+      denominator +:= (xPoint[index] - xMean) ** 2;
+    end for;
+    parameters := [] (0.0, numerator / denominator);
+    parameters[1] := yMean - parameters[2] * xMean;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: parameters is 0 times 0.0;
+  begin
+    parameters := olsRegression([] (1.0, 2.0, 3.0, 4.0, 5.0),
+                                [] (2.0, 4.0, 6.0, 8.0, 10.0));
+    check(near(parameters[1], 0.0), "intercept is zero");
+    check(near(parameters[2], 2.0), "slope is two");
+    check(near(parameters[1] + parameters[2] * 6.0, 12.0), "prediction at six");
+    parameters := olsRegression([] (0.0, 1.0, 2.0), [] (1.0, 3.0, 5.0));
+    check(near(parameters[1], 1.0), "intercept one");
+    check(near(parameters[2], 2.0), "slope two");
+    parameters := olsRegression([] (1.0, 2.0, 3.0), [] (3.0, 3.0, 3.0));
+    check(near(parameters[1], 3.0), "constant data intercept");
+    check(near(parameters[2], 0.0), "constant data slope");
+    parameters := olsRegression([] (-1.0, 0.0, 1.0), [] (1.0, 0.0, -1.0));
+    check(near(parameters[2], -1.0), "negative slope");
+    finishTests("ordinary_least_squares_regression");
+  end func;

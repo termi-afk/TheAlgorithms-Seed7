@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Dijkstra with adjacency lists and explicit path reconstruction  *)
+(*  Ported from TheAlgorithms/Python: graphs/dijkstra_algorithm.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 1000000000;
+
+const type: dijkstraResult is new struct
+    var array integer: distances is 0 times 0;
+    var array integer: parents is 0 times 0;
+  end struct;
+
+const func dijkstraResult: dijkstraAdjacency (in intMatrix: graph,
+                                              in integer: source) is func
+  result
+    var dijkstraResult: answer is dijkstraResult.value;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: iteration is 1;
+    var integer: current is 0;
+    var integer: best is 0;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+    var integer: weight is 0;
+  begin
+    answer.distances := length(graph) times INFINITY;
+    answer.parents := length(graph) times -1;
+    visited := length(graph) times FALSE;
+    answer.distances[source + 1] := 0;
+    for iteration range 1 to length(graph) do
+      best := -1;
+      for current range 0 to length(graph) - 1 do
+        if not visited[current + 1] and
+           (best = -1 or answer.distances[current + 1] <
+                         answer.distances[best + 1]) then
+          best := current;
+        end if;
+      end for;
+      if best <> -1 and answer.distances[best + 1] < INFINITY then
+        visited[best + 1] := TRUE;
+        for index range 1 to length(graph[best + 1]) step 2 do
+          neighbour := graph[best + 1][index];
+          weight := graph[best + 1][index + 1];
+          if answer.distances[best + 1] + weight <
+             answer.distances[neighbour + 1] then
+            answer.distances[neighbour + 1] :=
+                answer.distances[best + 1] + weight;
+            answer.parents[neighbour + 1] := best;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array integer: reconstructPath (in array integer: parents,
+                                           in integer: destination) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var integer: cursor is 0;
+  begin
+    cursor := destination;
+    while cursor <> -1 do
+      path := [] (cursor) & path;
+      cursor := parents[cursor + 1];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var dijkstraResult: answer is dijkstraResult.value;
+  begin
+    graph := [] ([] (1, 2), [] (0, 2, 2, 2), [] (1, 2));
+    answer := dijkstraAdjacency(graph, 0);
+    check(answer.distances = [] (0, 2, 4),
+          "three vertex chain has distances 0, 2, 4");
+    check(reconstructPath(answer.parents, 2) = [] (0, 1, 2),
+          "path to the last vertex is 0-1-2");
+
+    graph := [] ([] (1, 2, 2, 1), [] (0, 2, 2, 2), [] (1, 2));
+    answer := dijkstraAdjacency(graph, 0);
+    check(answer.distances = [] (0, 2, 1),
+          "direct edge to vertex 2 beats the two-hop route");
+
+    graph := [] ([] (1, 4, 7, 8), [] (0, 4, 2, 8, 7, 11),
+                 [] (1, 8, 3, 7, 8, 2, 5, 4),
+                 [] (2, 7, 4, 9, 5, 14),
+                 [] (3, 9, 5, 10),
+                 [] (2, 4, 3, 14, 4, 10, 6, 2),
+                 [] (5, 2, 7, 1, 8, 6),
+                 [] (0, 8, 1, 11, 6, 1, 8, 7),
+                 [] (2, 2, 6, 6, 7, 7));
+    answer := dijkstraAdjacency(graph, 0);
+    check(answer.distances = [] (0, 4, 12, 19, 21, 11, 9, 8, 14),
+          "nine vertex graph matches reference distances");
+    check(reconstructPath(answer.parents, 4) = [] (0, 7, 6, 5, 4),
+          "shortest path to vertex 4 is 0-7-6-5-4");
+
+    graph := [] ([] (1, 2), [] (0, 2, 2, 2), [] (1, 2));
+    answer := dijkstraAdjacency(graph, 0);
+    check(answer.parents[3] = 1, "parent of vertex 2 is vertex 1");
+    finishTests("dijkstra_algorithm");
+  end func;

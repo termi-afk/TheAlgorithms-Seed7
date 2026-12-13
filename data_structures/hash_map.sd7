@@ -1,0 +1,269 @@
+(********************************************************************)
+(*  Hash map with open addressing (integer keys and values)         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/hashing/hash_map.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: EMPTY is 0;
+const integer: USED is 1;
+const integer: DELETED is 2;
+
+const type: HashMap is new struct
+    var array integer: keys is 0 times 0;
+    var array integer: values is 0 times 0;
+    var array integer: state is 0 times 0;
+    var integer: count is 0;
+    var integer: blockSize is 0;
+    var integer: initialBlockSize is 0;
+  end struct;
+
+const func HashMap: createHashMap (in integer: initialBlockSize) is func
+  result
+    var HashMap: map is HashMap.value;
+  begin
+    map.blockSize := initialBlockSize;
+    map.initialBlockSize := initialBlockSize;
+    map.keys := initialBlockSize times 0;
+    map.values := initialBlockSize times 0;
+    map.state := initialBlockSize times EMPTY;
+    map.count := 0;
+  end func;
+
+const func integer: bucketIndex (in HashMap: map, in integer: hashKey) is
+  return hashKey mod map.blockSize;
+
+const func integer: nextIndex (in HashMap: map, in integer: index) is
+  return (index + 1) mod map.blockSize;
+
+const func boolean: isFull (in HashMap: map) is
+  return map.count >= (map.blockSize * 3) div 4;
+
+const func boolean: isSparse (in HashMap: map) is
+  return map.blockSize > map.initialBlockSize and
+         map.count * 8 < map.blockSize * 3;
+
+(**
+ *  Try to store the pair in one bucket.  Empty and deleted buckets are
+ *  reused; an existing key is updated.
+ *)
+const func boolean: trySet (inout HashMap: map, in integer: index,
+                            in integer: hashKey, in integer: value) is func
+  result
+    var boolean: stored is FALSE;
+  begin
+    if map.state[index + 1] = EMPTY or map.state[index + 1] = DELETED then
+      map.keys[index + 1] := hashKey;
+      map.values[index + 1] := value;
+      map.state[index + 1] := USED;
+      incr(map.count);
+      stored := TRUE;
+    elsif map.keys[index + 1] = hashKey then
+      map.values[index + 1] := value;
+      stored := TRUE;
+    end if;
+  end func;
+
+const proc: addItem (inout HashMap: map, in integer: hashKey,
+                     in integer: value) is func
+  local
+    var integer: index is 0;
+    var integer: tried is 0;
+    var boolean: stored is FALSE;
+  begin
+    index := bucketIndex(map, hashKey);
+    for tried range 1 to map.blockSize do
+      if not stored then
+        stored := trySet(map, index, hashKey, value);
+        index := nextIndex(map, index);
+      end if;
+    end for;
+  end func;
+
+const proc: resize (inout HashMap: map, in integer: newSize) is func
+  local
+    var array integer: oldKeys is 0 times 0;
+    var array integer: oldValues is 0 times 0;
+    var array integer: oldState is 0 times 0;
+    var integer: slot is 1;
+  begin
+    oldKeys := map.keys;
+    oldValues := map.values;
+    oldState := map.state;
+    map.blockSize := newSize;
+    map.keys := newSize times 0;
+    map.values := newSize times 0;
+    map.state := newSize times EMPTY;
+    map.count := 0;
+    for slot range 1 to length(oldState) do
+      if oldState[slot] = USED then
+        addItem(map, oldKeys[slot], oldValues[slot]);
+      end if;
+    end for;
+  end func;
+
+const proc: setItem (inout HashMap: map, in integer: hashKey,
+                     in integer: value) is func
+  begin
+    if isFull(map) then
+      resize(map, map.blockSize * 2);
+    end if;
+    addItem(map, hashKey, value);
+  end func;
+
+const func integer: findItem (in HashMap: map, in integer: hashKey) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: index is 0;
+    var integer: tried is 0;
+    var boolean: done is FALSE;
+  begin
+    index := bucketIndex(map, hashKey);
+    for tried range 1 to map.blockSize do
+      if not done then
+        if map.state[index + 1] = EMPTY then
+          done := TRUE;
+        elsif map.state[index + 1] = USED and
+              map.keys[index + 1] = hashKey then
+          found := index + 1;
+          done := TRUE;
+        else
+          index := nextIndex(map, index);
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func boolean: hasKey (in HashMap: map, in integer: hashKey) is
+  return findItem(map, hashKey) <> 0;
+
+const func integer: getItem (in HashMap: map, in integer: hashKey) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: slot is 0;
+  begin
+    slot := findItem(map, hashKey);
+    if slot <> 0 then
+      value := map.values[slot];
+    end if;
+  end func;
+
+(**
+ *  Delete a key; returns FALSE when it is not present.
+ *)
+const func boolean: deleteItem (inout HashMap: map, in integer: hashKey) is func
+  result
+    var boolean: deleted is FALSE;
+  local
+    var integer: index is 0;
+    var integer: tried is 0;
+    var boolean: done is FALSE;
+  begin
+    index := bucketIndex(map, hashKey);
+    for tried range 1 to map.blockSize do
+      if not done then
+        if map.state[index + 1] = EMPTY then
+          done := TRUE;
+        elsif map.state[index + 1] = USED and
+              map.keys[index + 1] = hashKey then
+          map.state[index + 1] := DELETED;
+          decr(map.count);
+          deleted := TRUE;
+          done := TRUE;
+        else
+          index := nextIndex(map, index);
+        end if;
+      end if;
+    end for;
+    if isSparse(map) then
+      resize(map, map.blockSize div 2);
+    end if;
+  end func;
+
+const func string: to_string (in HashMap: map) is func
+  result
+    var string: rendered is "HashMap(";
+  local
+    var integer: slot is 1;
+    var boolean: first is TRUE;
+  begin
+    for slot range 1 to map.blockSize do
+      if map.state[slot] = USED then
+        if not first then
+          rendered &:= ", ";
+        end if;
+        rendered &:= str(map.keys[slot]) & ": " & str(map.values[slot]);
+        first := FALSE;
+      end if;
+    end for;
+    rendered &:= ")";
+  end func;
+
+const proc: main is func
+  local
+    var HashMap: map is HashMap.value;
+    var integer: index is 0;
+  begin
+    map := createHashMap(5);
+    check(nextIndex(map, 3) = 4 and nextIndex(map, 5) = 1 and
+          nextIndex(map, 6) = 2 and nextIndex(map, 9) = 0,
+          "next index wraps around");
+
+    addItem(map, 1, 10);
+    addItem(map, 2, 20);
+    addItem(map, 3, 30);
+    check(to_string(map) = "HashMap(1: 10, 2: 20, 3: 30)",
+          "three items in bucket order");
+
+    map := createHashMap(5);
+    addItem(map, -5, 10);
+    addItem(map, 6, 30);
+    addItem(map, -7, 20);
+    check(to_string(map) = "HashMap(-5: 10, 6: 30, -7: 20)",
+          "negative keys hash to non negative buckets");
+
+    map := createHashMap(1);
+    addItem(map, 10, 13);
+    addItem(map, 6, 5);
+    addItem(map, 7, 5);
+    check(to_string(map) = "HashMap(10: 13)",
+          "a full single bucket table keeps the first item");
+
+    map := createHashMap(5);
+    addItem(map, 1, 10);
+    setItem(map, 1, 20);
+    check(to_string(map) = "HashMap(1: 20)", "setItem updates an existing key");
+    setItem(map, 0, 20);
+    check(to_string(map) = "HashMap(0: 20, 1: 20)",
+          "setItem inserts a missing key");
+
+    map := createHashMap(5);
+    setItem(map, 1, 10);
+    setItem(map, 2, 20);
+    setItem(map, 3, 30);
+    check(deleteItem(map, 3) and to_string(map) = "HashMap(1: 10, 2: 20)",
+          "deleteItem removes the key");
+    check(not deleteItem(map, 4), "deleting a missing key reports failure");
+    check(getItem(map, 1) = 10 and hasKey(map, 2) and not hasKey(map, 3),
+          "lookups after deletion");
+
+    map := createHashMap(100);
+    check(map.blockSize = 100, "initial block size is honoured");
+    for index range 0 to 74 do
+      setItem(map, index, index);
+    end for;
+    check(map.blockSize = 100 and map.count = 75, "75 items fit in 100 buckets");
+    setItem(map, 75, 75);
+    check(map.blockSize = 200 and map.count = 76, "the 76th item resizes up");
+    check(deleteItem(map, 75) and map.blockSize = 200,
+          "deleting one item does not shrink yet");
+    check(deleteItem(map, 74) and map.blockSize = 100,
+          "the sparse map resizes down");
+    check(map.count = 74 and getItem(map, 0) = 0 and getItem(map, 73) = 73,
+          "values survive the resizes");
+    finishTests("hash_map");
+  end func;

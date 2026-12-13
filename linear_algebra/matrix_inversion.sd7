@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Matrix inversion                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/matrix_inversion.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Invert a square matrix with Gauss-Jordan elimination on the
+ *  augmented matrix [matrix | identity].
+ *)
+const proc: invertMatrix (in array array float: matrix,
+    inout array array float: inverse, inout boolean: invertible) is func
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: index is 1;
+    var integer: pivotRow is 0;
+    var float: pivotValue is 0.0;
+    var float: factor is 0.0;
+    var float: tempValue is 0.0;
+    var array float: tempRow is 0 times 0.0;
+    var array array float: augmented is 0 times (0 times 0.0);
+  begin
+    size := length(matrix);
+    invertible := size > 0;
+    if size > 0 and length(matrix[1]) <> size then
+      invertible := FALSE;
+    end if;
+    if not invertible then
+      inverse := 0 times (0 times 0.0);
+    else
+      augmented := size times (2 * size times 0.0);
+      for row range 1 to size do
+        for column range 1 to size do
+          augmented[row][column] := matrix[row][column];
+        end for;
+        augmented[row][size + row] := 1.0;
+      end for;
+      for column range 1 to size do
+        pivotRow := column;
+        for row range column + 1 to size do
+          if abs(augmented[row][column]) >
+              abs(augmented[pivotRow][column]) then
+            pivotRow := row;
+          end if;
+        end for;
+        if abs(augmented[pivotRow][column]) < 1.0e-12 then
+          invertible := FALSE;
+        else
+          if pivotRow <> column then
+            tempRow := augmented[column];
+            augmented[column] := augmented[pivotRow];
+            augmented[pivotRow] := tempRow;
+          end if;
+          pivotValue := augmented[column][column];
+          for index range 1 to 2 * size do
+            augmented[column][index] :=
+                augmented[column][index] / pivotValue;
+          end for;
+          for row range 1 to size do
+            if row <> column then
+              factor := augmented[row][column];
+              for index range 1 to 2 * size do
+                augmented[row][index] := augmented[row][index] -
+                    factor * augmented[column][index];
+              end for;
+            end if;
+          end for;
+        end if;
+      end for;
+      if invertible then
+        inverse := size times (size times 0.0);
+        for row range 1 to size do
+          for column range 1 to size do
+            inverse[row][column] := augmented[row][size + column];
+          end for;
+        end for;
+      else
+        inverse := 0 times (0 times 0.0);
+      end if;
+    end if;
+  end func;
+
+const func boolean: isMatrix (in array array float: matrix,
+    in array array float: expected) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    same := length(matrix) = length(expected);
+    if same then
+      for row range 1 to length(matrix) do
+        if length(matrix[row]) <> length(expected[row]) then
+          same := FALSE;
+        else
+          for column range 1 to length(matrix[row]) do
+            if abs(matrix[row][column] - expected[row][column]) >= 1.0e-6 then
+              same := FALSE;
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: inverse is 0 times (0 times 0.0);
+    var boolean: invertible is FALSE;
+  begin
+    invertMatrix([] ([] (4.0, 7.0), [] (2.0, 6.0)), inverse, invertible);
+    check(invertible and isMatrix(inverse,
+        [] ([] (0.6, -0.7), [] (-0.2, 0.4))),
+        "inverts the 2x2 doctest matrix");
+
+    invertMatrix([] ([] (1.0, 0.0), [] (0.0, 2.0)), inverse, invertible);
+    check(invertible and isMatrix(inverse,
+        [] ([] (1.0, 0.0), [] (0.0, 0.5))),
+        "inverts a diagonal matrix");
+
+    invertMatrix([] ([] (1.0, 2.0), [] (0.0, 0.0)), inverse, invertible);
+    check(not invertible, "rejects a singular matrix");
+
+    invertMatrix([] ([] (1.0, 2.0, 3.0), [] (0.0, 1.0, 4.0),
+        [] (5.0, 6.0, 0.0)), inverse, invertible);
+    check(invertible and isMatrix(inverse,
+        [] ([] (-24.0, 18.0, 5.0), [] (20.0, -15.0, -4.0),
+            [] (-5.0, 4.0, 1.0))),
+        "inverts a 3x3 matrix");
+
+    invertMatrix([] ([] (2.0, 1.0), [] (1.0, 3.0)), inverse, invertible);
+    check(invertible and isMatrix(inverse,
+        [] ([] (0.6, -0.2), [] (-0.2, 0.4))),
+        "inverts another invertible 2x2 matrix");
+    finishTests("matrix_inversion");
+  end func;

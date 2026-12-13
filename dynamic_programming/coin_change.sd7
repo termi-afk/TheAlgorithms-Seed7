@@ -1,0 +1,47 @@
+(********************************************************************)
+(*  Coin change                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/minimum_coin_change.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Number of ways to make ``amount`` with unlimited coins of the
+ *  denominations in ``coins``.
+ *  Time complexity: O(number of coins * amount).
+ *)
+const func integer: dpCount (in array integer: coins, in integer: amount) is func
+  result
+    var integer: ways is 0;
+  local
+    var array integer: table is 0 times 0;
+    var integer: coin is 1;
+    var integer: value is 1;
+  begin
+    if amount < 0 then
+      ways := 0;
+    else
+      table := (amount + 1) times 0;
+      table[1] := 1;
+      for coin range 1 to length(coins) do
+        for value range coins[coin] to amount do
+          table[value + 1] +:= table[value - coins[coin] + 1];
+        end for;
+      end for;
+      ways := table[amount + 1];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(dpCount([] (1, 2, 3), 4) = 4, "first doctest");
+    check(dpCount([] (1, 2, 3), 7) = 8, "second doctest");
+    check(dpCount([] (2, 5, 3, 6), 10) = 5, "third doctest");
+    check(dpCount([] (10), 99) = 0, "unreachable amount");
+    check(dpCount([] (4, 5, 6), 0) = 1, "empty selection for zero");
+    check(dpCount([] (1, 2, 3), -5) = 0, "negative amount");
+    finishTests("coin_change");
+  end func;

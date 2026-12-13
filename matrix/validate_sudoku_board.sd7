@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  Validate a Sudoku board                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/validate_sudoku_board.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: NUM_SQUARES is 9;
+const char: EMPTY_CELL is '.';
+
+const type: BoolMatrix is array array boolean;
+
+(**
+ *  Validate a 9x9 Sudoku board.  Only the filled cells are checked.
+ *)
+const func boolean: isValidSudokuBoard (in array string: board) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var BoolMatrix: rowValues is 0 times 0 times FALSE;
+    var BoolMatrix: colValues is 0 times 0 times FALSE;
+    var BoolMatrix: boxValues is 0 times 0 times FALSE;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: digit is 0;
+    var integer: box is 0;
+  begin
+    if length(board) <> NUM_SQUARES then
+      valid := FALSE;
+    else
+      for row range 1 to NUM_SQUARES do
+        if length(board[row]) <> NUM_SQUARES then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+    if valid then
+      rowValues := NUM_SQUARES times (NUM_SQUARES times FALSE);
+      colValues := NUM_SQUARES times (NUM_SQUARES times FALSE);
+      boxValues := NUM_SQUARES times (NUM_SQUARES times FALSE);
+      row := 1;
+      while valid and row <= NUM_SQUARES do
+        column := 1;
+        while valid and column <= NUM_SQUARES do
+          if board[row][column] <> EMPTY_CELL then
+            digit := ord(board[row][column]) - ord('0');
+            if digit < 1 or digit > NUM_SQUARES then
+              valid := FALSE;
+            else
+              box := ((row - 1) div 3) * 3 + ((column - 1) div 3) + 1;
+              if rowValues[row][digit] or colValues[column][digit] or
+                 boxValues[box][digit] then
+                valid := FALSE;
+              else
+                rowValues[row][digit] := TRUE;
+                colValues[column][digit] := TRUE;
+                boxValues[box][digit] := TRUE;
+              end if;
+            end if;
+          end if;
+          column := column + 1;
+        end while;
+        row := row + 1;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array string: VALID_BOARD is [] (
+      "53..7....", "6..195...", ".98....6.",
+      "8...6...3", "4..8.3..1", "7...2...6",
+      ".6....28.", "...419..5", "....8..79");
+    const array string: INVALID_BOARD is [] (
+      "83..7....", "6..195...", ".98....6.",
+      "8...6...3", "4..8.3..1", "7...2...6",
+      ".6....28.", "...419..5", "....8..79");
+    const array string: THREE_ROWS is [] (
+      "123456789", "456789123", "789123456",
+      ".........", ".........", ".........",
+      ".........", ".........", ".........");
+  begin
+    check(isValidSudokuBoard(VALID_BOARD), "classic valid board");
+    check(not isValidSudokuBoard(INVALID_BOARD),
+          "duplicate in first box is invalid");
+    check(isValidSudokuBoard(THREE_ROWS), "three filled rows are valid");
+    check(not isValidSudokuBoard([] ("123456789")),
+          "one row board is rejected");
+    check(not isValidSudokuBoard([] ("1", "2", "3", "4", "5", "6", "7", "8", "9")),
+          "column of single cells is rejected");
+    check(isValidSudokuBoard([] (
+      "123897564", "456231897", "789564231",
+      "231456978", "564789312", "897123645",
+      "312645789", "645978123", "978312456")),
+          "full valid solution");
+    check(not isValidSudokuBoard([] (
+      "12345678", ".........", ".........",
+      ".........", ".........", ".........",
+      ".........", ".........", ".........")),
+          "short row is rejected");
+    finishTests("validate_sudoku_board");
+  end func;

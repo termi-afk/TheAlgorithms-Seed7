@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Disjoint set with union by rank and path compression            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/disjoint_set/alternate_disjoint_set.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Sets are numbered 1 .. n; ``counts[i]`` is the number of items in
+ *  set i, ``ranks[i]`` its rank and ``parents[i]`` its parent set.
+ *)
+const type: DisjointSet is new struct
+    var array integer: counts is 0 times 0;
+    var array integer: ranks is 0 times 0;
+    var array integer: parents is 0 times 0;
+    var integer: maxSet is 0;
+  end struct;
+
+const func DisjointSet: createDisjointSet (in array integer: setCounts) is func
+  result
+    var DisjointSet: sets is DisjointSet.value;
+  local
+    var integer: index is 1;
+  begin
+    sets.counts := setCounts;
+    sets.ranks := length(setCounts) times 1;
+    sets.parents := 0 times 0;
+    for index range 1 to length(setCounts) do
+      sets.parents &:= [] (index);
+    end for;
+    sets.maxSet := 0;
+    for index range 1 to length(setCounts) do
+      if setCounts[index] > sets.maxSet then
+        sets.maxSet := setCounts[index];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Find the representative of a set, compressing the path.
+ *)
+const func integer: getParent (inout DisjointSet: sets, in integer: disjSet) is func
+  result
+    var integer: parent is 0;
+  begin
+    if sets.parents[disjSet] = disjSet then
+      parent := disjSet;
+    else
+      parent := getParent(sets, sets.parents[disjSet]);
+      sets.parents[disjSet] := parent;
+    end if;
+  end func;
+
+(**
+ *  Merge two sets using the union by rank heuristic.  Returns FALSE
+ *  when both already belong to the same set.
+ *)
+const func boolean: merge (inout DisjointSet: sets, in integer: src,
+                           in integer: dst) is func
+  result
+    var boolean: merged is FALSE;
+  local
+    var integer: srcParent is 0;
+    var integer: dstParent is 0;
+    var integer: joinedSize is 0;
+  begin
+    srcParent := getParent(sets, src);
+    dstParent := getParent(sets, dst);
+    if srcParent <> dstParent then
+      if sets.ranks[dstParent] >= sets.ranks[srcParent] then
+        sets.counts[dstParent] +:= sets.counts[srcParent];
+        sets.counts[srcParent] := 0;
+        sets.parents[srcParent] := dstParent;
+        if sets.ranks[dstParent] = sets.ranks[srcParent] then
+          incr(sets.ranks[dstParent]);
+        end if;
+        joinedSize := sets.counts[dstParent];
+      else
+        sets.counts[srcParent] +:= sets.counts[dstParent];
+        sets.counts[dstParent] := 0;
+        sets.parents[dstParent] := srcParent;
+        joinedSize := sets.counts[srcParent];
+      end if;
+      if joinedSize > sets.maxSet then
+        sets.maxSet := joinedSize;
+      end if;
+      merged := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var DisjointSet: sets is DisjointSet.value;
+  begin
+    sets := createDisjointSet([] (1, 1, 1));
+    check(sets.maxSet = 1, "initial maximum set size");
+    check(merge(sets, 2, 3), "merges two disjoint sets");
+    check(not merge(sets, 2, 3), "same set cannot be merged again");
+    check(getParent(sets, 2) = 3, "path compression points set 2 to 3");
+    check(getParent(sets, 1) = 1, "untouched set is its own parent");
+
+    check(merge(sets, 1, 3), "merges the remaining set");
+    check(not merge(sets, 1, 2), "merge after joining reports false");
+    check(sets.maxSet = 3, "maximum set size grew to three");
+    check(getParent(sets, 1) = 3 and getParent(sets, 2) = 3,
+          "all sets share one representative");
+    check(sets.counts[3] = 3 and sets.counts[1] = 0 and sets.counts[2] = 0,
+          "only the representative keeps a count");
+
+    sets := createDisjointSet([] (5, 2, 7, 1));
+    check(sets.maxSet = 7, "maximum of four set counts");
+    check(merge(sets, 2, 4) and sets.maxSet = 7, "small sets merge");
+    check(merge(sets, 1, 4) and sets.counts[4] = 8 and sets.maxSet = 8,
+          "larger set absorbs the smaller one");
+    finishTests("alternate_disjoint_set");
+  end func;

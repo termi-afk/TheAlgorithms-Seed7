@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Consecutive prime sum                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_050      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 1000000;
+
+const func array boolean: primeSieve (in integer: limit) is func
+  result
+    var array boolean: prime is 0 times FALSE;
+  local
+    var integer: number is 2;
+    var integer: multiple is 0;
+  begin
+    prime := (limit + 1) times TRUE;
+    prime[1] := FALSE;
+    while number * number <= limit do
+      if prime[number] then
+        multiple := number * number;
+        while multiple <= limit do
+          prime[multiple] := FALSE;
+          multiple +:= number;
+        end while;
+      end if;
+      number +:= 1;
+    end while;
+  end func;
+
+const func integer: longestPrimeSum is func
+  result
+    var integer: best is 0;
+  local
+    var array boolean: prime is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var array integer: prefix is 0 times 0;
+    var integer: number is 2;
+    var integer: start is 1;
+    var integer: finish is 1;
+    var integer: sum is 0;
+    var integer: bestLength is 0;
+  begin
+    prime := primeSieve(LIMIT);
+    for number range 2 to LIMIT do
+      if prime[number] then
+        primes &:= [] (number);
+      end if;
+    end for;
+    prefix := (length(primes) + 1) times 0;
+    for number range 1 to length(primes) do
+      prefix[number + 1] := prefix[number] + primes[number];
+    end for;
+    for start range 1 to length(primes) do
+      finish := start;
+      while finish <= length(primes) and
+          prefix[finish + 1] - prefix[start] < LIMIT do
+        finish +:= 1;
+      end while;
+      finish -:= 1;
+      while finish >= start do
+        sum := prefix[finish + 1] - prefix[start];
+        if prime[sum] and finish - start + 1 > bestLength then
+          bestLength := finish - start + 1;
+          best := sum;
+        end if;
+        finish -:= 1;
+      end while;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(longestPrimeSum = 997651, "problem 50");
+    finishTests("problem_050");
+  end func;

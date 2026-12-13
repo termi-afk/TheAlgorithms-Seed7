@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Locally weighted linear regression                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/local_weighted_learning/local_weighted_learning.py *)
+(*                                                                  *)
+(*  The seaborn loading and plotting are not ported.                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func float: squaredDistance (in vector: a, in vector: b) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      total +:= (a[index] - b[index]) ** 2;
+    end for;
+  end func;
+
+(**
+ *  Diagonal Gaussian weights for every training point around ``point``.
+ *)
+const func vector: weightMatrix (in vector: point, in matrix: xTrain,
+                                 in float: tau) is func
+  result
+    var vector: weights is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    weights := length(xTrain) times 0.0;
+    for index range 1 to length(xTrain) do
+      weights[index] := exp(squaredDistance(point, xTrain[index]) /
+                            (-2.0 * tau * tau));
+    end for;
+  end func;
+
+(**
+ *  Solve the weighted least squares system for the two-feature design
+ *  matrix used by the module: beta = (X^T W X)^-1 X^T W y.
+ *)
+const func vector: localWeight (in vector: point, in matrix: xTrain,
+                                in vector: yTrain, in float: tau) is func
+  result
+    var vector: beta is 0 times 0.0;
+  local
+    var vector: weights is 0 times 0.0;
+    var matrix: normal is 0 times 0 times 0.0;
+    var vector: rhs is 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var float: determinant is 0.0;
+  begin
+    weights := weightMatrix(point, xTrain, tau);
+    normal := 2 times (2 times 0.0);
+    rhs := 2 times 0.0;
+    for row range 1 to length(xTrain) do
+      for col range 1 to 2 do
+        rhs[col] +:= xTrain[row][col] * weights[row] * yTrain[row];
+        for k range 1 to 2 do
+          normal[col][k] +:= xTrain[row][col] * weights[row] * xTrain[row][k];
+        end for;
+      end for;
+    end for;
+    determinant := normal[1][1] * normal[2][2] - normal[1][2] * normal[2][1];
+    beta := 2 times 0.0;
+    beta[1] := (normal[2][2] * rhs[1] - normal[1][2] * rhs[2]) / determinant;
+    beta[2] := (-normal[2][1] * rhs[1] + normal[1][1] * rhs[2]) / determinant;
+  end func;
+
+const func vector: localWeightRegression (in matrix: xTrain,
+                                          in vector: yTrain,
+                                          in float: tau) is func
+  result
+    var vector: predictions is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var vector: beta is 0 times 0.0;
+  begin
+    predictions := length(xTrain) times 0.0;
+    for index range 1 to length(xTrain) do
+      beta := localWeight(xTrain[index], xTrain, yTrain, tau);
+      predictions[index] := xTrain[index][1] * beta[1] +
+                            xTrain[index][2] * beta[2];
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: xTrain is [] ([] (16.99, 10.34), [] (21.01, 23.68),
+                              [] (24.59, 25.69));
+    var vector: yTrain is [] (1.01, 1.66, 3.5);
+    var vector: weights is 0 times 0.0;
+    var vector: beta is 0 times 0.0;
+    var vector: predictions is 0 times 0.0;
+  begin
+    weights := weightMatrix([] (16.99, 10.34), xTrain, 5.0);
+    check(near(weights[1], 1.0), "point itself has unit weight");
+    check(near(weights[2], 0.0206), "second Gaussian weight");
+    check(near(weights[3], 0.0028), "third Gaussian weight");
+    beta := localWeight([] (16.99, 10.34), xTrain, yTrain, 5.0);
+    check(length(beta) = 2, "two coefficients");
+    check(beta[1] > 0.0 and beta[2] > 0.0, "positive local coefficients");
+    predictions := localWeightRegression(xTrain, yTrain, 5.0);
+    check(length(predictions) = 3, "prediction count");
+    check(near(predictions[1], 1.01094), "first prediction");
+    check(near(predictions[2], 1.98589), "second prediction");
+    check(near(predictions[3], 3.42233), "third prediction");
+    check(predictions[3] > predictions[1], "predictions follow data");
+    finishTests("local_weighted_learning");
+  end func;

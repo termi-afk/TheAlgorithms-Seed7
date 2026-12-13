@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Concave triangle                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_587/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: circleBottomArcIntegral (in float: point) is func
+  result
+    var float: integral is 0.0;
+  begin
+    integral := ((1.0 - 2.0 * point) * sqrt(point - point * point) +
+                 2.0 * point + asin(sqrt(1.0 - point))) / 4.0;
+  end func;
+
+const func float: concaveTriangleArea (in integer: circles) is func
+  result
+    var float: area is 0.0;
+  local
+    var float: n is 0.0;
+    var float: intersectionY is 0.0;
+    var float: intersectionX is 0.0;
+    var float: triangleArea is 0.0;
+  begin
+    n := float(circles);
+    intersectionY := (n + 1.0 - sqrt(2.0 * n)) / (2.0 * (n * n + 1.0));
+    intersectionX := n * intersectionY;
+    triangleArea := intersectionX * intersectionY / 2.0;
+    area := triangleArea +
+            circleBottomArcIntegral(0.5) -
+            circleBottomArcIntegral(intersectionX);
+  end func;
+
+const func integer: solution (in float: fraction) is func
+  result
+    var integer: circles is 1;
+  local
+    var float: lSectionArea is 0.0;
+  begin
+    lSectionArea := (1.0 - PI / 4.0) / 4.0;
+    circles := 1;
+    while concaveTriangleArea(circles) / lSectionArea >= fraction do
+      circles +:= 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(circleBottomArcIntegral(0.0) - 0.39269908169872414) < 1.0e-12,
+          "arc integral at zero");
+    check(abs(circleBottomArcIntegral(0.5) - 0.44634954084936207) < 1.0e-12,
+          "arc integral at one half");
+    check(abs(circleBottomArcIntegral(1.0) - 0.5) < 1.0e-12,
+          "arc integral at one");
+    check(abs(concaveTriangleArea(1) - 0.026825229575318944) < 1.0e-12,
+          "one circle");
+    check(abs(concaveTriangleArea(2) - 0.01956236140083944) < 1.0e-12,
+          "two circles");
+    check(solution(1.0 / 10.0) = 15, "ten percent");
+    check(solution(1.0 / 1000.0) = 2240, "problem 587");
+    finishTests("problem_587");
+  end func;

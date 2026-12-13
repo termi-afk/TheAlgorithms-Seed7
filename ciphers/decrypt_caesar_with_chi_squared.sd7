@@ -1,0 +1,152 @@
+(********************************************************************)
+(*  Caesar decryption with chi-squared scoring                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/decrypt_caesar_with_chi_squared.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const array float: FREQUENCIES is [] (
+  0.08497, 0.01492, 0.02202, 0.04253, 0.11162, 0.02228, 0.02015,
+  0.06094, 0.07546, 0.00153, 0.01292, 0.04025, 0.02406, 0.06749,
+  0.07507, 0.01929, 0.00095, 0.07587, 0.06327, 0.09356, 0.02758,
+  0.00978, 0.02560, 0.00150, 0.01994, 0.00077);
+
+const type: caesarResult is new struct
+    var integer: shift is 0;
+    var float: chiSquared is 0.0;
+    var string: plaintext is "";
+  end struct;
+
+(**
+ *  Count occurrences of a character in a string.
+ *)
+const func integer: countChar (in string: text, in char: symbol) is func
+  result
+    var integer: count is 0;
+  local
+    var char: current is ' ';
+  begin
+    for current range text do
+      if current = symbol then
+        incr(count);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Score one candidate plaintext with the chi-squared statistic.
+ *)
+const func float: chiSquaredScore (in string: text,
+                                  in boolean: caseSensitive) is func
+  result
+    var float: total is 0.0;
+  local
+    var string: prepared is "";
+    var char: letter is ' ';
+    var integer: index is 0;
+    var integer: occurrences is 0;
+    var float: expected is 0.0;
+    var float: difference is 0.0;
+  begin
+    prepared := text;
+    if caseSensitive then
+      prepared := lower(prepared);
+    end if;
+    for letter range prepared do
+      index := ord(letter) - ord('a') + 1;
+      if letter >= 'a' and letter <= 'z' then
+        occurrences := countChar(prepared, letter);
+        expected := FREQUENCIES[index] * flt(occurrences);
+        difference := flt(occurrences) - expected;
+        total +:= difference * difference / expected;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Decrypt a Caesar ciphertext by choosing the shift with the lowest
+ *  chi-squared statistic.
+ *)
+const func caesarResult: decryptCaesarWithChiSquared (
+    in string: ciphertext, in string: cipherAlphabet,
+    in boolean: caseSensitive) is func
+  result
+    var caesarResult: best is caesarResult.value;
+  local
+    var string: text is "";
+    var integer: shift is 0;
+    var integer: index is 1;
+    var integer: position is 0;
+    var integer: newKey is 0;
+    var char: letter is ' ';
+    var string: decrypted is "";
+    var float: score is 0.0;
+    var float: bestScore is 0.0;
+    var string: bestText is "";
+  begin
+    text := ciphertext;
+    if not caseSensitive then
+      text := lower(text);
+    end if;
+    bestScore := -1.0;
+    for shift range 0 to length(cipherAlphabet) - 1 do
+      decrypted := "";
+      for index range 1 to length(text) do
+        letter := text[index];
+        position := pos(lower(cipherAlphabet), lower(str(letter)));
+        if position = 0 then
+          decrypted &:= letter;
+        else
+          newKey := (position - 1 - shift) mod length(cipherAlphabet);
+          if caseSensitive and letter >= 'A' and letter <= 'Z' then
+            decrypted &:= upper(str(cipherAlphabet[newKey + 1]));
+          else
+            decrypted &:= cipherAlphabet[newKey + 1];
+          end if;
+        end if;
+      end for;
+      score := chiSquaredScore(decrypted, caseSensitive);
+      if bestScore < 0.0 or score < bestScore then
+        bestScore := score;
+        bestText := decrypted;
+        best.shift := shift;
+      end if;
+    end for;
+    best.chiSquared := bestScore;
+    best.plaintext := bestText;
+  end func;
+
+const proc: main is func
+  local
+    var caesarResult: result is caesarResult.value;
+  begin
+    result := decryptCaesarWithChiSquared(
+        "dof pz aol jhlzhy jpwoly zv wvwbshy? pa pz avv lhzf av jyhjr!",
+        "abcdefghijklmnopqrstuvwxyz", FALSE);
+    check(result.shift = 7, "finds shift 7");
+    check(result.plaintext =
+          "why is the caesar cipher so popular? it is too easy to crack!",
+          "decrypts the long text");
+    check(abs(result.chiSquared - 3129.228005747531) < 0.001,
+          "chi squared value of the long text");
+    result := decryptCaesarWithChiSquared("crybd cdbsxq",
+                                          "abcdefghijklmnopqrstuvwxyz",
+                                          FALSE);
+    check(result.shift = 10, "finds shift 10");
+    check(result.plaintext = "short string", "decrypts short string");
+    check(abs(result.chiSquared - 233.35343938980898) < 0.001,
+          "chi squared value of short string");
+    result := decryptCaesarWithChiSquared("Crybd Cdbsxq",
+                                          "abcdefghijklmnopqrstuvwxyz",
+                                          TRUE);
+    check(result.shift = 10 and result.plaintext = "Short String",
+          "case sensitive decryption");
+    result := decryptCaesarWithChiSquared("abc", "abcdefghijklmnopqrstuvwxyz",
+                                          FALSE);
+    check(result.plaintext <> "" and result.shift >= 0 and result.shift < 26,
+          "handles a short text");
+    finishTests("decrypt_caesar_with_chi_squared");
+  end func;

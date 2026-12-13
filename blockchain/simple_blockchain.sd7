@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  Simple blockchain with proof of work                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  blockchain/simple_blockchain.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "msgdigest.s7i";
+  include "test.s7i";
+
+const type: chainBlock is new struct
+    var integer: index is 0;
+    var float: timestamp is 0.0;
+    var string: data is "";
+    var string: previousHash is "";
+    var integer: nonce is 0;
+    var string: digest is "";
+  end struct;
+
+const func string: blockHash (in chainBlock: aBlock, in integer: nonce) is
+  return sha256(str(aBlock.index) & str(aBlock.timestamp) & aBlock.data &
+                aBlock.previousHash & str(nonce));
+
+(**
+ *  Find the nonce whose hash starts with ``difficulty`` zeros and
+ *  return the completed block.
+ *)
+const func chainBlock: mineBlock (in integer: index, in float: timestamp,
+                             in string: data, in string: previousHash,
+                             in integer: difficulty) is func
+  result
+    var chainBlock: mined is chainBlock.value;
+  local
+    var string: target is "";
+  begin
+    if difficulty < 1 then
+      raise RANGE_ERROR;
+    end if;
+    mined.index := index;
+    mined.timestamp := timestamp;
+    mined.data := data;
+    mined.previousHash := previousHash;
+    mined.nonce := 0;
+    target := "0" mult difficulty;
+    mined.digest := blockHash(mined, 0);
+    while mined.digest[1 .. difficulty] <> target do
+      incr(mined.nonce);
+      mined.digest := blockHash(mined, mined.nonce);
+    end while;
+  end func;
+
+(**
+ *  Verify links, proof of work and stored hashes.
+ *)
+const func boolean: isValid (in array chainBlock: chain,
+                             in integer: difficulty) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 2;
+  begin
+    for index range 2 to length(chain) do
+      if chain[index].previousHash <> chain[index - 1].digest then
+        valid := FALSE;
+      end if;
+      if chain[index].digest[1 .. difficulty] <> "0" mult difficulty then
+        valid := FALSE;
+      end if;
+      if chain[index].digest <> blockHash(chain[index], chain[index].nonce) then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var chainBlock: genesis is chainBlock.value;
+    var chainBlock: first is chainBlock.value;
+    var chainBlock: second is chainBlock.value;
+    var array chainBlock: chain is 0 times chainBlock.value;
+  begin
+    genesis := mineBlock(0, 1.0, "Genesis Block", "0", 2);
+    check(genesis.index = 0, "the genesis block has index zero");
+    check(genesis.digest[1 .. 2] = "00", "the genesis hash meets difficulty 2");
+    first := mineBlock(1, 2.0, "Test Data", genesis.digest, 2);
+    check(first.index = 1 and first.previousHash = genesis.digest,
+          "the new block links to the genesis hash");
+    check(first.digest[1 .. 2] = "00", "the new block is mined");
+    second := mineBlock(2, 3.0, "More Data", first.digest, 2);
+    chain := [] (genesis, first, second);
+    check(isValid(chain, 2), "the chain is valid");
+    chain[2].previousHash := "tampered";
+    check(not isValid(chain, 2), "a broken link invalidates the chain");
+    chain := [] (genesis, first, second);
+    chain[2].data := "Tampered Data";
+    check(not isValid(chain, 2), "tampering with data invalidates the chain");
+    check(blockHash(genesis, genesis.nonce) = genesis.digest,
+          "the block hash can be recomputed");
+    check(mineBlock(3, 4.0, "x", "abc", 1).digest[1 .. 1] = "0",
+          "difficulty one needs one leading zero");
+    finishTests("simple_blockchain");
+  end func;

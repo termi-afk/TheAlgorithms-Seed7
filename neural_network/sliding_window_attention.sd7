@@ -1,0 +1,120 @@
+(********************************************************************)
+(*  Sliding window attention                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/sliding_window_attention.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: tensor is array array array float;
+const type: matrix is array array float;
+
+const func matrix: zerosMatrix (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func float: dotRow (in array float: row, in array float: column) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(row) do
+      total +:= row[index] * column[index];
+    end for;
+  end func;
+
+(**
+ *  Sliding window forward pass.  ``input`` is batch x sequence x embedding.
+ *  ``attentionWeights`` is embedding x embedding.  For every position the
+ *  rows of the local window are projected and averaged.
+ *)
+const func tensor: slidingWindowForward (in tensor: input,
+                                         in matrix: attentionWeights,
+                                         in integer: windowSize) is func
+  result
+    var tensor: output is 0 times 0 times 0 times 0.0;
+  local
+    var integer: batch is 1;
+    var integer: position is 1;
+    var integer: context is 1;
+    var integer: dimension is 1;
+    var integer: start is 1;
+    var integer: finish is 1;
+    var integer: seqLength is 1;
+    var float: sum is 0.0;
+  begin
+    seqLength := length(input[1]);
+    output := length(input) times 0 times 0 times 0.0;
+    for batch range 1 to length(input) do
+      output[batch] := seqLength times 0 times 0.0;
+      for position range 1 to seqLength do
+        output[batch][position] := length(attentionWeights) times 0.0;
+      end for;
+    end for;
+    for batch range 1 to length(input) do
+      for position range 1 to seqLength do
+        start := position - windowSize div 2;
+        if start < 1 then
+          start := 1;
+        end if;
+        finish := position + windowSize div 2;
+        if finish > seqLength then
+          finish := seqLength;
+        end if;
+        for dimension range 1 to length(attentionWeights) do
+          sum := 0.0;
+          for context range start to finish do
+            sum +:= dotRow(input[batch][context], attentionWeights[dimension]);
+          end for;
+          output[batch][position][dimension] := sum / flt(finish - start + 1);
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func matrix: identityMatrix (in integer: size) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    res := zerosMatrix(size, size);
+    for index range 1 to size do
+      res[index][index] := 1.0;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var tensor: input is 0 times 0 times 0 times 0.0;
+    var tensor: output is 0 times 0 times 0 times 0.0;
+    var matrix: weights is 0 times 0 times 0.0;
+  begin
+    weights := identityMatrix(1);
+    input := [] ([] ([] (1.0), [] (2.0), [] (3.0)));
+    output := slidingWindowForward(input, weights, 3);
+    check(length(output) = 1, "batch size preserved");
+    check(length(output[1]) = 3, "sequence length preserved");
+    check(length(output[1][1]) = 1, "embedding size preserved");
+    check(near(output[1][1][1], 1.5), "first window average");
+    check(near(output[1][2][1], 2.0), "middle window average");
+    check(near(output[1][3][1], 2.5), "last window average");
+    check(output[1][1][1] < output[1][2][1], "first window shorter");
+    check(abs(output[1][3][1] - 2.0) > 0.1, "last position differs");
+    finishTests("sliding_window_attention");
+  end func;

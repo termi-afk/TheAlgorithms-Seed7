@@ -1,0 +1,305 @@
+(********************************************************************)
+(*  Simplex method for linear programming                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      linear_programming/simplex.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+const type: tableau is new struct
+    var floatMatrix: data is 0 times 0 times 0.0;
+    var integer: nRows is 0;
+    var integer: nCols is 0;
+    var integer: nVars is 0;
+    var integer: nArtificialVars is 0;
+    var integer: nStages is 0;
+    var integer: nSlack is 0;
+    var array string: objectives is 0 times "";
+    var array string: colTitles is 0 times "";
+    var integer: rowIdx is 0;
+    var integer: colIdx is 0;
+    var boolean: stopIter is FALSE;
+  end struct;
+
+const type: pivotPos is new struct
+    var integer: row is 0;
+    var integer: col is 0;
+  end struct;
+
+const integer: maxIter is 100;
+
+const func array string: generateColTitles (in integer: nVars,
+                                            in integer: nSlack) is func
+  result
+    var array string: titles is 0 times "";
+  local
+    var integer: j is 1;
+  begin
+    for j range 1 to nVars do
+      titles &:= "x" & str(j);
+    end for;
+    for j range 1 to nSlack do
+      titles &:= "s" & str(j);
+    end for;
+    titles &:= "RHS";
+  end func;
+
+const func tableau: makeTableau (in floatMatrix: data, in integer: nVars,
+                                 in integer: nArtificialVars) is func
+  result
+    var tableau: t is tableau.value;
+  begin
+    t.data := data;
+    t.nRows := length(data);
+    t.nCols := length(data[1]);
+    t.nVars := nVars;
+    t.nArtificialVars := nArtificialVars;
+    if nArtificialVars > 0 then
+      t.nStages := 2;
+    else
+      t.nStages := 1;
+    end if;
+    t.nSlack := t.nCols - nVars - nArtificialVars - 1;
+    t.objectives := [] ("max");
+    if nArtificialVars > 0 then
+      t.objectives &:= "min";
+    end if;
+    t.colTitles := generateColTitles(nVars, t.nSlack);
+  end func;
+
+const func pivotPos: findPivot (inout tableau: t) is func
+  result
+    var pivotPos: pos is pivotPos.value;
+  local
+    var float: sign is 1.0;
+    var integer: j is 1;
+    var float: best is 0.0;
+    var float: candidate is 0.0;
+    var integer: row is 0;
+    var float: quotient is 0.0;
+    var float: bestQuotient is 0.0;
+    var boolean: found is FALSE;
+  begin
+    if t.objectives[length(t.objectives)] = "min" then
+      sign := 1.0;
+    else
+      sign := -1.0;
+    end if;
+    best := sign * t.data[1][1];
+    pos.col := 1;
+    for j range 2 to t.nCols - 1 do
+      candidate := sign * t.data[1][j];
+      if candidate > best then
+        best := candidate;
+        pos.col := j;
+      end if;
+    end for;
+    if best <= 0.0 then
+      t.stopIter := TRUE;
+      pos.row := 0;
+      pos.col := 0;
+    else
+      found := FALSE;
+      for row range t.nStages + 1 to t.nRows do
+        if t.data[row][pos.col] > 0.0 then
+          quotient := t.data[row][t.nCols] / t.data[row][pos.col];
+          if not found or quotient < bestQuotient then
+            bestQuotient := quotient;
+            pos.row := row;
+            found := TRUE;
+          end if;
+        end if;
+      end for;
+      if not found then
+        pos.row := t.nStages + 1;
+      end if;
+    end if;
+  end func;
+
+const proc: pivot (inout tableau: t, in integer: rowIdx,
+                   in integer: colIdx) is func
+  local
+    var array float: pivRow is 0 times 0.0;
+    var float: pivVal is 0.0;
+    var integer: idx is 1;
+    var integer: j is 1;
+    var float: coeff is 0.0;
+  begin
+    pivRow := t.data[rowIdx];
+    pivVal := pivRow[colIdx];
+    for j range 1 to t.nCols do
+      pivRow[j] := pivRow[j] / pivVal;
+    end for;
+    for idx range 1 to t.nRows do
+      coeff := t.data[idx][colIdx];
+      for j range 1 to t.nCols do
+        t.data[idx][j] +:= -coeff * pivRow[j];
+      end for;
+    end for;
+    t.data[rowIdx] := pivRow;
+  end func;
+
+const proc: changeStage (inout tableau: t) is func
+  local
+    var floatMatrix: newData is 0 times 0 times 0.0;
+    var array float: row is 0 times 0.0;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    if length(t.objectives) > 1 then
+      t.objectives := t.objectives[1 .. length(t.objectives) - 1];
+    else
+      t.objectives := 0 times "";
+    end if;
+    if length(t.objectives) > 0 then
+      for i range 1 to t.nRows do
+        row := 0 times 0.0;
+        for j range 1 to t.nCols - t.nArtificialVars - 1 do
+          row &:= t.data[i][j];
+        end for;
+        row &:= t.data[i][t.nCols];
+        newData &:= row;
+      end for;
+      newData := newData[2 ..];
+      t.data := newData;
+      t.nRows -:= 1;
+      t.nCols -:= t.nArtificialVars;
+      t.nStages := 1;
+      t.nArtificialVars := 0;
+      t.stopIter := FALSE;
+    end if;
+  end func;
+
+const func array float: interpretTableau (in tableau: t) is func
+  result
+    var array float: output is 0 times 0.0;
+  local
+    var integer: i is 1;
+    var integer: row is 1;
+    var integer: nonzeroCount is 0;
+    var integer: nonzeroRow is 0;
+    var float: nonzeroVal is 0.0;
+    var float: rhsVal is 0.0;
+  begin
+    output := (t.nVars + 1) times 0.0;
+    output[1] := abs(t.data[1][t.nCols]);
+    for i range 1 to t.nVars do
+      nonzeroCount := 0;
+      nonzeroRow := 0;
+      for row range 1 to t.nRows do
+        if t.data[row][i] <> 0.0 then
+          incr(nonzeroCount);
+          nonzeroRow := row;
+          nonzeroVal := t.data[row][i];
+        end if;
+      end for;
+      if nonzeroCount = 1 and nonzeroVal = 1.0 then
+        rhsVal := t.data[nonzeroRow][t.nCols];
+        output[i + 1] := rhsVal;
+      else
+        output[i + 1] := 0.0;
+      end if;
+    end for;
+  end func;
+
+const func array float: runSimplex (inout tableau: t) is func
+  result
+    var array float: output is 0 times 0.0;
+  local
+    var integer: iteration is 1;
+    var pivotPos: pos is pivotPos.value;
+  begin
+    while iteration <= maxIter and length(t.objectives) > 0 do
+      pos := findPivot(t);
+      if t.stopIter then
+        changeStage(t);
+      else
+        pivot(t, pos.row, pos.col);
+      end if;
+      incr(iteration);
+    end while;
+    output := interpretTableau(t);
+  end func;
+
+const func array float: solve (in floatMatrix: data, in integer: nVars,
+                               in integer: nArtificialVars) is func
+  result
+    var array float: output is 0 times 0.0;
+  local
+    var tableau: t is tableau.value;
+  begin
+    t := makeTableau(data, nVars, nArtificialVars);
+    output := runSimplex(t);
+  end func;
+
+const func boolean: near (in float: a, in float: b) is func
+  result
+    var boolean: close is FALSE;
+  begin
+    close := abs(a - b) < 1.0e-6;
+  end func;
+
+const proc: main is func
+  local
+    var array float: result is 0 times 0.0;
+    var tableau: t is tableau.value;
+  begin
+    result := solve([] ([] (-1.0, -1.0, 0.0, 0.0, 0.0),
+                        [] (1.0, 3.0, 1.0, 0.0, 4.0),
+                        [] (3.0, 1.0, 0.0, 1.0, 4.0)), 2, 0);
+    check(near(result[1], 2.0) and near(result[2], 1.0) and
+          near(result[3], 1.0), "standard two variable program");
+    result := solve([] ([] (-3.0, -1.0, -3.0, 0.0, 0.0, 0.0, 0.0),
+                        [] (2.0, 1.0, 1.0, 1.0, 0.0, 0.0, 2.0),
+                        [] (1.0, 2.0, 3.0, 0.0, 1.0, 0.0, 5.0),
+                        [] (2.0, 2.0, 1.0, 0.0, 0.0, 1.0, 6.0)), 3, 0);
+    check(near(result[1], 5.4) and near(result[2], 0.2) and
+          near(result[4], 1.6), "standard three variable program");
+    result := solve([] ([] (0.0, 0.0, 0.25, 0.25, 2.0),
+                        [] (0.0, 1.0, 0.375, -0.125, 1.0),
+                        [] (1.0, 0.0, -0.125, 0.375, 1.0)), 2, 0);
+    check(near(result[1], 2.0) and near(result[2], 1.0) and
+          near(result[3], 1.0), "already optimal tableau");
+    result := solve([] ([] (2.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0, 20.0),
+                        [] (-2.0, -3.0, -1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0),
+                        [] (1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 40.0),
+                        [] (2.0, 1.0, -1.0, 0.0, -1.0, 0.0, 1.0, 0.0, 10.0),
+                        [] (0.0, -1.0, 1.0, 0.0, 0.0, -1.0, 0.0, 1.0, 10.0)),
+                        3, 2);
+    check(near(result[1], 70.0) and near(result[2], 10.0) and
+          near(result[3], 10.0) and near(result[4], 20.0),
+          "non-standard greater-equal constraints");
+    result := solve([] ([] (8.0, 6.0, 0.0, 0.0, 52.0),
+                        [] (1.0, 1.0, 0.0, 0.0, 0.0),
+                        [] (2.0, 1.0, 1.0, 0.0, 12.0),
+                        [] (6.0, 5.0, 0.0, 1.0, 40.0)), 2, 2);
+    check(near(result[1], 7.0) and near(result[2], 5.0) and
+          near(result[3], 2.0), "minimisation with equalities");
+    result := solve([] ([] (2.0, 1.0, 0.0, 0.0, 0.0, -1.0, -1.0, 0.0, 0.0,
+                            12.0),
+                        [] (-8.0, -6.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            0.0),
+                        [] (1.0, 3.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            33.0),
+                        [] (4.0, 2.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+                            60.0),
+                        [] (2.0, 4.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0,
+                            48.0),
+                        [] (1.0, 1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0, 0.0,
+                            10.0),
+                        [] (1.0, 0.0, 0.0, 0.0, 0.0, 0.0, -1.0, 0.0, 1.0,
+                            2.0)), 2, 2);
+    check(near(result[1], 132.0) and near(result[2], 12.0) and
+          near(result[3], 6.0), "pivoting on slack variables");
+    t := makeTableau([] ([] (-1.0, -1.0, 0.0, 0.0, 0.0),
+                         [] (1.0, 3.0, 1.0, 0.0, 4.0),
+                         [] (3.0, 1.0, 0.0, 1.0, 4.0)), 2, 0);
+    check(t.colTitles = [] ("x1", "x2", "s1", "s2", "RHS"),
+          "column titles of a standard tableau");
+    finishTests("simplex");
+  end func;

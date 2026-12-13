@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Base16 encoding (RFC 3548)                                       *)
+(*  Ported from TheAlgorithms/Python: ciphers/base16.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: HEX_DIGITS is "0123456789ABCDEF";
+
+(**
+ *  Encode a byte string as uppercase hexadecimal.
+ *)
+const func string: base16Encode (in string: data) is func
+  result
+    var string: encoded is "";
+  local
+    var char: byte is ' ';
+    var integer: value is 0;
+  begin
+    for byte range data do
+      value := ord(byte);
+      encoded &:= HEX_DIGITS[value >> 4 + 1];
+      encoded &:= HEX_DIGITS[(value mod 16) + 1];
+    end for;
+  end func;
+
+(**
+ *  Decode uppercase hexadecimal data. Raises RANGE_ERROR for odd
+ *  length or characters outside 0-9A-F.
+ *)
+const func string: base16Decode (in string: data) is func
+  result
+    var string: decoded is "";
+  local
+    var integer: index is 1;
+    var integer: high is 0;
+    var integer: low is 0;
+  begin
+    if length(data) mod 2 <> 0 then
+      raise RANGE_ERROR;
+    end if;
+    while index < length(data) do
+      high := pos(HEX_DIGITS, str(data[index]));
+      low := pos(HEX_DIGITS, str(data[index + 1]));
+      if high = 0 or low = 0 then
+        raise RANGE_ERROR;
+      end if;
+      decoded &:= chr((high - 1) * 16 + low - 1);
+      index +:= 2;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(base16Encode("Hello World!") = "48656C6C6F20576F726C6421",
+          "encode Hello World!");
+    check(base16Encode("HELLO WORLD!") = "48454C4C4F20574F524C4421",
+          "encode HELLO WORLD!");
+    check(base16Encode("") = "", "encode empty string");
+    check(base16Decode("48656C6C6F20576F726C6421") = "Hello World!",
+          "decode Hello World!");
+    check(base16Decode("48454C4C4F20574F524C4421") = "HELLO WORLD!",
+          "decode HELLO WORLD!");
+    check(base16Decode("") = "", "decode empty string");
+    block
+      ignore(base16Decode("486"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects odd number of digits");
+    raised := FALSE;
+    block
+      ignore(base16Decode("48656c6c6f20576f726c6421"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects lowercase hex");
+    raised := FALSE;
+    block
+      ignore(base16Decode("This is not base64 encoded data."));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects non hex data");
+    finishTests("base16");
+  end func;

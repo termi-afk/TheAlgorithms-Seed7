@@ -1,0 +1,194 @@
+(********************************************************************)
+(*  Multi-heuristic A* search on a grid                             *)
+(*  Ported from TheAlgorithms/Python: graphs/multi_heuristic_astar.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: boolMatrix is array array boolean;
+
+const type: point is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const type: searchNode is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: g is 0;
+    var integer: h is 0;
+    var integer: parent is 0;
+  end struct;
+
+const func integer: heuristic (in integer: x, in integer: y,
+                               in integer: goalX, in integer: goalY,
+                               in integer: which) is func
+  result
+    var integer: estimate is 0;
+  begin
+    if which = 1 then
+      estimate := abs(x - goalX) + abs(y - goalY);
+    elsif which = 2 then
+      estimate := (abs(x - goalX) + abs(y - goalY)) * 2;
+    else
+      estimate := (abs(x - goalX) + abs(y - goalY)) div 2;
+    end if;
+  end func;
+
+(**
+ *  Multi-heuristic A* using the minimum over three heuristic variants.
+ *  Returns the path, or only the start when no path exists.
+ *)
+const func array point: multiHeuristicAStar (in intMatrix: grid,
+                                             in integer: startX,
+                                             in integer: startY,
+                                             in integer: goalX,
+                                             in integer: goalY) is func
+  result
+    var array point: path is 0 times point.value;
+  local
+    var array searchNode: nodes is 0 times searchNode.value;
+    var array integer: openList is 0 times 0;
+    var boolMatrix: closed is 0 times (0 times FALSE);
+    var integer: best is 1;
+    var integer: index is 1;
+    var integer: currentIndex is 0;
+    var searchNode: current is searchNode.value;
+    var array integer: dx is [] (0, -1, 0, 1);
+    var array integer: dy is [] (-1, 0, 1, 0);
+    var integer: direction is 1;
+    var integer: nx is 0;
+    var integer: ny is 0;
+    var integer: estimate is 0;
+    var integer: minimumEstimate is 0;
+    var boolean: duplicate is FALSE;
+    var boolean: reached is FALSE;
+    var integer: cursor is 0;
+  begin
+    closed := length(grid) times (length(grid[1]) times FALSE);
+    nodes := [] (searchNode.value);
+    nodes[1].x := startX;
+    nodes[1].y := startY;
+    nodes[1].g := 0;
+    nodes[1].h := heuristic(startX, startY, goalX, goalY, 1);
+    nodes[1].parent := 0;
+    openList := [] (1);
+    while length(openList) > 0 and not reached do
+      best := 1;
+      for index range 2 to length(openList) do
+        if nodes[openList[index]].g + nodes[openList[index]].h <
+           nodes[openList[best]].g + nodes[openList[best]].h then
+          best := index;
+        end if;
+      end for;
+      currentIndex := openList[best];
+      openList := openList[1 .. best - 1] & openList[best + 1 ..];
+      current := nodes[currentIndex];
+      if current.x = goalX and current.y = goalY then
+        reached := TRUE;
+        cursor := currentIndex;
+        while cursor <> 0 do
+          path := [] (point.value) & path;
+          path[1].x := nodes[cursor].x;
+          path[1].y := nodes[cursor].y;
+          cursor := nodes[cursor].parent;
+        end while;
+      else
+        closed[current.y + 1][current.x + 1] := TRUE;
+        for direction range 1 to 4 do
+          nx := current.x + dx[direction];
+          ny := current.y + dy[direction];
+          if nx >= 0 and nx < length(grid[1]) and
+             ny >= 0 and ny < length(grid) and
+             grid[ny + 1][nx + 1] = 0 and
+             not closed[ny + 1][nx + 1] then
+            minimumEstimate := heuristic(nx, ny, goalX, goalY, 1);
+            estimate := heuristic(nx, ny, goalX, goalY, 2);
+            if estimate < minimumEstimate then
+              minimumEstimate := estimate;
+            end if;
+            estimate := heuristic(nx, ny, goalX, goalY, 3);
+            if estimate < minimumEstimate then
+              minimumEstimate := estimate;
+            end if;
+            duplicate := FALSE;
+            for index range 1 to length(openList) do
+              if nodes[openList[index]].x = nx and
+                 nodes[openList[index]].y = ny and
+                 nodes[openList[index]].g <= current.g + 1 then
+                duplicate := TRUE;
+              end if;
+            end for;
+            if not duplicate then
+              nodes &:= searchNode.value;
+              nodes[length(nodes)].x := nx;
+              nodes[length(nodes)].y := ny;
+              nodes[length(nodes)].g := current.g + 1;
+              nodes[length(nodes)].h := minimumEstimate;
+              nodes[length(nodes)].parent := currentIndex;
+              openList &:= length(nodes);
+            end if;
+          end if;
+        end for;
+      end if;
+    end while;
+    if not reached then
+      path := [] (point.value);
+      path[1].x := startX;
+      path[1].y := startY;
+    end if;
+  end func;
+
+const func boolean: validPath (in intMatrix: grid, in array point: path) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(path) do
+      if path[index].x < 0 or path[index].x >= length(grid[1]) or
+         path[index].y < 0 or path[index].y >= length(grid) or
+         grid[path[index].y + 1][path[index].x + 1] <> 0 then
+        valid := FALSE;
+      end if;
+      if index > 1 and
+         abs(path[index].x - path[index - 1].x) +
+         abs(path[index].y - path[index - 1].y) <> 1 then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+    var array point: path is 0 times point.value;
+  begin
+    check(heuristic(0, 0, 4, 5, 1) = 9, "Manhattan heuristic is nine");
+    check(heuristic(0, 0, 4, 5, 2) = 18, "scaled heuristic is eighteen");
+    check(heuristic(0, 0, 4, 5, 3) = 4, "halved heuristic is four");
+
+    grid := 5 times (5 times 0);
+    path := multiHeuristicAStar(grid, 0, 0, 4, 4);
+    check(length(path) = 9, "open 5x5 grid path has nine cells");
+    check(validPath(grid, path), "open grid path is valid");
+    check(path[1].x = 0 and path[1].y = 0, "path starts at the source");
+    check(path[length(path)].x = 4 and path[length(path)].y = 4,
+          "path reaches the goal");
+
+    grid := [] ([] (0, 0, 0, 0, 0), [] (0, 1, 1, 1, 0),
+                [] (0, 0, 0, 1, 0), [] (0, 1, 0, 0, 0),
+                [] (0, 0, 0, 1, 0));
+    path := multiHeuristicAStar(grid, 0, 0, 4, 4);
+    check(validPath(grid, path), "obstacle grid path is valid");
+    check(path[length(path)].x = 4 and path[length(path)].y = 4,
+          "obstacle grid path still reaches the goal");
+
+    grid := [] ([] (0, 1), [] (1, 0));
+    path := multiHeuristicAStar(grid, 0, 0, 1, 1);
+    check(length(path) = 1, "blocked goal has no path");
+    finishTests("multi_heuristic_astar");
+  end func;

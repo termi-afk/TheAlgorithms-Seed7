@@ -1,0 +1,74 @@
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array integer: perm is [] (6, 5, 4, 3, 2, 1, 7, 8, 9, 10);
+var integer: maxValue is 0;
+
+const proc: consider is func
+  local
+    var array integer: p is 11 times 0;
+    var array integer: res is 15 times 0;
+    var integer: i is 0;
+    var integer: total is 0;
+    var boolean: magic is TRUE;
+    var string: rendered is "";
+  begin
+    for i range 1 to 10 do
+      p[i] := perm[i];
+    end for;
+    p[11] := perm[2];
+    for i range 1 to 3 do
+      res[i] := perm[i];
+    end for;
+    for i range 1 to 4 do
+      res[3 * i + 1] := p[2 * i + 2];
+      res[3 * i + 2] := res[3 * i];
+      res[3 * i + 3] := p[2 * i + 3];
+    end for;
+    if res[1] > res[4] or res[1] > res[7] or res[1] > res[10] or
+       res[1] > res[13] then
+      magic := FALSE;
+    end if;
+    total := res[1] + res[2] + res[3];
+    for i range 1 to 5 do
+      if res[3 * i - 2] + res[3 * i - 1] + res[3 * i] <> total then
+        magic := FALSE;
+      end if;
+    end for;
+    if magic then
+      rendered := "";
+      for i range 1 to 15 do
+        rendered &:= str(res[i]);
+      end for;
+      if length(rendered) = 16 and integer(rendered) > maxValue then
+        maxValue := integer(rendered);
+      end if;
+    end if;
+  end func;
+
+const proc: permute (in integer: k) is func
+  local
+    var integer: i is 0;
+    var integer: temporary is 0;
+  begin
+    if k > 10 then
+      consider;
+    else
+      for i range k to 10 do
+        temporary := perm[k];
+        perm[k] := perm[i];
+        perm[i] := temporary;
+        permute(k + 1);
+        temporary := perm[k];
+        perm[k] := perm[i];
+        perm[i] := temporary;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    permute(1);
+    check(maxValue = 6531031914842725, "problem 68");
+    finishTests("problem_068");
+  end func;

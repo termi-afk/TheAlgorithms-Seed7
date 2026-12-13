@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Horizontal projectile motion                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  physics/horizontal_projectile_motion.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  Acceleration due to gravity on Earth (m/s^2).  *)
+const float: GRAVITY is 9.80665;
+
+const func boolean: validProjectileInput (in float: initVelocity,
+    in float: angle) is
+  return initVelocity >= 0.0 and angle >= 1.0 and angle <= 90.0;
+
+(*  Horizontal distance v0^2 * sin(2 * angle) / g, rounded to two decimals.  *)
+const func float: horizontalDistance (in float: initVelocity,
+    in float: angle) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: radians is 0.0;
+  begin
+    if not validProjectileInput(initVelocity, angle) then
+      raise RANGE_ERROR;
+    end if;
+    radians := 2.0 * angle * PI / 180.0;
+    distance := round10(initVelocity * initVelocity * sin(radians) / GRAVITY, 2);
+  end func;
+
+(*  Maximum height v0^2 * sin^2(angle) / (2 * g), rounded to two decimals.  *)
+const func float: maxHeight (in float: initVelocity, in float: angle) is func
+  result
+    var float: height is 0.0;
+  local
+    var float: radians is 0.0;
+  begin
+    if not validProjectileInput(initVelocity, angle) then
+      raise RANGE_ERROR;
+    end if;
+    radians := angle * PI / 180.0;
+    height := round10(initVelocity * initVelocity * sin(radians) ** 2 /
+        (2.0 * GRAVITY), 2);
+  end func;
+
+(*  Total flight time 2 * v0 * sin(angle) / g, rounded to two decimals.  *)
+const func float: totalTime (in float: initVelocity, in float: angle) is func
+  result
+    var float: time is 0.0;
+  local
+    var float: radians is 0.0;
+  begin
+    if not validProjectileInput(initVelocity, angle) then
+      raise RANGE_ERROR;
+    end if;
+    radians := angle * PI / 180.0;
+    time := round10(2.0 * initVelocity * sin(radians) / GRAVITY, 2);
+  end func;
+
+const proc: main is func
+  begin
+    check(horizontalDistance(30.0, 45.0) = 91.77,
+        "30 m/s at 45 degrees covers 91.77 m");
+    check(horizontalDistance(100.0, 78.0) = 414.76,
+        "100 m/s at 78 degrees covers 414.76 m");
+    check(maxHeight(30.0, 45.0) = 22.94, "30 m/s at 45 degrees peaks at 22.94 m");
+    check(maxHeight(100.0, 78.0) = 487.82,
+        "100 m/s at 78 degrees peaks at 487.82 m");
+    check(totalTime(30.0, 45.0) = 4.33, "30 m/s at 45 degrees flies 4.33 s");
+    check(totalTime(100.0, 78.0) = 19.95, "100 m/s at 78 degrees flies 19.95 s");
+    check(horizontalDistance(25.0, 20.0) = 40.97,
+        "25 m/s at 20 degrees covers 40.97 m");
+    check(maxHeight(25.0, 20.0) = 3.73, "25 m/s at 20 degrees peaks at 3.73 m");
+    check(totalTime(25.0, 20.0) = 1.74, "25 m/s at 20 degrees flies 1.74 s");
+    check(not validProjectileInput(-1.0, 20.0), "negative velocity is rejected");
+    check(not validProjectileInput(30.0, -20.0), "negative angle is rejected");
+    finishTests("horizontal_projectile_motion");
+  end func;

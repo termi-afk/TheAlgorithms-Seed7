@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Logarithmic series                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/series/logarithmic_series.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Render an integral float without a decimal point and other floats as-is.
+ *)
+const func string: formatReal (in float: value) is func
+  result
+    var string: rendered is "";
+  begin
+    if abs(value - flt(round(value))) < 1.0e-12 then
+      rendered := str(round(value));
+    else
+      rendered := str(value);
+    end if;
+  end func;
+
+(**
+ *  Unsolved logarithmic-series terms: (x-1)^1/1, -(x-1)^2/2, ...
+ *)
+const func array string: logarithmicSeries (in float: xValue,
+    in integer: nTerms) is func
+  result
+    var array string: series is 0 times "";
+  local
+    var integer: n is 1;
+    var string: sign is "";
+    var string: term is "";
+    var float: difference is 0.0;
+  begin
+    difference := xValue - 1.0;
+    for n range 1 to nTerms do
+      if n mod 2 = 0 then
+        sign := "-";
+      else
+        sign := "";
+      end if;
+      term := sign & "(" & formatReal(difference) & "^" & str(n) & ")/" & str(n);
+      if length(term) >= 3 and term[1 .. 3] = "-(-" then
+        term := "(" & term[4 ..];
+      elsif length(term) >= 2 and term[1 .. 2] = "(-" then
+        term := "-(" & term[3 ..];
+      end if;
+      series &:= term;
+    end for;
+  end func;
+
+(**
+ *  Numerical values of the first nTerms logarithmic-series terms.
+ *)
+const func array float: logarithmicSeriesExpanded (in float: xValue,
+    in integer: nTerms) is func
+  result
+    var array float: series is 0 times 0.0;
+  local
+    var integer: n is 1;
+    var float: powerTerm is 0.0;
+    var float: difference is 0.0;
+  begin
+    difference := xValue - 1.0;
+    for n range 1 to nTerms do
+      if n mod 2 = 1 then
+        series &:= difference / flt(n);
+      else
+        series &:= -difference / flt(n);
+      end if;
+      difference *:= xValue - 1.0;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: expanded is 0 times 0.0;
+  begin
+    check(logarithmicSeries(3.0, 5) = [] ("(2^1)/1", "-(2^2)/2",
+        "(2^3)/3", "-(2^4)/4", "(2^5)/5"), "series for x = 3");
+    check(logarithmicSeries(-3.0, 5) = [] ("-(4^1)/1", "(4^2)/2",
+        "-(4^3)/3", "(4^4)/4", "-(4^5)/5"), "series for x = -3");
+    check(length(logarithmicSeries(3.0, 6)) = 6 and
+        logarithmicSeries(3.0, 6)[6] = "-(2^6)/6", "six-term series");
+    check(logarithmicSeries(3.0, 0) = (0 times ""), "zero terms is empty");
+    expanded := logarithmicSeriesExpanded(3.0, 5);
+    check(length(expanded) = 5 and abs(expanded[1] - 2.0) < 1.0e-12 and
+        abs(expanded[2] + 2.0) < 1.0e-12 and
+        abs(expanded[3] - 2.6666666666666665) < 1.0e-12 and
+        abs(expanded[4] + 4.0) < 1.0e-12 and
+        abs(expanded[5] - 6.4) < 1.0e-12, "expanded series for x = 3");
+    finishTests("logarithmic_series");
+  end func;

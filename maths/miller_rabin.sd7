@@ -1,0 +1,135 @@
+(********************************************************************)
+(*  Miller-Rabin primality test                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  ciphers/deterministic_miller_rabin.py                           *)
+(*  Restricted to 64-bit integers, so the largest upstream cases   *)
+(*  cannot be represented.                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Multiply a and b modulo modulus without overflowing 64-bit integers.
+ *)
+const func integer: mulMod (in integer: a, in integer: b,
+    in integer: modulus) is func
+  result
+    var integer: product is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a mod modulus;
+    y := b mod modulus;
+    while y <> 0 do
+      if y mod 2 = 1 then
+        product := (product + x) mod modulus;
+      end if;
+      x := (x * 2) mod modulus;
+      y := y div 2;
+    end while;
+  end func;
+
+(**
+ *  Calculate base ** exponent mod modulus with binary exponentiation.
+ *)
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: resultValue is 1;
+  local
+    var integer: currentBase is 0;
+    var integer: currentExponent is 0;
+  begin
+    currentBase := base mod modulus;
+    currentExponent := exponent;
+    resultValue := 1 mod modulus;
+    while currentExponent > 0 do
+      if currentExponent mod 2 = 1 then
+        resultValue := mulMod(resultValue, currentBase, modulus);
+      end if;
+      currentBase := mulMod(currentBase, currentBase, modulus);
+      currentExponent := currentExponent div 2;
+    end while;
+  end func;
+
+(**
+ *  Deterministic Miller-Rabin test for 64-bit integers.
+ *  The first thirteen prime bases are sufficient in this range.
+ *)
+const func boolean: millerRabin (in integer: n) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var array integer: bases is [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41);
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: x is 0;
+    var integer: r is 0;
+    var integer: base is 0;
+    var integer: index is 1;
+    var boolean: composite is FALSE;
+  begin
+    if n = 2 or n = 3 then
+      prime := TRUE;
+    elsif n < 2 or n mod 2 = 0 then
+      prime := FALSE;
+    else
+      d := n - 1;
+      s := 0;
+      while d mod 2 = 0 do
+        d := d div 2;
+        s +:= 1;
+      end while;
+      index := 1;
+      while index <= length(bases) and prime do
+        base := bases[index];
+        if base mod n <> 0 then
+          x := powMod(base, d, n);
+          if x <> 1 and x <> n - 1 then
+            composite := TRUE;
+            r := 1;
+            while r < s and composite do
+              x := mulMod(x, x, n);
+              if x = n - 1 then
+                composite := FALSE;
+              else
+                r +:= 1;
+              end if;
+            end while;
+            if composite then
+              prime := FALSE;
+            end if;
+          end if;
+        end if;
+        index +:= 1;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(not millerRabin(561), "561 is composite");
+    check(millerRabin(563), "563 is prime");
+    check(not millerRabin(838201), "838201 is composite");
+    check(millerRabin(838207), "838207 is prime");
+    check(not millerRabin(17316001), "17316001 is composite");
+    check(millerRabin(17316017), "17316017 is prime");
+    check(not millerRabin(3078386641), "3078386641 is composite");
+    check(millerRabin(3078386653), "3078386653 is prime");
+    check(not millerRabin(1713045574801), "1713045574801 is composite");
+    check(millerRabin(1713045574819), "1713045574819 is prime");
+    check(not millerRabin(2779799728307), "2779799728307 is composite");
+    check(millerRabin(2779799728327), "2779799728327 is prime");
+    check(not millerRabin(113850023909441), "113850023909441 is composite");
+    check(millerRabin(113850023909527), "113850023909527 is prime");
+    check(not millerRabin(1275041018848804351),
+          "1275041018848804351 is composite");
+    check(millerRabin(1275041018848804391),
+          "1275041018848804391 is prime");
+    check(not millerRabin(1) and not millerRabin(4), "1 and 4 are not prime");
+    check(millerRabin(2) and millerRabin(3), "2 and 3 are prime");
+    finishTests("miller_rabin");
+  end func;

@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Fractional cover problem                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  greedy_methods/fractional_cover_problem.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: coverItem is new struct
+    var integer: weight is 0;
+    var integer: value is 0;
+  end struct;
+
+const func float: ratio (in coverItem: item) is
+  return flt(item.value) / flt(item.weight);
+
+(**
+ *  Solve the fractional cover problem for the given capacity.
+ *)
+const func float: fractionalCover (in array coverItem: items,
+                                   in integer: capacity) is func
+  result
+    var float: totalValue is 0.0;
+  local
+    var array coverItem: sorted is 0 times coverItem.value;
+    var integer: index is 1;
+    var integer: position is 0;
+    var coverItem: current is coverItem.value;
+    var integer: remaining is 0;
+    var integer: weightTaken is 0;
+  begin
+    sorted := items;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and ratio(sorted[position]) < ratio(current) do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := current;
+    end for;
+    remaining := capacity;
+    index := 1;
+    while index <= length(sorted) and remaining > 0 do
+      if sorted[index].weight <= remaining then
+        weightTaken := sorted[index].weight;
+      else
+        weightTaken := remaining;
+      end if;
+      totalValue +:= flt(weightTaken) * ratio(sorted[index]);
+      remaining -:= weightTaken;
+      incr(index);
+    end while;
+  end func;
+
+const func coverItem: makeItem (in integer: weight, in integer: value) is func
+  result
+    var coverItem: item is coverItem.value;
+  begin
+    item.weight := weight;
+    item.value := value;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(near(fractionalCover([] (makeItem(10, 60), makeItem(20, 100),
+                                   makeItem(30, 120)), 50), 240.0), "capacity 50");
+    check(near(fractionalCover([] (makeItem(20, 100), makeItem(30, 120),
+                                   makeItem(10, 60)), 25), 135.0), "capacity 25");
+    check(near(fractionalCover([] (makeItem(10, 60), makeItem(20, 100),
+                                   makeItem(30, 120)), 60), 280.0), "capacity 60");
+    check(near(fractionalCover([] (makeItem(5, 30), makeItem(10, 60),
+                                   makeItem(15, 90)), 30), 180.0), "uniform ratios");
+    check(near(fractionalCover((0 times coverItem.value), 50), 0.0), "no items");
+    check(near(fractionalCover([] (makeItem(10, 60)), 5), 30.0), "half item");
+    check(near(fractionalCover([] (makeItem(10, 60)), 0), 0.0), "zero capacity");
+    finishTests("fractional_cover_problem");
+  end func;

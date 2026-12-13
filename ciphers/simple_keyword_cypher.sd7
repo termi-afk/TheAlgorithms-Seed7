@@ -1,0 +1,140 @@
+(********************************************************************)
+(*  Simple keyword cipher                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/simple_keyword_cypher.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Remove duplicate letters from a keyword, keeping the first
+ *  occurrence and all spaces.
+ *)
+const func string: removeDuplicates (in string: keyword) is func
+  result
+    var string: cleaned is "";
+  local
+    var char: letter is ' ';
+  begin
+    for letter range keyword do
+      if letter = ' ' or
+         ((letter >= 'a' and letter <= 'z') or
+          (letter >= 'A' and letter <= 'Z')) and
+          pos(cleaned, str(letter)) = 0 then
+        cleaned &:= letter;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Build the substitution map for a keyword. The result maps
+ *  'A'..'Z' (index 1..26) to their cipher letters.
+ *)
+const func array char: createCipherMap (in string: keyword) is func
+  result
+    var array char: mapping is 26 times ' ';
+  local
+    var string: keyString is "";
+    var integer: offset is 0;
+    var integer: index is 1;
+    var char: candidate is ' ';
+    var integer: position is 0;
+  begin
+    keyString := removeDuplicates(upper(keyword));
+    offset := length(keyString);
+    if offset > 26 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to offset do
+      mapping[index] := keyString[index];
+    end for;
+    for index range offset + 1 to 26 do
+      position := index - offset;
+      if position < 1 then
+        raise RANGE_ERROR;
+      end if;
+      candidate := ALPHABET[position];
+      while pos(keyString, str(candidate)) <> 0 do
+        decr(offset);
+        position := index - offset;
+        if position < 1 then
+          raise RANGE_ERROR;
+        end if;
+        candidate := ALPHABET[position];
+      end while;
+      mapping[index] := candidate;
+    end for;
+  end func;
+
+(**
+ *  Encipher a message using a cipher map; unknown symbols are kept.
+ *)
+const func string: encipher (in string: message,
+                             in array char: mapping) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: upperText is "";
+    var integer: index is 1;
+    var integer: position is 0;
+  begin
+    upperText := upper(message);
+    for index range 1 to length(upperText) do
+      position := pos(ALPHABET, str(upperText[index]));
+      if position = 0 then
+        ciphertext &:= upperText[index];
+      else
+        ciphertext &:= mapping[position];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Decipher a message by reversing the cipher map.
+ *)
+const func string: decipher (in string: message,
+                             in array char: mapping) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: upperText is "";
+    var integer: index is 1;
+    var integer: position is 0;
+    var integer: candidate is 1;
+  begin
+    upperText := upper(message);
+    for index range 1 to length(upperText) do
+      position := 0;
+      for candidate range 1 to 26 do
+        if mapping[candidate] = upperText[index] then
+          position := candidate;
+        end if;
+      end for;
+      if position = 0 then
+        plaintext &:= upperText[index];
+      else
+        plaintext &:= ALPHABET[position];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array char: mapping is 26 times ' ';
+  begin
+    check(removeDuplicates("Hello World!!") = "Helo Wrd",
+          "remove duplicates");
+    mapping := createCipherMap("Goodbye!!");
+    check(mapping[1] = 'G', "A maps to G");
+    check(mapping[26] = 'Z', "Z maps to Z");
+    check(encipher("Hello World!!", mapping) = "CYJJM VMQJB!!",
+          "encipher Hello World!!");
+    check(decipher(encipher("Hello World!!", mapping), mapping) =
+          "HELLO WORLD!!", "decipher round trip");
+    check(encipher("abc xyz", createCipherMap("KEY")) =
+          "KEY WXZ", "short keyword mapping");
+    finishTests("simple_keyword_cypher");
+  end func;

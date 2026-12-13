@@ -1,0 +1,83 @@
+(********************************************************************)
+(*  Harmonic series and mean                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/series/harmonic.py                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  True when the reciprocals form an arithmetic progression.
+ *)
+const func boolean: isHarmonicSeries (in array float: series) is func
+  result
+    var boolean: isHarmonic is TRUE;
+  local
+    var integer: index is 1;
+    var float: commonDifference is 0.0;
+    var array float: reciprocals is 0 times 0.0;
+  begin
+    if length(series) = 0 then
+      isHarmonic := FALSE;
+    elsif length(series) = 1 then
+      isHarmonic := series[1] <> 0.0;
+    else
+      for index range 1 to length(series) do
+        if series[index] = 0.0 then
+          isHarmonic := FALSE;
+        else
+          reciprocals &:= 1.0 / series[index];
+        end if;
+      end for;
+      if isHarmonic then
+        commonDifference := reciprocals[2] - reciprocals[1];
+        for index range 3 to length(series) do
+          if abs(reciprocals[index] - reciprocals[index - 1] -
+              commonDifference) > 1.0e-9 then
+            isHarmonic := FALSE;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Harmonic mean of the series, or 0.0 when it is empty.
+ *)
+const func float: harmonicMean (in array float: series) is func
+  result
+    var float: mean is 0.0;
+  local
+    var float: reciprocalSum is 0.0;
+    var integer: index is 1;
+  begin
+    if length(series) > 0 then
+      for index range 1 to length(series) do
+        reciprocalSum +:= 1.0 / series[index];
+      end for;
+      mean := flt(length(series)) / reciprocalSum;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isHarmonicSeries([] (1.0, 2.0 / 3.0, 1.0 / 2.0, 2.0 / 5.0,
+        1.0 / 3.0)), "five-term harmonic series");
+    check(not isHarmonicSeries([] (1.0, 2.0 / 3.0, 2.0 / 5.0, 1.0 / 3.0)),
+        "series with a gap is rejected");
+    check(not isHarmonicSeries([] (1.0, 2.0, 3.0)),
+        "integer series is not harmonic");
+    check(isHarmonicSeries([] (1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0)),
+        "unit fractions are harmonic");
+    check(isHarmonicSeries([] (2.0 / 5.0, 2.0 / 10.0, 2.0 / 15.0,
+        2.0 / 20.0, 2.0 / 25.0)), "scaled series is harmonic");
+    check(abs(harmonicMean([] (1.0, 4.0, 4.0)) - 2.0) < 1.0e-12,
+        "harmonic mean of [1, 4, 4]");
+    check(abs(harmonicMean([] (3.0, 6.0, 9.0, 12.0)) - 5.759999999999999) <
+        1.0e-12, "harmonic mean of [3, 6, 9, 12]");
+    check(abs(harmonicMean([] (1.0, 2.0, 3.0)) - 1.6363636363636365) < 1.0e-12,
+        "harmonic mean of [1, 2, 3]");
+    finishTests("harmonic");
+  end func;

@@ -1,0 +1,51 @@
+(********************************************************************)
+(*  Apparent power of a single-phase AC circuit                     *)
+(*  Ported from TheAlgorithms/Python: electronics/apparent_power.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert degrees to radians.
+ *)
+const func float: degreesToRadians (in float: degrees) is
+  return degrees * PI / 180.0;
+
+(**
+ *  Apparent power S = U * I with both phasors given by magnitude and
+ *  phase angle in degrees. The result is the complex power in volt-amperes.
+ *)
+const func complex: apparentPower (in float: voltage, in float: current,
+                                   in float: voltageAngle,
+                                   in float: currentAngle) is
+  return polar(voltage, degreesToRadians(voltageAngle)) *
+         polar(current, degreesToRadians(currentAngle));
+
+const proc: main is func
+  local
+    var complex: power is complex.value;
+  begin
+    power := apparentPower(100.0, 5.0, 0.0, 0.0);
+    check(abs(power.re - 500.0) < 1.0E-9 and abs(power.im) < 1.0E-9,
+          "in-phase voltage and current give 500 W");
+    power := apparentPower(100.0, 5.0, 90.0, 0.0);
+    check(abs(power.re) < 1.0E-6 and abs(power.im - 500.0) < 1.0E-9,
+          "90 degree shift gives purely reactive 500 var");
+    power := apparentPower(100.0, 5.0, -45.0, -60.0);
+    check(abs(power.re - (-129.40952255126027)) < 1.0E-9 and
+          abs(power.im - (-482.9629131445341)) < 1.0E-9,
+          "check the -45/-60 degree phasors");
+    power := apparentPower(200.0, 10.0, -30.0, -90.0);
+    check(abs(power.re - (-1000.0)) < 1.0E-6 and
+          abs(power.im - (-1732.0508075688772)) < 1.0E-6,
+          "check the 200 V / 10 A phasors");
+    power := apparentPower(10.0, 10.0, 0.0, 180.0);
+    check(abs(power.re - (-100.0)) < 1.0E-9 and abs(power.im) < 1.0E-9,
+          "opposite phase gives negative real power");
+    finishTests("apparent_power");
+  end func;

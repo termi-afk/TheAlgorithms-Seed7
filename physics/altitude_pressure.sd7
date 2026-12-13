@@ -1,0 +1,49 @@
+(********************************************************************)
+(*  Altitude from barometric pressure                               *)
+(*  Ported from TheAlgorithms/Python: physics/altitude_pressure.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: SEA_LEVEL_PRESSURE is 101325.0;
+
+(*  Valid pressures lie between vacuum and sea level pressure.  *)
+const func boolean: validPressure (in float: pressure) is
+  return pressure >= 0.0 and pressure <= SEA_LEVEL_PRESSURE;
+
+(**
+ *  Approximate altitude in metres for a measured ``pressure`` in
+ *  pascals, using the barometric formula
+ *  H = 44330 * (1 - (P / p0) ** (1 / 5.5255)).
+ *)
+const func float: altitudeAtPressure (in float: pressure) is func
+  result
+    var float: altitude is 0.0;
+  begin
+    if not validPressure(pressure) then
+      raise RANGE_ERROR;
+    end if;
+    altitude := 44330.0 *
+        (1.0 - (pressure / SEA_LEVEL_PRESSURE) ** (1.0 / 5.5255));
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(close(altitudeAtPressure(100000.0), 105.47836610778828),
+        "100000 Pa maps to about 105 m");
+    check(altitudeAtPressure(101325.0) = 0.0, "sea level pressure is altitude 0");
+    check(close(altitudeAtPressure(80000.0), 1855.873388064995),
+        "80000 Pa maps to about 1856 m");
+    check(close(altitudeAtPressure(95000.0), 514.115596739048),
+        "95000 Pa maps to about 514 m");
+    check(validPressure(0.0), "vacuum pressure is valid");
+    check(not validPressure(201325.0), "pressure above sea level is rejected");
+    check(not validPressure(-80000.0), "negative pressure is rejected");
+    finishTests("altitude_pressure");
+  end func;

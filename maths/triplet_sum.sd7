@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Triplet sum                                                     *)
+(*  Ported from TheAlgorithms/Python: maths/triplet_sum.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort a three element array.
+ *)
+const func array integer: sortedTriplet (in integer: x, in integer: y,
+                                         in integer: z) is func
+  result
+    var array integer: triplet is [] (x, y, z);
+  local
+    var integer: temp is 0;
+  begin
+    if triplet[1] > triplet[2] then
+      temp := triplet[1];
+      triplet[1] := triplet[2];
+      triplet[2] := temp;
+    end if;
+    if triplet[2] > triplet[3] then
+      temp := triplet[2];
+      triplet[2] := triplet[3];
+      triplet[3] := temp;
+    end if;
+    if triplet[1] > triplet[2] then
+      temp := triplet[1];
+      triplet[1] := triplet[2];
+      triplet[2] := temp;
+    end if;
+  end func;
+
+(**
+ *  Naive O(n^3) search for a triplet that sums to target.
+ *)
+const func array integer: tripletSum1 (in array integer: arr,
+                                       in integer: target) is func
+  result
+    var array integer: triplet is [] (0, 0, 0);
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+  begin
+    for i range 1 to length(arr) do
+      for j range 1 to length(arr) do
+        if j <> i then
+          for k range 1 to length(arr) do
+            if k <> i and k <> j and arr[i] + arr[j] + arr[k] = target then
+              triplet := sortedTriplet(arr[i], arr[j], arr[k]);
+              i := length(arr);
+              j := length(arr);
+              k := length(arr);
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Sort an integer array with insertion sort.
+ *)
+const func array integer: sortedInts (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: position is 1;
+    var integer: value is 0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      value := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position] > value do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := value;
+    end for;
+  end func;
+
+(**
+ *  O(n^2) two-pointer search for a triplet that sums to target.
+ *)
+const func array integer: tripletSum2 (in array integer: arr,
+                                       in integer: target) is func
+  result
+    var array integer: triplet is [] (0, 0, 0);
+  local
+    var array integer: nums is 0 times 0;
+    var integer: i is 1;
+    var integer: left is 2;
+    var integer: right is 0;
+    var integer: total is 0;
+  begin
+    nums := sortedInts(arr);
+    for i range 1 to length(nums) - 2 do
+      left := i + 1;
+      right := length(nums);
+      while left < right do
+        total := nums[i] + nums[left] + nums[right];
+        if total = target then
+          triplet := [] (nums[i], nums[left], nums[right]);
+          left := right;
+        elsif total < target then
+          left +:= 1;
+        else
+          right -:= 1;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(tripletSum1([] (13, 29, 7, 23, 5), 35) = [] (5, 7, 23),
+          "naive search finds 5 + 7 + 23");
+    check(tripletSum1([] (37, 9, 19, 50, 44), 65) = [] (9, 19, 37),
+          "naive search finds 9 + 19 + 37");
+    check(tripletSum1([] (6, 47, 27, 1, 15), 11) = [] (0, 0, 0),
+          "naive search reports no triplet");
+    check(tripletSum2([] (13, 29, 7, 23, 5), 35) = [] (5, 7, 23),
+          "two-pointer search finds 5 + 7 + 23");
+    check(tripletSum2([] (37, 9, 19, 50, 44), 65) = [] (9, 19, 37),
+          "two-pointer search finds 9 + 19 + 37");
+    check(tripletSum2([] (6, 47, 27, 1, 15), 11) = [] (0, 0, 0),
+          "two-pointer search reports no triplet");
+    check(tripletSum2([] (-1, 0, 1, 2, -1, -4), 0) = [] (-1, 0, 1),
+          "negative numbers");
+    check(tripletSum2([] (1, 1, 1), 3) = [] (1, 1, 1), "repeated values");
+    finishTests("triplet_sum");
+  end func;

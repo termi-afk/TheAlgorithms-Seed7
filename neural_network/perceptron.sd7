@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Perceptron                                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/perceptron.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func integer: sign (in float: value) is
+  return ord(value >= 0.0) * 2 - 1;
+
+(**
+ *  Train a perceptron on rows ``[x1, x2, ...]`` with targets in {-1, 1}.
+ *  The bias input is prepended internally.  Returns the number of epochs.
+ *)
+const func integer: trainPerceptron (in array array float: samples,
+                                     in array integer: targets,
+                                     inout array float: weights,
+                                     in float: learningRate,
+                                     in integer: maxEpochs) is func
+  result
+    var integer: epochs is 0;
+  local
+    var array float: row is 0 times 0.0;
+    var integer: index is 1;
+    var integer: feature is 1;
+    var float: activation is 0.0;
+    var integer: predicted is 0;
+    var boolean: misclassified is FALSE;
+    var boolean: done is FALSE;
+    var array float: current is 0 times 0.0;
+  begin
+    weights := (length(samples[1]) + 1) times 0.5;
+    while epochs < maxEpochs and not done do
+      misclassified := FALSE;
+      for index range 1 to length(samples) do
+        current := [] (1.0) & samples[index];
+        activation := 0.0;
+        for feature range 1 to length(current) do
+          activation +:= weights[feature] * current[feature];
+        end for;
+        predicted := sign(activation);
+        if predicted <> targets[index] then
+          for feature range 1 to length(current) do
+            weights[feature] +:= learningRate *
+                flt(targets[index] - predicted) * current[feature];
+          end for;
+          misclassified := TRUE;
+        end if;
+      end for;
+      incr(epochs);
+      done := not misclassified;
+    end while;
+  end func;
+
+const func integer: classify (in array float: sample,
+                              in array float: weights) is func
+  result
+    var integer: label is 0;
+  local
+    var integer: index is 1;
+    var float: activation is 0.0;
+  begin
+    activation := weights[1];
+    for index range 1 to length(sample) do
+      activation +:= weights[index + 1] * sample[index];
+    end for;
+    label := sign(activation);
+  end func;
+
+const proc: main is func
+  local
+    var array array float: samples is [] ([] (0.0, 0.0), [] (0.0, 1.0),
+                                          [] (1.0, 0.0), [] (1.0, 1.0));
+    var array integer: targets is [] (1, 1, 1, -1);
+    var array float: weights is 0 times 0.0;
+    var integer: epochs is 0;
+  begin
+    check(sign(0.0) = 1, "sign of zero is one");
+    check(sign(-0.5) = -1, "sign of negative is minus one");
+    check(sign(0.5) = 1, "sign of positive is one");
+    epochs := trainPerceptron(samples, targets, weights, 0.1, 1000);
+    check(epochs > 0 and epochs <= 1000, "training returns epoch count");
+    check(classify([] (0.0, 0.0), weights) = 1, "classifies origin");
+    check(classify([] (0.0, 1.0), weights) = 1, "classifies (0,1)");
+    check(classify([] (1.0, 0.0), weights) = 1, "classifies (1,0)");
+    check(classify([] (1.0, 1.0), weights) = -1, "classifies (1,1)");
+    check(length(weights) = 3, "bias plus two feature weights");
+    finishTests("perceptron");
+  end func;

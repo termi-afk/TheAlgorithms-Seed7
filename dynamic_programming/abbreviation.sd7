@@ -1,0 +1,56 @@
+(********************************************************************)
+(*  Abbreviation                                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/abbreviation.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Can ``source`` be turned into ``target`` by capitalizing some
+ *  lowercase letters and deleting the remaining lowercase letters?
+ *)
+const func boolean: abbr (in string: source, in string: target) is func
+  result
+    var boolean: possible is FALSE;
+  local
+    var array array boolean: dp is 0 times [] (FALSE);
+    var integer: i is 1;
+    var integer: j is 1;
+    var boolean: isLower is FALSE;
+    var string: converted is "";
+  begin
+    dp := (length(source) + 1) times ((length(target) + 1) times FALSE);
+    dp[1][1] := TRUE;
+    for i range 1 to length(source) do
+      for j range 1 to length(target) + 1 do
+        if dp[i][j] then
+          if j <= length(target) then
+            converted := upper(str(source[i]));
+            if converted = str(target[j]) then
+              dp[i + 1][j + 1] := TRUE;
+            end if;
+          end if;
+          isLower := source[i] >= 'a' and source[i] <= 'z';
+          if isLower then
+            dp[i + 1][j] := TRUE;
+          end if;
+        end if;
+      end for;
+    end for;
+    possible := dp[length(source) + 1][length(target) + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(abbr("daBcd", "ABC"), "daBcd abbreviates to ABC");
+    check(not abbr("dBcd", "ABC"), "dBcd does not abbreviate to ABC");
+    check(abbr("ABC", "ABC"), "already equal strings");
+    check(abbr("abc", "ABC"), "lowercase letters are capitalized");
+    check(abbr("abc", ""), "all lowercase letters can be deleted");
+    check(not abbr("ABC", "abc"), "uppercase letters cannot be deleted");
+    check(abbr("", ""), "empty strings");
+    finishTests("abbreviation");
+  end func;

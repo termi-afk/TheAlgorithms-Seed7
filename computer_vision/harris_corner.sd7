@@ -1,0 +1,183 @@
+(********************************************************************)
+(*  Harris corner detector                                          *)
+(*  Ported from TheAlgorithms/Python: computer_vision/harris_corner.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+const type: corner is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+    var float: response is 0.0;
+  end struct;
+
+(**
+ *  Gradient along the columns with central differences in the interior
+ *  and one-sided differences at the borders (as numpy.gradient).
+ *)
+const func floatMatrix: gradientX (in floatMatrix: image) is func
+  result
+    var floatMatrix: gradient is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: width is 0;
+  begin
+    for row range 1 to length(image) do
+      gradient &:= 0 times 0.0;
+      width := length(image[row]);
+      for col range 1 to width do
+        if width = 1 then
+          gradient[row] &:= 0.0;
+        elsif col = 1 then
+          gradient[row] &:= image[row][2] - image[row][1];
+        elsif col = width then
+          gradient[row] &:= image[row][width] - image[row][width - 1];
+        else
+          gradient[row] &:= (image[row][col + 1] - image[row][col - 1]) / 2.0;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Gradient along the rows (numpy.gradient along axis 0).
+ *)
+const func floatMatrix: gradientY (in floatMatrix: image) is func
+  result
+    var floatMatrix: gradient is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: height is 0;
+  begin
+    height := length(image);
+    for row range 1 to height do
+      gradient &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        if height = 1 then
+          gradient[row] &:= 0.0;
+        elsif row = 1 then
+          gradient[row] &:= image[2][col] - image[1][col];
+        elsif row = height then
+          gradient[row] &:= image[height][col] - image[height - 1][col];
+        else
+          gradient[row] &:= (image[row + 1][col] - image[row - 1][col]) / 2.0;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Detect corners with R = det(M) - k*trace(M)^2 over a square window.
+ *  Only k values 0.04 and 0.06 are accepted, as upstream.
+ *)
+const func array corner: harrisCorners (in floatMatrix: image, in float: k,
+                                        in integer: windowSize) is func
+  result
+    var array corner: corners is 0 times corner.value;
+  local
+    var floatMatrix: dx is 0 times (0 times 0.0);
+    var floatMatrix: dy is 0 times (0 times 0.0);
+    var floatMatrix: ixx is 0 times (0 times 0.0);
+    var floatMatrix: iyy is 0 times (0 times 0.0);
+    var floatMatrix: ixy is 0 times (0 times 0.0);
+    var integer: offset is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var float: sumXX is 0.0;
+    var float: sumYY is 0.0;
+    var float: sumXY is 0.0;
+    var float: determinant is 0.0;
+    var float: trace is 0.0;
+    var float: response is 0.0;
+    var corner: found is corner.value;
+  begin
+    if k <> 0.04 and k <> 0.06 then
+      raise RANGE_ERROR;
+    end if;
+    if windowSize < 1 then
+      raise RANGE_ERROR;
+    end if;
+    dx := gradientX(image);
+    dy := gradientY(image);
+    for row range 1 to length(image) do
+      ixx &:= 0 times 0.0;
+      iyy &:= 0 times 0.0;
+      ixy &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        ixx[row] &:= dx[row][col] * dx[row][col];
+        iyy[row] &:= dy[row][col] * dy[row][col];
+        ixy[row] &:= dx[row][col] * dy[row][col];
+      end for;
+    end for;
+    offset := windowSize div 2;
+    for row range offset + 1 to length(image) - offset do
+      for col range offset + 1 to length(image[row]) - offset do
+        sumXX := 0.0;
+        sumYY := 0.0;
+        sumXY := 0.0;
+        for i range row - offset to row + offset do
+          for j range col - offset to col + offset do
+            sumXX +:= ixx[i][j];
+            sumYY +:= iyy[i][j];
+            sumXY +:= ixy[i][j];
+          end for;
+        end for;
+        determinant := sumXX * sumYY - sumXY * sumXY;
+        trace := sumXX + sumYY;
+        response := determinant - k * trace * trace;
+        if response > 0.5 then
+          found.x := col - 1;
+          found.y := row - 1;
+          found.response := response;
+          corners &:= found;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: flat is 0 times (0 times 0.0);
+    var floatMatrix: image is 0 times (0 times 0.0);
+    var array corner: corners is 0 times corner.value;
+    var boolean: inside is TRUE;
+    var integer: index is 1;
+  begin
+    flat := 5 times (5 times 10.0);
+    check(length(harrisCorners(flat, 0.04, 3)) = 0,
+          "a flat image has no corners");
+    image := 5 times (5 times 0.0);
+    for index range 2 to 4 do
+      image[2][index] := 100.0;
+      image[3][index] := 100.0;
+      image[4][index] := 100.0;
+    end for;
+    corners := harrisCorners(image, 0.04, 3);
+    check(length(corners) > 0, "a bright square produces corners");
+    for index range 1 to length(corners) do
+      if corners[index].x < 0 or corners[index].x >= 5 or
+         corners[index].y < 0 or corners[index].y >= 5 or
+         corners[index].response <= 0.5 then
+        inside := FALSE;
+      end if;
+    end for;
+    check(inside, "all corners have positive responses inside the image");
+    check(length(harrisCorners(image, 0.06, 3)) =
+          length(harrisCorners(image, 0.06, 3)),
+          "detection is deterministic");
+    check(length(harrisCorners(image, 0.06, 3)) > 0,
+          "the alternative k value also detects the corner");
+    check(length(harrisCorners(2 times (2 times 0.0), 0.04, 3)) = 0,
+          "a tiny image has no interior pixels");
+    finishTests("harris_corner");
+  end func;

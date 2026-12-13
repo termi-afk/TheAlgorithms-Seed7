@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Cryptographic math: modular inverse                              *)
+(*  Ported from TheAlgorithms/Python: ciphers/cryptomath_module.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Greatest common divisor by the Euclidean algorithm.
+ *)
+const func integer: gcdIterative (in integer: a, in integer: b) is func
+  result
+    var integer: gcdValue is 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: temp is 0;
+  begin
+    left := abs(a);
+    right := abs(b);
+    while right <> 0 do
+      temp := right;
+      right := left mod right;
+      left := temp;
+    end while;
+    gcdValue := left;
+  end func;
+
+(**
+ *  Modular multiplicative inverse of a modulo modulus using the
+ *  extended Euclidean algorithm. Raises RANGE_ERROR when it does
+ *  not exist.
+ *)
+const func integer: findModInverse (in integer: a, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: u1 is 1;
+    var integer: u2 is 0;
+    var integer: u3 is 0;
+    var integer: v1 is 0;
+    var integer: v2 is 1;
+    var integer: v3 is 0;
+    var integer: q is 0;
+    var integer: newV1 is 0;
+    var integer: newV2 is 0;
+    var integer: newV3 is 0;
+  begin
+    if gcdIterative(a, modulus) <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    u3 := a;
+    v3 := modulus;
+    while v3 <> 0 do
+      q := u3 div v3;
+      newV1 := u1 - q * v1;
+      newV2 := u2 - q * v2;
+      newV3 := u3 - q * v3;
+      u1 := v1;
+      u2 := v2;
+      u3 := v3;
+      v1 := newV1;
+      v2 := newV2;
+      v3 := newV3;
+    end while;
+    inverse := u1 mod modulus;
+    if inverse < 0 then
+      inverse +:= modulus;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(gcdIterative(48, 18) = 6, "gcd 48 and 18");
+    check(findModInverse(3, 7) = 5, "inverse of 3 mod 7");
+    check(findModInverse(3, 10) = 7, "inverse of 3 mod 10");
+    check(findModInverse(4, 11) = 3, "inverse of 4 mod 11");
+    check(findModInverse(7, 26) = 15, "inverse of 7 mod 26");
+    check(findModInverse(1, 5) = 1, "inverse of 1 mod 5");
+    check(findModInverse(2, 7) = 4, "inverse of 2 mod 7");
+    check(findModInverse(5, 17) = 7, "inverse of 5 mod 17");
+    check((7 * findModInverse(7, 26)) mod 26 = 1,
+          "product with inverse is 1");
+    block
+      ignore(findModInverse(2, 4));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects non coprime input");
+    raised := FALSE;
+    block
+      ignore(findModInverse(6, 9));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects a common factor of 3");
+    finishTests("cryptomath_module");
+  end func;

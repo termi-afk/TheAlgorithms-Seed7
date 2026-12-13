@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Conway's Game of Life (grid step)                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  cellular_automata/conways_game_of_life.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: cellGrid is array array integer;
+
+(**
+ *  One generation of Conway's Game of Life on a finite grid.
+ *)
+const func cellGrid: newGeneration (in cellGrid: cells) is func
+  result
+    var cellGrid: nextGeneration is 0 times 0 times 0;
+  local
+    var array integer: nextRow is 0 times 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: rowOffset is -1;
+    var integer: columnOffset is -1;
+    var integer: neighbourRow is 0;
+    var integer: neighbourColumn is 0;
+    var integer: neighbourCount is 0;
+    var boolean: alive is FALSE;
+  begin
+    for row range 1 to length(cells) do
+      nextRow := 0 times 0;
+      for column range 1 to length(cells[row]) do
+        neighbourCount := 0;
+        for rowOffset range -1 to 1 do
+          for columnOffset range -1 to 1 do
+            if rowOffset <> 0 or columnOffset <> 0 then
+              neighbourRow := row + rowOffset;
+              neighbourColumn := column + columnOffset;
+              if neighbourRow >= 1 and neighbourRow <= length(cells) and
+                 neighbourColumn >= 1 and
+                 neighbourColumn <= length(cells[neighbourRow]) then
+                neighbourCount +:= cells[neighbourRow][neighbourColumn];
+              end if;
+            end if;
+          end for;
+        end for;
+        alive := cells[row][column] = 1;
+        if (alive and neighbourCount >= 2 and neighbourCount <= 3) or
+           (not alive and neighbourCount = 3) then
+          nextRow &:= 1;
+        else
+          nextRow &:= 0;
+        end if;
+      end for;
+      nextGeneration &:= nextRow;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var cellGrid: blinker is [] ([] (0, 1, 0), [] (0, 1, 0), [] (0, 1, 0));
+    var cellGrid: blockShape is [] ([] (0, 0, 0, 0), [] (0, 1, 1, 0),
+                                [] (0, 1, 1, 0), [] (0, 0, 0, 0));
+    var cellGrid: lonely is [] ([] (0, 0, 0), [] (0, 1, 0), [] (0, 0, 0));
+  begin
+    check(newGeneration(blinker) = [] ([] (0, 0, 0), [] (1, 1, 1),
+                                       [] (0, 0, 0)),
+          "blinker becomes a horizontal bar");
+    blinker := newGeneration(newGeneration(blinker));
+    check(blinker = [] ([] (0, 1, 0), [] (0, 1, 0), [] (0, 1, 0)),
+          "blinker returns after two generations");
+    check(newGeneration(blockShape) = blockShape, "block is stable");
+    check(newGeneration(lonely) = [] ([] (0, 0, 0), [] (0, 0, 0),
+                                      [] (0, 0, 0)),
+          "lonely cell dies");
+    check(newGeneration(0 times 0 times 0) = (0 times 0 times 0),
+          "empty grid stays empty");
+    finishTests("conways_game_of_life");
+  end func;

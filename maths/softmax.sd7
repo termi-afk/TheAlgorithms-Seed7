@@ -1,0 +1,59 @@
+(********************************************************************)
+(*  Softmax function                                                *)
+(*  Ported from TheAlgorithms/Python: maths/softmax.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Numerically stable softmax of a vector:
+ *  exp(x - max(x)) divided by the sum of the exponentials.
+ *)
+const func array float: softmax (in array float: vector) is func
+  result
+    var array float: probabilities is 0 times 0.0;
+  local
+    var float: maximum is 0.0;
+    var float: total is 0.0;
+    var integer: index is 1;
+  begin
+    maximum := vector[1];
+    for index range 2 to length(vector) do
+      if vector[index] > maximum then
+        maximum := vector[index];
+      end if;
+    end for;
+    probabilities := length(vector) times 0.0;
+    for index range 1 to length(vector) do
+      probabilities[index] := exp(vector[index] - maximum);
+      total +:= probabilities[index];
+    end for;
+    for index range 1 to length(vector) do
+      probabilities[index] /:= total;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs((softmax([] (1.0, 2.0, 3.0, 4.0))[1] +
+               softmax([] (1.0, 2.0, 3.0, 4.0))[2] +
+               softmax([] (1.0, 2.0, 3.0, 4.0))[3] +
+               softmax([] (1.0, 2.0, 3.0, 4.0))[4]) - 1.0) < 1.0e-12,
+          "softmax sums to one");
+    check(softmax([] (5.0, 5.0))[1] = 0.5 and softmax([] (5.0, 5.0))[2] = 0.5,
+          "identical logits give a uniform distribution");
+    check(softmax([] (0.0))[1] = 1.0, "single element maps to one");
+    check(abs(softmax([] (1000.0, 1001.0, 1002.0))[1] - 0.09003057) < 1.0e-7,
+          "stable softmax first component");
+    check(abs(softmax([] (1000.0, 1001.0, 1002.0))[2] - 0.24472847) < 1.0e-7,
+          "stable softmax second component");
+    check(abs(softmax([] (1000.0, 1001.0, 1002.0))[3] - 0.66524096) < 1.0e-7,
+          "stable softmax third component");
+    check(softmax([] (1.0, 2.0, 3.0))[3] > softmax([] (1.0, 2.0, 3.0))[2] and
+          softmax([] (1.0, 2.0, 3.0))[2] > softmax([] (1.0, 2.0, 3.0))[1],
+          "softmax is monotone");
+    finishTests("softmax");
+  end func;

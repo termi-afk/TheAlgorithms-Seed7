@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Palindrome partitioning                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/palindrome_partitioning.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Minimum cuts needed so that every part of ``text`` is a palindrome.
+ *)
+const func integer: findMinimumPartitions (in string: text) is func
+  result
+    var integer: minimumCuts is 0;
+  local
+    var integer: textLength is 0;
+    var array integer: cut is 0 times 0;
+    var array array boolean: palindromic is 0 times [] (FALSE);
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: minCut is 0;
+    var integer: candidate is 0;
+  begin
+    textLength := length(text);
+    if textLength = 0 then
+      minimumCuts := 0;
+    else
+      cut := textLength times 0;
+      palindromic := textLength times (textLength times FALSE);
+      for i range 1 to textLength do
+        minCut := i - 1;
+        for j range 1 to i do
+          if text[i] = text[j] and
+             (i - j < 2 or palindromic[j + 1][i - 1]) then
+            palindromic[j][i] := TRUE;
+            if j = 1 then
+              candidate := 0;
+            else
+              candidate := cut[j - 1] + 1;
+            end if;
+            if candidate < minCut then
+              minCut := candidate;
+            end if;
+          end if;
+        end for;
+        cut[i] := minCut;
+      end for;
+      minimumCuts := cut[textLength];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(findMinimumPartitions("aab") = 1, "aab needs one cut");
+    check(findMinimumPartitions("aaa") = 0, "aaa is a palindrome");
+    check(findMinimumPartitions("ababbbabbababa") = 3,
+          "long example needs three cuts");
+    check(findMinimumPartitions("a") = 0, "single character");
+    check(findMinimumPartitions("ab") = 1, "two distinct characters");
+    check(findMinimumPartitions("racecar") = 0, "racecar is a palindrome");
+    check(findMinimumPartitions("abcde") = 4, "all distinct characters");
+    finishTests("palindrome_partitioning");
+  end func;

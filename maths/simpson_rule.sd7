@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Simpson's rule                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/simpson_rule.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  The integrand of the upstream module: f(x) = x^2.
+ *)
+const func float: simpsonFunction (in float: x) is
+  return x * x;
+
+(**
+ *  Composite Simpson rule for f(x) = x^2 on [boundary[1], boundary[2]].
+ *  A non-positive number of steps is rejected and yields 0.0.
+ *)
+const func float: simpsonMethod2 (in array float: boundary,
+    in integer: steps) is func
+  result
+    var float: y is 0.0;
+  local
+    var float: h is 0.0;
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: x is 0.0;
+    var integer: count is 2;
+  begin
+    if steps > 0 and length(boundary) >= 2 then
+      a := boundary[1];
+      b := boundary[2];
+      h := (b - a) / flt(steps);
+      y := (h / 3.0) * simpsonFunction(a);
+      x := a + h;
+      while x < b - h do
+        y +:= (h / 3.0) * flt(4 - 2 * (count mod 2)) * simpsonFunction(x);
+        count +:= 1;
+        x +:= h;
+      end while;
+      y +:= (h / 3.0) * simpsonFunction(b);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(simpsonMethod2([] (0.0, 2.0, 4.0), 10) - 2.6666666667) < 1.0e-9,
+        "integral on [0, 2] with 10 steps");
+    check(abs(simpsonMethod2([] (2.0, 0.0), 10) + 0.2666666667) < 1.0e-9,
+        "reversed limits from doctest");
+    check(abs(simpsonMethod2([] (-2.0, -1.0), 10) - 2.172) < 1.0e-9,
+        "integral on [-2, -1]");
+    check(abs(simpsonMethod2([] (0.0, 1.0), 10) - 0.3333333333) < 1.0e-9,
+        "integral on [0, 1] with 10 steps");
+    check(abs(simpsonMethod2([] (0.0, 2.0), 100) - 2.5621226667) < 1.0e-9,
+        "integral on [0, 2] with 100 steps");
+    check(simpsonMethod2([] (0.0, 2.0), 0) = 0.0, "zero steps is rejected");
+    finishTests("simpson_rule");
+  end func;

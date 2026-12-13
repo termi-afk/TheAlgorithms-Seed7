@@ -1,0 +1,183 @@
+(********************************************************************)
+(*  Nearest neighbour search in a KD-tree                           *)
+(*  Ported from TheAlgorithms/Python: data_structures/kd_tree/      *)
+(*  nearest_neighbour_search.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const proc: sortPoints (inout array array integer: points, in integer: axis) is func
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var array integer: temp is 0 times 0;
+  begin
+    for index range 2 to length(points) do
+      temp := points[index];
+      position := index - 1;
+      while position >= 1 and points[position][axis] > temp[axis] do
+        points[position + 1] := points[position];
+        decr(position);
+      end while;
+      points[position + 1] := temp;
+    end for;
+  end func;
+
+const func integer: buildKdtree (in array array integer: points, in integer: depth,
+                                 inout array array integer: nodePoints,
+                                 inout array integer: lefts,
+                                 inout array integer: rights) is func
+  result
+    var integer: node is 0;
+  local
+    var array array integer: sortedPoints is 0 times (0 times 0);
+    var array array integer: leftPoints is 0 times (0 times 0);
+    var array array integer: rightPoints is 0 times (0 times 0);
+    var integer: axis is 0;
+    var integer: medianIndex is 0;
+    var integer: leftChild is 0;
+    var integer: rightChild is 0;
+  begin
+    if length(points) <> 0 then
+      sortedPoints := points;
+      axis := depth mod length(sortedPoints[1]) + 1;
+      sortPoints(sortedPoints, axis);
+      medianIndex := length(sortedPoints) div 2 + 1;
+      if medianIndex > 1 then
+        leftPoints := sortedPoints[1 .. medianIndex - 1];
+      end if;
+      if medianIndex < length(sortedPoints) then
+        rightPoints := sortedPoints[medianIndex + 1 ..];
+      end if;
+      nodePoints &:= [] (sortedPoints[medianIndex]);
+      lefts &:= [] (0);
+      rights &:= [] (0);
+      node := length(nodePoints);
+      leftChild := buildKdtree(leftPoints, depth + 1, nodePoints, lefts, rights);
+      rightChild := buildKdtree(rightPoints, depth + 1, nodePoints, lefts, rights);
+      lefts[node] := leftChild;
+      rights[node] := rightChild;
+    end if;
+  end func;
+
+const func integer: squaredDistance (in array integer: query,
+                                     in array integer: point) is func
+  result
+    var integer: distance is 0;
+  local
+    var integer: index is 1;
+    var integer: difference is 0;
+  begin
+    for index range 1 to length(query) do
+      difference := query[index] - point[index];
+      distance +:= difference * difference;
+    end for;
+  end func;
+
+const proc: searchNode (in integer: node, in integer: depth,
+                        in array integer: query,
+                        in array array integer: nodePoints,
+                        in array integer: lefts, in array integer: rights,
+                        inout integer: bestNode, inout integer: bestDistance,
+                        inout integer: visited) is func
+  local
+    var integer: axis is 0;
+    var integer: nearSubtree is 0;
+    var integer: farSubtree is 0;
+    var integer: currentDistance is 0;
+    var integer: difference is 0;
+  begin
+    if node <> 0 then
+      incr(visited);
+      currentDistance := squaredDistance(query, nodePoints[node]);
+      if bestNode = 0 or currentDistance < bestDistance then
+        bestNode := node;
+        bestDistance := currentDistance;
+      end if;
+      axis := depth mod length(query) + 1;
+      if query[axis] <= nodePoints[node][axis] then
+        nearSubtree := lefts[node];
+        farSubtree := rights[node];
+      else
+        nearSubtree := rights[node];
+        farSubtree := lefts[node];
+      end if;
+      searchNode(nearSubtree, depth + 1, query, nodePoints, lefts, rights,
+                 bestNode, bestDistance, visited);
+      difference := query[axis] - nodePoints[node][axis];
+      if bestNode = 0 or difference * difference < bestDistance then
+        searchNode(farSubtree, depth + 1, query, nodePoints, lefts, rights,
+                   bestNode, bestDistance, visited);
+      end if;
+    end if;
+  end func;
+
+const proc: nearestNeighbour (in array array integer: points,
+                              in array integer: query,
+                              inout array integer: nearestPoint,
+                              inout integer: distance,
+                              inout integer: visited,
+                              inout boolean: found) is func
+  local
+    var array array integer: nodePoints is 0 times (0 times 0);
+    var array integer: lefts is 0 times 0;
+    var array integer: rights is 0 times 0;
+    var integer: root is 0;
+    var integer: bestNode is 0;
+    var integer: bestDistance is 0;
+  begin
+    nearestPoint := 0 times 0;
+    distance := -1;
+    visited := 0;
+    root := buildKdtree(points, 0, nodePoints, lefts, rights);
+    found := root <> 0;
+    if found then
+      searchNode(root, 0, query, nodePoints, lefts, rights, bestNode, bestDistance,
+                 visited);
+      nearestPoint := nodePoints[bestNode];
+      distance := bestDistance;
+    end if;
+  end func;
+
+const proc: checkNearest (in array array integer: points, in array integer: query,
+                          in array integer: expectedPoint, in integer: expectedDistance) is func
+  local
+    var array integer: nearestPoint is 0 times 0;
+    var integer: distance is 0;
+    var integer: visited is 0;
+    var boolean: found is TRUE;
+  begin
+    nearestNeighbour(points, query, nearestPoint, distance, visited, found);
+    check(found, "search finds a tree");
+    check(showInts(nearestPoint) = showInts(expectedPoint),
+          "nearest point for " & showInts(query));
+    check(distance = expectedDistance, "squared distance for " & showInts(query));
+    check(visited > 0, "search visits nodes");
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: points is [] ([] (2, 3), [] (5, 4), [] (9, 6),
+                                           [] (4, 7), [] (8, 1), [] (7, 2));
+    var array array integer: threeD is [] ([] (0, 0, 0), [] (10, 10, 10),
+                                           [] (5, 5, 5));
+    var array integer: nearestPoint is 0 times 0;
+    var integer: distance is 0;
+    var integer: visited is 0;
+    var boolean: found is TRUE;
+  begin
+    checkNearest(points, [] (9, 2), [] (8, 1), 2);
+    checkNearest(points, [] (1, 1), [] (2, 3), 5);
+    checkNearest(points, [] (7, 2), [] (7, 2), 0);
+    checkNearest(points, [] (6, 7), [] (4, 7), 4);
+    checkNearest(threeD, [] (6, 6, 6), [] (5, 5, 5), 3);
+    checkNearest([] ([] (4, 4)), [] (0, 0), [] (4, 4), 32);
+
+    nearestNeighbour(0 times (0 times 0), [] (1, 1), nearestPoint, distance, visited,
+                     found);
+    check(not found, "empty tree has no nearest neighbour");
+    check(distance = -1, "empty tree reports distance -1");
+    finishTests("nearest_neighbour_search");
+  end func;

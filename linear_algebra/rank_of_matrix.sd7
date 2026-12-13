@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Rank of a matrix                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/rank_of_matrix.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Compute the rank of a matrix by Gaussian elimination.  The input
+ *  matrix is copied and used as working storage.
+ *)
+const func integer: rankOfMatrix (in array array float: matrix) is func
+  result
+    var integer: rank is 0;
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: limit is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: index is 1;
+    var integer: swapRow is 0;
+    var float: multiplier is 0.0;
+    var boolean: reduce is TRUE;
+    var array array float: work is 0 times (0 times 0.0);
+    var array float: tempRow is 0 times 0.0;
+  begin
+    rows := length(matrix);
+    if rows = 0 then
+      rank := 0;
+    else
+      columns := length(matrix[1]);
+      rank := rows;
+      if columns < rank then
+        rank := columns;
+      end if;
+      work := matrix;
+      limit := rank;
+      for row range 1 to limit do
+        if row <= columns and work[row][row] <> 0.0 then
+          for col range row + 1 to rows do
+            multiplier := work[col][row] / work[row][row];
+            for index range row to columns do
+              work[col][index] := work[col][index] -
+                  multiplier * work[row][index];
+            end for;
+          end for;
+        else
+          reduce := TRUE;
+          swapRow := 0;
+          for index range row + 1 to rows do
+            if work[index][row] <> 0.0 then
+              swapRow := index;
+              reduce := FALSE;
+            end if;
+          end for;
+          if swapRow <> 0 then
+            tempRow := work[row];
+            work[row] := work[swapRow];
+            work[swapRow] := tempRow;
+          end if;
+          if reduce then
+            rank -:= 1;
+            if rank >= 0 then
+              for index range 1 to rows do
+                work[index][row] := work[index][rank + 1];
+              end for;
+            end if;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(rankOfMatrix([] ([] (1.0, 2.0, 3.0), [] (4.0, 5.0, 6.0),
+        [] (7.0, 8.0, 9.0))) = 2,
+        "rank of a rank-deficient 3x3 matrix is 2");
+    check(rankOfMatrix([] ([] (1.0, 0.0, 0.0), [] (0.0, 1.0, 0.0),
+        [] (0.0, 0.0, 0.0))) = 2,
+        "rank of a diagonal matrix counts non-zero pivots");
+    check(rankOfMatrix([] ([] (1.0, 2.0, 3.0, 4.0),
+        [] (5.0, 6.0, 7.0, 8.0), [] (9.0, 10.0, 11.0, 12.0))) = 2,
+        "rank of a 3x4 matrix is 2");
+    check(rankOfMatrix([] ([] (2.0, 3.0, -1.0, -1.0),
+        [] (1.0, -1.0, -2.0, 4.0), [] (3.0, 1.0, 3.0, -2.0),
+        [] (6.0, 3.0, 0.0, -7.0))) = 4,
+        "rank of a full-rank 4x4 matrix is 4");
+    check(rankOfMatrix([] ([] (2.0, 1.0, -3.0, -6.0),
+        [] (3.0, -3.0, 1.0, 2.0), [] (1.0, 1.0, 1.0, 2.0))) = 3,
+        "rank of a 3x4 matrix is 3");
+    check(rankOfMatrix([] ([] (2.0, -1.0, 0.0), [] (1.0, 3.0, 4.0),
+        [] (4.0, 1.0, -3.0))) = 3,
+        "rank of an invertible 3x3 matrix is 3");
+    check(rankOfMatrix([] ([] (3.0, 2.0, 1.0),
+        [] (-6.0, -4.0, -2.0))) = 1,
+        "rank of proportional rows is 1");
+    check(rankOfMatrix([] (0 times 0.0, 0 times 0.0)) = 0,
+        "matrix with zero columns has rank 0");
+    check(rankOfMatrix([] ([] (1.0))) = 1,
+        "single element matrix has rank 1");
+    check(rankOfMatrix([] (0 times 0.0)) = 0,
+        "empty single row has rank 0");
+    finishTests("rank_of_matrix");
+  end func;

@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Max and average pooling                                         *)
+(*  Ported from TheAlgorithms/Python: computer_vision/pooling_functions.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: floatMatrix is array array float;
+
+(**
+ *  Max pooling over a square matrix.
+ *)
+const func floatMatrix: maxpooling (in intMatrix: matrix,
+                                          in integer: size,
+                                          in integer: stride) is func
+  result
+    var floatMatrix: pooled is 0 times (0 times 0.0);
+  local
+    var integer: rows is 0;
+    var integer: outputSize is 0;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: maximum is 0;
+  begin
+    rows := length(matrix);
+    if length(matrix[1]) <> rows then
+      raise RANGE_ERROR;
+    end if;
+    outputSize := (rows - size) div stride + 1;
+    for row range 1 to outputSize do
+      pooled &:= 0 times 0.0;
+      for col range 1 to outputSize do
+        maximum := matrix[(row - 1) * stride + 1][(col - 1) * stride + 1];
+        for i range (row - 1) * stride + 1 to (row - 1) * stride + size do
+          for j range (col - 1) * stride + 1 to (col - 1) * stride + size do
+            if matrix[i][j] > maximum then
+              maximum := matrix[i][j];
+            end if;
+          end for;
+        end for;
+        pooled[row] &:= float(maximum);
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Average pooling over a square matrix, truncated to an integer.
+ *)
+const func floatMatrix: avgpooling (in intMatrix: matrix,
+                                          in integer: size,
+                                          in integer: stride) is func
+  result
+    var floatMatrix: pooled is 0 times (0 times 0.0);
+  local
+    var integer: rows is 0;
+    var integer: outputSize is 0;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: total is 0;
+  begin
+    rows := length(matrix);
+    if length(matrix[1]) <> rows then
+      raise RANGE_ERROR;
+    end if;
+    outputSize := (rows - size) div stride + 1;
+    for row range 1 to outputSize do
+      pooled &:= 0 times 0.0;
+      for col range 1 to outputSize do
+        total := 0;
+        for i range (row - 1) * stride + 1 to (row - 1) * stride + size do
+          for j range (col - 1) * stride + 1 to (col - 1) * stride + size do
+            total +:= matrix[i][j];
+          end for;
+        end for;
+        pooled[row] &:= float(total div (size * size));
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: matrix is 0 times (0 times 0);
+  begin
+    matrix := [] ([] (1, 2, 3, 4), [] (5, 6, 7, 8),
+                  [] (9, 10, 11, 12), [] (13, 14, 15, 16));
+    check(maxpooling(matrix, 2, 2) =
+          [] ([] (6.0, 8.0), [] (14.0, 16.0)),
+          "2x2 max pooling with stride 2");
+    check(avgpooling(matrix, 2, 2) =
+          [] ([] (3.0, 5.0), [] (11.0, 13.0)),
+          "2x2 average pooling with stride 2");
+    matrix := [] ([] (147, 180, 122), [] (241, 76, 32),
+                  [] (126, 13, 157));
+    check(maxpooling(matrix, 2, 1) =
+          [] ([] (241.0, 180.0), [] (241.0, 157.0)),
+          "2x2 max pooling with stride 1");
+    check(avgpooling(matrix, 2, 1) =
+          [] ([] (161.0, 102.0), [] (114.0, 69.0)),
+          "2x2 average pooling with stride 1");
+    matrix := [] ([] (1, 2), [] (3, 4));
+    check(maxpooling(matrix, 2, 2) = [] ([] (4.0)),
+          "a single max pooling window");
+    check(avgpooling(matrix, 2, 2) = [] ([] (2.0)),
+          "a single average pooling window truncates");
+    check(length(maxpooling([] ([] (1, 2, 3), [] (4, 5, 6),
+                                [] (7, 8, 9)), 2, 1)) = 2,
+          "stride 1 on a 3x3 matrix gives a 2x2 result");
+    finishTests("pooling_functions");
+  end func;

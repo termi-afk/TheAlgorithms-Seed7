@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Postfix to infix conversion                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  postfix_to_infix_conversion.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func boolean: isInfixOperator (in char: symbol) is
+  return symbol = '+' or symbol = '-' or symbol = '*' or
+         symbol = '/' or symbol = '^';
+
+const proc: postfixToInfix (in string: postfixExpression,
+                            inout string: infixExpression,
+                            inout boolean: valid) is func
+  local
+    var array string: stack is 0 times "";
+    var integer: index is 1;
+    var char: item is ' ';
+    var string: operandOne is "";
+    var string: operandTwo is "";
+  begin
+    infixExpression := "";
+    valid := length(postfixExpression) <> 0;
+    if valid then
+      for index range 1 to length(postfixExpression) do
+        item := postfixExpression[index];
+        if not isInfixOperator(item) then
+          stack &:= [] (str(item));
+        else
+          if length(stack) < 2 then
+            valid := FALSE;
+          else
+            operandTwo := stack[length(stack)];
+            stack := stack[1 .. length(stack) - 1];
+            operandOne := stack[length(stack)];
+            stack := stack[1 .. length(stack) - 1];
+            stack &:= [] ("(" & operandOne & str(item) & operandTwo & ")");
+          end if;
+        end if;
+      end for;
+      if valid then
+        infixExpression := stack[length(stack)];
+      end if;
+    end if;
+  end func;
+
+const func string: converted (in string: postfixExpression) is func
+  result
+    var string: infixExpression is "";
+  local
+    var boolean: valid is TRUE;
+  begin
+    postfixToInfix(postfixExpression, infixExpression, valid);
+  end func;
+
+const proc: main is func
+  local
+    var string: infixExpression is "";
+    var boolean: valid is TRUE;
+  begin
+    check(converted("123+*4+") = "((1*(2+3))+4)", "digits with plus and times");
+    check(converted("abc*+de*f+g*+") = "((a+(b*c))+(((d*e)+f)*g))",
+          "letters with nested operators");
+    check(converted("xy^5z*/2+") = "(((x^y)/(5*z))+2)", "power and division");
+    check(converted("232^^") = "(2^(3^2))", "right associative power");
+    check(converted("32+") = "(3+2)", "single addition");
+    postfixToInfix("", infixExpression, valid);
+    check(not valid, "empty postfix expression is invalid");
+    postfixToInfix("+", infixExpression, valid);
+    check(not valid, "operator without operands is invalid");
+    check(converted("512+4*+3-") = "((5+((1+2)*4))-3)", "documented driver example");
+    finishTests("postfix_to_infix_conversion");
+  end func;

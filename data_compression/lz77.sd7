@@ -1,0 +1,195 @@
+(********************************************************************)
+(*  LZ77 compression                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/lz77.py                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Token is new struct
+    var integer: offset is 0;
+    var integer: length is 0;
+    var char: indicator is ' ';
+  end struct;
+
+const type: LZ77Compressor is new struct
+    var integer: windowSize is 13;
+    var integer: lookaheadBufferSize is 6;
+    var integer: searchBufferSize is 7;
+  end struct;
+
+const func Token: newToken (in integer: offset, in integer: length,
+                            in char: indicator) is func
+  result
+    var Token: token is Token.value;
+  begin
+    token.offset := offset;
+    token.length := length;
+    token.indicator := indicator;
+  end func;
+
+const func string: tokenImage (in Token: token) is func
+  result
+    var string: image is "";
+  begin
+    image := "(" & str(token.offset) & ", " & str(token.length) & ", " &
+             str(token.indicator) & ")";
+  end func;
+
+const func string: tokenListImage (in array Token: tokens) is func
+  result
+    var string: image is "[";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(tokens) do
+      if index > 1 then
+        image &:= ", ";
+      end if;
+      image &:= tokenImage(tokens[index]);
+    end for;
+    image &:= "]";
+  end func;
+
+const func LZ77Compressor: createLZ77Compressor (in integer: windowSize,
+    in integer: lookaheadBufferSize) is func
+  result
+    var LZ77Compressor: compressor is LZ77Compressor.value;
+  begin
+    compressor.windowSize := windowSize;
+    compressor.lookaheadBufferSize := lookaheadBufferSize;
+    compressor.searchBufferSize := windowSize - lookaheadBufferSize;
+  end func;
+
+(**
+ *  Longest match of ``text`` and ``window`` from the given indexes.
+ *  The window grows with each matched character, allowing overlap.
+ *)
+const func integer: matchLengthFromIndex (in string: text, in string: window,
+    in integer: textIndex, in integer: windowIndex) is func
+  result
+    var integer: matched is 0;
+  local
+    var string: growingWindow is "";
+    var integer: textPos is 1;
+    var integer: windowPos is 1;
+  begin
+    growingWindow := window;
+    textPos := textIndex;
+    windowPos := windowIndex;
+    while textPos <= length(text) and windowPos <= length(growingWindow) and
+          text[textPos] = growingWindow[windowPos] do
+      incr(matched);
+      growingWindow &:= str(text[textPos]);
+      incr(textPos);
+      incr(windowPos);
+    end while;
+  end func;
+
+const func Token: findEncodingToken (in string: text,
+                                     in string: searchBuffer) is func
+  result
+    var Token: token is Token.value;
+  local
+    var integer: matchLen is 0;
+    var integer: offset is 0;
+    var integer: foundOffset is 0;
+    var integer: foundLength is 0;
+    var integer: index is 1;
+    var char: character is ' ';
+  begin
+    if length(searchBuffer) = 0 then
+      token := newToken(0, 0, text[1]);
+    else
+      for index range 1 to length(searchBuffer) do
+        character := searchBuffer[index];
+        if character = text[1] then
+          foundOffset := length(searchBuffer) - index + 1;
+          foundLength := matchLengthFromIndex(text, searchBuffer, 1, index);
+          if foundLength >= matchLen then
+            offset := foundOffset;
+            matchLen := foundLength;
+          end if;
+        end if;
+      end for;
+      token := newToken(offset, matchLen, text[matchLen + 1]);
+    end if;
+  end func;
+
+(**
+ *  Compress ``text`` into a list of offset/length/indicator tokens.
+ *)
+const func array Token: compress (in LZ77Compressor: compressor,
+                                  in string: text) is func
+  result
+    var array Token: output is 0 times Token.value;
+  local
+    var string: remaining is "";
+    var string: searchBuffer is "";
+    var Token: token is Token.value;
+  begin
+    remaining := text;
+    while remaining <> "" do
+      token := findEncodingToken(remaining, searchBuffer);
+      searchBuffer &:= remaining[1 .. token.length + 1];
+      if length(searchBuffer) > compressor.searchBufferSize then
+        searchBuffer := searchBuffer[length(searchBuffer) -
+                                     compressor.searchBufferSize + 1 ..];
+      end if;
+      if token.length + 1 < length(remaining) then
+        remaining := remaining[token.length + 2 ..];
+      else
+        remaining := "";
+      end if;
+      output &:= token;
+    end while;
+  end func;
+
+(**
+ *  Expand a token list back into the original text.
+ *)
+const func string: decompress (in array Token: tokens) is func
+  result
+    var string: output is "";
+  local
+    var integer: index is 1;
+    var integer: copyIndex is 1;
+  begin
+    for index range 1 to length(tokens) do
+      for copyIndex range 1 to tokens[index].length do
+        output &:= str(output[length(output) - tokens[index].offset + 1]);
+      end for;
+      output &:= str(tokens[index].indicator);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var LZ77Compressor: compressor is LZ77Compressor.value;
+    var array Token: tokens is 0 times Token.value;
+  begin
+    compressor := createLZ77Compressor(13, 6);
+    check(tokenListImage(compress(compressor, "ababcbababaa")) =
+          "[(0, 0, a), (0, 0, b), (2, 2, c), (4, 3, a), (2, 2, a)]",
+          "compress ababcbababaa");
+    check(tokenListImage(compress(compressor, "aacaacabcabaaac")) =
+          "[(0, 0, a), (1, 1, c), (3, 4, b), (3, 3, a), (1, 2, c)]",
+          "compress aacaacabcabaaac");
+    tokens := [] (newToken(0, 0, 'c'), newToken(0, 0, 'a'), newToken(0, 0, 'b'),
+                  newToken(0, 0, 'r'), newToken(3, 1, 'c'), newToken(2, 1, 'd'),
+                  newToken(7, 4, 'r'), newToken(3, 5, 'd'));
+    check(decompress(tokens) = "cabracadabrarrarrad", "decompress cabracadabrarrarrad");
+    tokens := [] (newToken(0, 0, 'a'), newToken(0, 0, 'b'), newToken(2, 2, 'c'),
+                  newToken(4, 3, 'a'), newToken(2, 2, 'a'));
+    check(decompress(tokens) = "ababcbababaa", "decompress ababcbababaa");
+    check(findEncodingToken("abrarrarrad", "abracad").offset = 7,
+          "offset seven for abrarrarrad");
+    check(findEncodingToken("adabrarrarrad", "cabrac").length = 1,
+          "matching length one");
+    check(findEncodingToken("abc", "xyz").offset = 0, "no match yields zero offset");
+    check(findEncodingToken("abc", "").offset = 0, "empty search buffer");
+    check(decompress(compress(compressor, "cabracadabrarrarrad")) =
+          "cabracadabrarrarrad", "round trip");
+    finishTests("lz77");
+  end func;

@@ -1,0 +1,54 @@
+(********************************************************************)
+(*  Time conversions                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/time_conversions.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: timeFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "seconds" then factor := 1.0;
+    elsif unit = "minutes" then factor := 60.0;
+    elsif unit = "hours" then factor := 3600.0;
+    elsif unit = "days" then factor := 86400.0;
+    elsif unit = "weeks" then factor := 604800.0;
+    elsif unit = "months" then factor := 2629800.0;
+    elsif unit = "years" then factor := 31557600.0;
+    end if;
+  end func;
+
+(**
+ *  Convert a time value between units, rounded to three digits.
+ *)
+const func float: convertTime (in float: timeValue, in string: unitFrom,
+                               in string: unitTo) is func
+  result
+    var float: converted is 0.0;
+  local
+    var string: fromUnit is "";
+    var string: toUnit is "";
+  begin
+    fromUnit := lower(unitFrom);
+    toUnit := lower(unitTo);
+    converted := round10(timeValue * timeFactor(fromUnit) / timeFactor(toUnit), 3);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.0005;
+
+const proc: main is func
+  begin
+    check(near(convertTime(3600.0, "seconds", "hours"), 1.0), "3600 s in hours");
+    check(near(convertTime(3500.0, "Seconds", "Hours"), 0.972), "case insensitive");
+    check(near(convertTime(1.0, "DaYs", "hours"), 24.0), "one day in hours");
+    check(near(convertTime(120.0, "minutes", "SeCoNdS"), 7200.0), "minutes to seconds");
+    check(near(convertTime(2.0, "WEEKS", "days"), 14.0), "two weeks in days");
+    check(near(convertTime(0.5, "hours", "MINUTES"), 30.0), "half hour in minutes");
+    check(near(convertTime(1.0, "years", "seconds"), 31557600.0), "year in seconds");
+    finishTests("time_conversions");
+  end func;

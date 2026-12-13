@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Autokey cipher                                                   *)
+(*  Ported from TheAlgorithms/Python: ciphers/autokey.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Encrypt plaintext with an autokey cipher. The key is extended with
+ *  the plaintext itself; non-letter plaintext characters are copied
+ *  unchanged and non-letter key characters are skipped.
+ *)
+const func string: autokeyEncrypt (in string: plaintext,
+                                   in string: keyword) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: text is "";
+    var string: keyStream is "";
+    var integer: textIndex is 1;
+    var integer: keyIndex is 1;
+    var integer: p is 0;
+    var integer: k is 0;
+  begin
+    if length(plaintext) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if length(keyword) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    text := lower(plaintext);
+    keyStream := lower(keyword & plaintext);
+    while textIndex <= length(text) do
+      if text[textIndex] < 'a' or text[textIndex] > 'z' then
+        ciphertext &:= text[textIndex];
+        incr(textIndex);
+      elsif keyStream[keyIndex] < 'a' or keyStream[keyIndex] > 'z' then
+        incr(keyIndex);
+      else
+        p := ord(text[textIndex]) - ord('a');
+        k := ord(keyStream[keyIndex]) - ord('a');
+        ciphertext &:= chr((p + k) mod 26 + ord('a'));
+        incr(keyIndex);
+        incr(textIndex);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Decrypt an autokey ciphertext, appending recovered plaintext
+ *  characters to the key as they are found.
+ *)
+const func string: autokeyDecrypt (in string: ciphertext,
+                                   in string: keyword) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: text is "";
+    var string: keyStream is "";
+    var integer: textIndex is 1;
+    var integer: keyIndex is 1;
+    var integer: c is 0;
+    var integer: k is 0;
+    var char: recovered is ' ';
+  begin
+    if length(ciphertext) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if length(keyword) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    text := lower(ciphertext);
+    keyStream := lower(keyword);
+    while textIndex <= length(text) do
+      if text[textIndex] < 'a' or text[textIndex] > 'z' then
+        plaintext &:= text[textIndex];
+        incr(textIndex);
+      else
+        c := ord(text[textIndex]) - ord('a');
+        k := ord(keyStream[keyIndex]) - ord('a');
+        recovered := chr((c - k + 26) mod 26 + ord('a'));
+        plaintext &:= recovered;
+        keyStream &:= recovered;
+        incr(keyIndex);
+        incr(textIndex);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(autokeyEncrypt("hello world", "coffee") = "jsqqs avvwo",
+          "encrypt hello world");
+    check(autokeyEncrypt("coffee is good as python", "TheAlgorithms") =
+          "vvjfpk wj ohvp su ddylsv", "encrypt longer text");
+    check(autokeyDecrypt("jsqqs avvwo", "coffee") = "hello world",
+          "decrypt hello world");
+    check(autokeyDecrypt("vvjfpk wj ohvp su ddylsv", "TheAlgorithms") =
+          "coffee is good as python", "decrypt longer text");
+    check(autokeyDecrypt(autokeyEncrypt("Attack at dawn!", "SECRET"),
+                         "SECRET") = "attack at dawn!",
+          "round trip keeps punctuation");
+    block
+      ignore(autokeyEncrypt("", "key"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects empty plaintext");
+    raised := FALSE;
+    block
+      ignore(autokeyDecrypt("text", ""));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects empty key");
+    finishTests("autokey");
+  end func;

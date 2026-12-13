@@ -1,0 +1,437 @@
+(********************************************************************)
+(*  Fresnel diffraction (transfer-function method)                  *)
+(*  Ported from TheAlgorithms/Python: physics/fresnel_diffract.py   *)
+(**
+ *  The NumPy / SciPy FFT calls of the original are replaced by a
+ *  straightforward discrete Fourier transform, which keeps the
+ *  algorithm self-contained.  The transform is O(n^2) per dimension,
+ *  so the test cases use small wave fields.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: ComplexVector is array complex;
+const type: ComplexMatrix is array array complex;
+
+const func ComplexVector: newComplexVector (in integer: n) is func
+  result
+    var ComplexVector: values is 0 times complex(0.0, 0.0);
+  begin
+    values := n times complex(0.0, 0.0);
+  end func;
+
+const func ComplexMatrix: newComplexMatrix (in integer: n) is func
+  result
+    var ComplexMatrix: values is 0 times (0 times complex(0.0, 0.0));
+  begin
+    values := n times (n times complex(0.0, 0.0));
+  end func;
+
+(*  np.fft.fftshift for a vector.  *)
+const func ComplexVector: fftShift (in ComplexVector: values) is func
+  result
+    var ComplexVector: shifted is 0 times complex(0.0, 0.0);
+  local
+    var integer: n is 0;
+    var integer: index is 1;
+    var integer: source is 1;
+  begin
+    n := length(values);
+    shifted := newComplexVector(n);
+    for index range 1 to n do
+      source := (index - 1 + n div 2) mod n + 1;
+      shifted[index] := values[source];
+    end for;
+  end func;
+
+(*  np.fft.ifftshift for a vector.  *)
+const func ComplexVector: ifftShift (in ComplexVector: values) is func
+  result
+    var ComplexVector: shifted is 0 times complex(0.0, 0.0);
+  local
+    var integer: n is 0;
+    var integer: index is 1;
+    var integer: source is 1;
+  begin
+    n := length(values);
+    shifted := newComplexVector(n);
+    for index range 1 to n do
+      source := (index - 1 + n - n div 2) mod n + 1;
+      shifted[index] := values[source];
+    end for;
+  end func;
+
+(*  Forward discrete Fourier transform X[k] = sum x[j] exp(-2 pi i jk/n).  *)
+const func ComplexVector: dft (in ComplexVector: values) is func
+  result
+    var ComplexVector: transformed is 0 times complex(0.0, 0.0);
+  local
+    var integer: n is 0;
+    var integer: k is 1;
+    var integer: j is 1;
+    var float: angle is 0.0;
+  begin
+    n := length(values);
+    transformed := newComplexVector(n);
+    for k range 1 to n do
+      for j range 1 to n do
+        angle := -2.0 * PI * flt((k - 1) * (j - 1)) / flt(n);
+        transformed[k] +:= values[j] * polar(1.0, angle);
+      end for;
+    end for;
+  end func;
+
+(*  Inverse discrete Fourier transform, scaled by 1/n.  *)
+const func ComplexVector: idft (in ComplexVector: values) is func
+  result
+    var ComplexVector: transformed is 0 times complex(0.0, 0.0);
+  local
+    var integer: n is 0;
+    var integer: k is 1;
+    var integer: j is 1;
+    var float: angle is 0.0;
+  begin
+    n := length(values);
+    transformed := newComplexVector(n);
+    for k range 1 to n do
+      for j range 1 to n do
+        angle := 2.0 * PI * flt((k - 1) * (j - 1)) / flt(n);
+        transformed[k] +:= values[j] * polar(1.0, angle);
+      end for;
+    end for;
+    for k range 1 to n do
+      transformed[k] := transformed[k] / complex(flt(n));
+    end for;
+  end func;
+
+const func ComplexMatrix: fftShiftMatrix (in ComplexMatrix: values) is func
+  result
+    var ComplexMatrix: shifted is 0 times (0 times complex(0.0, 0.0));
+  local
+    var integer: n is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: sourceRow is 1;
+    var integer: sourceColumn is 1;
+  begin
+    n := length(values);
+    shifted := newComplexMatrix(n);
+    for row range 1 to n do
+      sourceRow := (row - 1 + n div 2) mod n + 1;
+      for column range 1 to n do
+        sourceColumn := (column - 1 + n div 2) mod n + 1;
+        shifted[row][column] := values[sourceRow][sourceColumn];
+      end for;
+    end for;
+  end func;
+
+const func ComplexMatrix: ifftShiftMatrix (in ComplexMatrix: values) is func
+  result
+    var ComplexMatrix: shifted is 0 times (0 times complex(0.0, 0.0));
+  local
+    var integer: n is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: sourceRow is 1;
+    var integer: sourceColumn is 1;
+  begin
+    n := length(values);
+    shifted := newComplexMatrix(n);
+    for row range 1 to n do
+      sourceRow := (row - 1 + n - n div 2) mod n + 1;
+      for column range 1 to n do
+        sourceColumn := (column - 1 + n - n div 2) mod n + 1;
+        shifted[row][column] := values[sourceRow][sourceColumn];
+      end for;
+    end for;
+  end func;
+
+(*  Two-dimensional DFT, computed as DFT of rows followed by DFT of columns. *)
+const func ComplexMatrix: dft2d (in ComplexMatrix: values) is func
+  result
+    var ComplexMatrix: transformed is 0 times (0 times complex(0.0, 0.0));
+  local
+    var integer: n is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var ComplexVector: line is 0 times complex(0.0, 0.0);
+    var ComplexMatrix: temp is 0 times (0 times complex(0.0, 0.0));
+  begin
+    n := length(values);
+    temp := newComplexMatrix(n);
+    for row range 1 to n do
+      line := dft(values[row]);
+      for column range 1 to n do
+        temp[row][column] := line[column];
+      end for;
+    end for;
+    transformed := newComplexMatrix(n);
+    for column range 1 to n do
+      line := newComplexVector(n);
+      for row range 1 to n do
+        line[row] := temp[row][column];
+      end for;
+      line := dft(line);
+      for row range 1 to n do
+        transformed[row][column] := line[row];
+      end for;
+    end for;
+  end func;
+
+(*  Two-dimensional inverse DFT, scaled by 1/n^2.  *)
+const func ComplexMatrix: idft2d (in ComplexMatrix: values) is func
+  result
+    var ComplexMatrix: transformed is 0 times (0 times complex(0.0, 0.0));
+  local
+    var integer: n is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var ComplexVector: line is 0 times complex(0.0, 0.0);
+    var ComplexMatrix: temp is 0 times (0 times complex(0.0, 0.0));
+  begin
+    n := length(values);
+    temp := newComplexMatrix(n);
+    for row range 1 to n do
+      line := idft(values[row]);
+      for column range 1 to n do
+        temp[row][column] := line[column];
+      end for;
+    end for;
+    transformed := newComplexMatrix(n);
+    for column range 1 to n do
+      line := newComplexVector(n);
+      for row range 1 to n do
+        line[row] := temp[row][column];
+      end for;
+      line := idft(line);
+      for row range 1 to n do
+        transformed[row][column] := line[row];
+      end for;
+    end for;
+  end func;
+
+const func ComplexVector: multiplyVectors (in ComplexVector: left,
+    in ComplexVector: right) is func
+  result
+    var ComplexVector: product is 0 times complex(0.0, 0.0);
+  local
+    var integer: index is 1;
+  begin
+    product := newComplexVector(length(left));
+    for index range 1 to length(left) do
+      product[index] := left[index] * right[index];
+    end for;
+  end func;
+
+const func ComplexMatrix: multiplyMatrices (in ComplexMatrix: left,
+    in ComplexMatrix: right) is func
+  result
+    var ComplexMatrix: product is 0 times (0 times complex(0.0, 0.0));
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    product := newComplexMatrix(length(left));
+    for row range 1 to length(left) do
+      for column range 1 to length(left) do
+        product[row][column] := left[row][column] * right[row][column];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Fresnel diffraction of a 1D wave field with the transfer-function
+ *  approach: multiply the shifted spectrum by
+ *  exp(-i pi lambda z f^2), then transform back.
+ *)
+const func ComplexVector: fresnelDiffract1d (in ComplexVector: wavefunc0,
+    in float: pixelSize, in float: wavelength, in float: propDist) is func
+  result
+    var ComplexVector: wavefuncz is 0 times complex(0.0, 0.0);
+  local
+    var integer: n is 0;
+    var integer: index is 1;
+    var float: sideLength is 0.0;
+    var float: frequency is 0.0;
+    var ComplexVector: transferf is 0 times complex(0.0, 0.0);
+    var ComplexVector: spectrum is 0 times complex(0.0, 0.0);
+  begin
+    n := length(wavefunc0);
+    if n = 0 then
+      raise RANGE_ERROR;
+    end if;
+    sideLength := flt(n) * pixelSize;
+    transferf := newComplexVector(n);
+    for index range 1 to n do
+      frequency := -1.0 / (2.0 * pixelSize) + flt(index - 1) / sideLength;
+      transferf[index] := polar(1.0,
+          -PI * wavelength * propDist * frequency * frequency);
+    end for;
+    transferf := fftShift(transferf);
+    spectrum := dft(fftShift(wavefunc0));
+    wavefuncz := ifftShift(idft(multiplyVectors(spectrum, transferf)));
+  end func;
+
+(**
+ *  Fresnel diffraction of a 2D wave field.  Frequencies are
+ *  fx^2 + fy^2 in the transfer function.
+ *)
+const func ComplexMatrix: fresnelDiffract2d (in ComplexMatrix: wavefunc0,
+    in float: pixelSize, in float: wavelength, in float: propDist) is func
+  result
+    var ComplexMatrix: wavefuncz is 0 times (0 times complex(0.0, 0.0));
+  local
+    var integer: n is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var float: sideLength is 0.0;
+    var float: rowFrequency is 0.0;
+    var float: columnFrequency is 0.0;
+    var ComplexMatrix: transferf is 0 times (0 times complex(0.0, 0.0));
+    var ComplexMatrix: spectrum is 0 times (0 times complex(0.0, 0.0));
+  begin
+    n := length(wavefunc0);
+    if n = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for row range 1 to n do
+      if length(wavefunc0[row]) <> n then
+        raise RANGE_ERROR;
+      end if;
+    end for;
+    sideLength := flt(n) * pixelSize;
+    transferf := newComplexMatrix(n);
+    for row range 1 to n do
+      rowFrequency := -1.0 / (2.0 * pixelSize) + flt(row - 1) / sideLength;
+      for column range 1 to n do
+        columnFrequency := -1.0 / (2.0 * pixelSize) +
+            flt(column - 1) / sideLength;
+        transferf[row][column] := polar(1.0,
+            -PI * wavelength * propDist *
+            (rowFrequency * rowFrequency + columnFrequency * columnFrequency));
+      end for;
+    end for;
+    transferf := fftShiftMatrix(transferf);
+    spectrum := dft2d(fftShiftMatrix(wavefunc0));
+    wavefuncz := ifftShiftMatrix(idft2d(multiplyMatrices(spectrum, transferf)));
+  end func;
+
+const func float: vectorEnergy (in ComplexVector: values) is func
+  result
+    var float: energy is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      energy +:= sqrAbs(values[index]);
+    end for;
+  end func;
+
+const func float: matrixEnergy (in ComplexMatrix: values) is func
+  result
+    var float: energy is 0.0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(values) do
+      for column range 1 to length(values[row]) do
+        energy +:= sqrAbs(values[row][column]);
+      end for;
+    end for;
+  end func;
+
+const func boolean: sameVector (in ComplexVector: left,
+    in ComplexVector: right) is func
+  result
+    var boolean: same is length(left) = length(right);
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(left) do
+      if abs(left[index] - right[index]) > 1.0e-9 then
+        same := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: sameMatrix (in ComplexMatrix: left,
+    in ComplexMatrix: right) is func
+  result
+    var boolean: same is length(left) = length(right);
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(left) do
+      if length(left[row]) <> length(right[row]) then
+        same := FALSE;
+      else
+        for column range 1 to length(left[row]) do
+          if abs(left[row][column] - right[row][column]) > 1.0e-9 then
+            same := FALSE;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func ComplexVector: maskedVector (in integer: n) is func
+  result
+    var ComplexVector: values is 0 times complex(0.0, 0.0);
+  local
+    var integer: index is 1;
+  begin
+    values := newComplexVector(n);
+    for index range 1 to n do
+      if abs(index - 1 - n div 2) <= 8 then
+        values[index] := complex(1.0, 0.0);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var ComplexVector: field is 0 times complex(0.0, 0.0);
+    var ComplexVector: propagated is 0 times complex(0.0, 0.0);
+    var ComplexMatrix: field2d is 0 times (0 times complex(0.0, 0.0));
+    var ComplexMatrix: propagated2d is 0 times (0 times complex(0.0, 0.0));
+    var integer: index is 1;
+  begin
+    field := newComplexVector(64);
+    for index range 1 to 64 do
+      field[index] := complex(1.0, 0.0);
+    end for;
+    propagated := fresnelDiffract1d(field, 1.0, 1.0, 1.0);
+    check(length(propagated) = 64, "1D wave field keeps its shape");
+    check(abs(vectorEnergy(propagated) - vectorEnergy(field)) < 1.0e-6,
+        "1D propagation conserves energy");
+    propagated := fresnelDiffract1d(field, 1.0, 1.0, 0.0);
+    check(sameVector(propagated, field),
+        "zero propagation distance returns the contact image");
+
+    field := maskedVector(64);
+    propagated := fresnelDiffract1d(field, 1.0, 1.0, 0.5);
+    check(abs(vectorEnergy(propagated) - vectorEnergy(field)) < 1.0e-6,
+        "1D masked aperture conserves energy");
+
+    field2d := newComplexMatrix(8);
+    for index range 1 to 8 do
+      field2d[index][1] := complex(1.0, 0.0);
+    end for;
+    propagated2d := fresnelDiffract2d(field2d, 1.0, 1.0, 1.0);
+    check(length(propagated2d) = 8 and length(propagated2d[1]) = 8,
+        "2D wave field keeps its shape");
+    check(abs(matrixEnergy(propagated2d) - matrixEnergy(field2d)) < 1.0e-6,
+        "2D propagation conserves energy");
+    propagated2d := fresnelDiffract2d(field2d, 1.0, 1.0, 0.0);
+    check(sameMatrix(propagated2d, field2d),
+        "zero propagation distance returns the 2D contact image");
+    finishTests("fresnel_diffract");
+  end func;

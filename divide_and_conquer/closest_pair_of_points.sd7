@@ -1,0 +1,176 @@
+(********************************************************************)
+(*  Closest pair of points                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/closest_pair_of_points.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: point is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const func point: makePoint (in integer: x, in integer: y) is func
+  result
+    var point: p is point.value;
+  begin
+    p.x := x;
+    p.y := y;
+  end func;
+
+const func integer: euclideanDistanceSqr (in point: point1,
+                                          in point: point2) is func
+  result
+    var integer: distance is 0;
+  begin
+    distance := (point1.x - point2.x) ** 2 + (point1.y - point2.y) ** 2;
+  end func;
+
+(**
+ *  Sort points by the given coordinate (0 = x, 1 = y), stably.
+ *)
+const func array point: columnBasedSort (in array point: points,
+                                         in integer: column) is func
+  result
+    var array point: sorted is 0 times point.value;
+  local
+    var point: current is point.value;
+    var integer: index is 1;
+    var integer: scan is 1;
+  begin
+    sorted := points;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      scan := index - 1;
+      while scan >= 1 and
+            ((column = 0 and sorted[scan].x > current.x) or
+             (column = 1 and sorted[scan].y > current.y)) do
+        sorted[scan + 1] := sorted[scan];
+        decr(scan);
+      end while;
+      sorted[scan + 1] := current;
+    end for;
+  end func;
+
+const func float: disBetweenClosestPair (in array point: points,
+                                         in integer: pointsCount,
+                                         in float: minDis) is func
+  result
+    var float: minimum is 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    minimum := minDis;
+    for i range 1 to pointsCount - 1 do
+      for j range i + 1 to pointsCount do
+        minimum := min(minimum, flt(euclideanDistanceSqr(points[i], points[j])));
+      end for;
+    end for;
+  end func;
+
+const func float: disBetweenClosestInStrip (in array point: points,
+                                            in integer: pointsCount,
+                                            in float: minDis) is func
+  result
+    var float: minimum is 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    minimum := minDis;
+    for i range min(6, pointsCount - 1) + 1 to pointsCount do
+      for j range max(1, i - 6) to i - 1 do
+        minimum := min(minimum, flt(euclideanDistanceSqr(points[i], points[j])));
+      end for;
+    end for;
+  end func;
+
+const func float: closestPairOfPointsSqr (in array point: pointsSortedOnX,
+                                          in array point: pointsSortedOnY,
+                                          in integer: pointsCount) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: mid is 0;
+    var float: closestInLeft is 0.0;
+    var float: closestInRight is 0.0;
+    var float: closestPairDis is 0.0;
+    var array point: crossStrip is 0 times point.value;
+    var float: closestInStrip is 0.0;
+    var integer: index is 1;
+  begin
+    if pointsCount <= 3 then
+      distance := disBetweenClosestPair(pointsSortedOnX, pointsCount,
+                                        1.0e30);
+    else
+      mid := pointsCount div 2;
+      closestInLeft := closestPairOfPointsSqr(pointsSortedOnX,
+                                              pointsSortedOnY[1 .. mid], mid);
+      closestInRight := closestPairOfPointsSqr(pointsSortedOnY,
+                                               pointsSortedOnY[mid + 1 ..],
+                                               pointsCount - mid);
+      closestPairDis := min(closestInLeft, closestInRight);
+      for index range 1 to length(pointsSortedOnX) do
+        if abs(flt(pointsSortedOnX[index].x -
+                   pointsSortedOnX[mid + 1].x)) < closestPairDis then
+          crossStrip &:= pointsSortedOnX[index];
+        end if;
+      end for;
+      closestInStrip := disBetweenClosestInStrip(crossStrip,
+                                                 length(crossStrip),
+                                                 closestPairDis);
+      distance := min(closestPairDis, closestInStrip);
+    end if;
+  end func;
+
+const func float: closestPairOfPoints (in array point: points,
+                                       in integer: pointsCount) is func
+  result
+    var float: distance is 0.0;
+  local
+    var array point: pointsSortedOnX is 0 times point.value;
+    var array point: pointsSortedOnY is 0 times point.value;
+  begin
+    pointsSortedOnX := columnBasedSort(points, 0);
+    pointsSortedOnY := columnBasedSort(points, 1);
+    distance := sqrt(closestPairOfPointsSqr(pointsSortedOnX, pointsSortedOnY,
+                                            pointsCount));
+  end func;
+
+const proc: main is func
+  local
+    var array point: points is 0 times point.value;
+    var array point: sortedPoints is 0 times point.value;
+  begin
+    points := [] (makePoint(1, 2), makePoint(2, 4));
+    check(abs(closestPairOfPoints(points, 2) - sqrt(5.0)) < 1.0e-9,
+          "two points give their euclidean distance");
+    check(disBetweenClosestPair([] (makePoint(1, 2), makePoint(2, 4),
+                                     makePoint(5, 7), makePoint(8, 9),
+                                     makePoint(11, 0)), 5, 1.0e30) = 5.0,
+          "brute force finds squared distance 5");
+    check(disBetweenClosestInStrip([] (makePoint(1, 2), makePoint(2, 4),
+                                       makePoint(5, 7), makePoint(8, 9),
+                                       makePoint(11, 0)), 5, 1.0e30) = 85.0,
+          "strip scan finds squared distance 85");
+    points := [] (makePoint(2, 3), makePoint(12, 30));
+    check(abs(closestPairOfPoints(points, 2) - 28.792360097775937) < 1.0e-9,
+          "matches the two point reference distance");
+    points := [] (makePoint(2, 3), makePoint(12, 30), makePoint(40, 50),
+                  makePoint(5, 1), makePoint(12, 10), makePoint(3, 4));
+    check(abs(closestPairOfPoints(points, 6) - sqrt(2.0)) < 1.0e-9,
+          "sample input has closest pair (2,3)-(3,4)");
+    sortedPoints := columnBasedSort([] (makePoint(5, 1), makePoint(4, 2),
+                                        makePoint(3, 0)), 1);
+    check(sortedPoints[1].x = 3 and sortedPoints[1].y = 0 and
+          sortedPoints[2].x = 5 and sortedPoints[2].y = 1 and
+          sortedPoints[3].x = 4 and sortedPoints[3].y = 2,
+          "column based sort orders by y");
+    finishTests("closest_pair_of_points");
+  end func;

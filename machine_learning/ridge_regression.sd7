@@ -1,0 +1,205 @@
+(********************************************************************)
+(*  Ridge regression                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/ridge_regression.py                        *)
+(*                                                                  *)
+(*  The pandas CSV loading is not ported.                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+(**
+ *  Standardize each column to mean 0 and population standard deviation 1.
+ *  Constant columns are left unscaled (standard deviation set to 1).
+ *)
+const func matrix: featureScaling (in matrix: features,
+                                   inout vector: means,
+                                   inout vector: deviations) is func
+  result
+    var matrix: scaled is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: m is 1;
+    var integer: n is 1;
+    var float: variance is 0.0;
+  begin
+    m := length(features);
+    n := length(features[1]);
+    means := n times 0.0;
+    deviations := n times 0.0;
+    for col range 1 to n do
+      for row range 1 to m do
+        means[col] +:= features[row][col];
+      end for;
+      means[col] /:= flt(m);
+    end for;
+    for col range 1 to n do
+      variance := 0.0;
+      for row range 1 to m do
+        variance +:= (features[row][col] - means[col]) ** 2;
+      end for;
+      variance /:= flt(m);
+      deviations[col] := sqrt(variance);
+      if deviations[col] = 0.0 then
+        deviations[col] := 1.0;
+      end if;
+    end for;
+    scaled := m times (n times 0.0);
+    for row range 1 to m do
+      for col range 1 to n do
+        scaled[row][col] := (features[row][col] - means[col]) / deviations[col];
+      end for;
+    end for;
+  end func;
+
+const func vector: fitRidge (in matrix: features, in vector: target,
+                             in float: alpha, in float: lambda,
+                             in integer: iterations) is func
+  result
+    var vector: theta is 0 times 0.0;
+  local
+    var matrix: scaled is 0 times 0 times 0.0;
+    var vector: means is 0 times 0.0;
+    var vector: deviations is 0 times 0.0;
+    var vector: gradient is 0 times 0.0;
+    var integer: iteration is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: prediction is 0.0;
+    var integer: m is 1;
+  begin
+    scaled := featureScaling(features, means, deviations);
+    m := length(scaled);
+    theta := length(scaled[1]) times 0.0;
+    for iteration range 1 to iterations do
+      gradient := length(theta) times 0.0;
+      for row range 1 to m do
+        prediction := 0.0;
+        for col range 1 to length(theta) do
+          prediction +:= scaled[row][col] * theta[col];
+        end for;
+        for col range 1 to length(theta) do
+          gradient[col] +:= scaled[row][col] * (prediction - target[row]);
+        end for;
+      end for;
+      for col range 1 to length(theta) do
+        theta[col] -:= alpha *
+            (gradient[col] + lambda * theta[col]) / flt(m);
+      end for;
+    end for;
+  end func;
+
+const func vector: predictRidge (in matrix: features, in vector: theta) is func
+  result
+    var vector: predictions is 0 times 0.0;
+  local
+    var matrix: scaled is 0 times 0 times 0.0;
+    var vector: means is 0 times 0.0;
+    var vector: deviations is 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    scaled := featureScaling(features, means, deviations);
+    predictions := length(scaled) times 0.0;
+    for row range 1 to length(scaled) do
+      for col range 1 to length(theta) do
+        predictions[row] +:= scaled[row][col] * theta[col];
+      end for;
+    end for;
+  end func;
+
+const func float: computeCost (in matrix: features, in vector: target,
+                               in vector: theta, in float: lambda) is func
+  result
+    var float: cost is 0.0;
+  local
+    var matrix: scaled is 0 times 0 times 0.0;
+    var vector: means is 0 times 0.0;
+    var vector: deviations is 0 times 0.0;
+    var vector: predictions is 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: m is 1;
+    var float: regularization is 0.0;
+  begin
+    scaled := featureScaling(features, means, deviations);
+    m := length(scaled);
+    predictions := predictRidge(features, theta);
+    for row range 1 to m do
+      cost +:= (predictions[row] - target[row]) ** 2;
+    end for;
+    for col range 1 to length(theta) do
+      regularization +:= theta[col] ** 2;
+    end for;
+    cost := cost / (2.0 * flt(m)) + lambda / (2.0 * flt(m)) * regularization;
+  end func;
+
+const func float: meanAbsoluteErrorRidge (in vector: actual,
+                                          in vector: predicted) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(actual) do
+      total +:= abs(actual[index] - predicted[index]);
+    end for;
+    total /:= flt(length(actual));
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var matrix: features is [] ([] (1.0, 2.0), [] (2.0, 3.0), [] (4.0, 6.0));
+    var vector: target is [] (1.0, 2.0, 3.0);
+    var matrix: scaled is 0 times 0 times 0.0;
+    var vector: means is 0 times 0.0;
+    var vector: deviations is 0 times 0.0;
+    var vector: theta is 0 times 0.0;
+    var vector: predictions is 0 times 0.0;
+    var float: meanCheck is 0.0;
+    var float: varCheck is 0.0;
+    var integer: col is 1;
+    var integer: row is 1;
+  begin
+    scaled := featureScaling(features, means, deviations);
+    for col range 1 to 2 do
+      meanCheck := 0.0;
+      varCheck := 0.0;
+      for row range 1 to 3 do
+        meanCheck +:= scaled[row][col];
+        varCheck +:= scaled[row][col] ** 2;
+      end for;
+      meanCheck /:= 3.0;
+      varCheck := varCheck / 3.0 - meanCheck ** 2;
+      check(abs(meanCheck) < 0.000001, "scaled column has zero mean");
+      check(abs(sqrt(varCheck) - 1.0) < 0.000001, "scaled column has unit std");
+    end for;
+    check(near(means[1], 2.33333333), "column mean");
+    check(near(deviations[2], 1.69967317), "column deviation");
+    theta := fitRidge(features, target, 0.01, 0.1, 10);
+    check(length(theta) = 2, "theta length");
+    predictions := predictRidge(features, theta);
+    check(length(predictions) = 3, "prediction length");
+    check(meanAbsoluteErrorRidge(target, predictions) >= 0.0, "mae non-negative");
+    check(computeCost(features, target, theta, 0.1) >= 0.0, "cost non-negative");
+    check(near(meanAbsoluteErrorRidge([] (1.0, 2.0, 3.0),
+                                      [] (1.1, 2.1, 2.9)), 0.1),
+          "mae example");
+    theta := fitRidge([] ([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 2.0)),
+                      [] (1.0, 3.0, 5.0), 0.05, 0.0, 2000);
+    predictions := predictRidge([] ([] (0.0, 0.0), [] (1.0, 1.0),
+                                    [] (2.0, 2.0)), theta);
+    check(predictions[3] > predictions[1], "predictions follow the trend");
+    finishTests("ridge_regression");
+  end func;

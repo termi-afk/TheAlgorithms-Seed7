@@ -1,0 +1,152 @@
+(********************************************************************)
+(*  PageRank                                                        *)
+(*  Ported from TheAlgorithms/Python: graphs/page_rank.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: node is new struct
+    var string: name is "";
+    var array integer: inbound is 0 times 0;
+    var array integer: outbound is 0 times 0;
+  end struct;
+
+(**
+ *  Compute the PageRank of every node.  Nodes without outbound edges
+ *  spread their rank uniformly over all nodes (dangling nodes).
+ *)
+const func array float: pageRank (in array node: nodes,
+                                   in integer: maxIterations,
+                                   in float: damping,
+                                   in float: tolerance) is func
+  result
+    var array float: ranks is 0 times 0.0;
+  local
+    var array float: newRanks is 0 times 0.0;
+    var float: danglingSum is 0.0;
+    var float: difference is 0.0;
+    var boolean: converged is FALSE;
+    var integer: count is 0;
+    var integer: iteration is 1;
+    var integer: index is 1;
+    var integer: inboundIndex is 1;
+    var integer: source is 1;
+  begin
+    count := length(nodes);
+    ranks := count times (1.0 / float(count));
+    iteration := 1;
+    while iteration <= maxIterations and not converged do
+      danglingSum := 0.0;
+      for index range 1 to count do
+        if length(nodes[index].outbound) = 0 then
+          danglingSum +:= ranks[index];
+        end if;
+      end for;
+      newRanks := count times 0.0;
+      for index range 1 to count do
+        newRanks[index] := (1.0 - damping) / float(count) +
+            damping * danglingSum / float(count);
+        for inboundIndex range 1 to length(nodes[index].inbound) do
+          source := nodes[index].inbound[inboundIndex];
+          newRanks[index] +:= damping * ranks[source] /
+              float(length(nodes[source].outbound));
+        end for;
+      end for;
+      difference := 0.0;
+      for index range 1 to count do
+        difference +:= abs(newRanks[index] - ranks[index]);
+      end for;
+      ranks := newRanks;
+      if difference < tolerance then
+        converged := TRUE;
+      end if;
+      iteration +:= 1;
+    end while;
+  end func;
+
+const func boolean: near (in float: left, in float: right,
+                          in float: tolerance) is
+  return abs(left - right) <= tolerance;
+
+const func float: rankSum (in array float: ranks) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(ranks) do
+      total +:= ranks[index];
+    end for;
+  end func;
+
+(**
+ *  Build a node list from the names and an adjacency matrix.
+ *)
+const func array node: buildNodes (in array string: names,
+                                   in array array integer: matrix) is func
+  result
+    var array node: nodes is 0 times node.value;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(names) do
+      nodes &:= node.value;
+      nodes[row].name := names[row];
+    end for;
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[row]) do
+        if matrix[row][column] = 1 then
+          nodes[column].inbound &:= row;
+          nodes[row].outbound &:= column;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array node: nodes is 0 times node.value;
+    var array float: ranks is 0 times 0.0;
+    var integer: index is 1;
+  begin
+    (* The graph of the reference implementation:
+       A -> B, C    B -> C    C -> A *)
+    nodes := buildNodes([] ("A", "B", "C"),
+        [] ([] (0, 1, 1), [] (0, 0, 1), [] (1, 0, 0)));
+    check(length(nodes) = 3, "three nodes are built");
+    check(length(nodes[1].inbound) = 1 and length(nodes[1].outbound) = 2,
+          "node A has one inbound and two outbound edges");
+    ranks := pageRank(nodes, 100, 0.85, 1.0E-8);
+    check(near(rankSum(ranks), 1.0, 1.0E-9), "ranks sum to one");
+    check(near(ranks[1], 0.38778971229937337, 1.0E-7),
+          "rank of A matches the fixed point");
+    check(near(ranks[2], 0.21481062617195193, 1.0E-7),
+          "rank of B matches the fixed point");
+    check(near(ranks[3], 0.39739966152867456, 1.0E-7),
+          "rank of C matches the fixed point");
+
+    (* A -> B with a dangling node B. *)
+    nodes := buildNodes([] ("A", "B"), [] ([] (0, 1), [] (0, 0)));
+    ranks := pageRank(nodes, 100, 0.85, 1.0E-8);
+    check(near(ranks[1], 0.3508771939780921, 1.0E-7) and
+          near(ranks[2], 0.6491228060219081, 1.0E-7),
+          "dangling rank is redistributed uniformly");
+
+    (* A <-> B is symmetric. *)
+    nodes := buildNodes([] ("A", "B"), [] ([] (0, 1), [] (1, 0)));
+    ranks := pageRank(nodes, 100, 0.85, 1.0E-8);
+    check(near(ranks[1], 0.5, 1.0E-12) and near(ranks[2], 0.5, 1.0E-12),
+          "a two cycle keeps equal ranks");
+
+    (* A single node keeps all the rank. *)
+    nodes := buildNodes([] ("only"), [] ([] (0)));
+    ranks := pageRank(nodes, 100, 0.85, 1.0E-8);
+    check(near(ranks[1], 1.0, 1.0E-12), "a single node has rank one");
+
+    finishTests("page_rank");
+  end func;

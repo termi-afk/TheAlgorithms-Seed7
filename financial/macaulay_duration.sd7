@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Macaulay duration of a bond                                     *)
+(*  Ported from TheAlgorithms/Python: financial/macaulay_duration.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Macaulay duration = sum(t * PV(cf_t)) / sum(PV(cf_t)).
+ *)
+const func float: macaulayDuration (in float: faceValue, in float: couponRate,
+                                    in integer: periods,
+                                    in float: yieldRate) is func
+  result
+    var float: duration is 0.0;
+  local
+    var float: totalPresentValue is 0.0;
+    var float: totalTimeWeightedValue is 0.0;
+    var float: cashFlow is 0.0;
+    var float: presentValue is 0.0;
+    var integer: period is 1;
+  begin
+    if faceValue <= 0.0 or couponRate < 0.0 or periods < 1 or yieldRate <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    for period range 1 to periods do
+      cashFlow := faceValue * couponRate;
+      if period = periods then
+        cashFlow +:= faceValue;
+      end if;
+      presentValue := cashFlow / (1.0 + yieldRate) ** period;
+      totalPresentValue +:= presentValue;
+      totalTimeWeightedValue +:= float(period) * presentValue;
+    end for;
+    duration := totalTimeWeightedValue / totalPresentValue;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(roundTo(macaulayDuration(1000.0, 0.05, 8, 0.04), 2) - 6.83) <
+          1.0E-9, "5 percent coupon, 8 years, 4 percent yield");
+    check(abs(roundTo(macaulayDuration(987435.34, 0.07, 5, 0.038), 2) - 4.43) <
+          1.0E-9, "large face value with a 7 percent coupon");
+    check(abs(roundTo(macaulayDuration(3564.2, 0.023, 6, 0.071), 2) - 5.62) <
+          1.0E-9, "small coupon with a high yield");
+    check(abs(macaulayDuration(1000.0, 0.0, 1, 0.05) - 1.0) < 1.0E-12,
+          "a one-year zero coupon bond has duration 1");
+    check(abs(macaulayDuration(1000.0, 0.0, 10, 0.05) - 10.0) < 1.0E-9,
+          "a zero coupon bond has duration equal to its maturity");
+    check(macaulayDuration(1000.0, 0.10, 5, 0.05) <
+          macaulayDuration(1000.0, 0.0, 5, 0.05),
+          "a larger coupon lowers the duration");
+    finishTests("macaulay_duration");
+  end func;

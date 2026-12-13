@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Simple moving average                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/simple_moving_average.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: notANumber is
+  return 0.0 / 0.0;
+
+(**
+ *  Calculate the simple moving average of ``data``. The first
+ *  ``windowSize - 1`` positions are NaN because no full window exists.
+ *)
+const func array float: simpleMovingAverage (in array float: data,
+                                             in integer: windowSize) is func
+  result
+    var array float: sma is 0 times 0.0;
+  local
+    var float: total is 0.0;
+    var integer: index is 1;
+    var integer: offset is 0;
+  begin
+    if windowSize < 1 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(data) do
+      if index < windowSize then
+        sma &:= notANumber;
+      else
+        total := 0.0;
+        for offset range 0 to windowSize - 1 do
+          total +:= data[index - offset];
+        end for;
+        sma &:= total / float(windowSize);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: averages is 0 times 0.0;
+  begin
+    averages := simpleMovingAverage(
+      [] (10.0, 12.0, 15.0, 13.0, 14.0, 16.0, 18.0, 17.0, 19.0, 21.0), 3);
+    check(length(averages) = 10, "one value per data point");
+    check(isNaN(averages[1]) and isNaN(averages[2]),
+          "the first window-1 values are undefined");
+    check(abs(averages[3] - 12.333333333333334) < 1.0E-12,
+          "third value is the mean of 10, 12 and 15");
+    check(abs(averages[4] - 13.333333333333334) < 1.0E-12,
+          "fourth value is the mean of 12, 15 and 13");
+    check(abs(averages[5] - 14.0) < 1.0E-12,
+          "fifth value is the mean of 15, 13 and 14");
+    check(abs(averages[10] - 19.0) < 1.0E-12,
+          "last value is the mean of 17, 19 and 21");
+    averages := simpleMovingAverage([] (10.0, 12.0, 15.0), 5);
+    check(length(averages) = 3 and isNaN(averages[1]) and
+          isNaN(averages[2]) and isNaN(averages[3]),
+          "a window larger than the data is all NaN");
+    check(abs(simpleMovingAverage([] (4.0, 8.0), 2)[2] - 6.0) < 1.0E-12,
+          "a window of two averages adjacent points");
+    finishTests("simple_moving_average");
+  end func;

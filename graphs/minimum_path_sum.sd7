@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Minimum path sum                                                *)
+(*  Ported from TheAlgorithms/Python: graphs/minimum_path_sum.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Minimum sum along a path from the top-left to the bottom-right cell,
+ *  moving only right or down.  The grid is modified in place.
+ *)
+const func integer: minPathSum (inout intMatrix: grid) is func
+  result
+    var integer: minimum is 0;
+  local
+    var integer: row is 2;
+    var integer: column is 2;
+    var integer: best is 0;
+  begin
+    for column range 2 to length(grid[1]) do
+      grid[1][column] +:= grid[1][column - 1];
+    end for;
+    for row range 2 to length(grid) do
+      grid[row][1] +:= grid[row - 1][1];
+      for column range 2 to length(grid[row]) do
+        best := grid[row][column - 1];
+        if grid[row - 1][column] < best then
+          best := grid[row - 1][column];
+        end if;
+        grid[row][column] +:= best;
+      end for;
+    end for;
+    minimum := grid[length(grid)][length(grid[length(grid)])];
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+  begin
+    grid := [] ([] (1, 3, 1), [] (1, 5, 1), [] (4, 2, 1));
+    check(minPathSum(grid) = 7, "sample 3x3 grid has minimum path sum 7");
+
+    grid := [] ([] (1, 0, 5, 6, 7), [] (8, 9, 0, 4, 2),
+                [] (4, 4, 4, 5, 1), [] (9, 6, 3, 1, 0),
+                [] (8, 4, 3, 2, 7));
+    check(minPathSum(grid) = 20, "sample 5x5 grid has minimum path sum 20");
+
+    grid := [] ([] (5));
+    check(minPathSum(grid) = 5, "single cell grid returns its value");
+
+    grid := [] ([] (1, 2, 3));
+    check(minPathSum(grid) = 6, "one row accumulates all cells");
+
+    grid := [] ([] (1), [] (2), [] (3));
+    check(minPathSum(grid) = 6, "one column accumulates all cells");
+
+    grid := [] ([] (1, 2), [] (3, 4));
+    check(minPathSum(grid) = 7, "2x2 grid prefers 1 -> 2 -> 4");
+    finishTests("minimum_path_sum");
+  end func;

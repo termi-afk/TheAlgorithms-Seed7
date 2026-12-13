@@ -1,0 +1,276 @@
+(********************************************************************)
+(*  RSA block cipher                                                 *)
+(*  Ported from TheAlgorithms/Python: ciphers/rsa_cipher.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "osfiles.s7i";
+  include "test.s7i";
+
+const integer: BYTE_SIZE is 256;
+
+const type: rsaKeyFile is new struct
+    var integer: keySize is 0;
+    var bigInteger: n is 0_;
+    var bigInteger: exponent is 0_;
+  end struct;
+
+(**
+ *  Turn a text into blocks of blockSize bytes, interpreted as base 256
+ *  numbers.
+ *)
+const func array bigInteger: getBlocksFromText (in string: message,
+                                                in integer: blockSize) is func
+  result
+    var array bigInteger: blocks is 0 times 0_;
+  local
+    var integer: blockStart is 1;
+    var integer: index is 1;
+    var integer: blockEnd is 0;
+    var bigInteger: blockValue is 0_;
+  begin
+    if blockSize <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    while blockStart <= length(message) do
+      blockValue := 0_;
+      blockEnd := blockStart + blockSize - 1;
+      if blockEnd > length(message) then
+        blockEnd := length(message);
+      end if;
+      for index range blockStart to blockEnd do
+        blockValue := blockValue * bigInteger(BYTE_SIZE) +
+                      bigInteger(ord(message[index]));
+      end for;
+      blocks &:= blockValue;
+      blockStart +:= blockSize;
+    end while;
+  end func;
+
+(**
+ *  Turn blocks back into a text of messageLength bytes.
+ *)
+const func string: getTextFromBlocks (in array bigInteger: blocks,
+                                      in integer: messageLength,
+                                      in integer: blockSize) is func
+  result
+    var string: message is "";
+  local
+    var bigInteger: blockValue is 0_;
+    var bigInteger: remainder is 0_;
+    var bigInteger: power is 0_;
+    var string: blockMessage is "";
+    var integer: i is 0;
+    var integer: asciiNumber is 0;
+  begin
+    for blockValue range blocks do
+      blockMessage := "";
+      for i range blockSize - 1 downto 0 do
+        if length(message) + i < messageLength then
+          power := bigInteger(BYTE_SIZE) ** i;
+          asciiNumber := integer(blockValue div power);
+          blockValue := blockValue mod power;
+          blockMessage := str(chr(asciiNumber)) & blockMessage;
+        end if;
+      end for;
+      message &:= blockMessage;
+    end for;
+  end func;
+
+(**
+ *  Encrypt a message into RSA blocks.
+ *)
+const func array bigInteger: rsaEncryptMessage (in string: message,
+                                                in bigInteger: n,
+                                                in bigInteger: e,
+                                                in integer: blockSize) is func
+  result
+    var array bigInteger: encryptedBlocks is 0 times 0_;
+  local
+    var bigInteger: blockValue is 0_;
+  begin
+    for blockValue range getBlocksFromText(message, blockSize) do
+      encryptedBlocks &:= modPow(blockValue, e, n);
+    end for;
+  end func;
+
+(**
+ *  Decrypt RSA blocks back into a message.
+ *)
+const func string: rsaDecryptMessage (in array bigInteger: encryptedBlocks,
+                                      in integer: messageLength,
+                                      in bigInteger: n,
+                                      in bigInteger: d,
+                                      in integer: blockSize) is func
+  result
+    var string: message is "";
+  local
+    var array bigInteger: decryptedBlocks is 0 times 0_;
+    var bigInteger: blockValue is 0_;
+  begin
+    for blockValue range encryptedBlocks do
+      decryptedBlocks &:= modPow(blockValue, d, n);
+    end for;
+    message := getTextFromBlocks(decryptedBlocks, messageLength, blockSize);
+  end func;
+
+(**
+ *  Read a key file of the form "keySize,n,exponent".
+ *)
+const func rsaKeyFile: readKeyFile (in string: keyFilename) is func
+  result
+    var rsaKeyFile: keyData is rsaKeyFile.value;
+  local
+    var file: keyFile is STD_NULL;
+    var string: content is "";
+    var array string: parts is 0 times "";
+  begin
+    keyFile := open(keyFilename, "r");
+    if keyFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    content := getln(keyFile);
+    close(keyFile);
+    parts := split(trim(content), ",");
+    if length(parts) <> 3 then
+      raise RANGE_ERROR;
+    end if;
+    keyData.keySize := integer(parts[1]);
+    keyData.n := bigInteger(parts[2]);
+    keyData.exponent := bigInteger(parts[3]);
+  end func;
+
+(**
+ *  Encrypt a message and write length, block size and blocks to a file.
+ *)
+const func string: encryptAndWriteToFile (in string: messageFilename,
+                                          in string: keyFilename,
+                                          in string: message,
+                                          in integer: blockSize) is func
+  result
+    var string: encryptedContent is "";
+  local
+    var rsaKeyFile: keyData is rsaKeyFile.value;
+    var array bigInteger: blocks is 0 times 0_;
+    var array string: blockStrings is 0 times "";
+    var bigInteger: blockValue is 0_;
+    var file: messageFile is STD_NULL;
+  begin
+    keyData := readKeyFile(keyFilename);
+    if keyData.keySize < blockSize * 8 then
+      raise RANGE_ERROR;
+    end if;
+    blocks := rsaEncryptMessage(message, keyData.n, keyData.exponent,
+                                blockSize);
+    for blockValue range blocks do
+      blockStrings &:= str(blockValue);
+    end for;
+    encryptedContent := str(length(message)) & "_" & str(blockSize) & "_" &
+                        join(blockStrings, ",");
+    messageFile := open(messageFilename, "w");
+    if messageFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    writeln(messageFile, encryptedContent);
+    close(messageFile);
+  end func;
+
+(**
+ *  Read an encrypted file and decrypt it with a private key file.
+ *)
+const func string: readFromFileAndDecrypt (in string: messageFilename,
+                                           in string: keyFilename) is func
+  result
+    var string: message is "";
+  local
+    var rsaKeyFile: keyData is rsaKeyFile.value;
+    var file: messageFile is STD_NULL;
+    var string: content is "";
+    var array string: header is 0 times "";
+    var array string: blockStrings is 0 times "";
+    var array bigInteger: blocks is 0 times 0_;
+    var integer: messageLength is 0;
+    var integer: blockSize is 0;
+    var string: blockText is "";
+  begin
+    keyData := readKeyFile(keyFilename);
+    messageFile := open(messageFilename, "r");
+    if messageFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    content := getln(messageFile);
+    close(messageFile);
+    header := split(content, "_");
+    if length(header) < 3 then
+      raise RANGE_ERROR;
+    end if;
+    messageLength := integer(header[1]);
+    blockSize := integer(header[2]);
+    if keyData.keySize < blockSize * 8 then
+      raise RANGE_ERROR;
+    end if;
+    blockStrings := split(header[3], ",");
+    for blockText range blockStrings do
+      blocks &:= bigInteger(blockText);
+    end for;
+    message := rsaDecryptMessage(blocks, messageLength, keyData.n,
+                                 keyData.exponent, blockSize);
+  end func;
+
+(**
+ *  Write a key file line.
+ *)
+const proc: writeKeyFile (in string: keyFilename, in integer: keySize,
+                          in bigInteger: n, in bigInteger: exponent) is func
+  local
+    var file: keyFile is STD_NULL;
+  begin
+    keyFile := open(keyFilename, "w");
+    if keyFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    writeln(keyFile, str(keySize) & "," & str(n) & "," & str(exponent));
+    close(keyFile);
+  end func;
+
+const proc: main is func
+  local
+    var array bigInteger: blocks is 0 times 0_;
+    var string: encrypted is "";
+    var string: decrypted is "";
+    var string: messageFile is "_rsa_message.txt";
+    var string: publicFile is "_rsa_pubkey.txt";
+    var string: privateFile is "_rsa_privkey.txt";
+    var boolean: raised is FALSE;
+  begin
+    check(getBlocksFromText("ABC", 1) = [] (65_, 66_, 67_),
+          "blocks of ABC");
+    check(getTextFromBlocks([] (65_, 66_, 67_), 3, 1) = "ABC",
+          "text from blocks");
+    blocks := rsaEncryptMessage("ABC", 3233_, 17_, 1);
+    check(blocks = [] (2790_, 524_, 641_), "RSA encrypt ABC");
+    check(rsaDecryptMessage(blocks, 3, 3233_, 2753_, 1) = "ABC",
+          "RSA decrypt ABC");
+    check(rsaDecryptMessage(rsaEncryptMessage("Hello", 3233_, 17_, 1),
+                            5, 3233_, 2753_, 1) = "Hello",
+          "round trip Hello");
+    writeKeyFile(publicFile, 16, 3233_, 17_);
+    writeKeyFile(privateFile, 16, 3233_, 2753_);
+    encrypted := encryptAndWriteToFile(messageFile, publicFile, "ABC", 1);
+    check(encrypted = "3_1_2790,524,641", "write encrypted message");
+    decrypted := readFromFileAndDecrypt(messageFile, privateFile);
+    check(decrypted = "ABC", "decrypt message from file");
+    writeKeyFile(publicFile, 4, 3233_, 17_);
+    block
+      ignore(encryptAndWriteToFile(messageFile, publicFile, "ABC", 1));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects block size larger than key size");
+    removeFile(messageFile);
+    removeFile(publicFile);
+    removeFile(privateFile);
+    finishTests("rsa_cipher");
+  end func;

@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Entropy of information                                         *)
+(*  Ported from TheAlgorithms/Python: maths/entropy.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const type: Counter is hash [string] integer;
+
+const proc: incrCount (inout Counter: counter, in string: theKey) is func
+  begin
+    if theKey in counter then
+      counter @:= [theKey] counter[theKey] + 1;
+    else
+      counter @:= [theKey] 1;
+    end if;
+  end func;
+
+const proc: analyzeText (in string: text, inout Counter: singles,
+    inout Counter: pairs) is func
+  local
+    var integer: index is 1;
+  begin
+    incrCount(singles, text[length(text) ..]);
+    incrCount(pairs, " " & text[1 .. 1]);
+    for index range 1 to length(text) - 1 do
+      incrCount(singles, text[index .. index]);
+      incrCount(pairs, text[index .. index + 1]);
+    end for;
+  end func;
+
+const func array float: calculateProb (in string: text) is func
+  result
+    var array float: entropies is 0 times 0.0;
+  local
+    var Counter: singles is Counter.value;
+    var Counter: pairs is Counter.value;
+    var string: alphas is " abcdefghijklmnopqrstuvwxyz";
+    var integer: allSum is 0;
+    var float: firstSum is 0.0;
+    var float: secondSum is 0.0;
+    var float: probability is 0.0;
+    var string: theKey is "";
+    var integer: index is 1;
+    var integer: other is 1;
+  begin
+    analyzeText(text, singles, pairs);
+    for theKey range keys(singles) do
+      allSum +:= singles[theKey];
+    end for;
+    for index range 1 to length(alphas) do
+      theKey := alphas[index .. index];
+      if theKey in singles then
+        probability := flt(singles[theKey]) / flt(allSum);
+        firstSum +:= probability * log2(probability);
+      end if;
+    end for;
+    allSum := 0;
+    for theKey range keys(pairs) do
+      allSum +:= pairs[theKey];
+    end for;
+    for index range 1 to length(alphas) do
+      for other range 1 to length(alphas) do
+        theKey := alphas[index .. index] & alphas[other .. other];
+        if theKey in pairs then
+          probability := flt(pairs[theKey]) / flt(allSum);
+          secondSum +:= probability * log2(probability);
+        end if;
+      end for;
+    end for;
+    entropies &:= flt(round(-1.0 * firstSum));
+    entropies &:= flt(round(-1.0 * secondSum));
+    entropies &:= flt(round((-1.0 * secondSum) - (-1.0 * firstSum)));
+  end func;
+
+const proc: main is func
+  local
+    const string: text is "Behind Winston's back the voice from the telescreen " &
+        "was still babbling and the overfulfilment";
+  begin
+    check(calculateProb(text) = [] (4.0, 6.0, 2.0),
+        "entropy of the Orwell excerpt");
+    check(calculateProb("hello world") = [] (3.0, 3.0, 1.0),
+        "entropy of hello world");
+    check(calculateProb("aaaa") = [] (0.0, 1.0, 1.0),
+        "entropy of a constant string");
+    check(calculateProb("abc") = [] (2.0, 2.0, 0.0),
+        "entropy of abc");
+    check(calculateProb("The quick brown fox jumps over the lazy dog") =
+        [] (4.0, 5.0, 1.0), "entropy of a pangram");
+    finishTests("entropy");
+  end func;

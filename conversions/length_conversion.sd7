@@ -1,0 +1,105 @@
+(********************************************************************)
+(*  Length conversion                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/length_conversion.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Normalize a length unit name: lower case, strip one trailing plural
+ *  "s" and expand the spelled out names to abbreviations.
+ *)
+const func string: normalizeLengthUnit (in string: unitName) is func
+  result
+    var string: unit is "";
+  local
+    var string: name is "";
+  begin
+    name := lower(unitName);
+    if length(name) > 0 and name[length(name)] = 's' then
+      name := name[1 .. length(name) - 1];
+    end if;
+    if name = "millimeter" then unit := "mm";
+    elsif name = "centimeter" then unit := "cm";
+    elsif name = "meter" then unit := "m";
+    elsif name = "kilometer" then unit := "km";
+    elsif name = "inch" or name = "inche" then unit := "in";
+    elsif name = "feet" or name = "foot" then unit := "ft";
+    elsif name = "yard" then unit := "yd";
+    elsif name = "mile" then unit := "mi";
+    else unit := name;
+    end if;
+  end func;
+
+const func float: lengthFromFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "mm" then factor := 0.001;
+    elsif unit = "cm" then factor := 0.01;
+    elsif unit = "m" then factor := 1.0;
+    elsif unit = "km" then factor := 1000.0;
+    elsif unit = "in" then factor := 0.0254;
+    elsif unit = "ft" then factor := 0.3048;
+    elsif unit = "yd" then factor := 0.9144;
+    elsif unit = "mi" then factor := 1609.34;
+    end if;
+  end func;
+
+const func float: lengthToFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "mm" then factor := 1000.0;
+    elsif unit = "cm" then factor := 100.0;
+    elsif unit = "m" then factor := 1.0;
+    elsif unit = "km" then factor := 0.001;
+    elsif unit = "in" then factor := 39.3701;
+    elsif unit = "ft" then factor := 3.28084;
+    elsif unit = "yd" then factor := 1.09361;
+    elsif unit = "mi" then factor := 0.000621371;
+    end if;
+  end func;
+
+const func boolean: lengthUnitValid (in string: unit) is func
+  result
+    var boolean: valid is FALSE;
+  begin
+    valid := unit = "mm" or unit = "cm" or unit = "m" or unit = "km" or
+             unit = "in" or unit = "ft" or unit = "yd" or unit = "mi";
+  end func;
+
+(**
+ *  Convert a value between length units.
+ *)
+const func float: lengthConversion (in float: value, in string: fromType,
+                                    in string: toType) is func
+  result
+    var float: converted is 0.0;
+  local
+    var string: fromUnit is "";
+    var string: toUnit is "";
+  begin
+    fromUnit := normalizeLengthUnit(fromType);
+    toUnit := normalizeLengthUnit(toType);
+    converted := value * lengthFromFactor(fromUnit) * lengthToFactor(toUnit);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(near(lengthConversion(4.0, "METER", "FEET"), 13.12336), "4 m in feet");
+    check(near(lengthConversion(4.0, "M", "FT"), 13.12336), "short symbols");
+    check(near(lengthConversion(1.0, "meter", "kilometer"), 0.001), "m to km");
+    check(near(lengthConversion(1.0, "kilometer", "inch"), 39370.1), "km to in");
+    check(near(lengthConversion(2.0, "feet", "meter"), 0.6096), "ft to m");
+    check(near(lengthConversion(4.0, "feet", "yard"), 1.333329312), "ft to yd");
+    check(near(lengthConversion(2.0, "inches", "miles"), 0.0000315656468), "in to mi");
+    check(near(lengthConversion(3.0, "millimeter", "centimeter"), 0.3), "mm to cm");
+    finishTests("length_conversion");
+  end func;

@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Digital differential analyzer line drawing                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphics/digital_differential_analyzer_line.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: intPoints is array array integer;
+
+(**
+ *  Draw a line by stepping along the dominant axis and rounding the
+ *  other coordinate. Note that the start point is not included.
+ *)
+const func intPoints: digitalDifferentialAnalyzerLine (
+    in integer: x1, in integer: y1, in integer: x2, in integer: y2) is func
+  result
+    var intPoints: coordinates is 0 times (0 times 0);
+  local
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: steps is 0;
+    var float: xIncrement is 0.0;
+    var float: yIncrement is 0.0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var integer: index is 1;
+  begin
+    dx := x2 - x1;
+    dy := y2 - y1;
+    steps := max(abs(dx), abs(dy));
+    if steps = 0 then
+      coordinates &:= [] (x1, y1);
+    else
+      xIncrement := float(dx) / float(steps);
+      yIncrement := float(dy) / float(steps);
+      x := float(x1);
+      y := float(y1);
+      for index range 1 to steps do
+        x +:= xIncrement;
+        y +:= yIncrement;
+        coordinates &:= [] (round(x), round(y));
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(digitalDifferentialAnalyzerLine(1, 1, 4, 4) =
+          [] ([] (2, 2), [] (3, 3), [] (4, 4)),
+          "diagonal DDA line");
+    check(digitalDifferentialAnalyzerLine(0, 0, 2, 1) =
+          [] ([] (1, 1), [] (2, 1)),
+          "shallow DDA line rounds y");
+    check(digitalDifferentialAnalyzerLine(0, 0, 1, 3) =
+          [] ([] (0, 1), [] (1, 2), [] (1, 3)),
+          "steep DDA line steps in y");
+    check(digitalDifferentialAnalyzerLine(0, 0, -3, 0) =
+          [] ([] (-1, 0), [] (-2, 0), [] (-3, 0)),
+          "a line going left");
+    check(digitalDifferentialAnalyzerLine(5, 5, 5, 5) =
+          [] ([] (5, 5)), "a zero length line yields one point");
+    check(length(digitalDifferentialAnalyzerLine(0, 0, 10, 2)) = 10,
+          "the number of points equals the dominant delta");
+    finishTests("digital_differential_analyzer_line");
+  end func;

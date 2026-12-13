@@ -1,0 +1,134 @@
+(********************************************************************)
+(*  Needleman-Wunsch global sequence alignment                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/needleman_wunsch.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: ScoreMatrix is array array integer;
+
+(**
+ *  Global alignment of ``sequence1`` and ``sequence2``.  The aligned
+ *  sequences and the optimal score are returned through inout params.
+ *  A positive gap score raises RANGE_ERROR.
+ *)
+const proc: needlemanWunsch (in string: sequence1, in string: sequence2,
+                             in integer: matchScore, in integer: mismatchScore,
+                             in integer: gapScore,
+                             inout string: aligned1, inout string: aligned2,
+                             inout integer: alignmentScore) is func
+  local
+    var integer: len1 is 0;
+    var integer: len2 is 0;
+    var ScoreMatrix: scoreMatrix is ScoreMatrix.value;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: substitution is 0;
+    var integer: diagonal is 0;
+    var integer: deletion is 0;
+    var integer: insertion is 0;
+    var integer: best is 0;
+  begin
+    if gapScore > 0 then
+      raise RANGE_ERROR;
+    end if;
+    len1 := length(sequence1);
+    len2 := length(sequence2);
+    scoreMatrix := (len1 + 1) times ((len2 + 1) times 0);
+    for row range 1 to len1 + 1 do
+      scoreMatrix[row][1] := (row - 1) * gapScore;
+    end for;
+    for col range 1 to len2 + 1 do
+      scoreMatrix[1][col] := (col - 1) * gapScore;
+    end for;
+    for row range 1 to len1 do
+      for col range 1 to len2 do
+        if sequence1[row] = sequence2[col] then
+          substitution := matchScore;
+        else
+          substitution := mismatchScore;
+        end if;
+        diagonal := scoreMatrix[row][col] + substitution;
+        deletion := scoreMatrix[row][col + 1] + gapScore;
+        insertion := scoreMatrix[row + 1][col] + gapScore;
+        best := diagonal;
+        if deletion > best then
+          best := deletion;
+        end if;
+        if insertion > best then
+          best := insertion;
+        end if;
+        scoreMatrix[row + 1][col + 1] := best;
+      end for;
+    end for;
+    alignmentScore := scoreMatrix[len1 + 1][len2 + 1];
+    aligned1 := "";
+    aligned2 := "";
+    row := len1;
+    col := len2;
+    while row > 0 or col > 0 do
+      if row > 0 and col > 0 then
+        if sequence1[row] = sequence2[col] then
+          substitution := matchScore;
+        else
+          substitution := mismatchScore;
+        end if;
+        if scoreMatrix[row + 1][col + 1] =
+           scoreMatrix[row][col] + substitution then
+          aligned1 := str(sequence1[row]) & aligned1;
+          aligned2 := str(sequence2[col]) & aligned2;
+          decr(row);
+          decr(col);
+        elsif scoreMatrix[row + 1][col + 1] =
+              scoreMatrix[row][col + 1] + gapScore then
+          aligned1 := str(sequence1[row]) & aligned1;
+          aligned2 := "-" & aligned2;
+          decr(row);
+        else
+          aligned1 := "-" & aligned1;
+          aligned2 := str(sequence2[col]) & aligned2;
+          decr(col);
+        end if;
+      elsif row > 0 then
+        aligned1 := str(sequence1[row]) & aligned1;
+        aligned2 := "-" & aligned2;
+        decr(row);
+      else
+        aligned1 := "-" & aligned1;
+        aligned2 := str(sequence2[col]) & aligned2;
+        decr(col);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var string: aligned1 is "";
+    var string: aligned2 is "";
+    var integer: score is 0;
+  begin
+    needlemanWunsch("GCATGCG", "GATTACA", 1, -1, -1,
+                    aligned1, aligned2, score);
+    check(aligned1 = "GCA-TGCG" and aligned2 = "G-ATTACA" and score = 0,
+          "wikipedia classic example");
+    needlemanWunsch("ACGT", "ACGT", 2, -1, -2, aligned1, aligned2, score);
+    check(aligned1 = "ACGT" and aligned2 = "ACGT" and score = 8,
+          "identical sequences");
+    needlemanWunsch("AAAA", "TTTT", 1, -1, -2, aligned1, aligned2, score);
+    check(aligned1 = "AAAA" and aligned2 = "TTTT" and score = -4,
+          "completely mismatched sequences");
+    needlemanWunsch("AGTC", "", 1, -1, -1, aligned1, aligned2, score);
+    check(aligned1 = "AGTC" and aligned2 = "----" and score = -4,
+          "one empty sequence");
+    needlemanWunsch("", "", 1, -1, -1, aligned1, aligned2, score);
+    check(aligned1 = "" and aligned2 = "" and score = 0,
+          "both sequences empty");
+    needlemanWunsch("HEAGAWGHEE", "PAWHEAE", 2, -1, -2,
+                    aligned1, aligned2, score);
+    check(aligned1 = "HEAGAWGHE-E" and aligned2 = "---PAW-HEAE" and score = -1,
+          "protein sequence example");
+    finishTests("needleman_wunsch");
+  end func;

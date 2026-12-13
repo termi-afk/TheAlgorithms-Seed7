@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Pollard's rho factorization                                     *)
+(*  Ported from TheAlgorithms/Python: maths/pollard_rho.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Greatest common divisor of two non-negative integers.
+ *)
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: temp is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      temp := y;
+      y := x mod y;
+      x := temp;
+    end while;
+    divisor := x;
+  end func;
+
+(**
+ *  Pseudorandom function (value^2 + step) mod modulus.
+ *)
+const func integer: randFn (in integer: value, in integer: stepSize,
+                            in integer: modulus) is func
+  result
+    var integer: result is 0;
+  begin
+    result := (value * value + stepSize) mod modulus;
+  end func;
+
+(**
+ *  Return a non-trivial factor of num, or 0 when the algorithm fails
+ *  within the requested attempts.
+ *)
+const func integer: pollardRho (in integer: num, in integer: seed,
+                                in integer: stepSize, in integer: attempts) is func
+  result
+    var integer: factor is 0;
+  local
+    var integer: tortoise is 0;
+    var integer: hare is 0;
+    var integer: divisor is 0;
+    var integer: currentSeed is 0;
+    var integer: currentStep is 0;
+    var integer: attempt is 0;
+    var boolean: failed is FALSE;
+  begin
+    if num < 2 then
+      factor := 0;
+    elsif num > 2 and num mod 2 = 0 then
+      factor := 2;
+    else
+      currentSeed := seed;
+      currentStep := stepSize;
+      for attempt range 1 to attempts do
+        if factor = 0 then
+          tortoise := currentSeed;
+          hare := currentSeed;
+          failed := FALSE;
+          while not failed do
+            tortoise := randFn(tortoise, currentStep, num);
+            hare := randFn(hare, currentStep, num);
+            hare := randFn(hare, currentStep, num);
+            divisor := gcdInt(abs(hare - tortoise), num);
+            if divisor = num then
+              failed := TRUE;
+            elsif divisor <> 1 then
+              factor := divisor;
+              failed := TRUE;
+            end if;
+          end while;
+          if factor = 0 then
+            currentSeed := hare;
+            currentStep +:= 1;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(pollardRho(100, 2, 1, 3) = 2, "100 has factor 2");
+    check(pollardRho(17, 2, 1, 3) = 0, "17 is prime");
+    check(pollardRho(4913, 2, 1, 3) = 17, "17^3 has factor 17");
+    check(pollardRho(105, 2, 1, 3) = 21, "3 * 5 * 7 has factor 21");
+    check(pollardRho(6, 2, 1, 3) = 2, "6 has factor 2");
+    check(pollardRho(35, 2, 1, 3) = 7, "35 has factor 7");
+    check(pollardRho(10403, 2, 1, 3) = 101, "101 * 103 has factor 101");
+    check(pollardRho(1, 2, 1, 3) = 0, "input below 2 yields no factor");
+    finishTests("pollard_rho");
+  end func;

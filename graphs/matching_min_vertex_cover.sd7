@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  Matching minimum vertex cover                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/matching_min_vertex_cover.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Maximum matching based 2-approximation of a minimum vertex cover.
+ *  Repeatedly pick an uncovered edge and put both endpoints in the cover.
+ *)
+const func array integer: matchingMinVertexCover (in intMatrix: graph) is func
+  result
+    var array integer: chosen is 0 times 0;
+  local
+    var array boolean: coveredVertex is 0 times FALSE;
+    var intMatrix: remaining is 0 times 0 times 0;
+    var integer: vertex is 0;
+    var integer: index is 1;
+    var integer: fromNode is 0;
+    var integer: toNode is 0;
+    var boolean: foundEdge is TRUE;
+  begin
+    coveredVertex := length(graph) times FALSE;
+    remaining := graph;
+    while foundEdge do
+      foundEdge := FALSE;
+      vertex := 0;
+      while vertex < length(remaining) and not foundEdge do
+        if length(remaining[vertex + 1]) > 0 then
+          fromNode := vertex;
+          toNode := remaining[vertex + 1][1];
+          chosen &:= fromNode;
+          chosen &:= toNode;
+          coveredVertex[fromNode + 1] := TRUE;
+          coveredVertex[toNode + 1] := TRUE;
+          foundEdge := TRUE;
+        end if;
+        vertex +:= 1;
+      end while;
+      if foundEdge then
+        for vertex range 0 to length(remaining) - 1 do
+          index := 1;
+          while index <= length(remaining[vertex + 1]) do
+            if coveredVertex[vertex + 1] or
+               coveredVertex[remaining[vertex + 1][index] + 1] then
+              remaining[vertex + 1] := remaining[vertex + 1][1 .. index - 1] &
+                                       remaining[vertex + 1][index + 1 ..];
+            else
+              index +:= 1;
+            end if;
+          end while;
+        end for;
+      end if;
+    end while;
+    chosen := sort(chosen);
+  end func;
+
+const func boolean: coversAllEdges (in intMatrix: graph,
+                                    in array integer: cover) is func
+  result
+    var boolean: covers is TRUE;
+  local
+    var array boolean: inCover is 0 times FALSE;
+    var integer: vertex is 0;
+    var integer: index is 1;
+  begin
+    inCover := length(graph) times FALSE;
+    for vertex range 1 to length(cover) do
+      inCover[cover[vertex] + 1] := TRUE;
+    end for;
+    for vertex range 0 to length(graph) - 1 do
+      for index range 1 to length(graph[vertex + 1]) do
+        if not inCover[vertex + 1] and
+           not inCover[graph[vertex + 1][index] + 1] then
+          covers := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array integer: cover is 0 times 0;
+  begin
+    graph := [] ([] (1, 3), [] (0, 3), [] (0, 3, 4), [] (0, 1, 2), [] (2, 3));
+    cover := matchingMinVertexCover(graph);
+    check(coversAllEdges(graph, cover), "sample result covers every edge");
+    check(length(cover) <= 2 * length(graph), "cover is a 2-approximation");
+
+    graph := [] ([] (1), [] (0));
+    check(matchingMinVertexCover(graph) = [] (0, 1),
+          "a single edge puts both endpoints in the cover");
+
+    graph := [] ([] (1, 2), [] (0), [] (0));
+    cover := matchingMinVertexCover(graph);
+    check(coversAllEdges(graph, cover), "star cover contains every edge");
+    check(length(cover) = 2, "star cover has two vertices");
+
+    graph := [] (0 times 0, 0 times 0);
+    check(matchingMinVertexCover(graph) = 0 times 0,
+          "isolated vertices need no cover");
+
+    graph := [] ([] (1), [] (2), [] (3), [] (0, 2));
+    cover := matchingMinVertexCover(graph);
+    check(coversAllEdges(graph, cover), "cycle result covers every edge");
+    finishTests("matching_min_vertex_cover");
+  end func;

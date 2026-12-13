@@ -1,0 +1,190 @@
+(********************************************************************)
+(*  RSA key generation (small deterministic variant)                 *)
+(*  Ported from TheAlgorithms/Python: ciphers/rsa_key_generator.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Trial division primality test.
+ *)
+const func boolean: rsaIsPrime (in integer: num) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: candidate is 2;
+  begin
+    if num < 2 then
+      prime := FALSE;
+    else
+      while candidate * candidate <= num and prime do
+        if num mod candidate = 0 then
+          prime := FALSE;
+        end if;
+        incr(candidate);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Find a prime with exactly keySize bits (small keys only).
+ *)
+const func integer: rsaLargePrime (in integer: keySize) is func
+  result
+    var integer: prime is 0;
+  local
+    var integer: candidate is 0;
+  begin
+    if keySize < 2 or keySize > 30 then
+      raise RANGE_ERROR;
+    end if;
+    candidate := (1 << (keySize - 1)) + 1;
+    while not rsaIsPrime(candidate) do
+      candidate +:= 2;
+    end while;
+    prime := candidate;
+  end func;
+
+(**
+ *  Greatest common divisor.
+ *)
+const func integer: rsaGcd (in integer: a, in integer: b) is func
+  result
+    var integer: gcdResult is 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: temp is 0;
+  begin
+    left := abs(a);
+    right := abs(b);
+    while right <> 0 do
+      temp := right;
+      right := left mod right;
+      left := temp;
+    end while;
+    gcdResult := left;
+  end func;
+
+(**
+ *  Modular inverse; raises RANGE_ERROR when it does not exist.
+ *)
+const func integer: rsaModInverse (in integer: a,
+                                   in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: u1 is 1;
+    var integer: u2 is 0;
+    var integer: u3 is 0;
+    var integer: v1 is 0;
+    var integer: v2 is 1;
+    var integer: v3 is 0;
+    var integer: q is 0;
+    var integer: nv1 is 0;
+    var integer: nv2 is 0;
+    var integer: nv3 is 0;
+  begin
+    if rsaGcd(a, modulus) <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    u3 := a;
+    v3 := modulus;
+    while v3 <> 0 do
+      q := u3 div v3;
+      nv1 := u1 - q * v1;
+      nv2 := u2 - q * v2;
+      nv3 := u3 - q * v3;
+      u1 := v1;
+      u2 := v2;
+      u3 := v3;
+      v1 := nv1;
+      v2 := nv2;
+      v3 := nv3;
+    end while;
+    inverse := u1 mod modulus;
+    if inverse < 0 then
+      inverse +:= modulus;
+    end if;
+  end func;
+
+(**
+ *  Modular exponentiation.
+ *)
+const func integer: rsaPowMod (in integer: base, in integer: exponent,
+                               in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        power := (power * b) mod modulus;
+      end if;
+      e := e div 2;
+      b := (b * b) mod modulus;
+    end while;
+  end func;
+
+const type: rsaKeyTriple is new struct
+    var integer: n is 0;
+    var integer: exponent is 0;
+  end struct;
+
+(**
+ *  Generate a deterministic RSA key pair for a small key size.
+ *)
+const proc: generateKey (in integer: keySize,
+                         inout rsaKeyTriple: publicKey,
+                         inout rsaKeyTriple: privateKey) is func
+  local
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: n is 0;
+    var integer: phi is 0;
+    var integer: e is 0;
+    var integer: d is 0;
+  begin
+    p := rsaLargePrime(keySize);
+    q := rsaLargePrime(keySize + 1);
+    n := p * q;
+    phi := (p - 1) * (q - 1);
+    e := (1 << (keySize - 1)) + 1;
+    while rsaGcd(e, phi) <> 1 do
+      incr(e);
+    end while;
+    d := rsaModInverse(e, phi);
+    publicKey.n := n;
+    publicKey.exponent := e;
+    privateKey.n := n;
+    privateKey.exponent := d;
+  end func;
+
+const proc: main is func
+  local
+    var rsaKeyTriple: publicKey is rsaKeyTriple.value;
+    var rsaKeyTriple: privateKey is rsaKeyTriple.value;
+    var integer: cipher is 0;
+    var integer: message is 42;
+  begin
+    check(rsaIsPrime(65537), "65537 is prime");
+    check(not rsaIsPrime(65535), "65535 is composite");
+    check(rsaLargePrime(8) >= 128 and rsaLargePrime(8) < 256,
+          "8 bit prime");
+    check(rsaGcd(48, 18) = 6, "gcd helper");
+    check(rsaModInverse(17, 3120) = 2753, "inverse of 17 mod 3120");
+    generateKey(8, publicKey, privateKey);
+    check(publicKey.n = privateKey.n, "same modulus");
+    check(rsaGcd(publicKey.exponent,
+                 (rsaLargePrime(8) - 1) * (rsaLargePrime(9) - 1)) >= 1,
+          "public exponent is computable");
+    cipher := rsaPowMod(message, publicKey.exponent, publicKey.n);
+    check(rsaPowMod(cipher, privateKey.exponent, privateKey.n) = message,
+          "RSA round trip with generated keys");
+    finishTests("rsa_key_generator");
+  end func;

@@ -1,0 +1,86 @@
+(********************************************************************)
+(*  Fractional differentiation (Lopez de Prado)                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/fractional_differentiation.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: notANumber is
+  return 0.0 / 0.0;
+
+(**
+ *  Weights w0 = 1, wk = -w(k-1) * (d - k + 1) / k.
+ *)
+const func array float: calculateWeights (in float: degree,
+                                          in integer: length) is func
+  result
+    var array float: weights is 0 times 0.0;
+  local
+    var integer: k is 1;
+  begin
+    weights := [] (1.0);
+    for k range 1 to length - 1 do
+      weights &:= -1.0 * weights[k] * (degree - float(k) + 1.0) / float(k);
+    end for;
+  end func;
+
+(**
+ *  Fractional differentiation with a fixed window. The first
+ *  ``windowSize`` values cannot be computed and are NaN.
+ *)
+const func array float: fracdiffFixedWindow (in array float: priceSeries,
+                                             in float: degree,
+                                             in integer: windowSize) is func
+  result
+    var array float: series is 0 times 0.0;
+  local
+    var array float: weights is 0 times 0.0;
+    var float: total is 0.0;
+    var integer: index is 1;
+    var integer: offset is 0;
+  begin
+    if windowSize > length(priceSeries) then
+      raise RANGE_ERROR;
+    end if;
+    weights := calculateWeights(degree, windowSize);
+    for index range 1 to windowSize do
+      series &:= notANumber;
+    end for;
+    for index range windowSize + 1 to length(priceSeries) do
+      total := 0.0;
+      for offset range 0 to windowSize - 1 do
+        total +:= weights[offset + 1] * priceSeries[index - offset];
+      end for;
+      series &:= total;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: weights is 0 times 0.0;
+    var array float: series is 0 times 0.0;
+  begin
+    check(calculateWeights(0.5, 3) = [] (1.0, -0.5, -0.125),
+          "weights for degree 0.5 and length 3");
+    check(calculateWeights(0.5, 4) = [] (1.0, -0.5, -0.125, -0.0625),
+          "weights for degree 0.5 and length 4");
+    check(calculateWeights(1.0, 3) = [] (1.0, -1.0, 0.0),
+          "degree 1 differentiates once");
+    weights := calculateWeights(0.0, 4);
+    check(weights = [] (1.0, 0.0, 0.0, 0.0),
+          "degree 0 keeps the series");
+    series := fracdiffFixedWindow([] (1.0, 2.0, 3.0, 4.0, 5.0,
+                                      6.0, 7.0, 8.0, 9.0, 10.0), 0.5, 3);
+    check(isNaN(series[1]) and isNaN(series[2]) and isNaN(series[3]),
+          "the warm-up window is NaN");
+    check(abs(series[4] - 2.25) < 1.0E-12 and
+          abs(series[5] - 2.625) < 1.0E-12,
+          "first differentiated values");
+    check(abs(series[10] - 4.5) < 1.0E-12,
+          "last differentiated value");
+    finishTests("fractional_differentiation");
+  end func;

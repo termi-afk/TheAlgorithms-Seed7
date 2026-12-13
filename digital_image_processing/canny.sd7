@@ -1,0 +1,345 @@
+(********************************************************************)
+(*  Canny edge detection                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/edge_detection/canny.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+const type: intMatrix is array array integer;
+
+(**
+ *  Gaussian kernel of the given odd size.
+ *)
+const func floatMatrix: genGaussianKernel (in integer: kSize,
+                                           in float: sigma) is func
+  result
+    var floatMatrix: kernel is 0 times (0 times 0.0);
+  local
+    var integer: center is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: x is 0.0;
+    var float: y is 0.0;
+  begin
+    center := kSize div 2;
+    for row range 0 to kSize - 1 do
+      kernel &:= 0 times 0.0;
+      y := float(row - center);
+      for col range 0 to kSize - 1 do
+        x := float(col - center);
+        kernel[row + 1] &:= 1.0 / (2.0 * PI * sigma) *
+                            exp(-(x * x + y * y) / (2.0 * sigma * sigma));
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Convolve with edge padding.
+ *)
+const func floatMatrix: convolveImage (in floatMatrix: image,
+                                       in floatMatrix: kernel) is func
+  result
+    var floatMatrix: convolved is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: center is 1;
+    var integer: sourceRow is 0;
+    var integer: sourceCol is 0;
+    var float: total is 0.0;
+  begin
+    center := length(kernel) div 2;
+    for row range 1 to length(image) do
+      convolved &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        total := 0.0;
+        for i range 1 to length(kernel) do
+          for j range 1 to length(kernel[i]) do
+            sourceRow := row + i - 1 - center;
+            sourceCol := col + j - 1 - center;
+            if sourceRow < 1 then sourceRow := 1; end if;
+            if sourceRow > length(image) then sourceRow := length(image); end if;
+            if sourceCol < 1 then sourceCol := 1; end if;
+            if sourceCol > length(image[row]) then
+              sourceCol := length(image[row]);
+            end if;
+            total +:= kernel[i][j] * image[sourceRow][sourceCol];
+          end for;
+        end for;
+        convolved[row] &:= total;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Sobel gradient magnitude (normalized to 255) and direction.
+ *)
+const func array floatMatrix: sobelFilter (in floatMatrix: image) is func
+  result
+    var array floatMatrix: result is 0 times (0 times (0 times 0.0));
+  local
+    var floatMatrix: kernelX is 0 times (0 times 0.0);
+    var floatMatrix: kernelY is 0 times (0 times 0.0);
+    var floatMatrix: dstX is 0 times (0 times 0.0);
+    var floatMatrix: dstY is 0 times (0 times 0.0);
+    var floatMatrix: dstXY is 0 times (0 times 0.0);
+    var floatMatrix: theta is 0 times (0 times 0.0);
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: maxX is 0.0;
+    var float: maxY is 0.0;
+    var float: maxXY is 0.0;
+  begin
+    kernelX := [] ([] (-1.0, 0.0, 1.0), [] (-2.0, 0.0, 2.0),
+                   [] (-1.0, 0.0, 1.0));
+    kernelY := [] ([] (1.0, 2.0, 1.0), [] (0.0, 0.0, 0.0),
+                   [] (-1.0, -2.0, -1.0));
+    dstX := convolveImage(image, kernelX);
+    dstY := convolveImage(image, kernelY);
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        dstX[row][col] := abs(dstX[row][col]);
+        dstY[row][col] := abs(dstY[row][col]);
+        if dstX[row][col] > maxX then maxX := dstX[row][col]; end if;
+        if dstY[row][col] > maxY then maxY := dstY[row][col]; end if;
+      end for;
+    end for;
+    for row range 1 to length(image) do
+      dstXY &:= 0 times 0.0;
+      theta &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        if maxX > 1.0E-9 then
+          dstX[row][col] := dstX[row][col] * 255.0 / maxX;
+        end if;
+        if maxY > 1.0E-9 then
+          dstY[row][col] := dstY[row][col] * 255.0 / maxY;
+        end if;
+        dstXY[row] &:= sqrt(dstX[row][col] ** 2 + dstY[row][col] ** 2);
+        if dstXY[row][col] > maxXY then maxXY := dstXY[row][col]; end if;
+        theta[row] &:= atan2(dstY[row][col], dstX[row][col]);
+      end for;
+    end for;
+    if maxXY > 1.0E-9 then
+      for row range 1 to length(image) do
+        for col range 1 to length(image[row]) do
+          dstXY[row][col] := dstXY[row][col] * 255.0 / maxXY;
+        end for;
+      end for;
+    end if;
+    result := [] (dstXY, theta);
+  end func;
+
+(**
+ *  Non-maximum suppression along the gradient direction.
+ *)
+const func floatMatrix: suppressNonMaximum (in floatMatrix: gradient,
+                                            in floatMatrix: direction) is func
+  result
+    var floatMatrix: destination is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: angle is 0.0;
+  begin
+    for row range 1 to length(gradient) do
+      destination &:= 0 times 0.0;
+      for col range 1 to length(gradient[row]) do
+        destination[row] &:= 0.0;
+      end for;
+    end for;
+    for row range 2 to length(gradient) - 1 do
+      for col range 2 to length(gradient[row]) - 1 do
+        angle := direction[row][col];
+        if (0.0 <= angle and angle < PI / 8.0) or
+           (15.0 * PI / 8.0 <= angle and angle <= 2.0 * PI) or
+           (7.0 * PI / 8.0 <= angle and angle <= 9.0 * PI / 8.0) then
+          if gradient[row][col] >= gradient[row][col - 1] and
+             gradient[row][col] >= gradient[row][col + 1] then
+            destination[row][col] := gradient[row][col];
+          end if;
+        elsif (PI / 8.0 <= angle and angle < 3.0 * PI / 8.0) or
+              (9.0 * PI / 8.0 <= angle and angle < 11.0 * PI / 8.0) then
+          if gradient[row][col] >= gradient[row + 1][col - 1] and
+             gradient[row][col] >= gradient[row - 1][col + 1] then
+            destination[row][col] := gradient[row][col];
+          end if;
+        elsif (3.0 * PI / 8.0 <= angle and angle < 5.0 * PI / 8.0) or
+              (11.0 * PI / 8.0 <= angle and angle < 13.0 * PI / 8.0) then
+          if gradient[row][col] >= gradient[row - 1][col] and
+             gradient[row][col] >= gradient[row + 1][col] then
+            destination[row][col] := gradient[row][col];
+          end if;
+        elsif (5.0 * PI / 8.0 <= angle and angle < 7.0 * PI / 8.0) or
+              (13.0 * PI / 8.0 <= angle and angle < 15.0 * PI / 8.0) then
+          if gradient[row][col] >= gradient[row - 1][col - 1] and
+             gradient[row][col] >= gradient[row + 1][col + 1] then
+            destination[row][col] := gradient[row][col];
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Classify the surviving edges into strong, weak and suppressed.
+ *)
+const proc: detectHighLowThreshold (inout floatMatrix: destination,
+                                    in float: thresholdLow,
+                                    in float: thresholdHigh,
+                                    in float: weak, in float: strong) is func
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 2 to length(destination) - 1 do
+      for col range 2 to length(destination[row]) - 1 do
+        if destination[row][col] >= thresholdHigh then
+          destination[row][col] := strong;
+        elsif destination[row][col] <= thresholdLow then
+          destination[row][col] := 0.0;
+        else
+          destination[row][col] := weak;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Keep weak edges that are 8-connected to a strong edge.
+ *)
+const proc: trackEdge (inout floatMatrix: destination, in float: weak,
+                       in float: strong) is func
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var boolean: connected is FALSE;
+  begin
+    for row range 2 to length(destination) - 1 do
+      for col range 2 to length(destination[row]) - 1 do
+        if destination[row][col] = weak then
+          connected := destination[row][col + 1] = strong or
+                       destination[row][col - 1] = strong or
+                       destination[row - 1][col] = strong or
+                       destination[row + 1][col] = strong or
+                       destination[row - 1][col - 1] = strong or
+                       destination[row + 1][col - 1] = strong or
+                       destination[row - 1][col + 1] = strong or
+                       destination[row + 1][col + 1] = strong;
+          if connected then
+            destination[row][col] := strong;
+          else
+            destination[row][col] := 0.0;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Full Canny pipeline.
+ *)
+const func floatMatrix: canny (in floatMatrix: image,
+                               in float: thresholdLow,
+                               in float: thresholdHigh, in float: weak,
+                               in float: strong) is func
+  result
+    var floatMatrix: destination is 0 times (0 times 0.0);
+  local
+    var floatMatrix: gaussianOut is 0 times (0 times 0.0);
+    var array floatMatrix: sobel is 0 times (0 times (0 times 0.0));
+    var floatMatrix: gradientDirection is 0 times (0 times 0.0);
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    gaussianOut := convolveImage(image, genGaussianKernel(9, 1.4));
+    sobel := sobelFilter(gaussianOut);
+    gradientDirection := 0 times (0 times 0.0);
+    # The direction is kept in radians so that the PI/8 sector bounds hold.
+    for row range 1 to length(sobel[2]) do
+      gradientDirection &:= 0 times 0.0;
+      for col range 1 to length(sobel[2][row]) do
+        gradientDirection[row] &:= sobel[2][row][col] + PI;
+      end for;
+    end for;
+    destination := suppressNonMaximum(sobel[1], gradientDirection);
+    detectHighLowThreshold(destination, thresholdLow, thresholdHigh, weak,
+                           strong);
+    trackEdge(destination, weak, strong);
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: kernel is 0 times (0 times 0.0);
+    var floatMatrix: gradient is 0 times (0 times 0.0);
+    var floatMatrix: direction is 0 times (0 times 0.0);
+    var floatMatrix: destination is 0 times (0 times 0.0);
+    var floatMatrix: image is 0 times (0 times 0.0);
+    var boolean: hasStrong is FALSE;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    kernel := genGaussianKernel(9, 1.4);
+    check(abs(kernel[5][5] - 1.0 / (2.0 * PI * 1.4)) < 1.0E-12,
+          "the centre of the 9x9 Gaussian kernel");
+    check(kernel[5][5] > kernel[1][1],
+          "the Gaussian kernel peaks at its centre");
+    gradient := 5 times (5 times 0.0);
+    gradient[3][3] := 10.0;
+    gradient[3][2] := 5.0;
+    gradient[3][4] := 5.0;
+    direction := 5 times (5 times 0.0);
+    destination := suppressNonMaximum(gradient, direction);
+    check(destination[3][3] = 10.0,
+          "a local maximum along the gradient is preserved");
+    check(destination[3][2] = 0.0,
+          "a non-maximum is suppressed");
+    destination := [] ([] (0.0, 0.0, 0.0), [] (0.0, 10.0, 0.0),
+                       [] (0.0, 0.0, 0.0));
+    detectHighLowThreshold(destination, 5.0, 20.0, 128.0, 255.0);
+    check(destination[2][2] = 128.0, "a mid value becomes weak");
+    destination := [] ([] (0.0, 0.0, 0.0), [] (0.0, 10.0, 0.0),
+                       [] (0.0, 0.0, 0.0));
+    detectHighLowThreshold(destination, 5.0, 20.0, 128.0, 255.0);
+    trackEdge(destination, 128.0, 255.0);
+    check(destination[2][2] = 0.0, "an isolated weak edge is removed");
+    direction := 5 times (5 times 0.0);
+    direction[2][2] := 128.0;
+    direction[2][3] := 255.0;
+    trackEdge(direction, 128.0, 255.0);
+    check(direction[2][2] = 255.0,
+          "a weak edge next to a strong edge is kept");
+    image := 6 times (6 times 10.0);
+    destination := canny(image, 15.0, 30.0, 128.0, 255.0);
+    hasStrong := FALSE;
+    for row range 1 to 6 do
+      for col range 1 to 6 do
+        if destination[row][col] = 255.0 then
+          hasStrong := TRUE;
+        end if;
+      end for;
+    end for;
+    check(not hasStrong, "a flat image has no Canny edges");
+    image := 7 times (7 times 0.0);
+    for row range 1 to 7 do
+      image[row][4] := 255.0;
+    end for;
+    destination := canny(image, 15.0, 30.0, 128.0, 255.0);
+    hasStrong := FALSE;
+    for row range 1 to 7 do
+      for col range 1 to 7 do
+        if destination[row][col] = 255.0 then
+          hasStrong := TRUE;
+        end if;
+      end for;
+    end for;
+    check(hasStrong, "a vertical bright line produces strong edges");
+    finishTests("canny");
+  end func;

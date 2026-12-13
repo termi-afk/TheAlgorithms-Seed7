@@ -1,0 +1,218 @@
+(********************************************************************)
+(*  Multi level feedback queue scheduling                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/multi_level_feedback_queue.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: process is new struct
+    var string: processName is "";
+    var integer: arrivalTime is 0;
+    var integer: stopTime is 0;
+    var integer: burstTime is 0;
+    var integer: waitingTime is 0;
+    var integer: turnaroundTime is 0;
+  end struct;
+
+const func process: makeProcess (in string: name, in integer: arrival,
+                                 in integer: burst) is func
+  result
+    var process: p is process.value;
+  begin
+    p.processName := name;
+    p.arrivalTime := arrival;
+    p.stopTime := arrival;
+    p.burstTime := burst;
+  end func;
+
+const type: mlfq is new struct
+    var integer: numberOfQueues is 0;
+    var array integer: timeSlices is 0 times 0;
+    var array process: readyQueue is 0 times process.value;
+    var integer: currentTime is 0;
+    var array process: finishQueue is 0 times process.value;
+  end struct;
+
+const proc: updateWaitingTime (inout process: p, in integer: currentTime) is func
+  begin
+    p.waitingTime +:= currentTime - p.stopTime;
+  end func;
+
+const proc: popFirst (inout array process: queue, inout process: p) is func
+  begin
+    if length(queue) > 0 then
+      p := queue[1];
+      if length(queue) > 1 then
+        queue := queue[2 ..];
+      else
+        queue := 0 times process.value;
+      end if;
+    end if;
+  end func;
+
+const proc: firstComeFirstServed (inout mlfq: m) is func
+  local
+    var process: cp is process.value;
+    var array process: finished is 0 times process.value;
+  begin
+    while length(m.readyQueue) > 0 do
+      popFirst(m.readyQueue, cp);
+      if m.currentTime < cp.arrivalTime then
+        m.currentTime +:= cp.arrivalTime;
+      end if;
+      updateWaitingTime(cp, m.currentTime);
+      m.currentTime +:= cp.burstTime;
+      cp.burstTime := 0;
+      cp.turnaroundTime := m.currentTime - cp.arrivalTime;
+      cp.stopTime := m.currentTime;
+      finished &:= cp;
+    end while;
+    m.finishQueue &:= finished;
+  end func;
+
+const proc: roundRobin (inout mlfq: m, in integer: timeSlice) is func
+  local
+    var array process: finished is 0 times process.value;
+    var integer: count is 0;
+    var integer: pass is 1;
+    var process: cp is process.value;
+  begin
+    count := length(m.readyQueue);
+    for pass range 1 to count do
+      if length(m.readyQueue) > 0 then
+        popFirst(m.readyQueue, cp);
+        if m.currentTime < cp.arrivalTime then
+          m.currentTime +:= cp.arrivalTime;
+        end if;
+        updateWaitingTime(cp, m.currentTime);
+        if cp.burstTime > timeSlice then
+          m.currentTime +:= timeSlice;
+          cp.burstTime -:= timeSlice;
+          cp.stopTime := m.currentTime;
+          m.readyQueue &:= cp;
+        else
+          m.currentTime +:= cp.burstTime;
+          cp.burstTime := 0;
+          cp.stopTime := m.currentTime;
+          cp.turnaroundTime := m.currentTime - cp.arrivalTime;
+          finished &:= cp;
+        end if;
+      end if;
+    end for;
+    m.finishQueue &:= finished;
+  end func;
+
+const proc: multiLevelFeedbackQueue (inout mlfq: m) is func
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to m.numberOfQueues - 1 do
+      roundRobin(m, m.timeSlices[i]);
+    end for;
+    firstComeFirstServed(m);
+  end func;
+
+const func array integer: queueWaitingTime (in array process: queue) is func
+  result
+    var array integer: times is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(queue) do
+      times &:= queue[i].waitingTime;
+    end for;
+  end func;
+
+const func array integer: queueTurnaroundTime (in array process: queue) is func
+  result
+    var array integer: times is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(queue) do
+      times &:= queue[i].turnaroundTime;
+    end for;
+  end func;
+
+const func array integer: queueCompletionTime (in array process: queue) is func
+  result
+    var array integer: times is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(queue) do
+      times &:= queue[i].stopTime;
+    end for;
+  end func;
+
+const func array string: finishSequence (in array process: queue) is func
+  result
+    var array string: names is 0 times "";
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(queue) do
+      names &:= queue[i].processName;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var mlfq: m is mlfq.value;
+    var array process: processes is 0 times process.value;
+    var array integer: remaining is 0 times 0;
+    var array integer: waiting is 0 times 0;
+    var array integer: turnaround is 0 times 0;
+    var array string: sequence is 0 times "";
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    processes := [] (makeProcess("P1", 0, 53), makeProcess("P2", 0, 17),
+                     makeProcess("P3", 0, 68), makeProcess("P4", 0, 24));
+    m.numberOfQueues := 3;
+    m.timeSlices := [] (17, 25);
+    m.readyQueue := processes;
+    m.currentTime := 0;
+    roundRobin(m, 17);
+    check(finishSequence(m.finishQueue) = [] ("P2"),
+          "first round robin finishes P2");
+    check(length(m.readyQueue) = 3 and
+          m.readyQueue[1].burstTime = 36 and
+          m.readyQueue[2].burstTime = 51 and
+          m.readyQueue[3].burstTime = 7,
+          "round robin leaves the expected remaining bursts");
+    roundRobin(m, 25);
+    check(finishSequence(m.finishQueue) = [] ("P2", "P4"),
+          "second round robin finishes P4");
+    check(length(m.readyQueue) = 2 and
+          m.readyQueue[1].burstTime = 11 and
+          m.readyQueue[2].burstTime = 26,
+          "second round robin leaves two processes");
+    processes := [] (makeProcess("P1", 0, 53), makeProcess("P2", 0, 17),
+                     makeProcess("P3", 0, 68), makeProcess("P4", 0, 24));
+    m := mlfq.value;
+    m.numberOfQueues := 3;
+    m.timeSlices := [] (17, 25);
+    m.readyQueue := processes;
+    m.currentTime := 0;
+    multiLevelFeedbackQueue(m);
+    for i range 1 to length(processes) do
+      for j range 1 to length(m.finishQueue) do
+        if m.finishQueue[j].processName = processes[i].processName then
+          processes[i] := m.finishQueue[j];
+        end if;
+      end for;
+    end for;
+    check(finishSequence(m.finishQueue) = [] ("P2", "P4", "P1", "P3"),
+          "finish sequence matches the reference");
+    check(queueWaitingTime(processes) = [] (83, 17, 94, 101),
+          "waiting times match the reference");
+    check(queueTurnaroundTime(processes) = [] (136, 34, 162, 125),
+          "turnaround times match the reference");
+    check(queueCompletionTime(processes) = [] (136, 34, 162, 125),
+          "completion times match the reference");
+    finishTests("multi_level_feedback_queue");
+  end func;

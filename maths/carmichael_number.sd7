@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Carmichael numbers                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/special_numbers/carmichael_number.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: rest is 0;
+    var integer: temp is 0;
+  begin
+    divisor := abs(a);
+    rest := abs(b);
+    while rest <> 0 do
+      temp := divisor mod rest;
+      divisor := rest;
+      rest := temp;
+    end while;
+  end func;
+
+(**
+ *  Modular exponentiation x^y mod modulus.
+ *)
+const func integer: powerMod (in integer: x, in integer: y,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: temp is 0;
+  begin
+    if y <> 0 then
+      temp := powerMod(x, y div 2, modulus) mod modulus;
+      temp := (temp * temp) mod modulus;
+      if y mod 2 = 1 then
+        temp := (temp * x) mod modulus;
+      end if;
+      value := temp;
+    end if;
+  end func;
+
+(**
+ *  True when b^(n-1) = 1 (mod n) for every b coprime to n.
+ *)
+const func boolean: isCarmichaelNumber (in integer: n) is func
+  result
+    var boolean: carmichael is TRUE;
+  local
+    var integer: base is 2;
+  begin
+    if n <= 0 then
+      carmichael := FALSE;
+    else
+      while base < n and carmichael do
+        if gcdInt(base, n) = 1 and powerMod(base, n - 1, n) <> 1 then
+          carmichael := FALSE;
+        end if;
+        base +:= 1;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(powerMod(2, 15, 3) = 2, "power(2, 15, 3) = 2");
+    check(powerMod(5, 1, 30) = 5, "power(5, 1, 30) = 5");
+    check(not isCarmichaelNumber(4), "4 is not Carmichael");
+    check(isCarmichaelNumber(561), "561 is Carmichael");
+    check(not isCarmichaelNumber(562), "562 is not Carmichael");
+    check(not isCarmichaelNumber(900), "900 is not Carmichael");
+    check(isCarmichaelNumber(1105), "1105 is Carmichael");
+    check(isCarmichaelNumber(8911), "8911 is Carmichael");
+    finishTests("carmichael_number");
+  end func;

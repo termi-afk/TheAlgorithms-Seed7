@@ -1,0 +1,200 @@
+(********************************************************************)
+(*  Enigma machine                                                   *)
+(*  Ported from TheAlgorithms/Python: ciphers/enigma_machine2.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ABC is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+const string: ROTOR1 is "EGZWVONAHDCLFQMSIPJBYUKXTR";
+const string: ROTOR2 is "FOBHMDKEXQNRAULPGSJVTYICZW";
+const string: ROTOR3 is "ZJXESIUQLHAVRMDOYGTNFWPBKC";
+const string: ROTOR4 is "RMDJXFUWGISLHVTCQNKYPBEZOA";
+const string: ROTOR5 is "SGLCPQWZHKXAREONTFBVIYJUDM";
+const string: ROTOR6 is "HVSICLTYKQUBXDWAJZOMFGPREN";
+const string: ROTOR7 is "RZWQHFMVDBKICJLNTUXAGYPSOE";
+const string: ROTOR8 is "LFKIJODBEGAMQPXVUHYSTCZRWN";
+const string: ROTOR9 is "KOAEGVDHXPQZMLFTYWJNBRCIUS";
+
+(**
+ *  The reflector swaps A-N, B-O, ... M-Z.
+ *)
+const func char: reflect (in char: symbol) is func
+  result
+    var char: reflected is ' ';
+  begin
+    if symbol <= 'M' then
+      reflected := chr(ord(symbol) + 13);
+    else
+      reflected := chr(ord(symbol) - 13);
+    end if;
+  end func;
+
+(**
+ *  Build the plugboard mapping. Empty entries mean "not connected".
+ *)
+const func array char: plugboardMapping (in string: plugb) is func
+  result
+    var array char: mapping is 26 times ' ';
+  local
+    var integer: index is 1;
+    var integer: position is 0;
+    var char: firstChar is ' ';
+    var char: secondChar is ' ';
+  begin
+    if odd(length(plugb)) then
+      raise RANGE_ERROR;
+    end if;
+    while index < length(plugb) do
+      firstChar := plugb[index];
+      secondChar := plugb[index + 1];
+      position := pos(ABC, str(firstChar));
+      if position = 0 or pos(ABC, str(secondChar)) = 0 or
+         firstChar = secondChar or mapping[position] <> ' ' then
+        raise RANGE_ERROR;
+      end if;
+      mapping[position] := secondChar;
+      position := pos(ABC, str(secondChar));
+      if mapping[position] <> ' ' then
+        raise RANGE_ERROR;
+      end if;
+      mapping[position] := firstChar;
+      index +:= 2;
+    end while;
+  end func;
+
+(**
+ *  Run a letter through one rotor in the forward direction.
+ *)
+const func char: rotorForward (in string: rotor, in char: symbol,
+                               in integer: rotorPosition) is func
+  result
+    var char: output is ' ';
+  local
+    var integer: index is 0;
+  begin
+    index := pos(ABC, str(symbol)) - 1 + rotorPosition;
+    output := rotor[index mod 26 + 1];
+  end func;
+
+(**
+ *  Run a letter through one rotor in the backward direction.
+ *)
+const func char: rotorBackward (in string: rotor, in char: symbol,
+                                in integer: rotorPosition) is func
+  result
+    var char: output is ' ';
+  local
+    var integer: index is 0;
+  begin
+    index := pos(rotor, str(symbol)) - 1 - rotorPosition;
+    output := ABC[(index + 26) mod 26 + 1];
+  end func;
+
+(**
+ *  Encrypt or decrypt a text with the Enigma machine. The same call
+ *  performs both operations.
+ *)
+const func string: enigma (in string: text, in integer: position1,
+                           in integer: position2, in integer: position3,
+                           in array string: rotors,
+                           in string: plugb) is func
+  result
+    var string: encrypted is "";
+  local
+    var string: upperText is "";
+    var array char: plugboard is 26 times ' ';
+    var integer: rotorPosition1 is 0;
+    var integer: rotorPosition2 is 0;
+    var integer: rotorPosition3 is 0;
+    var integer: index is 1;
+    var char: symbol is ' ';
+    var integer: position is 0;
+  begin
+    if length(rotors) <> 3 then
+      raise RANGE_ERROR;
+    end if;
+    if rotors[1] = rotors[2] or rotors[1] = rotors[3] or
+       rotors[2] = rotors[3] then
+      raise RANGE_ERROR;
+    end if;
+    if position1 < 1 or position1 > 26 or position2 < 1 or
+       position2 > 26 or position3 < 1 or position3 > 26 then
+      raise RANGE_ERROR;
+    end if;
+    plugboard := plugboardMapping(plugb);
+    rotorPosition1 := position1 - 1;
+    rotorPosition2 := position2 - 1;
+    rotorPosition3 := position3 - 1;
+    upperText := upper(text);
+    for index range 1 to length(upperText) do
+      symbol := upperText[index];
+      if pos(ABC, str(symbol)) <> 0 then
+        position := pos(ABC, str(symbol));
+        if plugboard[position] <> ' ' then
+          symbol := plugboard[position];
+        end if;
+        symbol := rotorForward(rotors[1], symbol, rotorPosition1);
+        symbol := rotorForward(rotors[2], symbol, rotorPosition2);
+        symbol := rotorForward(rotors[3], symbol, rotorPosition3);
+        symbol := reflect(symbol);
+        symbol := rotorBackward(rotors[3], symbol, rotorPosition3);
+        symbol := rotorBackward(rotors[2], symbol, rotorPosition2);
+        symbol := rotorBackward(rotors[1], symbol, rotorPosition1);
+        position := pos(ABC, str(symbol));
+        if plugboard[position] <> ' ' then
+          symbol := plugboard[position];
+        end if;
+        incr(rotorPosition1);
+        if rotorPosition1 >= 26 then
+          rotorPosition1 := 0;
+          incr(rotorPosition2);
+        end if;
+        if rotorPosition2 >= 26 then
+          rotorPosition2 := 0;
+          incr(rotorPosition3);
+        end if;
+        if rotorPosition3 >= 26 then
+          rotorPosition3 := 0;
+        end if;
+      end if;
+      encrypted &:= symbol;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: defaultRotors is [] (ROTOR1, ROTOR2, ROTOR3);
+    var array string: otherRotors is [] (ROTOR2, ROTOR4, ROTOR8);
+    var boolean: raised is FALSE;
+  begin
+    check(enigma("Hello World!", 1, 2, 1, defaultRotors, "PICTURES") =
+          "KORYH JUHHI!", "encrypt Hello World!");
+    check(enigma("KORYH, juhhi!", 1, 2, 1, defaultRotors, "PICTURES") =
+          "HELLO, WORLD!", "decrypt with punctuation");
+    check(enigma("hello world!", 1, 1, 1, defaultRotors, "PICTURES") =
+          "FPNCZ QWOBU!", "encrypt with equal positions");
+    check(enigma("FPNCZ QWOBU", 1, 1, 1, defaultRotors, "PICTURES") =
+          "HELLO WORLD", "decrypt with equal positions");
+    check(enigma("Hello", 1, 1, 1, otherRotors, "PICTURES") <>
+          enigma("Hello", 1, 1, 1, defaultRotors, "PICTURES"),
+          "rotor selection matters");
+    block
+      ignore(enigma("test", 1, 1, 1, [] (ROTOR1, ROTOR1, ROTOR2), ""));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects duplicate rotors");
+    raised := FALSE;
+    block
+      ignore(enigma("test", 0, 1, 1, defaultRotors, ""));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects position 0");
+    finishTests("enigma_machine2");
+  end func;

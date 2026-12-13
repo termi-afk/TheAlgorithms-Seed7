@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Pi generator (spigot algorithm)                                 *)
+(*  Ported from TheAlgorithms/Python: maths/pi_generator.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(**
+ *  Calculate the decimal digits of pi with the spigot algorithm
+ *  (Leibniz formula reformulated by Rabinowitz and Wagon).
+ *  Returns a string with the decimal point after the first digit.
+ *)
+const func string: calculatePi (in integer: limit) is func
+  result
+    var string: piDigits is "";
+  local
+    var bigInteger: q is 1_;
+    var bigInteger: r is 0_;
+    var bigInteger: t is 1_;
+    var bigInteger: k is 1_;
+    var bigInteger: n is 3_;
+    var bigInteger: m is 3_;
+    var bigInteger: nr is 0_;
+    var bigInteger: nn is 0_;
+    var integer: decimal is 0;
+    var integer: counter is 0;
+    var boolean: done is FALSE;
+  begin
+    decimal := limit;
+    while counter <> decimal + 1 and not done do
+      if 4_ * q + r - t < n * t then
+        piDigits &:= str(n);
+        if counter = 0 then
+          piDigits &:= ".";
+        end if;
+        if decimal = counter then
+          done := TRUE;
+        else
+          counter +:= 1;
+          nr := 10_ * (r - n * t);
+          n := ((10_ * (3_ * q + r)) div t) - 10_ * n;
+          q := q * 10_;
+          r := nr;
+        end if;
+      else
+        nr := (2_ * q + r) * m;
+        nn := (q * (7_ * k) + 2_ + (r * m)) div (t * m);
+        q := q * k;
+        t := t * m;
+        m := m + 2_;
+        k := k + 1_;
+        n := nn;
+        r := nr;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(calculatePi(0) = "3.", "zero decimals gives 3.");
+    check(calculatePi(1) = "3.1", "one decimal digit");
+    check(calculatePi(5) = "3.14159", "five decimal digits");
+    check(calculatePi(10) = "3.1415926535", "ten decimal digits");
+    check(calculatePi(15) = "3.141592653589793", "fifteen decimal digits");
+    check(calculatePi(50) =
+          "3.14159265358979323846264338327950288419716939937510",
+          "fifty decimal digits");
+    check(calculatePi(80) =
+          "3.14159265358979323846264338327950288419716939937510582097494459230781640628620899",
+          "eighty decimal digits");
+    finishTests("pi_generator");
+  end func;

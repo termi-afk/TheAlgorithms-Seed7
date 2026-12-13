@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Proof of work blockchain                                        *)
+(*  Ported from TheAlgorithms/Python: blockchain/proof_of_work.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "msgdigest.s7i";
+  include "test.s7i";
+
+const type: chainBlock is new struct
+    var integer: index is 0;
+    var string: previousHash is "";
+    var string: transactions is "";
+    var float: timestamp is 0.0;
+    var integer: nonce is 0;
+    var integer: difficulty is 0;
+    var string: digest is "";
+  end struct;
+
+(**
+ *  Hash of index, previous hash, transactions, timestamp and nonce.
+ *)
+const func string: computeHash (in integer: index, in string: previousHash,
+                                in string: transactions, in float: timestamp,
+                                in integer: nonce) is
+  return sha256(str(index) & previousHash & transactions & str(timestamp) &
+                str(nonce));
+
+(**
+ *  Mine a block by incrementing the nonce until the hash starts with
+ *  ``difficulty`` zeros.
+ *)
+const func chainBlock: mineBlock (in integer: index, in string: previousHash,
+                             in string: transactions, in float: timestamp,
+                             in integer: difficulty) is func
+  result
+    var chainBlock: mined is chainBlock.value;
+  local
+    var string: target is "";
+  begin
+    mined.index := index;
+    mined.previousHash := previousHash;
+    mined.transactions := transactions;
+    mined.timestamp := timestamp;
+    mined.difficulty := difficulty;
+    mined.nonce := 0;
+    target := "0" mult difficulty;
+    mined.digest := computeHash(index, previousHash, transactions, timestamp, 0);
+    while mined.digest[1 .. difficulty] <> target do
+      incr(mined.nonce);
+      mined.digest := computeHash(index, previousHash, transactions, timestamp,
+                                mined.nonce);
+    end while;
+  end func;
+
+(**
+ *  Check that every stored hash still matches its content and that each
+ *  block links to its predecessor.
+ *)
+const func boolean: isChainValid (in array chainBlock: chain) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 2;
+  begin
+    for index range 2 to length(chain) do
+      if chain[index].digest <>
+         computeHash(chain[index].index, chain[index].previousHash,
+                     chain[index].transactions, chain[index].timestamp,
+                     chain[index].nonce) then
+        valid := FALSE;
+      end if;
+      if chain[index].previousHash <> chain[index - 1].digest then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var chainBlock: genesis is chainBlock.value;
+    var chainBlock: second is chainBlock.value;
+    var chainBlock: third is chainBlock.value;
+    var array chainBlock: chain is 0 times chainBlock.value;
+  begin
+    genesis := mineBlock(0, "0", "Genesis Block", 1.0, 2);
+    check(genesis.index = 0 and genesis.nonce >= 0,
+          "the genesis block is mined");
+    check(genesis.digest[1 .. 2] = "00",
+          "the genesis hash has two leading zeros");
+    check(genesis.digest = computeHash(genesis.index, genesis.previousHash,
+                                     genesis.transactions, genesis.timestamp,
+                                     genesis.nonce),
+          "the stored hash matches the block content");
+    second := mineBlock(1, genesis.digest, "Alice pays Bob 5 BTC", 2.0, 2);
+    third := mineBlock(2, second.digest, "Bob pays Charlie 3 BTC", 3.0, 2);
+    chain := [] (genesis, second, third);
+    check(isChainValid(chain), "the three block chain is valid");
+    chain[2].transactions := "Alice pays Bob 50 BTC";
+    check(not isChainValid(chain), "tampering invalidates the chain");
+    chain := [] (genesis, second, third);
+    check(computeHash(1, "0", "x", 2.0, 0) =
+          computeHash(1, "0", "x", 2.0, 0),
+          "the hash function is deterministic");
+    check(mineBlock(1, "0", "x", 2.0, 1).digest[1 .. 1] = "0",
+          "difficulty one has one leading zero");
+    finishTests("proof_of_work");
+  end func;

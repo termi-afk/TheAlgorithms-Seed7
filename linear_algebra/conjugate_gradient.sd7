@@ -1,0 +1,169 @@
+(********************************************************************)
+(*  Conjugate gradient method                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/conjugate_gradient.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: dotProduct (in array float: a, in array float: b) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      total +:= a[index] * b[index];
+    end for;
+  end func;
+
+const func array float: matrixVectorProduct (
+    in array array float: matrix, in array float: vector) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var float: total is 0.0;
+  begin
+    product := length(matrix) times 0.0;
+    for row range 1 to length(matrix) do
+      total := 0.0;
+      for column range 1 to length(vector) do
+        total +:= matrix[row][column] * vector[column];
+      end for;
+      product[row] := total;
+    end for;
+  end func;
+
+const func float: vectorNorm (in array float: vector) is func
+  result
+    var float: norm is 0.0;
+  begin
+    norm := sqrt(dotProduct(vector, vector));
+  end func;
+
+(**
+ *  Solve A x = b for a symmetric positive definite matrix A.
+ *)
+const func array float: conjugateGradient (
+    in array array float: spdMatrix, in array float: loadVector,
+    in integer: maxIterations, in float: tolerance) is func
+  result
+    var array float: x is 0 times 0.0;
+  local
+    var integer: size is 0;
+    var integer: iterations is 0;
+    var integer: index is 1;
+    var float: alpha is 0.0;
+    var float: beta is 0.0;
+    var float: errorResidual is 0.0;
+    var float: errorSolution is 0.0;
+    var float: error is 0.0;
+    var array float: x0 is 0 times 0.0;
+    var array float: r0 is 0 times 0.0;
+    var array float: p0 is 0 times 0.0;
+    var array float: w is 0 times 0.0;
+    var array float: r is 0 times 0.0;
+    var array float: p is 0 times 0.0;
+    var array float: difference is 0 times 0.0;
+  begin
+    size := length(loadVector);
+    x0 := size times 0.0;
+    r0 := loadVector;
+    p0 := r0;
+    x := x0;
+    error := 1.0e9;
+    while error > tolerance and iterations <= maxIterations do
+      w := matrixVectorProduct(spdMatrix, p0);
+      alpha := dotProduct(r0, r0) / dotProduct(p0, w);
+      x := size times 0.0;
+      for index range 1 to size do
+        x[index] := x0[index] + alpha * p0[index];
+      end for;
+      r := size times 0.0;
+      for index range 1 to size do
+        r[index] := r0[index] - alpha * w[index];
+      end for;
+      beta := dotProduct(r, r) / dotProduct(r0, r0);
+      p := size times 0.0;
+      for index range 1 to size do
+        p[index] := r[index] + beta * p0[index];
+      end for;
+      difference := size times 0.0;
+      for index range 1 to size do
+        difference[index] := r[index] - r0[index];
+      end for;
+      errorResidual := vectorNorm(difference);
+      for index range 1 to size do
+        difference[index] := x[index] - x0[index];
+      end for;
+      errorSolution := vectorNorm(difference);
+      error := errorResidual;
+      if errorSolution > error then
+        error := errorSolution;
+      end if;
+      x0 := x;
+      r0 := r;
+      p0 := p;
+      iterations +:= 1;
+    end while;
+  end func;
+
+const func boolean: nearVector (in array float: a, in array float: b,
+    in float: tolerance) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) = length(b) then
+      same := TRUE;
+      for index range 1 to length(a) do
+        if abs(a[index] - b[index]) >= tolerance then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: solution is 0 times 0.0;
+    var array float: residual is 0 times 0.0;
+    var array array float: matrix is [] ([] (8.73256573, -5.02034289,
+        -2.68709226), [] (-5.02034289, 3.78188322, 0.91980451),
+        [] (-2.68709226, 0.91980451, 1.94746467));
+    var array float: load is [] (-5.80872761, 3.23807431, 1.95381422);
+  begin
+    solution := conjugateGradient(matrix, load, 1000, 1.0e-8);
+    check(nearVector(solution, [] (-0.63114139, -0.01561498, 0.13979294),
+        1.0e-6), "matches the doctest solution of the SPD system");
+    residual := matrixVectorProduct(matrix, solution);
+    check(abs(residual[1] - load[1]) < 1.0e-6 and
+        abs(residual[2] - load[2]) < 1.0e-6 and
+        abs(residual[3] - load[3]) < 1.0e-6,
+        "residual of the SPD system is near zero");
+
+    solution := conjugateGradient([] ([] (4.0, 0.0), [] (0.0, 2.0)),
+        [] (8.0, 6.0), 1000, 1.0e-12);
+    check(nearVector(solution, [] (2.0, 3.0), 1.0e-9),
+        "solves a diagonal system exactly");
+
+    solution := conjugateGradient(
+        [] ([] (2.0, 1.0), [] (1.0, 2.0)), [] (3.0, 3.0),
+        1000, 1.0e-12);
+    check(nearVector(solution, [] (1.0, 1.0), 1.0e-9),
+        "solves a small SPD system");
+
+    solution := conjugateGradient(
+        [] ([] (1.0, 0.0, 0.0), [] (0.0, 1.0, 0.0),
+            [] (0.0, 0.0, 1.0)),
+        [] (1.0, -2.0, 3.0), 1000, 1.0e-12);
+    check(nearVector(solution, [] (1.0, -2.0, 3.0), 1.0e-9),
+        "identity system is solved in one step");
+    finishTests("conjugate_gradient");
+  end func;

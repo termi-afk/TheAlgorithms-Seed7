@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Distribute coins in a binary tree                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/distribute_coins.py                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: data is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const type: CoinsResult is new struct
+    var integer: moves is 0;
+    var integer: excess is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: data) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.data[node] := data;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: countNodes (in Tree: tree, in integer: node) is func
+  result
+    var integer: count is 0;
+  begin
+    if node <> 0 then
+      count := 1 + countNodes(tree, tree.left[node]) +
+               countNodes(tree, tree.right[node]);
+    end if;
+  end func;
+
+const func integer: countCoins (in Tree: tree, in integer: node) is func
+  result
+    var integer: total is 0;
+  begin
+    if node <> 0 then
+      total := tree.data[node] + countCoins(tree, tree.left[node]) +
+               countCoins(tree, tree.right[node]);
+    end if;
+  end func;
+
+(**
+ *  Return the moves needed inside the subtree and the excess coins it
+ *  hands to its parent (one excess coin per missing node).
+ *)
+const func CoinsResult: getDistrib (in Tree: tree, in integer: node) is func
+  result
+    var CoinsResult: distrib is CoinsResult.value;
+  local
+    var CoinsResult: leftResult is CoinsResult.value;
+    var CoinsResult: rightResult is CoinsResult.value;
+    var integer: coinsToLeft is 0;
+    var integer: coinsToRight is 0;
+  begin
+    if node = 0 then
+      distrib.moves := 0;
+      distrib.excess := 1;
+    else
+      leftResult := getDistrib(tree, tree.left[node]);
+      rightResult := getDistrib(tree, tree.right[node]);
+      coinsToLeft := 1 - leftResult.excess;
+      coinsToRight := 1 - rightResult.excess;
+      distrib.moves := leftResult.moves + rightResult.moves +
+                       abs(coinsToLeft) + abs(coinsToRight);
+      distrib.excess := tree.data[node] - coinsToLeft - coinsToRight;
+    end if;
+  end func;
+
+const func integer: distributeCoins (in Tree: tree, in integer: root) is func
+  result
+    var integer: moves is 0;
+  begin
+    if root <> 0 and countNodes(tree, root) = countCoins(tree, root) then
+      moves := getDistrib(tree, root).moves;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+  begin
+    root := addNode(tree, 3);
+    tree.left[root] := addNode(tree, 0);
+    tree.right[root] := addNode(tree, 0);
+    check(distributeCoins(tree, root) = 2, "root with two empty children");
+
+    tree := Tree.value;
+    root := addNode(tree, 0);
+    tree.left[root] := addNode(tree, 3);
+    tree.right[root] := addNode(tree, 0);
+    check(distributeCoins(tree, root) = 3, "three coins move up from the left");
+
+    tree := Tree.value;
+    root := addNode(tree, 0);
+    tree.left[root] := addNode(tree, 0);
+    tree.right[root] := addNode(tree, 3);
+    check(distributeCoins(tree, root) = 3, "three coins move up from the right");
+
+    check(distributeCoins(Tree.value, 0) = 0, "an empty tree needs no moves");
+
+    tree := Tree.value;
+    root := addNode(tree, 1);
+    check(distributeCoins(tree, root) = 0, "a single coin is already balanced");
+
+    tree := Tree.value;
+    root := addNode(tree, 0);
+    tree.left[root] := addNode(tree, 0);
+    tree.right[root] := addNode(tree, 0);
+    check(distributeCoins(tree, root) = 0, "invalid trees are not redistributed");
+    finishTests("distribute_coins");
+  end func;

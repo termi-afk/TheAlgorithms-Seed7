@@ -1,0 +1,243 @@
+(********************************************************************)
+(*  Filter frequency and phase response (core kernels)              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      audio_filters/show_response.py                              *)
+(*                                                                  *)
+(*  The matplotlib rendering is omitted; the response computation,  *)
+(*  the axis bounds and the phase unwrapping are ported as pure     *)
+(*  Seed7 functions and checked on impulse responses.               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: vector is array float;
+
+(**
+ *  N-order IIR filter in direct form I, as used by ``IIRFilter``.
+ *)
+const func vector: processSignal (in vector: aCoeffs, in vector: bCoeffs,
+                                  in vector: samples) is func
+  result
+    var vector: output is 0 times 0.0;
+  local
+    var vector: inputHistory is 0 times 0.0;
+    var vector: outputHistory is 0 times 0.0;
+    var integer: sample is 1;
+    var integer: tap is 1;
+    var integer: index is 1;
+    var float: value is 0.0;
+  begin
+    if length(aCoeffs) <> length(bCoeffs) or length(aCoeffs) < 1 then
+      raise RANGE_ERROR;
+    end if;
+    inputHistory := (length(aCoeffs) - 1) times 0.0;
+    outputHistory := (length(aCoeffs) - 1) times 0.0;
+    for sample range 1 to length(samples) do
+      value := bCoeffs[1] * samples[sample];
+      for tap range 1 to length(inputHistory) do
+        value +:= bCoeffs[tap + 1] * inputHistory[tap] -
+                  aCoeffs[tap + 1] * outputHistory[tap];
+      end for;
+      value := value / aCoeffs[1];
+      for index range length(inputHistory) downto 2 do
+        inputHistory[index] := inputHistory[index - 1];
+        outputHistory[index] := outputHistory[index - 1];
+      end for;
+      if length(inputHistory) >= 1 then
+        inputHistory[1] := samples[sample];
+        outputHistory[1] := value;
+      end if;
+      output &:= value;
+    end for;
+  end func;
+
+(**
+ *  Impulse response of length ``size`` used for the response plots.
+ *)
+const func vector: impulseResponse (in vector: aCoeffs, in vector: bCoeffs,
+                                    in integer: size) is func
+  result
+    var vector: response is 0 times 0.0;
+  local
+    var vector: impulse is 0 times 0.0;
+  begin
+    if size < 1 then
+      raise RANGE_ERROR;
+    end if;
+    impulse := [] (1.0) & ((size - 1) times 0.0);
+    response := processSignal(aCoeffs, bCoeffs, impulse);
+  end func;
+
+(**
+ *  Magnitude spectrum in decibels. The impulse response is zero padded to
+ *  ``samplerate`` samples and transformed with a direct DFT, replacing
+ *  ``numpy.fft.fft``.
+ *)
+const func vector: magnitudeResponse (in vector: impulse,
+                                      in integer: samplerate) is func
+  result
+    var vector: responseDb is 0 times 0.0;
+  local
+    var vector: padded is 0 times 0.0;
+    var integer: bin is 0;
+    var integer: sample is 1;
+    var float: realSum is 0.0;
+    var float: imaginarySum is 0.0;
+    var float: angle is 0.0;
+    var float: magnitude is 0.0;
+  begin
+    if length(impulse) > samplerate then
+      raise RANGE_ERROR;
+    end if;
+    padded := impulse;
+    if length(padded) < samplerate then
+      padded &:= (samplerate - length(padded)) times 0.0;
+    end if;
+    for bin range 0 to samplerate - 1 do
+      realSum := 0.0;
+      imaginarySum := 0.0;
+      for sample range 1 to samplerate do
+        angle := -2.0 * PI * flt(bin * (sample - 1)) / flt(samplerate);
+        realSum +:= padded[sample] * cos(angle);
+        imaginarySum +:= padded[sample] * sin(angle);
+      end for;
+      magnitude := sqrt(realSum * realSum + imaginarySum * imaginarySum);
+      if magnitude = 0.0 then
+        responseDb &:= -300.0;
+      else
+        responseDb &:= 20.0 * log10(magnitude);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Phase spectrum in radians, unwrapped like ``numpy.unwrap(..., -2*pi)``.
+ *)
+const func vector: phaseResponse (in vector: impulse,
+                                  in integer: samplerate) is func
+  result
+    var vector: phase is 0 times 0.0;
+  local
+    var vector: padded is 0 times 0.0;
+    var integer: bin is 0;
+    var integer: sample is 1;
+    var float: realSum is 0.0;
+    var float: imaginarySum is 0.0;
+    var float: angle is 0.0;
+    var float: difference is 0.0;
+    var float: previous is 0.0;
+  begin
+    if length(impulse) > samplerate then
+      raise RANGE_ERROR;
+    end if;
+    padded := impulse;
+    if length(padded) < samplerate then
+      padded &:= (samplerate - length(padded)) times 0.0;
+    end if;
+    for bin range 0 to samplerate - 1 do
+      realSum := 0.0;
+      imaginarySum := 0.0;
+      for sample range 1 to samplerate do
+        angle := -2.0 * PI * flt(bin * (sample - 1)) / flt(samplerate);
+        realSum +:= padded[sample] * cos(angle);
+        imaginarySum +:= padded[sample] * sin(angle);
+      end for;
+      phase &:= atan2(imaginarySum, realSum);
+    end for;
+    (* Unwrap to consecutive phase differences within (-pi, pi]. *)
+    if length(phase) >= 2 then
+      previous := phase[1];
+      for bin range 2 to length(phase) do
+        difference := phase[bin] - previous;
+        while difference > PI do
+          difference -:= 2.0 * PI;
+        end while;
+        while difference <= -PI do
+          difference +:= 2.0 * PI;
+        end while;
+        phase[bin] := previous + difference;
+        previous := phase[bin];
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Axis bounds for the plotted response, as in ``get_bounds``.
+ *)
+const func vector: getBounds (in vector: response, in integer: samplerate) is func
+  result
+    var vector: bounds is [] (-20.0, 20.0);
+  local
+    var integer: index is 0;
+  begin
+    for index range 2 to samplerate div 2 - 1 do
+      if response[index] < bounds[1] then
+        bounds[1] := response[index];
+      end if;
+      if response[index] > bounds[2] then
+        bounds[2] := response[index];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var vector: linear is 0 times 0.0;
+    var vector: response is 0 times 0.0;
+    var vector: phase is 0 times 0.0;
+    var vector: bounds is 0 times 0.0;
+    var vector: impulse is 0 times 0.0;
+    var integer: index is 1;
+    var float: lowGain is 0.0;
+    var float: highGain is 0.0;
+  begin
+    for index range 1 to 1000 do
+      linear &:= -20.0 + 40.0 * flt(index - 1) / 999.0;
+    end for;
+    bounds := getBounds(linear, 1000);
+    check(bounds[1] = -20.0 and bounds[2] = 20.0,
+          "linear ramp bounds are clamped to the default -20 and 20 dB");
+    linear := 0 times 0.0;
+    for index range 1 to 100 do
+      if index = 10 then
+        linear &:= 40.0;
+      elsif index = 20 then
+        linear &:= -60.0;
+      else
+        linear &:= 0.0;
+      end if;
+    end for;
+    bounds := getBounds(linear, 100);
+    check(bounds[1] = -60.0 and bounds[2] = 40.0,
+          "bounds follow peaks inside the band");
+    impulse := impulseResponse([] (1.0), [] (1.0), 64);
+    response := magnitudeResponse(impulse, 256);
+    check(abs(response[2]) < 1.0E-12 and abs(response[200]) < 1.0E-12,
+          "an identity filter has a flat 0 dB magnitude response");
+    impulse := impulseResponse([] (1.0), [] (0.5), 64);
+    response := magnitudeResponse(impulse, 256);
+    check(abs(response[50] + 6.020599913279624) < 1.0E-9,
+          "a gain of one half is minus 6.02 dB");
+    (* One-pole low-pass: 0.05 / (1 - 0.95 z^-1). *)
+    impulse := impulseResponse([] (1.0, -0.95), [] (0.05, 0.0), 256);
+    check(abs(impulse[1] - 0.05) < 1.0E-12 and
+          abs(impulse[2] - 0.0475) < 1.0E-12,
+          "the one-pole low-pass scales each impulse response sample");
+    response := magnitudeResponse(impulse, 256);
+    lowGain := response[2];
+    highGain := response[200];
+    check(lowGain > -1.0 and highGain < -20.0 and
+          lowGain - highGain > 20.0,
+          "the one-pole low-pass attenuates high frequencies");
+    phase := phaseResponse(impulseResponse([] (1.0), [] (1.0), 64), 256);
+    check(phase[1] = 0.0 and phase[100] = 0.0,
+          "the identity filter has zero phase shift");
+    phase := phaseResponse(impulseResponse([] (1.0, 0.0), [] (0.0, 1.0), 64), 256);
+    check(abs(phase[100] + 2.0 * PI * flt(99) / 256.0) < 1.0E-12,
+          "a one sample delay has linear phase minus omega");
+    finishTests("show_response");
+  end func;

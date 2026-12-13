@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Deep clone graph                                                *)
+(*  Ported from TheAlgorithms/Python: graphs/deep_clone_graph.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Deep copy of an undirected graph represented by adjacency lists.
+ *  The copy shares no array storage with the original.
+ *)
+const func intMatrix: cloneGraph (in intMatrix: graph) is func
+  result
+    var intMatrix: clone is 0 times 0 times 0;
+  local
+    var integer: vertex is 1;
+    var integer: index is 1;
+  begin
+    clone := length(graph) times (0 times 0);
+    for vertex range 1 to length(graph) do
+      for index range 1 to length(graph[vertex]) do
+        clone[vertex] &:= graph[vertex][index];
+      end for;
+    end for;
+  end func;
+
+const func boolean: sameGraph (in intMatrix: left, in intMatrix: right) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: vertex is 1;
+  begin
+    if length(left) <> length(right) then
+      equal := FALSE;
+    else
+      for vertex range 1 to length(left) do
+        if left[vertex] <> right[vertex] then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: original is 0 times 0 times 0;
+    var intMatrix: clone is 0 times 0 times 0;
+  begin
+    original := [] ([] (1), [] (0));
+    clone := cloneGraph(original);
+    check(sameGraph(clone, original), "clone of a single edge has same structure");
+    clone[1] := [] (1, 0);
+    check(original[1] = [] (1), "mutating the clone leaves the original intact");
+
+    original := [] ([] (1, 2), [] (0, 2), [] (0, 1));
+    clone := cloneGraph(original);
+    check(sameGraph(clone, original), "clone of a triangle has same structure");
+    clone[2] &:= 0;
+    check(length(original[2]) = 2, "clone adjacency lists are independent");
+
+    original := [] ([] (1, 2, 3), [] (0), [] (0), [] (0));
+    clone := cloneGraph(original);
+    check(sameGraph(clone, original), "clone of a star has same structure");
+
+    original := [] (0 times 0);
+    clone := cloneGraph(original);
+    check(length(clone) = 1 and length(clone[1]) = 0,
+          "clone of a single isolated vertex is isolated");
+
+    original := 0 times 0 times 0;
+    check(length(cloneGraph(original)) = 0, "clone of an empty graph is empty");
+    finishTests("deep_clone_graph");
+  end func;

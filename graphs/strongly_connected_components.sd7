@@ -1,0 +1,206 @@
+(********************************************************************)
+(*  Strongly connected components (Kosaraju)                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/strongly_connected_components.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Depth first search that returns the vertices in post-order.
+ *)
+const func array integer: topologySort (in array array integer: graph,
+                                        in integer: vertex,
+                                        inout array boolean: visited) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: neighbour is 1;
+  begin
+    visited[vertex] := TRUE;
+    for index range 1 to length(graph[vertex]) do
+      neighbour := graph[vertex][index];
+      if not visited[neighbour] then
+        order &:= topologySort(graph, neighbour, visited);
+      end if;
+    end for;
+    order &:= vertex;
+  end func;
+
+(**
+ *  Collect the strongly connected vertices reachable from ``vertex``
+ *  using the reversed graph.
+ *)
+const func array integer: findComponents (in array array integer: reversedGraph,
+                                          in integer: vertex,
+                                          inout array boolean: visited) is func
+  result
+    var array integer: component is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: neighbour is 1;
+  begin
+    visited[vertex] := TRUE;
+    component := [] (vertex);
+    for index range 1 to length(reversedGraph[vertex]) do
+      neighbour := reversedGraph[vertex][index];
+      if not visited[neighbour] then
+        component &:= findComponents(reversedGraph, neighbour, visited);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Two pass Kosaraju algorithm.  The computed components are appended
+ *  to ``components``.
+ *)
+const proc: stronglyConnectedComponents (in array array integer: graph,
+                                         in integer: count,
+                                         inout array array integer: components) is func
+  local
+    var array array integer: reversedGraph is 0 times [] (0);
+    var array boolean: visited is 0 times FALSE;
+    var array integer: order is 0 times 0;
+    var array integer: component is 0 times 0;
+    var integer: vertex is 1;
+    var integer: index is 1;
+    var integer: current is 1;
+  begin
+    reversedGraph := count times (0 times 0);
+    for vertex range 1 to count do
+      for index range 1 to length(graph[vertex]) do
+        reversedGraph[graph[vertex][index]] &:= vertex;
+      end for;
+    end for;
+
+    visited := count times FALSE;
+    order := 0 times 0;
+    for vertex range 1 to count do
+      if not visited[vertex] then
+        order &:= topologySort(graph, vertex, visited);
+      end if;
+    end for;
+
+    visited := count times FALSE;
+    components := 0 times (0 times 0);
+    for index range 1 to count do
+      current := order[count - index + 1];
+      if not visited[current] then
+        component := findComponents(reversedGraph, current, visited);
+        components &:= component;
+      end if;
+    end for;
+  end func;
+
+const func array integer: sorted (in array integer: values) is func
+  result
+    var array integer: ordered is 0 times 0;
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var integer: current is 0;
+  begin
+    ordered := values;
+    for index range 2 to length(ordered) do
+      current := ordered[index];
+      position := index - 1;
+      while position >= 1 and ordered[position] > current do
+        ordered[position + 1] := ordered[position];
+        position -:= 1;
+      end while;
+      ordered[position + 1] := current;
+    end for;
+  end func;
+
+const func boolean: componentEqual (in array integer: left,
+                                    in array integer: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index] <> right[index] then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: componentsEqual (in array array integer: left,
+                                     in array array integer: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if not componentEqual(left[index], right[index]) then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+    var array array integer: components is 0 times (0 times 0);
+    var integer: index is 1;
+  begin
+    (* First example graph of the reference implementation. *)
+    graph := [] ([] (3, 4), [] (1), [] (2), [] (5), 0 times 0);
+    stronglyConnectedComponents(graph, 5, components);
+    check(length(components) = 3, "the first graph has three components");
+    check(componentEqual(components[1], [] (1, 2, 3)),
+          "the cycle 0 -> 2 -> 1 -> 0 is the first component");
+    check(componentEqual(components[2], [] (4)) and
+          componentEqual(components[3], [] (5)),
+          "the remaining vertices are singleton components");
+
+    (* Second example graph of the reference implementation. *)
+    graph := [] ([] (2, 3, 4), [] (3), [] (1), [] (5), [] (6), [] (4));
+    stronglyConnectedComponents(graph, 6, components);
+    check(length(components) = 2, "the second graph has two components");
+    check(componentEqual(components[1], [] (1, 3, 2)) and
+          componentEqual(components[2], [] (4, 6, 5)),
+          "both cycles are found in the reference order");
+
+    (* A directed path gives singleton components. *)
+    graph := [] ([] (2), [] (3), 0 times 0);
+    stronglyConnectedComponents(graph, 3, components);
+    check(componentsEqual(components, [] ([] (1), [] (2), [] (3))),
+          "a directed path yields three singletons");
+
+    (* A single directed cycle. *)
+    graph := [] ([] (2), [] (3), [] (1));
+    stronglyConnectedComponents(graph, 3, components);
+    check(length(components) = 1 and
+          sorted(components[1]) = [] (1, 2, 3),
+          "a directed cycle is one component");
+
+    (* One vertex and no vertices. *)
+    stronglyConnectedComponents([] (0 times 0), 1, components);
+    check(componentsEqual(components, [] ([] (1))),
+          "one vertex forms one component");
+    stronglyConnectedComponents(0 times (0 times 0), 0, components);
+    check(length(components) = 0, "an empty graph has no components");
+
+    (* Two independent cycles. *)
+    graph := [] ([] (2), [] (1), [] (4), [] (3));
+    stronglyConnectedComponents(graph, 4, components);
+    check(length(components) = 2, "two independent edges are two components");
+    for index range 1 to length(components) do
+      check(length(components[index]) = 2,
+            "each independent component holds two vertices");
+    end for;
+
+    finishTests("strongly_connected_components");
+  end func;

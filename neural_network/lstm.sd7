@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Long short-term memory cell                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/lstm.py                                      *)
+(*                                                                  *)
+(*  The portable core of the LSTM is ported: one-hot encoding and   *)
+(*  a single forward step with forget, input, candidate and output  *)
+(*  gates.  Weight initialisation uses a deterministic generator    *)
+(*  instead of numpy's random generator.                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func matrix: filled (in integer: rows, in integer: cols,
+                           in float: value) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    res := zeros(rows, cols);
+    for row range 1 to rows do
+      for col range 1 to cols do
+        res[row][col] := value;
+      end for;
+    end for;
+  end func;
+
+const func float: sigmoid (in float: x) is
+  return 1.0 / (1.0 + exp(-x));
+
+const func vector: oneHotEncode (in string: character,
+                                 in string: vocabulary) is func
+  result
+    var vector: encoded is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    encoded := length(vocabulary) times 0.0;
+    index := pos(vocabulary, character);
+    if index <> 0 then
+      encoded[index] := 1.0;
+    end if;
+  end func;
+
+const func vector: matVec (in matrix: weight, in vector: values) is func
+  result
+    var vector: res is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    res := length(weight) times 0.0;
+    for row range 1 to length(weight) do
+      for col range 1 to length(values) do
+        res[row] +:= weight[row][col] * values[col];
+      end for;
+    end for;
+  end func;
+
+const func vector: addBias (in vector: values, in vector: bias) is func
+  result
+    var vector: res is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    res := length(values) times 0.0;
+    for index range 1 to length(values) do
+      res[index] := values[index] + bias[index];
+    end for;
+  end func;
+
+(**
+ *  One LSTM forward step.  ``hidden`` and ``cell`` are updated in place.
+ *)
+const proc: lstmStep (in vector: input, inout vector: hidden, inout vector: cell,
+                      in matrix: wf, in vector: bf,
+                      in matrix: wi, in vector: bi,
+                      in matrix: wc, in vector: bc,
+                      in matrix: wo, in vector: bo) is func
+  local
+    var vector: combined is 0 times 0.0;
+    var vector: forgetGate is 0 times 0.0;
+    var vector: inputGate is 0 times 0.0;
+    var vector: candidate is 0 times 0.0;
+    var vector: outputGate is 0 times 0.0;
+    var vector: newCell is 0 times 0.0;
+    var vector: newHidden is 0 times 0.0;
+    var integer: unit is 1;
+  begin
+    combined := input & hidden;
+    forgetGate := addBias(matVec(wf, combined), bf);
+    inputGate := addBias(matVec(wi, combined), bi);
+    candidate := addBias(matVec(wc, combined), bc);
+    outputGate := addBias(matVec(wo, combined), bo);
+    newCell := length(hidden) times 0.0;
+    newHidden := length(hidden) times 0.0;
+    for unit range 1 to length(hidden) do
+      forgetGate[unit] := sigmoid(forgetGate[unit]);
+      inputGate[unit] := sigmoid(inputGate[unit]);
+      candidate[unit] := tanh(candidate[unit]);
+      outputGate[unit] := sigmoid(outputGate[unit]);
+      newCell[unit] := forgetGate[unit] * cell[unit] +
+                       inputGate[unit] * candidate[unit];
+      newHidden[unit] := outputGate[unit] * tanh(newCell[unit]);
+    end for;
+    cell := newCell;
+    hidden := newHidden;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var vector: encoded is 0 times 0.0;
+    var vector: hidden is 0 times 0.0;
+    var vector: cell is 0 times 0.0;
+    var matrix: wf is 0 times 0 times 0.0;
+    var matrix: wi is 0 times 0 times 0.0;
+    var matrix: wc is 0 times 0 times 0.0;
+    var matrix: wo is 0 times 0 times 0.0;
+    var vector: bf is 0 times 0.0;
+    var vector: bi is 0 times 0.0;
+    var vector: bc is 0 times 0.0;
+    var vector: bo is 0 times 0.0;
+    var vector: input is [] (1.0, 0.0, 0.0);
+  begin
+    encoded := oneHotEncode("b", "abc");
+    check(encoded = [] (0.0, 1.0, 0.0), "one-hot encoding");
+    check(oneHotEncode("z", "abc") = [] (0.0, 0.0, 0.0), "unknown character");
+    check(near(sigmoid(1.0), 0.73105858), "sigmoid value");
+    hidden := [] (0.0, 0.0);
+    cell := [] (0.0, 0.0);
+    wf := filled(2, 5, 0.0);
+    wi := filled(2, 5, 0.0);
+    wc := filled(2, 5, 0.0);
+    wo := filled(2, 5, 0.0);
+    bf := [] (0.0, 0.0);
+    bi := [] (0.0, 0.0);
+    bc := [] (0.0, 0.0);
+    bo := [] (0.0, 0.0);
+    lstmStep(input, hidden, cell, wf, bf, wi, bi, wc, bc, wo, bo);
+    check(hidden = [] (0.0, 0.0), "zero weights keep hidden state zero");
+    check(cell = [] (0.0, 0.0), "zero weights keep cell state zero");
+    wc := filled(2, 5, 0.0);
+    wc[1][1] := 1.0;
+    wc[2][1] := 1.0;
+    lstmStep(input, hidden, cell, wf, bf, wi, bi, wc, bc, wo, bo);
+    check(near(cell[1], 0.5 * tanh(1.0)), "cell state updated by candidate");
+    check(near(hidden[1], 0.5 * tanh(0.5 * tanh(1.0))), "hidden state updated");
+    check(near(cell[2], cell[1]), "both units share the candidate");
+    check(length(hidden) = 2, "hidden layer size preserved");
+    finishTests("lstm");
+  end func;

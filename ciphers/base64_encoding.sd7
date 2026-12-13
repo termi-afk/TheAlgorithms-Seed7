@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  Base64 encoding (RFC 4648)                                      *)
+(*  Ported from TheAlgorithms/Python: ciphers/base64_cipher.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: B64_CHARSET is
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+(**
+ *  Encode a byte string as Base64, including the trailing padding.
+ *)
+const func string: base64Encode (in string: data) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: i is 1;
+    var integer: buffer is 0;
+    var integer: bits is 0;
+    var integer: index is 0;
+  begin
+    for i range 1 to length(data) do
+      buffer := buffer * 256 + ord(data[i]);
+      bits +:= 8;
+      while bits >= 6 do
+        bits -:= 6;
+        index := (buffer >> bits) mod 64;
+        encoded &:= B64_CHARSET[index + 1];
+      end while;
+      if bits = 0 then
+        buffer := 0;
+      else
+        buffer := buffer mod (1 << bits);
+      end if;
+    end for;
+    if bits > 0 then
+      index := (buffer << (6 - bits)) mod 64;
+      encoded &:= B64_CHARSET[index + 1];
+    end if;
+    if length(data) mod 3 = 1 then
+      encoded &:= "==";
+    elsif length(data) mod 3 = 2 then
+      encoded &:= "=";
+    end if;
+  end func;
+
+(**
+ *  Decode a Base64 string back to its byte string.
+ *)
+const func string: base64Decode (in string: encodedData) is func
+  result
+    var string: decoded is "";
+  local
+    var string: data is "";
+    var integer: padding is 0;
+    var integer: i is 1;
+    var integer: buffer is 0;
+    var integer: bits is 0;
+    var integer: value is 0;
+  begin
+    data := encodedData;
+    while length(data) > 0 and data[length(data)] = '=' do
+      padding +:= 1;
+      data := data[1 .. length(data) - 1];
+    end while;
+    for i range 1 to length(data) do
+      value := pos(B64_CHARSET, str(data[i])) - 1;
+      buffer := buffer * 64 + value;
+      bits +:= 6;
+      while bits >= 8 do
+        bits -:= 8;
+        decoded &:= chr((buffer >> bits) mod 256);
+      end while;
+      if bits = 0 then
+        buffer := 0;
+      else
+        buffer := buffer mod (1 << bits);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: a is "This pull request is part of Hacktoberfest20!";
+    var string: b is "https://tools.ietf.org/html/rfc4648";
+    var string: aEncoded is
+      "VGhpcyBwdWxsIHJlcXVlc3QgaXMgcGFydCBvZiBIYWNrdG9iZXJmZXN0MjAh";
+    var string: bEncoded is
+      "aHR0cHM6Ly90b29scy5pZXRmLm9yZy9odG1sL3JmYzQ2NDg=";
+  begin
+    check(base64Encode(a) = aEncoded, "encode Hacktoberfest message");
+    check(base64Encode(b) = bEncoded, "encode RFC 4648 URL");
+    check(base64Encode("A") = "QQ==", "encode single byte");
+    check(base64Encode("abc") = "YWJj", "encode abc");
+    check(base64Decode(aEncoded) = a, "decode Hacktoberfest message");
+    check(base64Decode(bEncoded) = b, "decode RFC 4648 URL");
+    check(base64Decode("QQ==") = "A", "decode single byte");
+    check(base64Decode("YWJj") = "abc", "decode abc");
+    check(base64Encode("") = "", "encode empty string");
+    check(base64Decode("") = "", "decode empty string");
+    finishTests("base64_encoding");
+  end func;

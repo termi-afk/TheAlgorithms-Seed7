@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Adagrad optimizer                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/optimizers/adagrad.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func array float: adagradUpdate (in array float: params,
+                                       in array float: gradients,
+                                       inout array float: accumulated,
+                                       in float: learningRate,
+                                       in float: epsilon) is func
+  result
+    var array float: updated is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if length(accumulated) <> length(params) then
+      accumulated := length(params) times 0.0;
+    end if;
+    updated := length(params) times 0.0;
+    for index range 1 to length(params) do
+      accumulated[index] +:= gradients[index] * gradients[index];
+      updated[index] := params[index] -
+          learningRate / (sqrt(accumulated[index]) + epsilon) * gradients[index];
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: params is [] (1.0, 2.0);
+    var array float: grads is [] (0.1, 0.2);
+    var array float: accum is 0 times 0.0;
+    var array float: updated is 0 times 0.0;
+    var integer: iteration is 1;
+  begin
+    updated := adagradUpdate(params, grads, accum, 0.1, 0.00000001);
+    check(near(updated[1], 0.9), "first parameter update");
+    check(near(updated[2], 1.9), "second parameter update");
+    check(near(accum[1], 0.01) and near(accum[2], 0.04), "squared gradients saved");
+    params := updated;
+    updated := adagradUpdate(params, grads, accum, 0.1, 0.00000001);
+    check(updated[1] < params[1] and updated[2] < params[2], "keeps descending");
+    check(near(accum[1], 0.02), "accumulator grows");
+    params := [] (5.0);
+    accum := 0 times 0.0;
+    for iteration range 1 to 20 do
+      params[1] := adagradUpdate(params, [] (2.0 * params[1]), accum,
+                                 1.0, 0.00000001)[1];
+    end for;
+    check(params[1] < 1.0, "minimizes x^2");
+    finishTests("adagrad");
+  end func;

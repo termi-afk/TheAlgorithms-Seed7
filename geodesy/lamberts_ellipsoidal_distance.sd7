@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Lambert's ellipsoidal distance                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  geodesy/lamberts_ellipsoidal_distance.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: EARTH_RADIUS is 6371000.0;
+const float: AXIS_A is 6378137.0;
+const float: AXIS_B is 6356752.314245;
+const float: EQUATORIAL_RADIUS is 6378137.0;
+
+(**
+ *  Haversine distance, needed for the central angle sigma.
+ *)
+const func float: haversineDistance (in float: lat1, in float: lon1,
+                                     in float: lat2, in float: lon2) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: phi1 is 0.0;
+    var float: phi2 is 0.0;
+    var float: sinSqPhi is 0.0;
+    var float: sinSqLambda is 0.0;
+  begin
+    phi1 := lat1 * PI / 180.0;
+    phi2 := lat2 * PI / 180.0;
+    sinSqPhi := sin((phi2 - phi1) / 2.0);
+    sinSqLambda := sin((lon2 - lon1) * PI / 360.0);
+    sinSqPhi := sinSqPhi * sinSqPhi;
+    sinSqLambda := sinSqLambda * sinSqLambda;
+    distance := 2.0 * EARTH_RADIUS *
+                asin(sqrt(sinSqPhi + cos(phi1) * cos(phi2) * sinSqLambda));
+  end func;
+
+(**
+ *  Distance along the WGS84 ellipsoid using Lambert's formula for
+ *  long lines.
+ *)
+const func float: lambertsEllipsoidalDistance (in float: lat1, in float: lon1,
+                                               in float: lat2, in float: lon2) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: flattening is 0.0;
+    var float: bLat1 is 0.0;
+    var float: bLat2 is 0.0;
+    var float: sigma is 0.0;
+    var float: pValue is 0.0;
+    var float: qValue is 0.0;
+    var float: xValue is 0.0;
+    var float: yValue is 0.0;
+  begin
+    if lat1 < -90.0 or lat1 > 90.0 or lat2 < -90.0 or lat2 > 90.0 then
+      raise RANGE_ERROR;
+    end if;
+    if lon1 < -180.0 or lon1 > 180.0 or lon2 < -180.0 or lon2 > 180.0 then
+      raise RANGE_ERROR;
+    end if;
+    flattening := (AXIS_A - AXIS_B) / AXIS_A;
+    bLat1 := atan((1.0 - flattening) * tan(lat1 * PI / 180.0));
+    bLat2 := atan((1.0 - flattening) * tan(lat2 * PI / 180.0));
+    sigma := haversineDistance(lat1, lon1, lat2, lon2) / EARTH_RADIUS;
+    pValue := (bLat1 + bLat2) / 2.0;
+    qValue := (bLat2 - bLat1) / 2.0;
+    xValue := (sigma - sin(sigma)) *
+              (sin(pValue) ** 2 * cos(qValue) ** 2) /
+              cos(sigma / 2.0) ** 2;
+    yValue := (sigma + sin(sigma)) *
+              (cos(pValue) ** 2 * sin(qValue) ** 2) /
+              sin(sigma / 2.0) ** 2;
+    distance := EQUATORIAL_RADIUS *
+                (sigma - (flattening / 2.0) * (xValue + yValue));
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(lambertsEllipsoidalDistance(37.774856, -122.424227,
+                                          37.864742, -119.537521) -
+              254032.0) < 1.0,
+          "San Francisco to Yosemite on the ellipsoid");
+    check(abs(lambertsEllipsoidalDistance(37.774856, -122.424227,
+                                          40.713019, -74.012647) -
+              4133295.0) < 1.0,
+          "San Francisco to New York");
+    check(abs(lambertsEllipsoidalDistance(37.774856, -122.424227,
+                                          45.443012, 12.313071) -
+              9719525.0) < 1.0,
+          "San Francisco to Venice");
+    check(lambertsEllipsoidalDistance(0.0, 0.0, 0.0, 1.0) > 0.0,
+          "one degree of longitude has a positive distance");
+    check(lambertsEllipsoidalDistance(0.0, 0.0, 0.0, 180.0) > 0.0,
+          "opposite meridians have a positive distance");
+    check(lambertsEllipsoidalDistance(10.0, 20.0, 30.0, 40.0) =
+          lambertsEllipsoidalDistance(30.0, 40.0, 10.0, 20.0),
+          "the distance is symmetric");
+    check(lambertsEllipsoidalDistance(0.0, 0.0, 0.0, 90.0) >
+          haversineDistance(0.0, 0.0, 0.0, 90.0) * 0.99,
+          "the ellipsoidal distance is close to the spherical one");
+    finishTests("lamberts_ellipsoidal_distance");
+  end func;

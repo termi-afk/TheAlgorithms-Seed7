@@ -1,0 +1,112 @@
+(********************************************************************)
+(*  Base85 (Ascii85) encoding and decoding                          *)
+(*  Ported from TheAlgorithms/Python: ciphers/base85.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Encode a 32 bit chunk as five base85 digits (most significant
+ *  digit first).
+ *)
+const func string: digits85 (in integer: value) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: rest is 0;
+    var integer: digit is 0;
+    var array integer: digits is 5 times 0;
+  begin
+    rest := value;
+    for digit range 1 to 5 do
+      digits[6 - digit] := rest mod 85;
+      rest := rest div 85;
+    end for;
+    for digit range digits do
+      encoded &:= chr(digit + 33);
+    end for;
+  end func;
+
+(**
+ *  Encode a byte string with Ascii85. The last partial group is
+ *  zero padded and only the significant base85 characters are kept.
+ *)
+const func string: ascii85Encode (in string: data) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var integer: count is 0;
+    var integer: value is 0;
+    var string: group is "";
+  begin
+    while index <= length(data) do
+      group := "";
+      count := 0;
+      value := 0;
+      while count < 4 and index <= length(data) do
+        value := value * 256 + ord(data[index]);
+        incr(count);
+        incr(index);
+      end while;
+      value := value * (256 ** (4 - count));
+      group := digits85(value);
+      if count = 4 then
+        encoded &:= group;
+      else
+        encoded &:= group[1 .. count + 1];
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Decode Ascii85 data.
+ *)
+const func string: ascii85Decode (in string: data) is func
+  result
+    var string: decoded is "";
+  local
+    var string: padded is "";
+    var integer: index is 1;
+    var integer: digit is 0;
+    var integer: value is 0;
+    var integer: bytesToKeep is 0;
+  begin
+    padded := data;
+    while length(padded) mod 5 <> 0 do
+      padded &:= "u";
+    end while;
+    while index <= length(padded) do
+      value := 0;
+      for digit range index to index + 4 do
+        value := value * 85 + ord(padded[digit]) - 33;
+      end for;
+      bytesToKeep := 4;
+      if index + 4 = length(padded) then
+        bytesToKeep := length(data) mod 5;
+        if bytesToKeep = 0 then
+          bytesToKeep := 4;
+        else
+          decr(bytesToKeep);
+        end if;
+      end if;
+      for digit range 1 to bytesToKeep do
+        decoded &:= chr((value >> (8 * (4 - digit))) mod 256);
+      end for;
+      index +:= 5;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(ascii85Encode("") = "", "encode empty string");
+    check(ascii85Encode("12345") = "0etOA2#", "encode 12345");
+    check(ascii85Encode("base 85") = "@UX=h+?24", "encode base 85");
+    check(ascii85Decode("") = "", "decode empty string");
+    check(ascii85Decode("0etOA2#") = "12345", "decode 12345");
+    check(ascii85Decode("@UX=h+?24") = "base 85", "decode base 85");
+    check(ascii85Decode(ascii85Encode("The quick brown fox")) =
+          "The quick brown fox", "round trip");
+    finishTests("base85");
+  end func;

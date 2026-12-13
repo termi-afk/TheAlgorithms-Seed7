@@ -1,0 +1,206 @@
+(********************************************************************)
+(*  Zadeh fuzzy-set operators on sampled membership vectors        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  fuzzy_logic/fuzzy_set_operations.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: minFloat (in float: first, in float: second) is func
+  result
+    var float: smaller is 0.0;
+  begin
+    smaller := first;
+    if second < first then
+      smaller := second;
+    end if;
+  end func;
+
+const func float: maxFloat (in float: first, in float: second) is func
+  result
+    var float: larger is 0.0;
+  begin
+    larger := first;
+    if second > first then
+      larger := second;
+    end if;
+  end func;
+
+(**
+ *  Sample a triangular membership function on ``grid``.
+ *)
+const func array float: triangularMembership (in array float: grid,
+    in float: left, in float: peak, in float: right) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var float: leftSlope is 0.0;
+    var float: rightSlope is 0.0;
+    var float: value is 0.0;
+  begin
+    for index range 1 to length(grid) do
+      value := grid[index];
+      if peak > left then
+        leftSlope := (value - left) / (peak - left);
+      elsif value < peak then
+        leftSlope := 0.0;
+      else
+        leftSlope := 1.0;
+      end if;
+      if right > peak then
+        rightSlope := (right - value) / (right - peak);
+      elsif value > peak then
+        rightSlope := 0.0;
+      else
+        rightSlope := 1.0;
+      end if;
+      memberships &:= minFloat(maxFloat(minFloat(leftSlope, rightSlope), 0.0), 1.0);
+    end for;
+  end func;
+
+const func array float: fuzzyUnion (in array float: membershipA,
+                                    in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= maxFloat(membershipA[index], membershipB[index]);
+    end for;
+  end func;
+
+const func array float: fuzzyIntersection (in array float: membershipA,
+                                           in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= minFloat(membershipA[index], membershipB[index]);
+    end for;
+  end func;
+
+const func array float: fuzzyComplement (in array float: membership) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membership) do
+      memberships &:= 1.0 - membership[index];
+    end for;
+  end func;
+
+const func array float: fuzzyDifference (in array float: membershipA,
+                                         in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= minFloat(membershipA[index], 1.0 - membershipB[index]);
+    end for;
+  end func;
+
+const func array float: algebraicSum (in array float: membershipA,
+                                      in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= membershipA[index] + membershipB[index] -
+                      membershipA[index] * membershipB[index];
+    end for;
+  end func;
+
+const func array float: algebraicProduct (in array float: membershipA,
+                                          in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= membershipA[index] * membershipB[index];
+    end for;
+  end func;
+
+const func array float: boundedSum (in array float: membershipA,
+                                    in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= minFloat(1.0, membershipA[index] + membershipB[index]);
+    end for;
+  end func;
+
+const func array float: boundedDifference (in array float: membershipA,
+                                           in array float: membershipB) is func
+  result
+    var array float: memberships is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(membershipA) do
+      memberships &:= maxFloat(0.0, membershipA[index] + membershipB[index] - 1.0);
+    end for;
+  end func;
+
+const func boolean: arraysClose (in array float: first,
+                                 in array float: second) is func
+  result
+    var boolean: close is length(first) = length(second);
+  local
+    var integer: index is 1;
+  begin
+    if close then
+      for index range 1 to length(first) do
+        if abs(first[index] - second[index]) > 1.0E-9 then
+          close := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: young is 0 times 0.0;
+    var array float: middleAged is 0 times 0.0;
+  begin
+    check(arraysClose(triangularMembership([] (0.0, 25.0, 50.0), 0.0, 25.0, 50.0),
+                      [] (0.0, 1.0, 0.0)), "triangle samples");
+    check(arraysClose(triangularMembership([] (10.0, 12.5), 0.0, 25.0, 50.0),
+                      [] (0.4, 0.5)), "triangle slopes");
+    check(arraysClose(fuzzyUnion([] (0.2, 0.7), [] (0.5, 0.1)),
+                      [] (0.5, 0.7)), "union");
+    check(arraysClose(fuzzyIntersection([] (0.2, 0.7), [] (0.5, 0.1)),
+                      [] (0.2, 0.1)), "intersection");
+    check(arraysClose(fuzzyComplement([] (0.0, 0.3, 1.0)),
+                      [] (1.0, 0.7, 0.0)), "complement");
+    check(arraysClose(fuzzyDifference([] (0.6, 0.4), [] (0.2, 0.9)),
+                      [] (0.6, 0.1)), "difference");
+    check(arraysClose(algebraicSum([] (0.5, 1.0), [] (0.5, 0.2)),
+                      [] (0.75, 1.0)), "algebraic sum");
+    check(arraysClose(algebraicProduct([] (0.5, 1.0), [] (0.5, 0.2)),
+                      [] (0.25, 0.2)), "algebraic product");
+    check(arraysClose(boundedSum([] (0.5, 0.8), [] (0.2, 0.7)),
+                      [] (0.7, 1.0)), "bounded sum");
+    check(arraysClose(boundedDifference([] (0.5, 0.8), [] (0.2, 0.7)),
+                      [] (0.0, 0.5)), "bounded difference");
+    young := triangularMembership([] (0.0, 25.0, 50.0, 75.0), 0.0, 25.0, 50.0);
+    middleAged := triangularMembership([] (0.0, 25.0, 50.0, 75.0), 25.0, 50.0, 75.0);
+    check(arraysClose(fuzzyUnion(young, middleAged), [] (0.0, 1.0, 1.0, 0.0)),
+          "young union middle-aged");
+    finishTests("fuzzy_set_operations");
+  end func;

@@ -1,0 +1,269 @@
+(********************************************************************)
+(*  Radix tree (compressed trie)                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/trie/radix_tree.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: RadixTree is new struct
+    var array string: prefix is 256 times "";
+    var array boolean: leaf is 256 times FALSE;
+    var array string: childKeys is 256 times "";
+    var array array integer: childNodes is 256 times (0 times 0);
+    var integer: count is 0;
+  end struct;
+
+const type: MatchResult is new struct
+    var string: common is "";
+    var string: remainingPrefix is "";
+    var string: remainingWord is "";
+  end struct;
+
+const func integer: newNode (inout RadixTree: tree, in string: prefix,
+                             in boolean: isLeaf) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.prefix[node] := prefix;
+    tree.leaf[node] := isLeaf;
+    tree.childKeys[node] := "";
+    tree.childNodes[node] := (0 times 0);
+  end func;
+
+const func integer: childOf (in RadixTree: tree, in integer: node,
+                             in char: ch) is func
+  result
+    var integer: child is 0;
+  local
+    var integer: index is 1;
+  begin
+    while index <= length(tree.childKeys[node]) and child = 0 do
+      if tree.childKeys[node][index] = ch then
+        child := tree.childNodes[node][index];
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+const proc: addChild (inout RadixTree: tree, in integer: node, in char: ch,
+                      in integer: child) is func
+  begin
+    tree.childKeys[node] &:= str(ch);
+    tree.childNodes[node] &:= [] (child);
+  end func;
+
+const proc: removeChild (inout RadixTree: tree, in integer: node,
+                         in char: ch) is func
+  local
+    var string: keys is "";
+    var array integer: nodes is 0 times 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(tree.childKeys[node]) do
+      if tree.childKeys[node][index] <> ch then
+        keys &:= str(tree.childKeys[node][index]);
+        nodes &:= [] (tree.childNodes[node][index]);
+      end if;
+    end for;
+    tree.childKeys[node] := keys;
+    tree.childNodes[node] := nodes;
+  end func;
+
+const proc: replaceChild (inout RadixTree: tree, in integer: node,
+                          in char: ch, in integer: child) is func
+  local
+    var integer: index is 1;
+  begin
+    while index <= length(tree.childKeys[node]) do
+      if tree.childKeys[node][index] = ch then
+        tree.childNodes[node][index] := child;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Merge ``child`` into ``node``: the child's prefix is appended and
+ *  its children are adopted.
+ *)
+const proc: mergeChild (inout RadixTree: tree, in integer: node,
+                        in integer: child) is func
+  begin
+    tree.prefix[node] := tree.prefix[node] & tree.prefix[child];
+    tree.leaf[node] := tree.leaf[child];
+    tree.childKeys[node] := tree.childKeys[child];
+    tree.childNodes[node] := tree.childNodes[child];
+  end func;
+
+const func MatchResult: matchPrefix (in RadixTree: tree, in integer: node,
+                                     in string: word) is func
+  result
+    var MatchResult: result is MatchResult.value;
+  local
+    var integer: index is 1;
+    var integer: matched is 0;
+  begin
+    while index <= length(tree.prefix[node]) and index <= length(word) and
+          tree.prefix[node][index] = word[index] do
+      incr(index);
+    end while;
+    matched := index - 1;
+    result.common := tree.prefix[node][1 .. matched];
+    result.remainingPrefix := tree.prefix[node][matched + 1 ..];
+    result.remainingWord := word[matched + 1 ..];
+  end func;
+
+const proc: insertWord (inout RadixTree: tree, in integer: node,
+                        in string: word) is func
+  local
+    var char: ch is ' ';
+    var integer: incoming is 0;
+    var integer: middle is 0;
+    var MatchResult: matched is MatchResult.value;
+  begin
+    if word = "" then
+      tree.leaf[node] := TRUE;
+    elsif tree.prefix[node] = word and not tree.leaf[node] then
+      tree.leaf[node] := TRUE;
+    else
+      ch := word[1];
+      incoming := childOf(tree, node, ch);
+      if incoming = 0 then
+        addChild(tree, node, ch, newNode(tree, word, TRUE));
+      else
+        matched := matchPrefix(tree, incoming, word);
+        if matched.remainingPrefix = "" then
+          insertWord(tree, incoming, matched.remainingWord);
+        else
+          tree.prefix[incoming] := matched.remainingPrefix;
+          middle := newNode(tree, matched.common, FALSE);
+          addChild(tree, middle, matched.remainingPrefix[1], incoming);
+          replaceChild(tree, node, ch, middle);
+          if matched.remainingWord = "" then
+            tree.leaf[middle] := TRUE;
+          else
+            insertWord(tree, middle, matched.remainingWord);
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: findWord (in RadixTree: tree, in integer: node,
+                              in string: word) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: incoming is 0;
+    var MatchResult: matched is MatchResult.value;
+  begin
+    if node = 0 then
+      found := FALSE;
+    elsif word = "" then
+      found := tree.leaf[node];
+    else
+      incoming := childOf(tree, node, word[1]);
+      if incoming <> 0 then
+        matched := matchPrefix(tree, incoming, word);
+        if matched.remainingPrefix = "" then
+          if matched.remainingWord = "" then
+            found := tree.leaf[incoming];
+          else
+            found := findWord(tree, incoming, matched.remainingWord);
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: deleteWord (inout RadixTree: tree, in integer: node,
+                                in string: word) is func
+  result
+    var boolean: deleted is FALSE;
+  local
+    var integer: incoming is 0;
+    var integer: onlyChild is 0;
+    var MatchResult: matched is MatchResult.value;
+  begin
+    if word <> "" then
+      incoming := childOf(tree, node, word[1]);
+      if incoming <> 0 then
+        matched := matchPrefix(tree, incoming, word);
+        if matched.remainingPrefix <> "" then
+          deleted := FALSE;
+        elsif matched.remainingWord <> "" then
+          deleted := deleteWord(tree, incoming, matched.remainingWord);
+        elsif not tree.leaf[incoming] then
+          deleted := FALSE;
+        else
+          if length(tree.childKeys[incoming]) = 0 then
+            removeChild(tree, node, word[1]);
+            if length(tree.childKeys[node]) = 1 and not tree.leaf[node] then
+              onlyChild := tree.childNodes[node][1];
+              mergeChild(tree, node, onlyChild);
+            end if;
+          elsif length(tree.childKeys[incoming]) > 1 then
+            tree.leaf[incoming] := FALSE;
+          else
+            onlyChild := tree.childNodes[incoming][1];
+            mergeChild(tree, incoming, onlyChild);
+          end if;
+          deleted := TRUE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: insertMany (inout RadixTree: tree, in integer: root,
+                        in array string: words) is func
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(words) do
+      insertWord(tree, root, words[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var RadixTree: tree is RadixTree.value;
+    var integer: root is 0;
+    var integer: node is 0;
+    var MatchResult: matched is MatchResult.value;
+    var array string: words is [] ("banana", "bananas", "bandana",
+                                   "band", "apple", "all", "beast");
+    var array string: words2 is [] ("foobbb", "fooaaa", "foo");
+  begin
+    node := newNode(tree, "myprefix", FALSE);
+    matched := matchPrefix(tree, node, "mystring");
+    check(matched.common = "my" and matched.remainingPrefix = "prefix" and
+          matched.remainingWord = "string", "common prefix split");
+
+    tree := RadixTree.value;
+    root := newNode(tree, "", FALSE);
+    insertMany(tree, root, words);
+    check(findWord(tree, root, "banana"), "banana was inserted");
+    check(findWord(tree, root, "bananas"), "bananas was inserted");
+    check(not findWord(tree, root, "bandanas"), "extended word is absent");
+    check(not findWord(tree, root, "apps"), "non-member is absent");
+    check(deleteWord(tree, root, "all"), "delete an existing word");
+    check(not findWord(tree, root, "all"), "deleted word is gone");
+    check(deleteWord(tree, root, "banana") and not findWord(tree, root, "banana"),
+          "banana can be deleted");
+    check(findWord(tree, root, "bananas"), "bananas survives the merge");
+
+    tree := RadixTree.value;
+    root := newNode(tree, "", FALSE);
+    insertMany(tree, root, words2);
+    check(findWord(tree, root, "foobbb") and findWord(tree, root, "fooaaa") and
+          findWord(tree, root, "foo"), "prefix words inserted");
+    check(deleteWord(tree, root, "foo") and not findWord(tree, root, "foo"),
+          "short prefix word deleted");
+    check(findWord(tree, root, "foobbb") and findWord(tree, root, "fooaaa"),
+          "longer words remain after deleting the prefix");
+    finishTests("radix_tree");
+  end func;

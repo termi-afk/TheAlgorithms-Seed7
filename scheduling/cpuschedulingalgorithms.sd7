@@ -1,0 +1,381 @@
+(********************************************************************)
+(*  CPU scheduling algorithms (engine only)                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/cpuschedulingalgorithms.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: process is new struct
+    var string: pid is "";
+    var integer: arrival is 0;
+    var integer: burst is 0;
+    var integer: priority is 0;
+    var integer: remaining is 0;
+    var integer: completion is -1;
+    var integer: firstExec is -1;
+    var integer: turnaround is 0;
+    var integer: waiting is 0;
+    var integer: response is 0;
+  end struct;
+
+const func process: makeProcess (in string: pid, in integer: arrival,
+                                 in integer: burst, in integer: priority) is func
+  result
+    var process: p is process.value;
+  begin
+    p.pid := pid;
+    p.arrival := arrival;
+    p.burst := burst;
+    p.priority := priority;
+    p.remaining := burst;
+  end func;
+
+const func array integer: orderByArrival (in array process: processes) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: current is 0;
+  begin
+    order := length(processes) times 0;
+    for i range 1 to length(processes) do
+      order[i] := i;
+    end for;
+    for i range 2 to length(order) do
+      current := order[i];
+      j := i - 1;
+      while j >= 1 and processes[order[j]].arrival > processes[current].arrival do
+        order[j + 1] := order[j];
+        decr(j);
+      end while;
+      order[j + 1] := current;
+    end for;
+  end func;
+
+const proc: simulateFcfs (inout array process: processes) is func
+  local
+    var array integer: order is 0 times 0;
+    var integer: t is 0;
+    var integer: index is 1;
+    var integer: i is 1;
+  begin
+    order := orderByArrival(processes);
+    t := 0;
+    for index range 1 to length(order) do
+      i := order[index];
+      t := max(t, processes[i].arrival);
+      if processes[i].firstExec = -1 then
+        processes[i].firstExec := t;
+      end if;
+      t +:= processes[i].burst;
+      processes[i].completion := t;
+    end for;
+  end func;
+
+const proc: simulateSjfNonPreemptive (inout array process: processes) is func
+  local
+    var array integer: order is 0 times 0;
+    var integer: t is 0;
+    var integer: done is 0;
+    var integer: best is 0;
+    var integer: index is 1;
+    var integer: i is 1;
+  begin
+    order := orderByArrival(processes);
+    t := 0;
+    done := 0;
+    while done < length(processes) do
+      best := 0;
+      for index range 1 to length(order) do
+        i := order[index];
+        if processes[i].arrival <= t and processes[i].completion = -1 and
+           (best = 0 or processes[i].burst < processes[best].burst) then
+          best := i;
+        end if;
+      end for;
+      if best = 0 then
+        incr(t);
+      else
+        if processes[best].firstExec = -1 then
+          processes[best].firstExec := t;
+        end if;
+        t +:= processes[best].burst;
+        processes[best].completion := t;
+        incr(done);
+      end if;
+    end while;
+  end func;
+
+const proc: simulateSjfPreemptive (inout array process: processes) is func
+  local
+    var array integer: order is 0 times 0;
+    var integer: t is 0;
+    var integer: done is 0;
+    var integer: best is 0;
+    var integer: index is 1;
+    var integer: i is 1;
+  begin
+    order := orderByArrival(processes);
+    t := 0;
+    done := 0;
+    while done < length(processes) do
+      best := 0;
+      for index range 1 to length(order) do
+        i := order[index];
+        if processes[i].arrival <= t and processes[i].remaining > 0 and
+           (best = 0 or processes[i].remaining < processes[best].remaining) then
+          best := i;
+        end if;
+      end for;
+      if best = 0 then
+        incr(t);
+      else
+        if processes[best].firstExec = -1 then
+          processes[best].firstExec := t;
+        end if;
+        decr(processes[best].remaining);
+        if processes[best].remaining = 0 then
+          processes[best].completion := t + 1;
+          incr(done);
+        end if;
+        incr(t);
+      end if;
+    end while;
+  end func;
+
+const proc: simulatePriorityNonPreemptive (inout array process: processes) is func
+  local
+    var integer: t is 0;
+    var integer: done is 0;
+    var integer: best is 0;
+    var integer: i is 1;
+  begin
+    t := 0;
+    done := 0;
+    while done < length(processes) do
+      best := 0;
+      for i range 1 to length(processes) do
+        if processes[i].arrival <= t and processes[i].completion = -1 and
+           (best = 0 or processes[i].priority < processes[best].priority) then
+          best := i;
+        end if;
+      end for;
+      if best = 0 then
+        incr(t);
+      else
+        if processes[best].firstExec = -1 then
+          processes[best].firstExec := t;
+        end if;
+        t +:= processes[best].burst;
+        processes[best].completion := t;
+        incr(done);
+      end if;
+    end while;
+  end func;
+
+const proc: simulatePriorityPreemptive (inout array process: processes) is func
+  local
+    var integer: t is 0;
+    var integer: done is 0;
+    var integer: best is 0;
+    var integer: i is 1;
+  begin
+    t := 0;
+    done := 0;
+    while done < length(processes) do
+      best := 0;
+      for i range 1 to length(processes) do
+        if processes[i].arrival <= t and processes[i].remaining > 0 and
+           (best = 0 or processes[i].priority < processes[best].priority) then
+          best := i;
+        end if;
+      end for;
+      if best = 0 then
+        incr(t);
+      else
+        if processes[best].firstExec = -1 then
+          processes[best].firstExec := t;
+        end if;
+        decr(processes[best].remaining);
+        if processes[best].remaining = 0 then
+          processes[best].completion := t + 1;
+          incr(done);
+        end if;
+        incr(t);
+      end if;
+    end while;
+  end func;
+
+const proc: simulateRoundRobin (inout array process: processes,
+                                in integer: quantum) is func
+  local
+    var array integer: order is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: t is 0;
+    var integer: nextArrival is 1;
+    var integer: done is 0;
+    var integer: current is 0;
+    var integer: burst is 0;
+    var integer: unit is 1;
+  begin
+    order := orderByArrival(processes);
+    queue := 0 times 0;
+    t := 0;
+    nextArrival := 1;
+    done := 0;
+    while done < length(processes) do
+      while nextArrival <= length(order) and
+            processes[order[nextArrival]].arrival <= t do
+        queue &:= order[nextArrival];
+        incr(nextArrival);
+      end while;
+      if length(queue) = 0 then
+        incr(t);
+      else
+        current := queue[1];
+        if length(queue) > 1 then
+          queue := queue[2 ..];
+        else
+          queue := 0 times 0;
+        end if;
+        if processes[current].firstExec = -1 then
+          processes[current].firstExec := t;
+        end if;
+        burst := min(quantum, processes[current].remaining);
+        for unit range 1 to burst do
+          incr(t);
+          decr(processes[current].remaining);
+          while nextArrival <= length(order) and
+                processes[order[nextArrival]].arrival <= t do
+            queue &:= order[nextArrival];
+            incr(nextArrival);
+          end while;
+        end for;
+        if processes[current].remaining > 0 then
+          queue &:= current;
+        else
+          processes[current].completion := t;
+          incr(done);
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: calculateStats (inout array process: processes) is func
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(processes) do
+      processes[i].turnaround := processes[i].completion - processes[i].arrival;
+      processes[i].waiting := processes[i].turnaround - processes[i].burst;
+      processes[i].response := processes[i].firstExec - processes[i].arrival;
+    end for;
+  end func;
+
+const func array integer: completionTimes (in array process: processes) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(processes) do
+      values &:= processes[i].completion;
+    end for;
+  end func;
+
+const func array integer: turnaroundTimes (in array process: processes) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(processes) do
+      values &:= processes[i].turnaround;
+    end for;
+  end func;
+
+const func array integer: waitingTimes (in array process: processes) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(processes) do
+      values &:= processes[i].waiting;
+    end for;
+  end func;
+
+const func array integer: responseTimes (in array process: processes) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(processes) do
+      values &:= processes[i].response;
+    end for;
+  end func;
+
+const func array process: sampleProcesses is func
+  result
+    var array process: processes is 0 times process.value;
+  begin
+    processes := [] (makeProcess("P1", 0, 4, 1),
+                     makeProcess("P2", 1, 3, 2),
+                     makeProcess("P3", 2, 1, 0));
+  end func;
+
+const proc: main is func
+  local
+    var array process: processes is 0 times process.value;
+  begin
+    processes := sampleProcesses();
+    simulateFcfs(processes);
+    calculateStats(processes);
+    check(completionTimes(processes) = [] (4, 7, 8) and
+          turnaroundTimes(processes) = [] (4, 6, 6) and
+          waitingTimes(processes) = [] (0, 3, 5) and
+          responseTimes(processes) = [] (0, 3, 5),
+          "FCFS statistics");
+    processes := sampleProcesses();
+    simulateSjfNonPreemptive(processes);
+    calculateStats(processes);
+    check(completionTimes(processes) = [] (4, 8, 5) and
+          turnaroundTimes(processes) = [] (4, 7, 3) and
+          waitingTimes(processes) = [] (0, 4, 2) and
+          responseTimes(processes) = [] (0, 4, 2),
+          "non-preemptive SJF statistics");
+    processes := sampleProcesses();
+    simulateSjfPreemptive(processes);
+    calculateStats(processes);
+    check(completionTimes(processes) = [] (5, 8, 3) and
+          turnaroundTimes(processes) = [] (5, 7, 1) and
+          waitingTimes(processes) = [] (1, 4, 0) and
+          responseTimes(processes) = [] (0, 4, 0),
+          "preemptive SJF statistics");
+    processes := sampleProcesses();
+    simulatePriorityNonPreemptive(processes);
+    calculateStats(processes);
+    check(completionTimes(processes) = [] (4, 8, 5) and
+          turnaroundTimes(processes) = [] (4, 7, 3),
+          "non-preemptive priority statistics");
+    processes := sampleProcesses();
+    simulatePriorityPreemptive(processes);
+    calculateStats(processes);
+    check(completionTimes(processes) = [] (5, 8, 3) and
+          turnaroundTimes(processes) = [] (5, 7, 1),
+          "preemptive priority statistics");
+    processes := sampleProcesses();
+    simulateRoundRobin(processes, 2);
+    calculateStats(processes);
+    check(completionTimes(processes) = [] (7, 8, 5) and
+          turnaroundTimes(processes) = [] (7, 7, 3) and
+          waitingTimes(processes) = [] (3, 4, 2) and
+          responseTimes(processes) = [] (0, 1, 2),
+          "round robin statistics");
+    finishTests("cpuschedulingalgorithms");
+  end func;

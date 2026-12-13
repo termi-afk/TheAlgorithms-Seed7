@@ -1,0 +1,139 @@
+(********************************************************************)
+(*  LU decomposition                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/lu_decomposition.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Factor a square matrix into a lower and an upper triangular matrix.
+ *  ``possible`` is set to FALSE when the matrix has no LU decomposition.
+ *)
+const proc: lowerUpperDecomposition (in array array float: table,
+    inout array array float: lower, inout array array float: upper,
+    inout boolean: possible) is func
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+    var float: total is 0.0;
+  begin
+    rows := length(table);
+    if rows = 0 then
+      possible := FALSE;
+      lower := 0 times (0 times 0.0);
+      upper := 0 times (0 times 0.0);
+    else
+      columns := length(table[1]);
+      if rows <> columns then
+        possible := FALSE;
+        lower := 0 times (0 times 0.0);
+        upper := 0 times (0 times 0.0);
+      else
+        possible := TRUE;
+        lower := rows times (columns times 0.0);
+        upper := rows times (columns times 0.0);
+        for i range 1 to columns do
+          for j range 1 to i - 1 do
+            total := 0.0;
+            for k range 1 to i - 1 do
+              total +:= lower[i][k] * upper[k][j];
+            end for;
+            if upper[j][j] = 0.0 then
+              possible := FALSE;
+            else
+              lower[i][j] := (table[i][j] - total) / upper[j][j];
+            end if;
+          end for;
+          lower[i][i] := 1.0;
+          for j range i to columns do
+            total := 0.0;
+            for k range 1 to i - 1 do
+              total +:= lower[i][k] * upper[k][j];
+            end for;
+            upper[i][j] := table[i][j] - total;
+          end for;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is func
+  result
+    var boolean: same is FALSE;
+  begin
+    same := abs(a - b) < 1.0e-9;
+  end func;
+
+const func boolean: isLowerUpper (in array array float: matrix,
+    in array array float: expected) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    same := length(matrix) = length(expected) and
+        length(matrix[1]) = length(expected[1]);
+    if same then
+      for row range 1 to length(matrix) do
+        for column range 1 to length(matrix[1]) do
+          if abs(matrix[row][column] - expected[row][column]) >= 1.0e-9 then
+            same := FALSE;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: lower is 0 times (0 times 0.0);
+    var array array float: upper is 0 times (0 times 0.0);
+    var array array float: expected is 0 times (0 times 0.0);
+    var boolean: possible is FALSE;
+  begin
+    lowerUpperDecomposition(
+        [] ([] (2.0, -2.0, 1.0), [] (0.0, 1.0, 2.0),
+            [] (5.0, 3.0, 1.0)),
+        lower, upper, possible);
+    check(possible, "3x3 matrix has an LU decomposition");
+    expected := [] ([] (1.0, 0.0, 0.0), [] (0.0, 1.0, 0.0),
+        [] (2.5, 8.0, 1.0));
+    check(isLowerUpper(lower, expected),
+        "3x3 lower factor matches the doctest");
+    expected := [] ([] (2.0, -2.0, 1.0), [] (0.0, 1.0, 2.0),
+        [] (0.0, 0.0, -17.5));
+    check(isLowerUpper(upper, expected),
+        "3x3 upper factor matches the doctest");
+
+    lowerUpperDecomposition([] ([] (4.0, 3.0), [] (6.0, 3.0)),
+        lower, upper, possible);
+    check(possible, "2x2 matrix has an LU decomposition");
+    expected := [] ([] (1.0, 0.0), [] (1.5, 1.0));
+    check(isLowerUpper(lower, expected),
+        "2x2 lower factor matches the doctest");
+    expected := [] ([] (4.0, 3.0), [] (0.0, -1.5));
+    check(isLowerUpper(upper, expected),
+        "2x2 upper factor matches the doctest");
+
+    lowerUpperDecomposition([] ([] (1.0, 0.0), [] (1.0, 0.0)),
+        lower, upper, possible);
+    expected := [] ([] (1.0, 0.0), [] (1.0, 1.0));
+    check(possible and isLowerUpper(lower, expected),
+        "singular matrix with non-zero leading minor is decomposed");
+    expected := [] ([] (1.0, 0.0), [] (0.0, 0.0));
+    check(isLowerUpper(upper, expected),
+        "singular matrix upper factor matches the doctest");
+
+    lowerUpperDecomposition([] ([] (0.0, 1.0), [] (1.0, 0.0)),
+        lower, upper, possible);
+    check(not possible, "zero leading minor is rejected");
+    finishTests("lu_decomposition");
+  end func;

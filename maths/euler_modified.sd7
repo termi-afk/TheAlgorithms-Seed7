@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Modified Euler method                                           *)
+(*  Ported from TheAlgorithms/Python: maths/euler_modified.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: odeValue (in integer: odeFunc, in float: x,
+    in float: y) is func
+  result
+    var float: value is 0.0;
+  begin
+    case odeFunc of
+      when {0}: value := y;
+      when {1}: value := -2.0 * x * y * y;
+      when {2}: value := -2.0 * y + x * x * x * exp(-2.0 * x);
+      otherwise: value := 0.0;
+    end case;
+  end func;
+
+const func array float: eulerModified (in integer: odeFunc, in float: y0,
+    in float: x0, in float: stepSize, in float: xEnd) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: k is 1;
+    var float: x is 0.0;
+    var float: yGet is 0.0;
+  begin
+    n := trunc(ceil((xEnd - x0) / stepSize));
+    y := (n + 1) times 0.0;
+    y[1] := y0;
+    x := x0;
+    for k range 1 to n do
+      yGet := y[k] + stepSize * odeValue(odeFunc, x, y[k]);
+      y[k + 1] := y[k] + (stepSize / 2.0) *
+          (odeValue(odeFunc, x, y[k]) +
+           odeValue(odeFunc, x + stepSize, yGet));
+      x +:= stepSize;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: y is 0 times 0.0;
+  begin
+    y := eulerModified(1, 1.0, 0.0, 0.2, 1.0);
+    check(length(y) = 6, "produces one value per step");
+    check(abs(y[length(y)] - 0.503338255442106) < 0.000001,
+        "solves y' = -2 x y^2");
+    y := eulerModified(2, 1.0, 0.0, 0.1, 0.3);
+    check(abs(y[length(y)] - 0.5525976431951775) < 0.000001,
+        "solves the second ODE");
+    check(y[1] = 1.0, "initial value is preserved");
+    check(abs(eulerModified(1, 1.0, 0.0, 0.05, 0.2)[5] - 0.9615384615) < 0.001,
+        "more accurate with smaller steps");
+    finishTests("euler_modified");
+  end func;

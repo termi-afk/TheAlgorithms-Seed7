@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  Combination sum IV                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/combination_sum_iv.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Exponential recursive count of ordered combinations summing to
+ *  ``target``.
+ *)
+const func integer: countCombinations (in array integer: numbers,
+                                       in integer: target) is func
+  result
+    var integer: ways is 0;
+  local
+    var integer: index is 1;
+  begin
+    if target < 0 then
+      ways := 0;
+    elsif target = 0 then
+      ways := 1;
+    else
+      for index range 1 to length(numbers) do
+        ways +:= countCombinations(numbers, target - numbers[index]);
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Recursive count with a memo table.
+ *)
+const func integer: countCombinationsMemo (in array integer: numbers,
+                                           in integer: target,
+                                           inout array integer: memo) is func
+  result
+    var integer: ways is 0;
+  local
+    var integer: index is 1;
+  begin
+    if target < 0 then
+      ways := 0;
+    elsif target = 0 then
+      ways := 1;
+    elsif memo[target + 1] <> -1 then
+      ways := memo[target + 1];
+    else
+      for index range 1 to length(numbers) do
+        ways +:= countCombinationsMemo(numbers, target - numbers[index], memo);
+      end for;
+      memo[target + 1] := ways;
+    end if;
+  end func;
+
+(**
+ *  Bottom-up count in O(target * length(numbers)).
+ *)
+const func integer: combinationSumIvBottomUp (in integer: n,
+                                              in array integer: numbers,
+                                              in integer: target) is func
+  result
+    var integer: ways is 0;
+  local
+    var array integer: dp is 0 times 0;
+    var integer: value is 1;
+    var integer: index is 1;
+  begin
+    dp := (target + 1) times 0;
+    dp[1] := 1;
+    for value range 1 to target do
+      for index range 1 to n do
+        if value >= numbers[index] then
+          dp[value + 1] +:= dp[value - numbers[index] + 1];
+        end if;
+      end for;
+    end for;
+    ways := dp[target + 1];
+  end func;
+
+const proc: main is func
+  local
+    var array integer: memo is 0 times 0;
+  begin
+    check(countCombinations([] (1, 2, 5), 5) = 9, "recursive doctest");
+    memo := 6 times -1;
+    check(countCombinationsMemo([] (1, 2, 5), 5, memo) = 9, "memo doctest");
+    check(combinationSumIvBottomUp(3, [] (1, 2, 5), 5) = 9, "bottom up doctest");
+    check(countCombinations([] (2), 3) = 0, "odd target with even numbers");
+    check(countCombinations([] (1, 2), 3) = 3, "three ordered ways");
+    memo := 4 times -1;
+    check(countCombinationsMemo([] (1, 2), 3, memo) = 3, "memo small case");
+    check(combinationSumIvBottomUp(2, [] (1, 2), 3) = 3, "bottom up small case");
+    check(combinationSumIvBottomUp(2, [] (1, 2), 0) = 1, "empty selection");
+    finishTests("combination_sum_iv");
+  end func;

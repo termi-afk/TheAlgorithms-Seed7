@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Built-in voltage of a pn junction diode                         *)
+(*  Ported from TheAlgorithms/Python: electronics/builtin_voltage.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: TEMPERATURE is 300.0;
+(* Boltzmann constant in J/K and the elementary charge in C (SI 2019). *)
+const float: BOLTZMANN is 1.380649E-23;
+const float: ELECTRON_VOLT is 1.602176634E-19;
+
+(**
+ *  Calculate the built-in voltage
+ *  Vbi = k*T/e * ln(donor*acceptor/intrinsic^2).
+ *  All concentrations are positive and must exceed the intrinsic one.
+ *)
+const func float: builtinVoltage (in float: donorConc, in float: acceptorConc,
+                                  in float: intrinsicConc) is func
+  result
+    var float: voltage is 0.0;
+  begin
+    if donorConc <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if acceptorConc <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if intrinsicConc <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if donorConc <= intrinsicConc or acceptorConc <= intrinsicConc then
+      raise RANGE_ERROR;
+    end if;
+    voltage := BOLTZMANN * TEMPERATURE *
+               log((donorConc * acceptorConc) / intrinsicConc ** 2) /
+               ELECTRON_VOLT;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(builtinVoltage(1.0E17, 1.0E17, 1.0E10) - 0.833370010652644) < 1.0E-12,
+          "symmetric 1e17 doping gives 0.833 V");
+    check(abs(builtinVoltage(1.0E18, 1.0E16, 1.0E10) - 0.833370010652644) < 1.0E-12,
+          "only the dopant product matters");
+    check(abs(builtinVoltage(2.0E17, 2.0E17, 1.0E10) -
+              0.8692084921802522) < 1.0E-12,
+          "doubling both dopants adds kT/e*ln(4)");
+    check(builtinVoltage(1.0E17, 1.0E17, 1.0E12) <
+          builtinVoltage(1.0E17, 1.0E17, 1.0E10),
+          "a larger intrinsic concentration lowers the barrier");
+    check(builtinVoltage(1.0E14, 1.0E20, 1.0E10) > 0.0,
+          "asymmetric doping still gives a positive barrier");
+    check(abs(builtinVoltage(1.0E17, 1.0E17, 1.0E16) - 0.11905285866466342) < 1.0E-12,
+          "doping close to intrinsic gives a small barrier");
+    finishTests("builtin_voltage");
+  end func;

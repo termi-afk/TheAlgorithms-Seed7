@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Sum of subsets                                                  *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/sum_of_subsets.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: sumInts (in array integer: values) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: value is 1;
+  begin
+    for value range 1 to length(values) do
+      total +:= values[value];
+    end for;
+  end func;
+
+(**
+ *  Depth-first state space tree.  Branches are cut when the path sum
+ *  exceeds ``maxSum`` or the remaining numbers cannot reach it.
+ *)
+const proc: createSumSubsetTree (in array integer: nums,
+                                      in integer: maxSum,
+                                      in integer: numIndex,
+                                      inout array integer: path,
+                                      inout array array integer: result,
+                                      in integer: remainingSum) is func
+  local
+    var integer: index is 0;
+    var integer: currentSum is 0;
+  begin
+    currentSum := sumInts(path);
+    if currentSum > maxSum or (remainingSum + currentSum) < maxSum then
+      # This branch cannot produce a valid subset.
+    elsif currentSum = maxSum then
+      result &:= path[1 .. length(path)];
+    else
+      for index range numIndex to length(nums) do
+        path &:= nums[index];
+        createSumSubsetTree(nums, maxSum, index + 1, path, result,
+                            remainingSum - nums[index]);
+        path := path[1 .. (length(path) - 1)];
+      end for;
+    end if;
+  end func;
+
+const proc: generateSumOfSubsetsSolutions (
+    in array integer: nums, in integer: maxSum,
+    inout array array integer: result) is func
+  local
+    var array integer: path is 0 times 0;
+  begin
+    result := 0 times [] (0);
+    createSumSubsetTree(nums, maxSum, 1, path, result, sumInts(nums));
+  end func;
+
+const proc: main is func
+  local
+    var array integer: nums is [] (3, 34, 4, 12, 5, 2);
+    var array array integer: result is 0 times [] (0);
+  begin
+    generateSumOfSubsetsSolutions(nums, 9, result);
+    check(result = [] ([] (3, 4, 2), [] (4, 5)), "first doctest");
+
+    generateSumOfSubsetsSolutions(nums, 3, result);
+    check(result = [] ([] (3)), "second doctest");
+
+    generateSumOfSubsetsSolutions(nums, 1, result);
+    check(result = (0 times [] (0)), "third doctest");
+
+    generateSumOfSubsetsSolutions([] (1), 1, result);
+    check(result = [] ([] (1)), "single element state space tree");
+
+    generateSumOfSubsetsSolutions([] (1, 2, 3), 6, result);
+    check(result = [] ([] (1, 2, 3)), "whole set");
+    finishTests("sum_of_subsets");
+  end func;

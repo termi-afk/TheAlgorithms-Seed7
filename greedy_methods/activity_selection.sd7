@@ -1,0 +1,125 @@
+(********************************************************************)
+(*  Activity selection                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  greedy_methods/activity_selection.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: activity is new struct
+    var integer: startTime is 0;
+    var integer: finishTime is 0;
+  end struct;
+
+(**
+ *  Append one activity to a list.
+ *)
+const proc: addActivity (inout array activity: activities,
+                         in integer: startTime, in integer: finishTime) is func
+  begin
+    activities &:= activity.value;
+    activities[length(activities)].startTime := startTime;
+    activities[length(activities)].finishTime := finishTime;
+  end func;
+
+(**
+ *  Stable sort of activities by their finish time.
+ *)
+const func array activity: sortByFinishTime (in array activity: activities) is func
+  result
+    var array activity: sorted is 0 times activity.value;
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var activity: current is activity.value;
+  begin
+    sorted := activities;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and
+            sorted[position].finishTime > current.finishTime do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := current;
+    end for;
+  end func;
+
+(**
+ *  Select the maximum number of non-overlapping activities.
+ *)
+const func array activity: activitySelection (in array activity: activities) is func
+  result
+    var array activity: selected is 0 times activity.value;
+  local
+    var array activity: sorted is 0 times activity.value;
+    var integer: index is 2;
+  begin
+    if length(activities) > 0 then
+      sorted := sortByFinishTime(activities);
+      selected &:= sorted[1];
+      for index range 2 to length(sorted) do
+        if sorted[index].startTime >= selected[length(selected)].finishTime then
+          selected &:= sorted[index];
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Build an activity list from a flat array of (start, finish) pairs.
+ *)
+const func array activity: makeActivities (in array integer: times) is func
+  result
+    var array activity: result is 0 times activity.value;
+  local
+    var integer: index is 1;
+  begin
+    while index + 1 <= length(times) do
+      addActivity(result, times[index], times[index + 1]);
+      index +:= 2;
+    end while;
+  end func;
+
+const func boolean: activitiesEqual (in array activity: left,
+                                     in array activity: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index].startTime <> right[index].startTime then
+          equal := FALSE;
+        end if;
+        if left[index].finishTime <> right[index].finishTime then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(activitiesEqual(activitySelection(makeActivities([] (1, 3, 2, 5, 3, 9, 6, 8))),
+                          makeActivities([] (1, 3, 6, 8))),
+          "selects (1,3) and (6,8)");
+    check(activitiesEqual(activitySelection(makeActivities([] (0, 6, 1, 4, 3, 5, 5, 7, 5, 9, 8, 9))),
+                          makeActivities([] (1, 4, 5, 7, 8, 9))),
+          "selects (1,4), (5,7) and (8,9)");
+    check(activitiesEqual(activitySelection(makeActivities([] (1, 2, 2, 4, 3, 5, 0, 6))),
+                          makeActivities([] (1, 2, 2, 4))),
+          "selects (1,2) and (2,4)");
+    check(activitiesEqual(activitySelection(makeActivities([] (5, 9, 1, 2, 3, 4, 0, 6))),
+                          makeActivities([] (1, 2, 3, 4, 5, 9))),
+          "sorts before selecting");
+    check(activitiesEqual(activitySelection(makeActivities(0 times 0)),
+                          makeActivities(0 times 0)),
+          "handles empty input");
+    finishTests("activity_selection");
+  end func;

@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  Polynomial evaluation                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/polynomial_evaluation.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Evaluate a polynomial with coefficients in ascending degree order
+ *  with a direct sum of c * x^i.
+ *)
+const func float: evaluatePoly (in array float: poly, in float: x) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+    var float: power is 1.0;
+  begin
+    for index range 1 to length(poly) do
+      value +:= poly[index] * power;
+      power *:= x;
+    end for;
+  end func;
+
+(**
+ *  Evaluate a polynomial with Horner's method.
+ *)
+const func float: horner (in array float: poly, in float: x) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range length(poly) downto 1 do
+      value := value * x + poly[index];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(evaluatePoly([] (0.0, 0.0, 5.0, 9.3, 7.0), 10.0) - 79800.0) < 1.0e-6,
+          "direct evaluation at 10 is 79800");
+    check(abs(horner([] (0.0, 0.0, 5.0, 9.3, 7.0), 10.0) - 79800.0) < 1.0e-6,
+          "Horner evaluation at 10 is 79800");
+    check(abs(evaluatePoly([] (0.0, 0.0, 5.0, 9.3, 7.0), -13.0) - 180339.9) < 1.0e-6,
+          "direct evaluation at -13");
+    check(abs(horner([] (0.0, 0.0, 5.0, 9.3, 7.0), -13.0) - 180339.9) < 1.0e-6,
+          "Horner evaluation at -13");
+    check(evaluatePoly([] (3.0), 100.0) = 3.0, "constant polynomial");
+    check(horner([] (3.0), 100.0) = 3.0, "Horner constant polynomial");
+    check(evaluatePoly([] (1.0, 2.0, 3.0), 2.0) = 17.0, "1 + 2x + 3x^2 at 2");
+    check(horner([] (1.0, 2.0, 3.0), 2.0) = 17.0, "Horner 1 + 2x + 3x^2 at 2");
+    finishTests("polynomial_evaluation");
+  end func;

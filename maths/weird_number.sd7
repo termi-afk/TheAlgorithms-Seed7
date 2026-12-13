@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Weird numbers                                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/special_numbers/weird_number.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Proper divisors of number in ascending order.
+ *)
+const func array integer: factors (in integer: number) is func
+  result
+    var array integer: values is [] (1);
+  local
+    var integer: divisor is 2;
+  begin
+    while divisor * divisor <= number do
+      if number mod divisor = 0 then
+        values &:= divisor;
+        if number div divisor <> divisor then
+          values &:= number div divisor;
+        end if;
+      end if;
+      divisor +:= 1;
+    end while;
+    values := sort(values);
+  end func;
+
+const func boolean: abundant (in integer: n) is func
+  result
+    var boolean: isAbundant is FALSE;
+  local
+    var array integer: divisors is 0 times 0;
+    var integer: index is 1;
+    var integer: total is 0;
+  begin
+    divisors := factors(n);
+    for index range 1 to length(divisors) do
+      total +:= divisors[index];
+    end for;
+    isAbundant := total > n;
+  end func;
+
+(**
+ *  True when some subset of the proper divisors sums to number.
+ *)
+const func boolean: semiPerfect (in integer: number) is func
+  result
+    var boolean: semi is FALSE;
+  local
+    var array integer: values is 0 times 0;
+    var array boolean: reachable is 0 times FALSE;
+    var integer: valueIndex is 1;
+    var integer: sum is 1;
+    var integer: value is 0;
+  begin
+    values := factors(number);
+    reachable := (number + 1) times FALSE;
+    reachable[1] := TRUE;
+    for valueIndex range 1 to length(values) do
+      value := values[valueIndex];
+      if value <= number then
+        for sum range number downto value do
+          if reachable[sum - value + 1] then
+            reachable[sum + 1] := TRUE;
+          end if;
+        end for;
+      end if;
+    end for;
+    semi := reachable[number + 1];
+  end func;
+
+const func boolean: weird (in integer: number) is
+  return abundant(number) and not semiPerfect(number);
+
+const proc: main is func
+  begin
+    check(factors(12) = [] (1, 2, 3, 4, 6), "proper divisors of 12");
+    check(factors(100) = [] (1, 2, 4, 5, 10, 20, 25, 50),
+        "proper divisors of 100");
+    check(abundant(12) and not abundant(13), "12 is abundant, 13 is not");
+    check(abundant(0) and not abundant(1), "0 is abundant, 1 is not");
+    check(semiPerfect(12) and not semiPerfect(13),
+        "12 is semiperfect, 13 is not");
+    check(semiPerfect(0) and semiPerfect(1), "0 and 1 are semiperfect");
+    check(weird(70), "70 is weird");
+    check(not weird(77) and not weird(0), "77 and 0 are not weird");
+    finishTests("weird_number");
+  end func;

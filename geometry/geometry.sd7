@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Basic geometry                                                  *)
+(*  Ported from TheAlgorithms/Python: geometry/geometry.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: Points is array array float;
+
+const func float: toRadians (in float: degrees) is
+  return degrees * PI / 180.0;
+
+const func float: fromRadians (in float: radians) is
+  return (radians * 180.0 / PI) mod 360.0;
+
+const func float: ellipseArea (in float: majorRadius, in float: minorRadius) is
+  return PI * majorRadius * minorRadius;
+
+(**
+ *  Ramanujan's first approximation for the ellipse perimeter.
+ *)
+const func float: ellipsePerimeter (in float: majorRadius,
+                                    in float: minorRadius) is
+  return PI * (3.0 * (majorRadius + minorRadius) -
+               sqrt((3.0 * majorRadius + minorRadius) *
+                    (majorRadius + 3.0 * minorRadius)));
+
+const func float: ellipseEccentricity (in float: majorRadius,
+                                       in float: minorRadius) is func
+  result
+    var float: eccentricity is 0.0;
+  local
+    var float: a is 0.0;
+    var float: b is 0.0;
+  begin
+    a := max(majorRadius, minorRadius);
+    b := min(majorRadius, minorRadius);
+    eccentricity := sqrt(1.0 - (b / a) ** 2);
+  end func;
+
+const func float: circleArea (in float: radius) is
+  return ellipseArea(radius, radius);
+
+const func float: circlePerimeter (in float: radius) is
+  return ellipsePerimeter(radius, radius);
+
+const func float: circleDiameter (in float: radius) is
+  return radius * 2.0;
+
+(**
+ *  Maximum number of parts a circle can be divided into with
+ *  ``numCuts`` cuts.
+ *)
+const func float: circleMaxParts (in float: numCuts) is
+  return (numCuts + 2.0 + numCuts ** 2) * 0.5;
+
+const func float: rectanglePerimeter (in float: shortSide,
+                                      in float: longSide) is
+  return (shortSide + longSide) * 2.0;
+
+const func float: rectangleArea (in float: shortSide,
+                                 in float: longSide) is
+  return shortSide * longSide;
+
+const func float: squarePerimeter (in float: sideLength) is
+  return 4.0 * sideLength;
+
+const func float: squareArea (in float: sideLength) is
+  return sideLength * sideLength;
+
+const func float: trianglePerimeter (in float: sideA, in float: sideB,
+                                     in float: sideC) is
+  return sideA + sideB + sideC;
+
+(**
+ *  Area of a triangle with Heron's formula.
+ *)
+const func float: triangleArea (in float: sideA, in float: sideB,
+                                in float: sideC) is func
+  result
+    var float: area is 0.0;
+  local
+    var float: semiPerimeter is 0.0;
+  begin
+    semiPerimeter := trianglePerimeter(sideA, sideB, sideC) / 2.0;
+    area := sqrt(semiPerimeter * (semiPerimeter - sideA) *
+                 (semiPerimeter - sideB) * (semiPerimeter - sideC));
+  end func;
+
+(**
+ *  Vertices of a polygon described by its side lengths and interior
+ *  angles (in degrees).  The last vertex repeats the first one.
+ *)
+const func Points: polygonVertices (in array float: sideLengths,
+                                    in array float: angles) is func
+  result
+    var Points: vertices is 0 times [] (0.0);
+  local
+    var integer: index is 1;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: directionAngle is 0.0;
+    var float: turn is 0.0;
+  begin
+    vertices := [] ([] (0.0, 0.0));
+    x := 0.0;
+    y := 0.0;
+    directionAngle := 0.0;
+    for index range 1 to length(sideLengths) do
+      x := x + sideLengths[index] * cos(directionAngle);
+      y := y + sideLengths[index] * sin(directionAngle);
+      vertices &:= [] (x, y);
+      turn := PI - toRadians(angles[index]);
+      directionAngle := directionAngle + turn;
+    end for;
+  end func;
+
+(**
+ *  Area of a polygon given its ordered vertices (shoelace formula).
+ *)
+const func float: polygonArea (in Points: vertices) is func
+  result
+    var float: area is 0.0;
+  local
+    var integer: index is 1;
+    var integer: nextIndex is 1;
+  begin
+    for index range 1 to length(vertices) do
+      nextIndex := (index mod length(vertices)) + 1;
+      area := area + vertices[index][1] * vertices[nextIndex][2] -
+                     vertices[nextIndex][1] * vertices[index][2];
+    end for;
+    area := abs(area) / 2.0;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 1.0E-9;
+
+const proc: main is func
+  local
+    var Points: vertices is 0 times [] (0.0);
+    var array float: lengths is [] (5.0, 10.0, 5.0, 10.0);
+    var array float: angles is [] (90.0, 90.0, 90.0, 90.0);
+  begin
+    check(near(ellipseArea(5.0, 10.0), 157.07963267948966), "ellipse area");
+    check(near(ellipsePerimeter(5.0, 10.0), 48.44210548835644),
+          "ellipse perimeter");
+    check(near(ellipseEccentricity(5.0, 10.0), 0.8660254037844386),
+          "ellipse eccentricity");
+    check(near(circleArea(5.0), 78.53981633974483), "circle area");
+    check(near(circlePerimeter(5.0), 31.41592653589793), "circle perimeter");
+    check(near(circleDiameter(5.0), 10.0), "circle diameter");
+    check(near(circleMaxParts(0.0), 1.0) and near(circleMaxParts(7.0), 29.0) and
+          near(circleMaxParts(54.0), 1486.0) and
+          near(circleMaxParts(22.5), 265.375), "circle max parts");
+    check(near(rectanglePerimeter(5.0, 10.0), 30.0) and
+          near(rectangleArea(5.0, 10.0), 50.0), "rectangle measures");
+    check(near(squarePerimeter(5.0), 20.0) and near(squareArea(5.0), 25.0),
+          "square measures");
+    check(near(trianglePerimeter(3.0, 4.0, 5.0), 12.0) and
+          near(triangleArea(3.0, 4.0, 5.0), 6.0), "3-4-5 triangle");
+    check(abs(triangleArea(5.0, 5.0, 5.0) - 10.8253175473) < 1.0E-6,
+          "equilateral triangle area");
+    vertices := polygonVertices(lengths, angles);
+    check(length(vertices) = 5 and near(vertices[1][1], 0.0) and
+          near(vertices[1][2], 0.0) and near(vertices[2][1], 5.0) and
+          near(vertices[2][2], 0.0), "rectangle vertices");
+    check(near(polygonArea(vertices), 50.0), "polygon area");
+    check(near(toRadians(90.0), PI / 2.0), "degrees to radians");
+    check(near(fromRadians(PI / 2.0), 90.0), "radians to degrees");
+    finishTests("geometry");
+  end func;

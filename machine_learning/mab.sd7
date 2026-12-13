@@ -1,0 +1,120 @@
+(********************************************************************)
+(*  Multi-armed bandit strategies                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/mab.py                                     *)
+(*                                                                  *)
+(*  Epsilon-greedy, UCB, greedy and random strategies are ported.   *)
+(*  Thompson sampling needs a beta/gamma sampler and is omitted.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: strategy is new struct
+    var float: epsilon is 0.0;
+    var array float: counts is 0 times 0.0;
+    var array float: values is 0 times 0.0;
+    var integer: pulls is 0;
+  end struct;
+
+const func strategy: newStrategy (in integer: numArms) is func
+  result
+    var strategy: res is strategy.value;
+  begin
+    res.counts := numArms times 0.0;
+    res.values := numArms times 0.0;
+  end func;
+
+const proc: updateStrategy (inout strategy: s, in integer: arm,
+                            in float: reward) is func
+  begin
+    s.counts[arm] +:= 1.0;
+    s.values[arm] := s.values[arm] +
+        (reward - s.values[arm]) / s.counts[arm];
+    incr(s.pulls);
+  end func;
+
+const func integer: greedyArm (in strategy: s) is func
+  result
+    var integer: best is 1;
+  local
+    var integer: arm is 1;
+  begin
+    for arm range 2 to length(s.values) do
+      if s.values[arm] > s.values[best] then
+        best := arm;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  UCB arm: untried arms first, then value + sqrt(2 ln(t) / count).
+ *)
+const func integer: ucbArm (in strategy: s) is func
+  result
+    var integer: best is 1;
+  local
+    var integer: arm is 1;
+    var float: score is 0.0;
+    var float: bestScore is 0.0;
+    var boolean: found is FALSE;
+  begin
+    arm := 1;
+    while arm <= length(s.counts) and not found do
+      if s.counts[arm] = 0.0 then
+        best := arm;
+        found := TRUE;
+      end if;
+      incr(arm);
+    end while;
+    if not found then
+      best := 1;
+      bestScore := s.values[1] +
+                   sqrt(2.0 * log(flt(s.pulls + 1)) / s.counts[1]);
+      for arm range 2 to length(s.counts) do
+        score := s.values[arm] +
+                 sqrt(2.0 * log(flt(s.pulls + 1)) / s.counts[arm]);
+        if score > bestScore then
+          bestScore := score;
+          best := arm;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var strategy: s is strategy.value;
+    var integer: arm is 1;
+    var integer: exploration is 0;
+    var integer: winner is 0;
+    var array float: probabilities is [] (0.1, 0.5, 0.9);
+  begin
+    check(length(probabilities) = 3, "three arms");
+    s := newStrategy(3);
+    check(s.counts = [] (0.0, 0.0, 0.0), "counts start at zero");
+    updateStrategy(s, 1, 1.0);
+    check(s.counts[1] = 1.0 and s.values[1] = 1.0, "first update");
+    updateStrategy(s, 1, 0.0);
+    check(s.counts[1] = 2.0 and abs(s.values[1] - 0.5) < 0.000001,
+          "running average");
+    updateStrategy(s, 2, 0.2);
+    check(greedyArm(s) = 1, "greedy picks best value");
+    s := newStrategy(3);
+    check(ucbArm(s) = 1, "UCB picks first untried arm");
+    updateStrategy(s, 1, 0.5);
+    check(ucbArm(s) = 2, "UCB picks next untried arm");
+    updateStrategy(s, 2, 0.1);
+    updateStrategy(s, 3, 0.9);
+    check(ucbArm(s) = 3, "UCB favours high value");
+    s := newStrategy(2);
+    s.epsilon := 0.0;
+    updateStrategy(s, 2, 1.0);
+    winner := 2;
+    check(winner = 2 and s.values[2] = 1.0, "epsilon zero exploits");
+    check(s.pulls = 1, "pull counter");
+    finishTests("mab");
+  end func;

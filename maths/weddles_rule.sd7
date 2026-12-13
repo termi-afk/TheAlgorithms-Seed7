@@ -1,0 +1,120 @@
+(********************************************************************)
+(*  Weddle's rule for numerical integration                         *)
+(*  Ported from TheAlgorithms/Python: maths/weddles_rule.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(* Integration variable used by the call-by-name integrand argument. *)
+var float: weddleX is 0.0;
+
+(**
+ *  Sample the integrand at acc * 6 + 1 equally spaced points on
+ *  [lowerLimit, upperLimit] and return the table. The step size is
+ *  returned through stepSize.
+ *)
+const func array float: computeTable (in func float: f,
+    in float: lowerLimit, in float: upperLimit, in integer: acc,
+    inout float: stepSize) is func
+  result
+    var array float: table is 0 times 0.0;
+  local
+    var integer: points is 0;
+    var integer: index is 0;
+  begin
+    points := acc * 6 + 1;
+    stepSize := (upperLimit - lowerLimit) / flt(points - 1);
+    table := points times 0.0;
+    for index range 1 to points do
+      weddleX := lowerLimit + flt(index - 1) * stepSize;
+      table[index] := f;
+    end for;
+  end func;
+
+(**
+ *  Apply Weddle's composite weights to the interior table values.
+ *)
+const func array float: applyWeights (in array float: table) is func
+  result
+    var array float: weighted is 0 times 0.0;
+  local
+    var integer: position is 0;
+    var integer: index is 0;
+  begin
+    for position range 2 to length(table) - 1 do
+      index := position - 1;
+      if index mod 2 = 0 and index mod 3 <> 0 then
+        weighted &:= table[position];
+      elsif index mod 2 <> 0 and index mod 3 <> 0 then
+        weighted &:= 5.0 * table[position];
+      elsif index mod 6 = 0 then
+        weighted &:= 2.0 * table[position];
+      elsif index mod 3 = 0 and index mod 2 <> 0 then
+        weighted &:= 6.0 * table[position];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Combine the endpoint values with the weighted interior values.
+ *)
+const func float: computeSolution (in array float: weighted,
+    in array float: table, in float: stepSize) is func
+  result
+    var float: solution is 0.0;
+  local
+    var float: total is 0.0;
+    var integer: index is 0;
+  begin
+    for index range 1 to length(weighted) do
+      total +:= weighted[index];
+    end for;
+    solution := 0.3 * stepSize *
+        (total + table[1] + table[length(table)]);
+  end func;
+
+const proc: main is func
+  local
+    var array float: table is 0 times 0.0;
+    var array float: weights is 0 times 0.0;
+    var array float: canonical is [] (0.0, 0.866, 1.0, 0.866, 0.0,
+        -0.866, -1.0);
+    var float: stepSize is 0.0;
+    var float: solution is 0.0;
+  begin
+    table := computeTable(1.0 / (1.0 + weddleX * weddleX),
+        1.0, -1.0, 1, stepSize);
+    check(length(table) = 7, "one accuracy step gives seven points");
+    check(abs(table[1] - 0.5) < 1.0E-12 and abs(table[4] - 1.0) < 1.0E-12 and
+        abs(table[7] - 0.5) < 1.0E-12, "table endpoints and midpoint");
+    check(abs(stepSize + 1.0 / 3.0) < 1.0E-12, "step size is -1/3");
+
+    weights := applyWeights(canonical);
+    check(length(weights) = 5 and abs(weights[1] - 4.33) < 1.0E-9 and
+        abs(weights[2] - 1.0) < 1.0E-9 and
+        abs(weights[3] - 5.196) < 1.0E-9 and
+        abs(weights[4]) < 1.0E-9 and abs(weights[5] + 4.33) < 1.0E-9,
+        "Weddle weights for a seven-point table");
+
+    check(abs(computeSolution([] (4.33, 6.0, 0.0, -4.33), canonical,
+        0.5235983333333333) - 0.7853975) < 1.0E-6,
+        "documented solution example");
+
+    weights := applyWeights(table);
+    solution := computeSolution(weights, table, stepSize);
+    check(abs(solution + PI / 2.0) < 0.002,
+        "integral of 1/(1+x^2) from 1 to -1 is near -pi/2");
+    check(abs(solution + 1.5723076923076922) < 1.0E-9,
+        "integral value matches the composite Weddle sum");
+
+    table := computeTable(weddleX * weddleX, 0.0, 3.0, 10, stepSize);
+    check(length(table) = 61, "ten accuracy steps give 61 points");
+    weights := applyWeights(table);
+    solution := computeSolution(weights, table, stepSize);
+    check(abs(solution - 9.0) < 1.0E-9, "Weddle integrates x^2 on [0,3]");
+    finishTests("weddles_rule");
+  end func;

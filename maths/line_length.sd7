@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  Arc length of a curve                                           *)
+(*  Ported from TheAlgorithms/Python: maths/line_length.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: curveValue (in integer: curve, in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    case curve of
+      when {0}: y := x;
+      when {1}: y := 1.0;
+      when {2}: y := sin(5.0 * x) + cos(10.0 * x) + x * x / 10.0;
+      otherwise: y := 0.0;
+    end case;
+  end func;
+
+const func float: lineLength (in integer: curve, in float: xStart,
+    in float: xEnd, in integer: stepCount) is func
+  result
+    var float: length is 0.0;
+  local
+    var float: x1 is 0.0;
+    var float: x2 is 0.0;
+    var float: fx1 is 0.0;
+    var float: fx2 is 0.0;
+    var integer: stepIndex is 1;
+  begin
+    x1 := xStart;
+    fx1 := curveValue(curve, xStart);
+    for stepIndex range 1 to stepCount do
+      x2 := (xEnd - xStart) / flt(stepCount) + x1;
+      fx2 := curveValue(curve, x2);
+      length +:= sqrt((x2 - x1) * (x2 - x1) + (fx2 - fx1) * (fx2 - fx1));
+      x1 := x2;
+      fx1 := fx2;
+    end for;
+  end func;
+
+const func boolean: close (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  begin
+    check(close(lineLength(0, 0.0, 1.0, 10), 1.414214, 0.000001),
+        "length of y = x");
+    check(close(lineLength(1, -5.5, 4.5, 100), 10.0, 0.000001),
+        "length of a constant function");
+    check(close(lineLength(2, 0.0, 10.0, 10000), 69.534930, 0.000001),
+        "length of a trigonometric curve");
+    check(lineLength(0, 2.0, 2.0, 10) = 0.0, "empty interval has zero length");
+    check(close(lineLength(1, 0.0, 5.0, 5), 5.0, 0.000001),
+        "constant function length equals width");
+    finishTests("line_length");
+  end func;

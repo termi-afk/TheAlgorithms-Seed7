@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Haversine great-circle distance                                 *)
+(*  Ported from TheAlgorithms/Python: geodesy/haversine_distance.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: EARTH_RADIUS is 6371000.0;
+
+(**
+ *  Great-circle distance in metres between two points given by their
+ *  geodetic latitude and longitude in degrees.
+ *)
+const func float: haversineDistance (in float: lat1, in float: lon1,
+                                     in float: lat2, in float: lon2) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: phi1 is 0.0;
+    var float: phi2 is 0.0;
+    var float: lambda1 is 0.0;
+    var float: lambda2 is 0.0;
+    var float: sinSqPhi is 0.0;
+    var float: sinSqLambda is 0.0;
+    var float: hValue is 0.0;
+  begin
+    phi1 := lat1 * PI / 180.0;
+    phi2 := lat2 * PI / 180.0;
+    lambda1 := lon1 * PI / 180.0;
+    lambda2 := lon2 * PI / 180.0;
+    sinSqPhi := sin((phi2 - phi1) / 2.0);
+    sinSqLambda := sin((lambda2 - lambda1) / 2.0);
+    sinSqPhi := sinSqPhi * sinSqPhi;
+    sinSqLambda := sinSqLambda * sinSqLambda;
+    hValue := sqrt(sinSqPhi + cos(phi1) * cos(phi2) * sinSqLambda);
+    distance := 2.0 * EARTH_RADIUS * asin(hValue);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(haversineDistance(37.774856, -122.424227,
+                                37.864742, -119.537521) - 253748.0) < 2.0,
+          "San Francisco to Yosemite");
+    check(abs(haversineDistance(40.712776, -74.005974,
+                                34.052235, -118.243683) - 3935746.0) < 2.0,
+          "New York to Los Angeles");
+    check(abs(haversineDistance(51.507351, -0.127758,
+                                48.856614, 2.352222) - 343549.0) < 2.0,
+          "London to Paris");
+    check(haversineDistance(0.0, 0.0, 0.0, 0.0) = 0.0,
+          "a point has zero distance to itself");
+    check(abs(haversineDistance(0.0, 0.0, 0.0, 90.0) - 10007543.0) < 1000.0,
+          "a quarter of the equator is about 10007 km");
+    check(abs(haversineDistance(0.0, 0.0, 0.0, 180.0) -
+              PI * EARTH_RADIUS) < 1.0,
+          "half the equator is pi times the radius");
+    check(haversineDistance(10.0, 20.0, 30.0, 40.0) =
+          haversineDistance(30.0, 40.0, 10.0, 20.0),
+          "the distance is symmetric");
+    finishTests("haversine_distance");
+  end func;

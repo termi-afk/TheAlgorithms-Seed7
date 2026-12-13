@@ -1,0 +1,140 @@
+(********************************************************************)
+(*  Bidirectional breadth first search on a grid                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/bidirectional_breadth_first_search.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 1000000000;
+
+(**
+ *  BFS from one cell; distances and parent cell indices are filled.
+ *)
+const proc: bfsSearch (in intMatrix: grid, in integer: startY,
+                       in integer: startX, inout array integer: distances,
+                       inout array integer: parents) is func
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 0;
+    var integer: y is 0;
+    var integer: x is 0;
+    var integer: ny is 0;
+    var integer: nx is 0;
+    var integer: node is 0;
+    var array integer: dx is [] (-1, 0, 1, 0);
+    var array integer: dy is [] (0, -1, 0, 1);
+    var integer: direction is 1;
+    var integer: width is 1;
+  begin
+    width := length(grid[1]);
+    distances := length(grid) * width times INFINITY;
+    parents := length(grid) * width times -1;
+    distances[startY * width + startX + 1] := 0;
+    queue := [] (startY * width + startX);
+    while head <= length(queue) do
+      current := queue[head];
+      head +:= 1;
+      y := current div width;
+      x := current mod width;
+      for direction range 1 to 4 do
+        ny := y + dy[direction];
+        nx := x + dx[direction];
+        if ny >= 0 and ny < length(grid) and nx >= 0 and nx < width and
+           grid[ny + 1][nx + 1] = 0 then
+          node := ny * width + nx;
+          if distances[node + 1] = INFINITY then
+            distances[node + 1] := distances[current + 1] + 1;
+            parents[node + 1] := current;
+            queue &:= node;
+          end if;
+        end if;
+      end for;
+    end while;
+  end func;
+
+(**
+ *  Bidirectional BFS.  The result starts with the distance followed by
+ *  the cells on the path; an empty result means "no path".
+ *)
+const func array integer: bidirectionalBfs (in intMatrix: grid,
+                                            in integer: startY,
+                                            in integer: startX,
+                                            in integer: goalY,
+                                            in integer: goalX) is func
+  result
+    var array integer: answer is 0 times 0;
+  local
+    var array integer: forwardDistance is 0 times 0;
+    var array integer: backwardDistance is 0 times 0;
+    var array integer: forwardParent is 0 times 0;
+    var array integer: backwardParent is 0 times 0;
+    var integer: meeting is -1;
+    var integer: best is INFINITY;
+    var integer: node is 0;
+    var integer: cursor is 0;
+    var array integer: forwardPath is 0 times 0;
+    var array integer: backwardPath is 0 times 0;
+  begin
+    bfsSearch(grid, startY, startX, forwardDistance, forwardParent);
+    bfsSearch(grid, goalY, goalX, backwardDistance, backwardParent);
+    for node range 0 to length(forwardDistance) - 1 do
+      if forwardDistance[node + 1] < INFINITY and
+         backwardDistance[node + 1] < INFINITY and
+         forwardDistance[node + 1] + backwardDistance[node + 1] < best then
+        best := forwardDistance[node + 1] + backwardDistance[node + 1];
+        meeting := node;
+      end if;
+    end for;
+    if meeting <> -1 then
+      cursor := meeting;
+      while cursor <> -1 do
+        forwardPath := [] (cursor) & forwardPath;
+        cursor := forwardParent[cursor + 1];
+      end while;
+      cursor := backwardParent[meeting + 1];
+      while cursor <> -1 do
+        backwardPath &:= cursor;
+        cursor := backwardParent[cursor + 1];
+      end while;
+      answer := [] (best) & forwardPath & backwardPath;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+    var array integer: answer is 0 times 0;
+  begin
+    grid := [] ([] (0, 0, 0, 0, 0, 0, 0),
+                [] (0, 1, 0, 0, 0, 0, 0),
+                [] (0, 0, 0, 0, 0, 0, 0),
+                [] (0, 0, 1, 0, 0, 0, 0),
+                [] (1, 0, 1, 0, 0, 0, 0),
+                [] (0, 0, 0, 0, 0, 0, 0),
+                [] (0, 0, 0, 0, 1, 0, 0));
+    answer := bidirectionalBfs(grid, 0, 0, 6, 6);
+    check(answer[1] = 12, "grid distance from corner to corner is twelve");
+    check(length(answer) = 14, "path contains thirteen cells plus distance");
+    check(answer[2] = 0, "path starts at the top-left cell");
+    check(answer[length(answer)] = 48, "path ends at the bottom-right cell");
+
+    grid := [] ([] (0, 0), [] (0, 0));
+    answer := bidirectionalBfs(grid, 0, 0, 1, 1);
+    check(answer[1] = 2, "open 2x2 grid distance is two");
+    check(length(answer) = 4, "open 2x2 path has three cells");
+
+    grid := [] ([] (0, 1), [] (1, 0));
+    answer := bidirectionalBfs(grid, 0, 0, 1, 1);
+    check(length(answer) = 0, "blocked goal has no path");
+
+    grid := [] ([] (0));
+    answer := bidirectionalBfs(grid, 0, 0, 0, 0);
+    check(answer[1] = 0 and answer[2] = 0,
+          "start equal to goal has zero distance");
+    finishTests("bidirectional_breadth_first_search");
+  end func;

@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Continued fraction of a rational number                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/continued_fraction.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* Floor division that also works for negative numerators. *)
+const func integer: floorQuotient (in integer: numerator,
+    in integer: denominator) is func
+  result
+    var integer: quotient is 0;
+  local
+    var integer: remainder is 0;
+  begin
+    quotient := numerator div denominator;
+    remainder := numerator - quotient * denominator;
+    while remainder < 0 do
+      decr(quotient);
+      remainder +:= denominator;
+    end while;
+    while remainder >= denominator do
+      incr(quotient);
+      remainder -:= denominator;
+    end while;
+  end func;
+
+const func array integer: continuedFraction (in integer: numerator,
+    in integer: denominator) is func
+  result
+    var array integer: terms is 0 times 0;
+  local
+    var integer: num is 0;
+    var integer: den is 0;
+    var integer: integerPart is 0;
+    var integer: temp is 0;
+    var boolean: done is FALSE;
+  begin
+    num := numerator;
+    den := denominator;
+    while not done do
+      integerPart := floorQuotient(num, den);
+      terms &:= integerPart;
+      num := num - integerPart * den;
+      if num = 0 then
+        done := TRUE;
+      else
+        temp := num;
+        num := den;
+        den := temp;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(continuedFraction(2, 1) = [] (2), "continued fraction of 2");
+    check(continuedFraction(3245, 1000) = [] (3, 4, 12, 4),
+        "continued fraction of 3.245");
+    check(continuedFraction(9, 4) = [] (2, 4), "continued fraction of 2.25");
+    check(continuedFraction(4, 9) = [] (0, 2, 4), "continued fraction of 4/9");
+    check(continuedFraction(415, 93) = [] (4, 2, 6, 7),
+        "continued fraction of 415/93");
+    check(continuedFraction(0, 1) = [] (0), "continued fraction of zero");
+    check(continuedFraction(-9, 4) = [] (-3, 1, 3),
+        "continued fraction of -2.25");
+    check(continuedFraction(3, 4) = [] (0, 1, 3), "continued fraction of 0.75");
+    finishTests("continued_fraction");
+  end func;

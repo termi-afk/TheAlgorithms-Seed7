@@ -1,0 +1,145 @@
+(********************************************************************)
+(*  Bloom filter                                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/hashing/bloom_filter.py                         *)
+(*                                                                  *)
+(*  Two hash functions (SHA-256 and MD5) set one bit each, exactly  *)
+(*  like the upstream implementation.                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "msgdigest.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: Bloom is new struct
+    var bitset: bitArray is { };
+    var integer: size is 8;
+  end struct;
+
+(**
+ *  ``int.from_bytes(digest, "little") % size`` for one digest.
+ *)
+const func integer: hashPosition (in string: value, in integer: size,
+                                  in boolean: useMD5) is func
+  result
+    var integer: position is 0;
+  local
+    var string: digest is "";
+    var string: message is "";
+    var integer: index is 0;
+  begin
+    message := value;
+    if useMD5 then
+      digest := md5(message);
+    else
+      digest := sha256(message);
+    end if;
+    for index range length(digest) downto 1 do
+      position := (position * 256 + ord(digest[index])) mod size;
+    end for;
+  end func;
+
+const func bitset: hashBits (in Bloom: bloom, in string: value) is func
+  result
+    var bitset: bits is { };
+  begin
+    incl(bits, hashPosition(value, bloom.size, FALSE));
+    incl(bits, hashPosition(value, bloom.size, TRUE));
+  end func;
+
+const proc: add (inout Bloom: bloom, in string: value) is func
+  local
+    var bitset: bits is { };
+  begin
+    bits := hashBits(bloom, value);
+    bloom.bitArray := bloom.bitArray | bits;
+  end func;
+
+const func boolean: exists (in Bloom: bloom, in string: value) is func
+  result
+    var boolean: present is TRUE;
+  local
+    var bitset: bits is { };
+  begin
+    bits := hashBits(bloom, value);
+    present := bits <= bloom.bitArray;
+  end func;
+
+(**
+ *  Render a bit set as a string of ``size`` zeroes and ones; bit 0 is
+ *  the rightmost character.
+ *)
+const func string: formatBin (in Bloom: bloom, in bitset: bits) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: position is 0;
+  begin
+    for position range bloom.size - 1 downto 0 do
+      if position in bits then
+        rendered &:= "1";
+      else
+        rendered &:= "0";
+      end if;
+    end for;
+  end func;
+
+const func string: bitstring (in Bloom: bloom) is
+  return formatBin(bloom, bloom.bitArray);
+
+const func string: formatHash (in Bloom: bloom, in string: value) is
+  return formatBin(bloom, hashBits(bloom, value));
+
+const func float: estimatedErrorRate (in Bloom: bloom) is func
+  result
+    var float: rate is 0.0;
+  local
+    var integer: ones is 0;
+    var integer: bit is 0;
+  begin
+    for bit range bloom.bitArray do
+      incr(ones);
+    end for;
+    rate := flt(ones * ones) / flt(bloom.size * bloom.size);
+  end func;
+
+const proc: main is func
+  local
+    var Bloom: bloom is Bloom.value;
+    var array string: films is [] ("The Godfather", "Interstellar",
+                                   "Parasite", "Pulp Fiction");
+    var boolean: anyPresent is FALSE;
+    var integer: index is 1;
+  begin
+    bloom := Bloom.value;
+    bloom.size := 8;
+    check(bitstring(bloom) = "00000000", "a new bloom filter is empty");
+    check(not exists(bloom, "Titanic"), "Titanic is initially absent");
+
+    add(bloom, "Titanic");
+    check(bitstring(bloom) = "01100000" and exists(bloom, "Titanic"),
+          "adding Titanic sets two bits");
+
+    add(bloom, "Avatar");
+    check(formatHash(bloom, "Avatar") = "00000100" and
+          bitstring(bloom) = "01100100" and exists(bloom, "Avatar"),
+          "adding Avatar sets its bit");
+
+    anyPresent := FALSE;
+    for index range 1 to length(films) do
+      anyPresent := anyPresent or exists(bloom, films[index]);
+    end for;
+    check(not anyPresent, "absent films are rejected");
+    check(exists(bloom, "Ratatouille") and
+          formatHash(bloom, "Ratatouille") = "01100000",
+          "Ratatouille is a false positive");
+
+    check(estimatedErrorRate(bloom) = flt(9) / flt(64),
+          "error rate with three bits set");
+    add(bloom, "The Godfather");
+    check(estimatedErrorRate(bloom) = 0.25 and
+          bitstring(bloom) = "01100101",
+          "error rate after adding the fourth film");
+    finishTests("bloom_filter");
+  end func;

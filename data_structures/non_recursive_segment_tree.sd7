@@ -1,0 +1,133 @@
+(********************************************************************)
+(*  Iterative segment tree with range queries and point updates     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/non_recursive_segment_tree.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: OP_SUM is 0;
+const integer: OP_MIN is 1;
+const integer: OP_MAX is 2;
+
+const type: IterativeSegmentTree is new struct
+    var array integer: st is 0 times 0;
+    var integer: n is 0;
+    var integer: operation is OP_SUM;
+  end struct;
+
+const func integer: combine (in integer: operation, in integer: first,
+                             in integer: second) is func
+  result
+    var integer: value is 0;
+  begin
+    case operation of
+      when {OP_SUM}: value := first + second;
+      when {OP_MIN}: value := min(first, second);
+      when {OP_MAX}: value := max(first, second);
+    end case;
+  end func;
+
+const func IterativeSegmentTree: createTree (in array integer: values,
+                                             in integer: operation) is func
+  result
+    var IterativeSegmentTree: tree is IterativeSegmentTree.value;
+  local
+    var integer: position is 0;
+  begin
+    tree.n := length(values);
+    tree.operation := operation;
+    tree.st := (2 * tree.n + 1) times 0;
+    for position range 1 to tree.n do
+      tree.st[tree.n + position] := values[position];
+    end for;
+    for position range tree.n - 1 downto 1 do
+      tree.st[position + 1] := combine(operation, tree.st[2 * position + 1],
+                                       tree.st[2 * position + 2]);
+    end for;
+  end func;
+
+const proc: update (inout IterativeSegmentTree: tree, in integer: position,
+                    in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := position + tree.n;
+    tree.st[node + 1] := value;
+    while node > 1 do
+      node := node div 2;
+      tree.st[node + 1] := combine(tree.operation, tree.st[2 * node + 1],
+                                   tree.st[2 * node + 2]);
+    end while;
+  end func;
+
+(**
+ *  Combine all elements of the zero based range [left, right].
+ *)
+const func integer: query (in IterativeSegmentTree: tree, in integer: left,
+                           in integer: right) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var boolean: hasAnswer is FALSE;
+  begin
+    low := left + tree.n;
+    high := right + tree.n;
+    while low <= high do
+      if low mod 2 = 1 then
+        if hasAnswer then
+          answer := combine(tree.operation, answer, tree.st[low + 1]);
+        else
+          answer := tree.st[low + 1];
+          hasAnswer := TRUE;
+        end if;
+        incr(low);
+      end if;
+      if high mod 2 = 0 then
+        if hasAnswer then
+          answer := combine(tree.operation, answer, tree.st[high + 1]);
+        else
+          answer := tree.st[high + 1];
+          hasAnswer := TRUE;
+        end if;
+        decr(high);
+      end if;
+      low := low div 2;
+      high := (high - 1) div 2;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var IterativeSegmentTree: tree is IterativeSegmentTree.value;
+    var array integer: values is [] (1, 5, 7, -1, 6);
+  begin
+    tree := createTree([] (1, 2, 3), OP_SUM);
+    check(query(tree, 0, 2) = 6, "sum of three values");
+    check(query(tree, 0, 1) = 3 and query(tree, 2, 2) = 3,
+          "partial sums");
+    tree := createTree([] (3, 1, 2), OP_MIN);
+    check(query(tree, 0, 2) = 1, "minimum of three values");
+    tree := createTree([] (2, 3, 1), OP_MAX);
+    check(query(tree, 0, 2) = 3 and query(tree, 0, 1) = 3,
+          "maximum of three values");
+
+    tree := createTree(values, OP_SUM);
+    check(query(tree, 0, 4) = 18, "sum of five values");
+    update(tree, 1, -1);
+    update(tree, 2, 3);
+    check(query(tree, 1, 2) = 2 and query(tree, 1, 1) = -1,
+          "sums after point updates");
+    update(tree, 4, 1);
+    check(query(tree, 3, 4) = 0, "updated last element");
+    check(query(tree, 0, 0) = 1 and query(tree, 2, 2) = 3,
+          "untouched single element queries");
+
+    tree := createTree([] (3, 1, 2, 4), OP_MIN);
+    update(tree, 2, -1);
+    check(query(tree, 0, 3) = -1, "minimum after decreasing a value");
+    finishTests("non_recursive_segment_tree");
+  end func;

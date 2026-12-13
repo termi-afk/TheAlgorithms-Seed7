@@ -1,0 +1,320 @@
+(********************************************************************)
+(*  Hill cipher (mod 36, alphanumeric)                               *)
+(*  Ported from TheAlgorithms/Python: ciphers/hill_cipher.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: KEY_STRING is "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const integer: MODULUS is 36;
+
+(**
+ *  Delete one row and one column from a flat matrix.
+ *)
+const func array integer: minorMatrix (in array integer: matrix,
+                                       in integer: size,
+                                       in integer: row,
+                                       in integer: column) is func
+  result
+    var array integer: minor is 0 times 0;
+  local
+    var integer: r is 1;
+    var integer: c is 1;
+  begin
+    for r range 1 to size do
+      if r <> row then
+        for c range 1 to size do
+          if c <> column then
+            minor &:= matrix[(r - 1) * size + c];
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Determinant of a square matrix (flat, row major).
+ *)
+const func integer: determinant (in array integer: matrix,
+                                  in integer: size) is func
+  result
+    var integer: det is 0;
+  local
+    var integer: column is 1;
+    var integer: sign is 1;
+  begin
+    if size = 1 then
+      det := matrix[1];
+    elsif size = 2 then
+      det := matrix[1] * matrix[4] - matrix[2] * matrix[3];
+    else
+      for column range 1 to size do
+        det +:= sign * matrix[column] *
+                determinant(minorMatrix(matrix, size, 1, column), size - 1);
+        sign := -sign;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Positive remainder modulo 36.
+ *)
+const func integer: mod36 (in integer: value) is
+  return (value mod MODULUS + MODULUS) mod MODULUS;
+
+(**
+ *  Greatest common divisor.
+ *)
+const func integer: hillGcd (in integer: a, in integer: b) is func
+  result
+    var integer: gcdValue is 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: temp is 0;
+  begin
+    left := abs(a);
+    right := abs(b);
+    while right <> 0 do
+      temp := right;
+      right := left mod right;
+      left := temp;
+    end while;
+    gcdValue := left;
+  end func;
+
+(**
+ *  Modular inverse modulo 36.
+ *)
+const func integer: invMod36 (in integer: value) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: candidate is 1;
+  begin
+    for candidate range 1 to MODULUS - 1 do
+      if mod36(value * candidate) = 1 then
+        inverse := candidate;
+      end if;
+    end for;
+    if inverse = 0 then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Validate a key: determinant must be coprime to 36.
+ *)
+const func boolean: checkDeterminant (in array integer: matrix,
+                                      in integer: size) is func
+  result
+    var boolean: valid is TRUE;
+  begin
+    if hillGcd(mod36(determinant(matrix, size)), MODULUS) <> 1 then
+      valid := FALSE;
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Map a letter or digit to its value in 0 .. 35.
+ *)
+const func integer: replaceLetters (in char: symbol) is func
+  result
+    var integer: value is 0;
+  begin
+    value := pos(KEY_STRING, str(symbol));
+    if value = 0 then
+      raise RANGE_ERROR;
+    end if;
+    value -:= 1;
+  end func;
+
+(**
+ *  Map a value in 0 .. 35 to a letter or digit.
+ *)
+const func char: replaceDigits (in integer: value) is func
+  result
+    var char: symbol is ' ';
+  begin
+    symbol := KEY_STRING[mod36(value) + 1];
+  end func;
+
+(**
+ *  Keep alphanumerics and pad with the last character to a multiple
+ *  of the block size.
+ *)
+const func string: processText (in string: text,
+                                in integer: blockSize) is func
+  result
+    var string: processed is "";
+  local
+    var char: symbol is ' ';
+    var char: last is ' ';
+    var integer: index is 1;
+  begin
+    for index range 1 to length(upper(text)) do
+      symbol := upper(text)[index];
+      if pos(KEY_STRING, str(symbol)) <> 0 then
+        processed &:= symbol;
+      end if;
+    end for;
+    if length(processed) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    last := processed[length(processed)];
+    while length(processed) mod blockSize <> 0 do
+      processed &:= last;
+    end while;
+  end func;
+
+(**
+ *  Multiply a flat matrix by a vector modulo 36.
+ *)
+const func array integer: multiply (in array integer: matrix,
+                                    in integer: size,
+                                    in array integer: vector) is func
+  result
+    var array integer: product is 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: sum is 0;
+  begin
+    for row range 1 to size do
+      sum := 0;
+      for column range 1 to size do
+        sum +:= matrix[(row - 1) * size + column] * vector[column];
+      end for;
+      product &:= mod36(sum);
+    end for;
+  end func;
+
+(**
+ *  Encrypt with a flat N x N key matrix.
+ *)
+const func string: hillEncrypt (in array integer: keyMatrix,
+                                in integer: blockSize,
+                                in string: text) is func
+  result
+    var string: encrypted is "";
+  local
+    var string: prepared is "";
+    var integer: index is 1;
+    var array integer: vector is 0 times 0;
+    var array integer: product is 0 times 0;
+    var integer: value is 0;
+  begin
+    if blockSize * blockSize <> length(keyMatrix) then
+      raise RANGE_ERROR;
+    end if;
+    ignore(checkDeterminant(keyMatrix, blockSize));
+    prepared := processText(text, blockSize);
+    while index <= length(prepared) do
+      vector := 0 times 0;
+      for value range 1 to blockSize do
+        vector &:= replaceLetters(prepared[index + value - 1]);
+      end for;
+      product := multiply(keyMatrix, blockSize, vector);
+      for value range 1 to blockSize do
+        encrypted &:= replaceDigits(product[value]);
+      end for;
+      index +:= blockSize;
+    end while;
+  end func;
+
+(**
+ *  Build the decryption key (inverse matrix modulo 36).
+ *)
+const func array integer: makeDecryptKey (in array integer: keyMatrix,
+                                          in integer: size) is func
+  result
+    var array integer: decryptKey is 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: sign is 1;
+    var integer: cofactor is 0;
+    var integer: detInverse is 0;
+    var integer: determinantValue is 0;
+  begin
+    determinantValue := determinant(keyMatrix, size);
+    detInverse := invMod36(mod36(determinantValue));
+    for row range 1 to size do
+      for column range 1 to size do
+        if odd(row + column) then
+          sign := -1;
+        else
+          sign := 1;
+        end if;
+        cofactor := sign * determinant(
+            minorMatrix(keyMatrix, size, column, row), size - 1);
+        decryptKey &:= mod36(detInverse * cofactor);
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Decrypt with a flat N x N key matrix.
+ *)
+const func string: hillDecrypt (in array integer: keyMatrix,
+                                in integer: blockSize,
+                                in string: text) is func
+  result
+    var string: decrypted is "";
+  local
+    var array integer: decryptKey is 0 times 0;
+    var string: prepared is "";
+    var integer: index is 1;
+    var array integer: vector is 0 times 0;
+    var array integer: product is 0 times 0;
+    var integer: value is 0;
+  begin
+    if blockSize * blockSize <> length(keyMatrix) then
+      raise RANGE_ERROR;
+    end if;
+    decryptKey := makeDecryptKey(keyMatrix, blockSize);
+    prepared := processText(text, blockSize);
+    while index <= length(prepared) do
+      vector := 0 times 0;
+      for value range 1 to blockSize do
+        vector &:= replaceLetters(prepared[index + value - 1]);
+      end for;
+      product := multiply(decryptKey, blockSize, vector);
+      for value range 1 to blockSize do
+        decrypted &:= replaceDigits(product[value]);
+      end for;
+      index +:= blockSize;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: hillKey is [] (2, 5, 1, 6);
+    var boolean: raised is FALSE;
+  begin
+    check(replaceLetters('T') = 19, "T is 19");
+    check(replaceLetters('0') = 26, "0 is 26");
+    check(replaceDigits(19) = 'T', "19 is T");
+    check(replaceDigits(26) = '0', "26 is 0");
+    check(processText("Testing Hill Cipher", 2) = "TESTINGHILLCIPHERR",
+          "process text padding");
+    check(processText("hello", 2) = "HELLOO", "process hello");
+    check(hillEncrypt(hillKey, 2, "testing hill cipher") =
+          "WHXYJOLM9C6XT085LL", "encrypt testing hill cipher");
+    check(hillEncrypt(hillKey, 2, "hello") = "85FF00", "encrypt hello");
+    check(makeDecryptKey(hillKey, 2) = [] (6, 25, 5, 26),
+          "decryption key");
+    check(hillDecrypt(hillKey, 2, "WHXYJOLM9C6XT085LL") =
+          "TESTINGHILLCIPHERR", "decrypt ciphertext");
+    check(hillDecrypt(hillKey, 2, "85FF00") = "HELLOO", "decrypt 85FF00");
+    block
+      ignore(checkDeterminant([] (2, 4, 1, 6), 2));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects a determinant not coprime to 36");
+    finishTests("hill_cipher");
+  end func;

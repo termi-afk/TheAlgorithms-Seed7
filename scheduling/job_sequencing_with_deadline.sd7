@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Job sequencing with deadlines (profit)                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/job_sequencing_with_deadline.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: job is new struct
+    var integer: jobId is 0;
+    var integer: deadline is 0;
+    var integer: profit is 0;
+  end struct;
+
+(**
+ *  Return ``[count, maxProfit]`` for the given jobs.
+ *)
+const func array integer: jobSequencingWithDeadlines (in array integer: ids,
+                                                      in array integer: deadlines,
+                                                      in array integer: profits) is func
+  result
+    var array integer: answer is 0 times 0;
+  local
+    var array job: jobs is 0 times job.value;
+    var job: current is job.value;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: maxDeadline is 0;
+    var array integer: timeSlots is 0 times 0;
+    var integer: count is 0;
+    var integer: maxProfit is 0;
+    var boolean: placed is FALSE;
+  begin
+    for i range 1 to length(ids) do
+      current.jobId := ids[i];
+      current.deadline := deadlines[i];
+      current.profit := profits[i];
+      jobs &:= current;
+    end for;
+    for i range 2 to length(jobs) do
+      current := jobs[i];
+      j := i - 1;
+      while j >= 1 and jobs[j].profit < current.profit do
+        jobs[j + 1] := jobs[j];
+        decr(j);
+      end while;
+      jobs[j + 1] := current;
+    end for;
+    maxDeadline := 0;
+    for i range 1 to length(jobs) do
+      maxDeadline := max(maxDeadline, jobs[i].deadline);
+    end for;
+    timeSlots := maxDeadline times -1;
+    for i range 1 to length(jobs) do
+      j := jobs[i].deadline;
+      placed := FALSE;
+      while j >= 1 and not placed do
+        if timeSlots[j] = -1 then
+          timeSlots[j] := jobs[i].jobId;
+          incr(count);
+          maxProfit +:= jobs[i].profit;
+          placed := TRUE;
+        end if;
+        decr(j);
+      end while;
+    end for;
+    answer := [] (count, maxProfit);
+  end func;
+
+const proc: main is func
+  begin
+    check(jobSequencingWithDeadlines([] (1, 2, 3, 4), [] (4, 1, 1, 1),
+                                     [] (20, 10, 40, 30)) = [] (2, 60),
+          "first sample schedules two jobs for profit 60");
+    check(jobSequencingWithDeadlines([] (1, 2, 3, 4, 5), [] (2, 1, 2, 1, 1),
+                                     [] (100, 19, 27, 25, 15)) = [] (2, 127),
+          "second sample schedules two jobs for profit 127");
+    check(jobSequencingWithDeadlines([] (1), [] (1), [] (5)) = [] (1, 5),
+          "single job");
+    check(jobSequencingWithDeadlines([] (1, 2), [] (1, 1), [] (5, 7)) =
+          [] (1, 7), "only one unit time slot");
+    check(jobSequencingWithDeadlines(0 times 0, 0 times 0, 0 times 0) =
+          [] (0, 0), "no jobs");
+    check(jobSequencingWithDeadlines([] (1, 2), [] (2, 2), [] (3, 4)) =
+          [] (2, 7), "both jobs fit in two slots");
+    finishTests("job_sequencing_with_deadline");
+  end func;

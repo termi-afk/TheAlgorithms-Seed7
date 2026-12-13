@@ -1,0 +1,140 @@
+(********************************************************************)
+(*  Dijkstra shortest path                                          *)
+(*  Ported from TheAlgorithms/Python: graphs/dijkstra.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INF is 1000000;
+
+(**
+ *  Weighted adjacency matrix with zeroes on the diagonal and ``INF``
+ *  everywhere else.
+ *)
+const func intMatrix: newMatrix (in integer: size) is func
+  result
+    var intMatrix: matrix is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    matrix := size times (0 times 0);
+    for row range 1 to size do
+      matrix[row] := size times INF;
+      matrix[row][row] := 0;
+    end for;
+  end func;
+
+const proc: setWeight (inout array array integer: matrix,
+                       in integer: fromVertex, in integer: toVertex,
+                       in integer: weight) is func
+  begin
+    matrix[fromVertex + 1][toVertex + 1] := weight;
+  end func;
+
+(**
+ *  Cost of the shortest path from ``startVertex`` to ``endVertex``,
+ *  or -1 when the destination cannot be reached.
+ *)
+const func integer: dijkstra (in array array integer: graph,
+                              in integer: startVertex,
+                              in integer: endVertex) is func
+  result
+    var integer: distance is -1;
+  local
+    var array integer: costs is 0 times 0;
+    var array boolean: visited is 0 times FALSE;
+    var integer: size is 0;
+    var integer: round is 1;
+    var integer: vertex is 1;
+    var integer: current is 0;
+    var integer: best is 0;
+    var integer: nextCost is 0;
+  begin
+    size := length(graph);
+    costs := size times INF;
+    visited := size times FALSE;
+    costs[startVertex + 1] := 0;
+    for round range 1 to size do
+      best := INF;
+      current := 0;
+      for vertex range 1 to size do
+        if not visited[vertex] and costs[vertex] < best then
+          best := costs[vertex];
+          current := vertex;
+        end if;
+      end for;
+      if current <> 0 then
+        visited[current] := TRUE;
+        for vertex range 1 to size do
+          if not visited[vertex] and graph[current][vertex] < INF then
+            nextCost := costs[current] + graph[current][vertex];
+            if nextCost < costs[vertex] then
+              costs[vertex] := nextCost;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+    if costs[endVertex + 1] < INF then
+      distance := costs[endVertex + 1];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+  begin
+    (* A=0, B=1, C=2, D=3, E=4, F=5 *)
+    graph := newMatrix(6);
+    setWeight(graph, 0, 1, 2);
+    setWeight(graph, 0, 2, 5);
+    setWeight(graph, 1, 0, 2);
+    setWeight(graph, 1, 3, 3);
+    setWeight(graph, 1, 4, 1);
+    setWeight(graph, 1, 5, 1);
+    setWeight(graph, 2, 0, 5);
+    setWeight(graph, 2, 5, 3);
+    setWeight(graph, 3, 1, 3);
+    setWeight(graph, 4, 1, 4);
+    setWeight(graph, 4, 5, 3);
+    setWeight(graph, 5, 2, 3);
+    setWeight(graph, 5, 4, 3);
+    check(dijkstra(graph, 4, 2) = 6,
+          "E to C costs 6");
+    check(dijkstra(graph, 0, 3) = 5,
+          "A to D costs 5");
+    check(dijkstra(graph, 0, 0) = 0,
+          "source to itself costs 0");
+
+    (* G2: E to F via B, C and D costs 3. *)
+    graph := newMatrix(5);
+    setWeight(graph, 0, 1, 1);
+    setWeight(graph, 1, 2, 1);
+    setWeight(graph, 2, 4, 1);
+    setWeight(graph, 3, 0, 1);
+    setWeight(graph, 3, 4, 3);
+    check(dijkstra(graph, 3, 4) = 3,
+          "G2: E to F costs 3");
+
+    (* G3: the longer direct edge is beaten by E -> G -> F. *)
+    graph := newMatrix(6);
+    setWeight(graph, 0, 1, 1);
+    setWeight(graph, 1, 2, 1);
+    setWeight(graph, 2, 4, 1);
+    setWeight(graph, 3, 0, 1);
+    setWeight(graph, 3, 5, 2);
+    setWeight(graph, 5, 4, 1);
+    check(dijkstra(graph, 3, 4) = 3,
+          "G3: E to F costs 3");
+
+    graph := newMatrix(2);
+    setWeight(graph, 0, 1, 5);
+    check(dijkstra(graph, 1, 0) = -1,
+          "unreachable destination yields -1");
+    check(dijkstra(graph, 0, 1) = 5,
+          "direct edge is found");
+    finishTests("dijkstra");
+  end func;

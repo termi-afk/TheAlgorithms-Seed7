@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Electric power / voltage / current                              *)
+(*  Ported from TheAlgorithms/Python: electronics/electric_power.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: powerResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Apply P = U*I and solve for the single argument that is zero.
+ *)
+const func powerResult: electricPower (in float: voltage, in float: current,
+                                       in float: power) is func
+  result
+    var powerResult: answer is powerResult.value;
+  local
+    var integer: zeros is 0;
+  begin
+    if voltage = 0.0 then incr(zeros); end if;
+    if current = 0.0 then incr(zeros); end if;
+    if power = 0.0 then incr(zeros); end if;
+    if zeros <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    if power < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if voltage = 0.0 then
+      answer.label := "voltage";
+      answer.value := power / current;
+    elsif current = 0.0 then
+      answer.label := "current";
+      answer.value := power / voltage;
+    else
+      answer.label := "power";
+      answer.value := roundTo(abs(voltage * current), 2);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var powerResult: answer is powerResult.value;
+  begin
+    answer := electricPower(0.0, 2.0, 5.0);
+    check(answer.label = "voltage" and abs(answer.value - 2.5) < 1.0E-12,
+          "voltage from power and current");
+    answer := electricPower(2.0, 2.0, 0.0);
+    check(answer.label = "power" and abs(answer.value - 4.0) < 1.0E-12,
+          "power from voltage and current");
+    answer := electricPower(-2.0, 3.0, 0.0);
+    check(answer.label = "power" and abs(answer.value - 6.0) < 1.0E-12,
+          "power is reported as a positive value");
+    answer := electricPower(2.2, 2.2, 0.0);
+    check(answer.label = "power" and abs(answer.value - 4.84) < 1.0E-12,
+          "2.2 V times 2.2 A is 4.84 W");
+    answer := electricPower(2.0, 0.0, 6.0);
+    check(answer.label = "current" and abs(answer.value - 3.0) < 1.0E-12,
+          "current from power and voltage");
+    check(abs(electricPower(0.0, 0.5, 2.0).value - 4.0) < 1.0E-12,
+          "4 W at 0.5 A needs 8 V");
+    finishTests("electric_power");
+  end func;

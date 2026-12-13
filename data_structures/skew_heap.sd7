@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Skew heap                                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/skew_heap.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: SkewHeap is new struct
+    var array integer: nodeValue is 512 times 0;
+    var array integer: left is 512 times 0;
+    var array integer: right is 512 times 0;
+    var integer: nodeCount is 0;
+    var integer: root is 0;
+  end struct;
+
+const func integer: newNode (inout SkewHeap: heap, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(heap.nodeCount);
+    node := heap.nodeCount;
+    heap.nodeValue[node] := value;
+    heap.left[node] := 0;
+    heap.right[node] := 0;
+  end func;
+
+(**
+ *  Merge two heaps, smaller root on top, swapping the children.
+ *)
+const func integer: mergeNodes (inout SkewHeap: heap, in integer: root1,
+                                in integer: root2) is func
+  result
+    var integer: merged is 0;
+  local
+    var integer: first is 0;
+    var integer: second is 0;
+    var integer: temp is 0;
+  begin
+    first := root1;
+    second := root2;
+    if first = 0 then
+      merged := second;
+    elsif second = 0 then
+      merged := first;
+    else
+      if heap.nodeValue[first] > heap.nodeValue[second] then
+        temp := first;
+        first := second;
+        second := temp;
+      end if;
+      merged := first;
+      temp := heap.right[first];
+      heap.right[first] := heap.left[first];
+      heap.left[first] := mergeNodes(heap, temp, second);
+    end if;
+  end func;
+
+const proc: insertValue (inout SkewHeap: heap, in integer: value) is func
+  begin
+    heap.root := mergeNodes(heap, heap.root, newNode(heap, value));
+  end func;
+
+const func integer: top (in SkewHeap: heap) is
+  return heap.nodeValue[heap.root];
+
+const func integer: popValue (inout SkewHeap: heap) is func
+  result
+    var integer: value is 0;
+  begin
+    value := heap.nodeValue[heap.root];
+    heap.root := mergeNodes(heap, heap.left[heap.root], heap.right[heap.root]);
+  end func;
+
+const func array integer: drainSorted (inout SkewHeap: heap) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    while heap.root <> 0 do
+      values &:= [] (popValue(heap));
+    end while;
+  end func;
+
+const proc: clear (inout SkewHeap: heap) is func
+  begin
+    heap.root := 0;
+  end func;
+
+const proc: main is func
+  local
+    var SkewHeap: heap is SkewHeap.value;
+    var array integer: values is [] (2, 3, 1, 5, 1, 7);
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      insertValue(heap, values[index]);
+    end for;
+    check(top(heap) = 1, "minimum is the root");
+    check(drainSorted(heap) = [] (1, 1, 2, 3, 5, 7),
+          "draining yields sorted values");
+    check(heap.root = 0, "drained heap is empty");
+
+    for index range 1 to 3 do
+      insertValue(heap, values[index] - 2);
+    end for;
+    check(top(heap) = -1, "negative inserts become the minimum");
+    ignore(drainSorted(heap));
+
+    insertValue(heap, 3);
+    insertValue(heap, 1);
+    insertValue(heap, 3);
+    insertValue(heap, 7);
+    check(drainSorted(heap) = [] (1, 3, 3, 7), "duplicates are kept");
+    check(heap.root = 0, "heap is empty before clear test");
+
+    insertValue(heap, 42);
+    check(top(heap) = 42, "single element heap");
+    clear(heap);
+    check(heap.root = 0, "clear empties the heap");
+    finishTests("skew_heap");
+  end func;

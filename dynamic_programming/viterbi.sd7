@@ -1,0 +1,172 @@
+(********************************************************************)
+(*  Viterbi algorithm                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/viterbi.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: ProbHash is hash [string] float;
+const type: TransHash is hash [string] ProbHash;
+
+(**
+ *  Most likely sequence of states for ``observations`` under the
+ *  given initial, transition and emission probabilities.
+ *)
+const func array string: viterbi (in array string: observations,
+                                  in array string: states,
+                                  in ProbHash: initialProbabilities,
+                                  in TransHash: transitionProbabilities,
+                                  in TransHash: emissionProbabilities) is func
+  result
+    var array string: path is 0 times "";
+  local
+    var integer: stateCount is 0;
+    var integer: observationCount is 0;
+    var array float: probabilities is 0 times 0.0;
+    var array float: nextProbabilities is 0 times 0.0;
+    var array array integer: pointers is 0 times [] (0);
+    var integer: o is 1;
+    var integer: s is 1;
+    var integer: k is 1;
+    var integer: argMax is 1;
+    var float: maxProbability is 0.0;
+    var float: probability is 0.0;
+    var integer: lastState is 1;
+    var array integer: statePath is 0 times 0;
+  begin
+    if length(observations) = 0 or length(states) = 0 or
+       length(initialProbabilities) = 0 or
+       length(transitionProbabilities) = 0 or
+       length(emissionProbabilities) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    stateCount := length(states);
+    observationCount := length(observations);
+    probabilities := stateCount times 0.0;
+    pointers := observationCount times (stateCount times 0);
+    for s range 1 to stateCount do
+      probabilities[s] := initialProbabilities[states[s]] *
+                          emissionProbabilities[states[s]][observations[1]];
+    end for;
+    for o range 2 to observationCount do
+      nextProbabilities := stateCount times 0.0;
+      for s range 1 to stateCount do
+        argMax := 1;
+        maxProbability := -1.0;
+        for k range 1 to stateCount do
+          probability := probabilities[k] *
+                         transitionProbabilities[states[k]][states[s]] *
+                         emissionProbabilities[states[s]][observations[o]];
+          if probability > maxProbability then
+            maxProbability := probability;
+            argMax := k;
+          end if;
+        end for;
+        nextProbabilities[s] := probabilities[argMax] *
+                                transitionProbabilities[states[argMax]][states[s]] *
+                                emissionProbabilities[states[s]][observations[o]];
+        pointers[o][s] := argMax;
+      end for;
+      probabilities := nextProbabilities;
+    end for;
+    argMax := 1;
+    maxProbability := -1.0;
+    for k range 1 to stateCount do
+      if probabilities[k] > maxProbability then
+        maxProbability := probabilities[k];
+        argMax := k;
+      end if;
+    end for;
+    lastState := argMax;
+    statePath := observationCount times 0;
+    for o range 1 to observationCount do
+      statePath[o] := 0;
+    end for;
+    for o range observationCount downto 1 do
+      statePath[o] := lastState;
+      if o > 1 then
+        lastState := pointers[o][lastState];
+      end if;
+    end for;
+    for o range 1 to observationCount do
+      path &:= [] (states[statePath[o]]);
+    end for;
+  end func;
+
+(**
+ *  Build the Wikipedia weather example and return the decoded path.
+ *)
+const func array string: wikipediaExample is func
+  result
+    var array string: result is 0 times "";
+  local
+    var ProbHash: startP is ProbHash.value;
+    var ProbHash: healthyRow is ProbHash.value;
+    var ProbHash: feverRow is ProbHash.value;
+    var TransHash: transP is TransHash.value;
+    var ProbHash: healthyEmit is ProbHash.value;
+    var ProbHash: feverEmit is ProbHash.value;
+    var TransHash: emitP is TransHash.value;
+  begin
+    startP @:= ["Healthy"] 0.6;
+    startP @:= ["Fever"] 0.4;
+    healthyRow @:= ["Healthy"] 0.7;
+    healthyRow @:= ["Fever"] 0.3;
+    feverRow @:= ["Healthy"] 0.4;
+    feverRow @:= ["Fever"] 0.6;
+    transP @:= ["Healthy"] healthyRow;
+    transP @:= ["Fever"] feverRow;
+    healthyEmit @:= ["normal"] 0.5;
+    healthyEmit @:= ["cold"] 0.4;
+    healthyEmit @:= ["dizzy"] 0.1;
+    feverEmit @:= ["normal"] 0.1;
+    feverEmit @:= ["cold"] 0.3;
+    feverEmit @:= ["dizzy"] 0.6;
+    emitP @:= ["Healthy"] healthyEmit;
+    emitP @:= ["Fever"] feverEmit;
+    result := viterbi([] ("normal", "cold", "dizzy"),
+                      [] ("Healthy", "Fever"), startP, transP, emitP);
+  end func;
+
+const proc: main is func
+  local
+    var array string: result is 0 times "";
+    var ProbHash: startP is ProbHash.value;
+    var ProbHash: aRow is ProbHash.value;
+    var ProbHash: bRow is ProbHash.value;
+    var TransHash: transP is TransHash.value;
+    var ProbHash: aEmit is ProbHash.value;
+    var ProbHash: bEmit is ProbHash.value;
+    var TransHash: emitP is TransHash.value;
+  begin
+    check(wikipediaExample() = [] ("Healthy", "Healthy", "Fever"),
+          "wikipedia weather example");
+
+    startP @:= ["A"] 0.9;
+    startP @:= ["B"] 0.1;
+    aRow @:= ["A"] 0.9;
+    aRow @:= ["B"] 0.1;
+    bRow @:= ["A"] 0.5;
+    bRow @:= ["B"] 0.5;
+    transP @:= ["A"] aRow;
+    transP @:= ["B"] bRow;
+    aEmit @:= ["x"] 1.0;
+    aEmit @:= ["y"] 0.01;
+    bEmit @:= ["x"] 0.1;
+    bEmit @:= ["y"] 1.0;
+    emitP @:= ["A"] aEmit;
+    emitP @:= ["B"] bEmit;
+    result := viterbi([] ("x", "y"), [] ("A", "B"), startP, transP, emitP);
+    check(result = [] ("A", "B"), "two state decode");
+
+    result := viterbi([] ("x"), [] ("A", "B"), startP, transP, emitP);
+    check(result = [] ("A"), "single observation picks best start");
+
+    result := viterbi([] ("y"), [] ("A", "B"), startP, transP, emitP);
+    check(result = [] ("B"), "single observation with strong emission");
+    finishTests("viterbi");
+  end func;

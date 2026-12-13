@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Morse code                                                       *)
+(*  Ported from TheAlgorithms/Python: ciphers/morse_code.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: MORSE_CHARS is "ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890&@:,.\'\"?/=+-()! ";
+
+const array string: MORSE_CODES is [] (
+  ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
+  "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
+  "..-", "...-", ".--", "-..-", "-.--", "--..",
+  ".----", "..---", "...--", "....-", ".....", "-....", "--...", "---..",
+  "----.", "-----",
+  ".-...", ".--.-.", "---...", "--..--", ".-.-.-", ".----.", ".-..-.",
+  "..--..", "-..-.", "-...-", ".-.-.", "-....-", "-.--.", "-.--.-",
+  "-.-.--", "/");
+
+(**
+ *  Return the Morse code of one character. Raises RANGE_ERROR when
+ *  the character is not supported.
+ *)
+const func string: morseOf (in char: symbol) is func
+  result
+    var string: code is "";
+  local
+    var integer: index is 0;
+  begin
+    index := pos(MORSE_CHARS, str(symbol));
+    if index = 0 then
+      raise RANGE_ERROR;
+    end if;
+    code := MORSE_CODES[index];
+  end func;
+
+(**
+ *  Encrypt a message; letters are uppercased and separated by spaces.
+ *)
+const func string: morseEncrypt (in string: message) is func
+  result
+    var string: encrypted is "";
+  local
+    var char: symbol is ' ';
+  begin
+    for symbol range upper(message) do
+      if length(encrypted) <> 0 then
+        encrypted &:= " ";
+      end if;
+      encrypted &:= morseOf(symbol);
+    end for;
+  end func;
+
+(**
+ *  Decrypt a Morse message, where codes are separated by spaces.
+ *)
+const func string: morseDecrypt (in string: message) is func
+  result
+    var string: decrypted is "";
+  local
+    var integer: index is 1;
+    var integer: tokenStart is 1;
+    var string: code is "";
+    var integer: position is 0;
+    var integer: codeIndex is 1;
+  begin
+    while index <= length(message) + 1 do
+      if index > length(message) or message[index] = ' ' then
+        if index > tokenStart then
+          code := message[tokenStart .. index - 1];
+          position := 0;
+          for codeIndex range 1 to length(MORSE_CODES) do
+            if MORSE_CODES[codeIndex] = code then
+              position := codeIndex;
+            end if;
+          end for;
+          if position = 0 then
+            raise RANGE_ERROR;
+          end if;
+          decrypted &:= MORSE_CHARS[position];
+        end if;
+        tokenStart := index + 1;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var string: allChars is "";
+    var integer: index is 1;
+  begin
+    check(morseEncrypt("Sos!") = "... --- ... -.-.--", "encrypt Sos!");
+    check(morseEncrypt("SOS!") = morseEncrypt("sos!"),
+          "case insensitive");
+    check(morseDecrypt("... --- ... -.-.--") = "SOS!", "decrypt SOS!");
+    check(morseEncrypt("Hello World") = ".... . .-.. .-.. --- / .-- --- .-. .-.. -..",
+          "encrypt with a space as slash");
+    check(morseDecrypt(".... . .-.. .-.. --- / .-- --- .-. .-.. -..") =
+          "HELLO WORLD", "decrypt with slash");
+    check(morseEncrypt("123") = ".---- ..--- ...--", "digits");
+    for index range 1 to length(MORSE_CHARS) do
+      allChars &:= MORSE_CHARS[index];
+    end for;
+    check(morseDecrypt(morseEncrypt(allChars)) = allChars,
+          "round trip of the whole alphabet and digits");
+    finishTests("morse_code");
+  end func;

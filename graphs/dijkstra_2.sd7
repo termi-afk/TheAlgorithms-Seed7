@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Dijkstra with an adjacency matrix                               *)
+(*  Ported from TheAlgorithms/Python: graphs/dijkstra_2.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 1000000000;
+
+const func integer: minDistance (in array integer: distances,
+                                 in array boolean: visited) is func
+  result
+    var integer: vertex is -1;
+  local
+    var integer: candidate is 1;
+  begin
+    for candidate range 1 to length(distances) do
+      if not visited[candidate] and
+         (vertex = -1 or distances[candidate] < distances[vertex]) then
+        vertex := candidate;
+      end if;
+    end for;
+    if vertex <> -1 and distances[vertex] >= INFINITY then
+      vertex := -1;
+    end if;
+  end func;
+
+(**
+ *  Distances from ``source`` to every vertex, INFINITY for unreachable.
+ *)
+const func array integer: dijkstraMatrix (in intMatrix: graph,
+                                          in integer: source) is func
+  result
+    var array integer: distances is 0 times 0;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: iteration is 1;
+    var integer: current is 0;
+    var integer: vertex is 0;
+  begin
+    distances := length(graph) times INFINITY;
+    visited := length(graph) times FALSE;
+    distances[source + 1] := 0;
+    for iteration range 1 to length(graph) do
+      current := minDistance(distances, visited);
+      if current <> -1 then
+        visited[current] := TRUE;
+        for vertex range 1 to length(graph) do
+          if not visited[vertex] and graph[current][vertex] < INFINITY and
+             distances[current] + graph[current][vertex] < distances[vertex] then
+            distances[vertex] := distances[current] + graph[current][vertex];
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    graph := [] ([] (0, 5, INFINITY, 10), [] (INFINITY, 0, 3, INFINITY),
+                 [] (INFINITY, INFINITY, 0, 1),
+                 [] (INFINITY, INFINITY, INFINITY, 0));
+    check(dijkstraMatrix(graph, 0) = [] (0, 5, 8, 9),
+          "sample matrix gives distances 0, 5, 8, 9");
+
+    graph := [] ([] (0, INFINITY), [] (INFINITY, 0));
+    check(dijkstraMatrix(graph, 0) = [] (0, INFINITY),
+          "unreachable vertex keeps infinity");
+    check(minDistance([] (INFINITY, INFINITY), [] (FALSE, FALSE)) = -1,
+          "no reachable vertex yields -1");
+    check(minDistance([] (0, 4, 2, INFINITY),
+                      [] (TRUE, FALSE, FALSE, FALSE)) = 3,
+          "minimum unvisited distance is at index 3");
+
+    graph := [] ([] (0, 1, 6), [] (INFINITY, 0, 3),
+                 [] (INFINITY, INFINITY, 0));
+    check(dijkstraMatrix(graph, 0) = [] (0, 1, 4),
+          "a shorter two-hop route is selected");
+
+    graph := [] ([] (0));
+    check(dijkstraMatrix(graph, 0) = [] (0), "single vertex distance is zero");
+    finishTests("dijkstra_2");
+  end func;

@@ -1,0 +1,162 @@
+(********************************************************************)
+(*  k-Means clustering                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/k_means_clust.py                           *)
+(*                                                                  *)
+(*  The plotting and dataframe export wrappers are not ported.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const func float: squaredDistance (in array float: a, in array float: b) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      distance +:= (a[index] - b[index]) ** 2;
+    end for;
+  end func;
+
+const func array integer: assignClusters (in matrix: data,
+                                          in matrix: centroids) is func
+  result
+    var array integer: assignment is 0 times 0;
+  local
+    var integer: sample is 1;
+    var integer: centroid is 1;
+    var integer: best is 1;
+    var float: distance is 0.0;
+  begin
+    assignment := length(data) times 0;
+    for sample range 1 to length(data) do
+      best := 1;
+      for centroid range 2 to length(centroids) do
+        if squaredDistance(data[sample], centroids[centroid]) <
+           squaredDistance(data[sample], centroids[best]) then
+          best := centroid;
+        end if;
+      end for;
+      assignment[sample] := best - 1;
+    end for;
+  end func;
+
+(**
+ *  Recompute each centroid as the mean of its members.  Empty clusters keep
+ *  their previous centroid.
+ *)
+const func matrix: reviseCentroids (in matrix: data, in integer: k,
+                                    in array integer: assignment,
+                                    in matrix: previous) is func
+  result
+    var matrix: centroids is 0 times 0 times 0.0;
+  local
+    var integer: cluster is 0;
+    var integer: sample is 1;
+    var integer: dimension is 1;
+    var integer: count is 0;
+  begin
+    centroids := k times (length(data[1]) times 0.0);
+    for cluster range 0 to k - 1 do
+      count := 0;
+      for dimension range 1 to length(data[1]) do
+        centroids[cluster + 1][dimension] := 0.0;
+      end for;
+      for sample range 1 to length(data) do
+        if assignment[sample] = cluster then
+          incr(count);
+          for dimension range 1 to length(data[sample]) do
+            centroids[cluster + 1][dimension] +:= data[sample][dimension];
+          end for;
+        end if;
+      end for;
+      if count = 0 then
+        for dimension range 1 to length(data[1]) do
+          centroids[cluster + 1][dimension] := previous[cluster + 1][dimension];
+        end for;
+      else
+        for dimension range 1 to length(data[1]) do
+          centroids[cluster + 1][dimension] /:= flt(count);
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func float: computeHeterogeneity (in matrix: data, in integer: k,
+                                        in matrix: centroids,
+                                        in array integer: assignment) is func
+  result
+    var float: heterogeneity is 0.0;
+  local
+    var integer: sample is 1;
+  begin
+    for sample range 1 to length(data) do
+      heterogeneity +:= squaredDistance(data[sample],
+                                        centroids[assignment[sample] + 1]);
+    end for;
+  end func;
+
+(**
+ *  Iterate k-means.  Returns final centroids and fills ``assignment``.
+ *)
+const func matrix: kmeans (in matrix: data, in integer: k,
+                           in matrix: initialCentroids,
+                           in integer: maxIterations,
+                           inout array integer: assignment) is func
+  result
+    var matrix: centroids is 0 times 0 times 0.0;
+  local
+    var array integer: previous is 0 times 0;
+    var integer: iteration is 1;
+    var boolean: converged is FALSE;
+  begin
+    centroids := initialCentroids;
+    assignment := length(data) times 0;
+    while iteration <= maxIterations and not converged do
+      previous := assignment;
+      assignment := assignClusters(data, centroids);
+      centroids := reviseCentroids(data, k, assignment, centroids);
+      if iteration > 1 and previous = assignment then
+        converged := TRUE;
+      end if;
+      incr(iteration);
+    end while;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var matrix: data is [] ([] (0.0, 0.0), [] (0.0, 1.0),
+                            [] (10.0, 10.0), [] (10.0, 11.0));
+    var matrix: centroids is [] ([] (0.0, 0.0), [] (10.0, 10.0));
+    var matrix: revised is 0 times 0 times 0.0;
+    var array integer: assignment is [] (0, 0, 1, 1);
+    var array integer: resultAssignment is 0 times 0;
+    var float: heterogeneity is 0.0;
+  begin
+    check(assignClusters(data, centroids) = [] (0, 0, 1, 1), "assign clusters");
+    revised := reviseCentroids(data, 2, assignment, centroids);
+    check(near(revised[1][1], 0.0) and near(revised[1][2], 0.5),
+          "revised first centroid");
+    check(near(revised[2][1], 10.0) and near(revised[2][2], 10.5),
+          "revised second centroid");
+    check(near(computeHeterogeneity(data, 2, revised, assignment), 1.0),
+          "heterogeneity");
+    centroids := kmeans(data, 2, centroids, 10, resultAssignment);
+    check(near(centroids[1][2], 0.5) and near(centroids[2][2], 10.5),
+          "converged centroids");
+    check(resultAssignment = [] (0, 0, 1, 1), "converged assignment");
+    check(near(computeHeterogeneity(data, 2, centroids, resultAssignment), 1.0),
+          "final heterogeneity");
+    check(length(centroids) = 2, "keeps k centroids");
+    finishTests("k_means_clust");
+  end func;

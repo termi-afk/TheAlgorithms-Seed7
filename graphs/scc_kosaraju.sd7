@@ -1,0 +1,180 @@
+(********************************************************************)
+(*  Strongly connected components with Kosaraju's algorithm         *)
+(*  Ported from TheAlgorithms/Python: graphs/scc_kosaraju.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Depth first search that pushes vertices onto ``stack`` in
+ *  post-order.
+ *)
+const proc: dfs (in array array integer: graph, in integer: vertex,
+                 inout array boolean: visited,
+                 inout array integer: stack) is func
+  local
+    var integer: index is 1;
+  begin
+    if not visited[vertex] then
+      visited[vertex] := TRUE;
+      for index range 1 to length(graph[vertex]) do
+        dfs(graph, graph[vertex][index], visited, stack);
+      end for;
+      stack &:= vertex;
+    end if;
+  end func;
+
+(**
+ *  Depth first search on the reversed graph that collects one
+ *  component.
+ *)
+const proc: collectComponent (in array array integer: reversedGraph,
+                              in integer: vertex,
+                              inout array boolean: visited,
+                              inout array integer: component) is func
+  local
+    var integer: index is 1;
+  begin
+    if not visited[vertex] then
+      visited[vertex] := TRUE;
+      component &:= vertex;
+      for index range 1 to length(reversedGraph[vertex]) do
+        collectComponent(reversedGraph, reversedGraph[vertex][index],
+                         visited, component);
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Kosaraju's algorithm.  ``graph`` holds one adjacency list per
+ *  vertex; the strongly connected components are appended to
+ *  ``components`` in the order produced by the second pass.
+ *)
+const proc: kosaraju (in array array integer: graph, in integer: count,
+                      inout array array integer: components) is func
+  local
+    var array array integer: reversedGraph is 0 times [] (0);
+    var array boolean: visited is 0 times FALSE;
+    var array integer: stack is 0 times 0;
+    var array integer: component is 0 times 0;
+    var integer: vertex is 1;
+    var integer: index is 1;
+    var integer: current is 1;
+  begin
+    reversedGraph := count times (0 times 0);
+    for vertex range 1 to count do
+      for index range 1 to length(graph[vertex]) do
+        reversedGraph[graph[vertex][index]] &:= vertex;
+      end for;
+    end for;
+
+    visited := count times FALSE;
+    stack := 0 times 0;
+    for vertex range 1 to count do
+      if not visited[vertex] then
+        dfs(graph, vertex, visited, stack);
+      end if;
+    end for;
+
+    visited := count times FALSE;
+    components := 0 times (0 times 0);
+    while length(stack) > 0 do
+      current := stack[length(stack)];
+      stack := stack[.. length(stack) - 1];
+      if not visited[current] then
+        component := 0 times 0;
+        collectComponent(reversedGraph, current, visited, component);
+        components &:= component;
+      end if;
+    end while;
+  end func;
+
+const func integer: componentOf (in array array integer: components,
+                                 in integer: vertex) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: componentIndex is 1;
+    var integer: vertexIndex is 1;
+  begin
+    for componentIndex range 1 to length(components) do
+      for vertexIndex range 1 to length(components[componentIndex]) do
+        if components[componentIndex][vertexIndex] = vertex then
+          found := componentIndex;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array integer: sorted (in array integer: values) is func
+  result
+    var array integer: ordered is 0 times 0;
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var integer: current is 0;
+  begin
+    ordered := values;
+    for index range 2 to length(ordered) do
+      current := ordered[index];
+      position := index - 1;
+      while position >= 1 and ordered[position] > current do
+        ordered[position + 1] := ordered[position];
+        position -:= 1;
+      end while;
+      ordered[position + 1] := current;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+    var array array integer: components is 0 times (0 times 0);
+    var integer: componentIndex is 0;
+  begin
+    (* The first example graph: 0 -> 2,3   1 -> 0   2 -> 1   3 -> 4 *)
+    graph := [] ([] (3, 4), [] (1), [] (2), [] (5), 0 times 0);
+    kosaraju(graph, 5, components);
+    check(length(components) = 3, "the first graph has three components");
+    componentIndex := componentOf(components, 1);
+    check(componentIndex <> 0 and
+          sorted(components[componentIndex]) = [] (1, 2, 3),
+          "vertices 0, 1 and 2 share a component");
+    check(sorted(components[componentOf(components, 4)]) = [] (4),
+          "vertex 3 is a single component");
+    check(sorted(components[componentOf(components, 5)]) = [] (5),
+          "vertex 4 is a single component");
+
+    (* Two disjoint directed triangles. *)
+    graph := [] ([] (2), [] (3), [] (1), [] (5), [] (6), [] (4));
+    kosaraju(graph, 6, components);
+    check(length(components) = 2, "two disjoint triangles form two components");
+    check(sorted(components[componentOf(components, 1)]) = [] (1, 2, 3) and
+          sorted(components[componentOf(components, 4)]) = [] (4, 5, 6),
+          "each triangle is one component");
+
+    (* A path has only singleton components. *)
+    graph := [] ([] (2), [] (3), 0 times 0);
+    kosaraju(graph, 3, components);
+    check(length(components) = 3 and
+          sorted(components[componentOf(components, 1)]) = [] (1),
+          "a directed path has three singleton components");
+
+    (* Single vertex and empty graph. *)
+    kosaraju([] (0 times 0), 1, components);
+    check(length(components) = 1 and components[1] = [] (1),
+          "a single vertex is its own component");
+    kosaraju(0 times (0 times 0), 0, components);
+    check(length(components) = 0, "an empty graph has no components");
+
+    (* A self loop belongs to the component of its vertex. *)
+    graph := [] ([] (1, 2), 0 times 0);
+    kosaraju(graph, 2, components);
+    check(length(components) = 2 and
+          sorted(components[componentOf(components, 1)]) = [] (1),
+          "a self loop does not merge components");
+
+    finishTests("scc_kosaraju");
+  end func;

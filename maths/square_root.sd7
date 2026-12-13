@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Square root by Newton's method                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/square_root.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: squareFx (in float: x, in float: a) is
+  return x * x - a;
+
+const func float: squareFxDerivative (in float: x) is
+  return 2.0 * x;
+
+(**
+ *  Choose an initial point at or above the square root.
+ *)
+const func float: getInitialPoint (in float: a) is func
+  result
+    var float: start is 2.0;
+  begin
+    while start <= a do
+      start := start * start;
+    end while;
+  end func;
+
+(**
+ *  Approximate sqrt(a) with Newton's method.
+ *  A negative radicand yields -1.0.
+ *)
+const func float: squareRootIterative (in float: a, in integer: maxIterations,
+    in float: tolerance) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: previous is 0.0;
+    var integer: iteration is 1;
+  begin
+    if a < 0.0 then
+      value := -1.0;
+    else
+      value := getInitialPoint(a);
+      for iteration range 1 to maxIterations do
+        previous := value;
+        value := value - squareFx(value, a) / squareFxDerivative(value);
+        if abs(previous - value) < tolerance then
+          iteration := maxIterations;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+    var boolean: allClose is TRUE;
+  begin
+    check(abs(squareRootIterative(4.0, 9999, 1.0e-14) - 2.0) < 1.0e-12,
+        "square root of 4 is 2");
+    check(abs(squareRootIterative(3.2, 9999, 1.0e-14) -
+        1.788854381999832) < 1.0e-12, "square root of 3.2 from doctest");
+    check(abs(squareRootIterative(140.0, 9999, 1.0e-14) -
+        11.832159566199232) < 1.0e-12, "square root of 140 from doctest");
+    check(squareRootIterative(-1.0, 9999, 1.0e-14) = -1.0,
+        "negative radicand is rejected");
+    for i range 0 to 499 do
+      if abs(squareRootIterative(flt(i), 9999, 1.0e-14) - sqrt(flt(i))) > 1.0e-12 then
+        allClose := FALSE;
+      end if;
+    end for;
+    check(allClose, "matches math.sqrt for 0 .. 499");
+    finishTests("square_root");
+  end func;

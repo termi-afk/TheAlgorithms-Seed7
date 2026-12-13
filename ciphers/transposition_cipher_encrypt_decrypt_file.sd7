@@ -1,0 +1,164 @@
+(********************************************************************)
+(*  Transposition cipher over files                                  *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/transposition_cipher_encrypt_decrypt_file.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "osfiles.s7i";
+  include "test.s7i";
+
+(**
+ *  Encrypt by writing the message column-wise and reading row-wise.
+ *)
+const func string: routeEncrypt (in integer: keyword,
+                                 in string: message) is func
+  result
+    var string: ciphertext is "";
+  local
+    var array string: columns is 0 times "";
+    var integer: column is 1;
+    var integer: pointer is 1;
+  begin
+    if keyword <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    columns := 0 times "";
+    for column range 1 to keyword do
+      columns &:= "";
+    end for;
+    for column range 1 to keyword do
+      pointer := column;
+      while pointer <= length(message) do
+        columns[column] &:= message[pointer];
+        pointer +:= keyword;
+      end while;
+    end for;
+    for column range 1 to keyword do
+      ciphertext &:= columns[column];
+    end for;
+  end func;
+
+(**
+ *  Decrypt a route transposition ciphertext.
+ *)
+const func string: routeDecrypt (in integer: keyword,
+                                 in string: message) is func
+  result
+    var string: plaintext is "";
+  local
+    var integer: numCols is 0;
+    var integer: numRows is 0;
+    var integer: shaded is 0;
+    var array string: columns is 0 times "";
+    var integer: column is 1;
+    var integer: row is 0;
+    var integer: index is 1;
+  begin
+    if keyword <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    numCols := (length(message) + keyword - 1) mdiv keyword;
+    numRows := keyword;
+    shaded := numCols * numRows - length(message);
+    columns := 0 times "";
+    for column range 1 to numCols do
+      columns &:= "";
+    end for;
+    column := 1;
+    row := 0;
+    for index range 1 to length(message) do
+      columns[column] &:= message[index];
+      incr(column);
+      if column > numCols or
+         (column = numCols and row >= numRows - shaded) then
+        column := 1;
+        incr(row);
+      end if;
+    end for;
+    for column range 1 to numCols do
+      plaintext &:= columns[column];
+    end for;
+  end func;
+
+const func string: readWholeFile (in string: fileName) is func
+  result
+    var string: content is "";
+  local
+    var file: inputFile is STD_NULL;
+    var boolean: first is TRUE;
+  begin
+    inputFile := open(fileName, "r");
+    if inputFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    while not eof(inputFile) do
+      if not first then
+        content &:= "\n";
+      end if;
+      content &:= getln(inputFile);
+      first := FALSE;
+    end while;
+    close(inputFile);
+  end func;
+
+const proc: writeWholeFile (in string: fileName,
+                            in string: content) is func
+  local
+    var file: outputFile is STD_NULL;
+  begin
+    outputFile := open(fileName, "w");
+    if outputFile = STD_NULL then
+      raise RANGE_ERROR;
+    end if;
+    write(outputFile, content);
+    close(outputFile);
+  end func;
+
+(**
+ *  Encrypt a file with the route transposition cipher.
+ *)
+const func string: encryptFile (in string: inputFile, in string: outputFile,
+                                in integer: keyword) is func
+  result
+    var string: translated is "";
+  begin
+    translated := routeEncrypt(keyword, readWholeFile(inputFile));
+    writeWholeFile(outputFile, translated);
+  end func;
+
+(**
+ *  Decrypt a file with the route transposition cipher.
+ *)
+const func string: decryptFile (in string: inputFile, in string: outputFile,
+                                in integer: keyword) is func
+  result
+    var string: translated is "";
+  begin
+    translated := routeDecrypt(keyword, readWholeFile(inputFile));
+    writeWholeFile(outputFile, translated);
+  end func;
+
+const proc: main is func
+  local
+    const string: inputName is "_transposition_input.txt";
+    const string: encryptedName is "_transposition_output.txt";
+    var string: translated is "";
+  begin
+    check(routeEncrypt(6, "Harshil Darji") = "Hlia rDsahrij",
+          "encrypt helper");
+    check(routeDecrypt(6, "Hlia rDsahrij") = "Harshil Darji",
+          "decrypt helper");
+    writeWholeFile(inputName, "Harshil Darji");
+    translated := encryptFile(inputName, encryptedName, 6);
+    check(translated = "Hlia rDsahrij", "encrypt file");
+    check(readWholeFile(encryptedName) = "Hlia rDsahrij",
+          "encrypted file contents");
+    translated := decryptFile(encryptedName, inputName, 6);
+    check(translated = "Harshil Darji", "decrypt file");
+    check(readWholeFile(inputName) = "Harshil Darji",
+          "decrypted file contents");
+    removeFile(inputName);
+    removeFile(encryptedName);
+    finishTests("transposition_cipher_encrypt_decrypt_file");
+  end func;

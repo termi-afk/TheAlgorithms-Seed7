@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  Diameter of a binary tree                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/diameter_of_binary_tree.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  A node's diameter is the number of nodes on the longest path that
+ *  runs through the node (left depth + right depth + 1).
+ *)
+const type: BinTree is new struct
+    var array integer: data is 0 times 0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var integer: root is 0;
+  end struct;
+
+const proc: clearTree (inout BinTree: tree) is func
+  begin
+    tree.data := 0 times 0;
+    tree.left := 0 times 0;
+    tree.right := 0 times 0;
+    tree.root := 0;
+  end func;
+
+const func integer: addNode (inout BinTree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    tree.data &:= [] (value);
+    tree.left &:= [] (0);
+    tree.right &:= [] (0);
+    node := length(tree.data);
+  end func;
+
+(**
+ *  Depth (number of nodes) of the subtree rooted at ``node``.
+ *)
+const func integer: depth (in BinTree: tree, in integer: node) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: leftDepth is 0;
+    var integer: rightDepth is 0;
+  begin
+    if node <> 0 then
+      leftDepth := depth(tree, tree.left[node]);
+      rightDepth := depth(tree, tree.right[node]);
+      if leftDepth > rightDepth then
+        result := leftDepth + 1;
+      else
+        result := rightDepth + 1;
+      end if;
+    end if;
+  end func;
+
+const func integer: diameter (in BinTree: tree, in integer: node) is func
+  result
+    var integer: result is 0;
+  begin
+    if node <> 0 then
+      result := depth(tree, tree.left[node]) +
+                depth(tree, tree.right[node]) + 1;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var BinTree: tree is BinTree.value;
+    var integer: root is 0;
+    var integer: two is 0;
+    var integer: child is 0;
+  begin
+    clearTree(tree);
+    root := addNode(tree, 1);
+    tree.root := root;
+    check(depth(tree, root) = 1, "single node depth");
+    check(diameter(tree, root) = 1, "single node diameter");
+
+    two := addNode(tree, 2);
+    tree.left[root] := two;
+    check(depth(tree, root) = 2, "depth after adding the left child");
+    check(depth(tree, two) = 1, "left child is a leaf");
+
+    child := addNode(tree, 3);
+    tree.right[root] := child;
+    check(diameter(tree, root) = 3, "diameter with both children");
+
+    child := addNode(tree, 4);
+    tree.left[two] := child;
+    child := addNode(tree, 5);
+    tree.right[two] := child;
+    check(diameter(tree, root) = 4, "diameter of the whole tree");
+    check(diameter(tree, two) = 3, "diameter of the left subtree");
+    check(diameter(tree, tree.right[root]) = 1, "diameter of a leaf");
+    finishTests("diameter_of_binary_tree");
+  end func;

@@ -1,0 +1,142 @@
+(********************************************************************)
+(*  N-body gravitational simulation                                 *)
+(*  Ported from TheAlgorithms/Python: physics/n_body_simulation.py  *)
+(*                                                                  *)
+(*  The matplotlib animation from the original is omitted; the      *)
+(*  simulation core (Euler integration with softening) is ported.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Build a body as [positionX, positionY, velocityX, velocityY, mass].
+ *)
+const func array float: body (in float: positionX, in float: positionY,
+    in float: velocityX, in float: velocityY, in float: mass) is
+  return [] (positionX, positionY, velocityX, velocityY, mass);
+
+(**
+ *  Advance every body of the system by one Euler step.
+ *  Forces are computed from the current positions, all velocities are
+ *  updated, and only then are the positions updated.
+ *)
+const proc: updateSystem (inout array array float: bodies,
+    in float: gravitationConstant, in float: timeFactor,
+    in float: softeningFactor, in float: deltaTime) is func
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: forceX is 0.0;
+    var float: forceY is 0.0;
+    var float: difX is 0.0;
+    var float: difY is 0.0;
+    var float: distance is 0.0;
+  begin
+    for i range 1 to length(bodies) do
+      forceX := 0.0;
+      forceY := 0.0;
+      for j range 1 to length(bodies) do
+        if i <> j then
+          difX := bodies[j][1] - bodies[i][1];
+          difY := bodies[j][2] - bodies[i][2];
+          distance := (difX ** 2 + difY ** 2 + softeningFactor) ** 0.5;
+          forceX +:= gravitationConstant * bodies[j][5] * difX / distance ** 3;
+          forceY +:= gravitationConstant * bodies[j][5] * difY / distance ** 3;
+        end if;
+      end for;
+      bodies[i][3] +:= forceX * deltaTime * timeFactor;
+      bodies[i][4] +:= forceY * deltaTime * timeFactor;
+    end for;
+    for i range 1 to length(bodies) do
+      bodies[i][1] +:= bodies[i][3] * deltaTime * timeFactor;
+      bodies[i][2] +:= bodies[i][4] * deltaTime * timeFactor;
+    end for;
+  end func;
+
+const func float: momentum (in array array float: bodies, in integer: component) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(bodies) do
+      total +:= bodies[i][5] * bodies[i][component];
+    end for;
+  end func;
+
+const func float: centerOfMass (in array array float: bodies,
+    in integer: component) is func
+  result
+    var float: weighted is 0.0;
+  local
+    var float: massSum is 0.0;
+    var integer: i is 1;
+  begin
+    for i range 1 to length(bodies) do
+      weighted +:= bodies[i][5] * bodies[i][component];
+      massSum +:= bodies[i][5];
+    end for;
+    if massSum <> 0.0 then
+      weighted := weighted / massSum;
+    end if;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  local
+    var array array float: system1 is 0 times 0 times 0.0;
+    var array array float: system2 is 0 times 0 times 0.0;
+    var array array float: figure8 is 0 times 0 times 0.0;
+    var array array float: softened is 0 times 0 times 0.0;
+    var float: x is 0.9700436;
+    var float: y is -0.24308753;
+    var float: vx is 0.466203685;
+    var float: vy is 0.43236573;
+    var float: moonMass is 7.3476e22;
+    var float: earthMass is 5.972e24;
+    var float: velocityDif is 1022.0;
+    var float: moonVelocity is 0.0;
+    var float: earthVelocity is 0.0;
+    var array array float: earthMoon is 0 times 0 times 0.0;
+  begin
+    system1 := [] (body(0.0, 0.0, 0.0, 0.0, 1.0),
+                   body(10.0, 0.0, 0.0, 0.0, 1.0));
+    updateSystem(system1, 1.0, 1.0, 0.0, 1.0);
+    check(near(system1[1][1], 0.01, 1.0e-9), "first body moves to x=0.01");
+    check(near(system1[1][3], 0.01, 1.0e-9), "first body velocity is 0.01");
+    check(near(system1[2][1], 9.99, 1.0e-9), "second body moves to x=9.99");
+
+    system2 := [] (body(-10.0, 0.0, 0.0, 0.0, 1.0),
+                   body(10.0, 0.0, 0.0, 0.0, 4.0));
+    updateSystem(system2, 1.0, 10.0, 0.0, 1.0);
+    check(near(system2[1][1], -9.0, 1.0e-9), "time factor scales position");
+    check(near(system2[1][3], 0.1, 1.0e-9), "time factor scales velocity");
+
+    figure8 := [] (body(x, y, vx, vy, 1.0),
+                   body(-x, -y, vx, vy, 1.0),
+                   body(0.0, 0.0, -2.0 * vx, -2.0 * vy, 1.0));
+    check(length(figure8) = 3, "figure-8 system has three bodies");
+    check(near(momentum(figure8, 3), 0.0, 1.0e-9), "figure-8 momentum is zero");
+    check(near(centerOfMass(figure8, 1), 0.0, 1.0e-9), "figure-8 center at origin");
+
+    softened := [] (body(0.0, 0.0, 0.0, 0.0, 1.0),
+                    body(1.0, 0.0, 0.0, 0.0, 1.0));
+    updateSystem(softened, 1.0, 1.0, 0.1, 1.0);
+    check(near(softened[1][3], 1.0 / 1.1 ** 1.5, 1.0e-9),
+          "softening reduces the force");
+
+    moonVelocity := earthMass * velocityDif / (earthMass + moonMass);
+    earthVelocity := moonVelocity - velocityDif;
+    earthMoon := [] (body(-384399000.0, 0.0, 0.0, earthVelocity,
+                          earthMass),
+                     body(0.0, 0.0, 0.0, moonVelocity, moonMass));
+    check(near(momentum(earthMoon, 4) / earthMass, 0.0, 1.0e-9),
+          "earth-moon system has zero momentum");
+    finishTests("n_body_simulation");
+  end func;

@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  All subsequences of a sequence                                  *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/all_subsequences.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: IntList is array integer;
+const type: IntTable is array IntList;
+
+(**
+ *  Recursively append every subsequence of ``sequence``.  Exclusion
+ *  branches are explored before inclusion branches, matching the
+ *  upstream traversal order.
+ *)
+const proc: createStateSpaceTree (in IntList: sequence,
+                                  in IntList: currentSubsequence,
+                                  in integer: index,
+                                  inout IntTable: result) is func
+  begin
+    if index > length(sequence) then
+      result &:= [] (currentSubsequence);
+    else
+      createStateSpaceTree(sequence, currentSubsequence, index + 1, result);
+      createStateSpaceTree(sequence,
+                           currentSubsequence & [] (sequence[index]),
+                           index + 1, result);
+    end if;
+  end func;
+
+(**
+ *  All subsequences of ``sequence`` in the upstream order.
+ *)
+const func IntTable: generateAllSubsequences (in IntList: sequence) is func
+  result
+    var IntTable: result is IntTable.value;
+  begin
+    createStateSpaceTree(sequence, IntList.value, 1, result);
+  end func;
+
+const proc: main is func
+  begin
+    check(generateAllSubsequences([] (1, 2)) =
+          [] (IntList.value, [] (2), [] (1), [] (1, 2)),
+          "subsequences of one two");
+    check(generateAllSubsequences([] (3, 2, 1)) =
+          [] (IntList.value, [] (1), [] (2), [] (2, 1), [] (3),
+              [] (3, 1), [] (3, 2), [] (3, 2, 1)),
+          "subsequences of three two one");
+    check(generateAllSubsequences([] (1, 2, 3, 4)) =
+          [] (IntList.value, [] (4), [] (3), [] (3, 4), [] (2), [] (2, 4),
+              [] (2, 3), [] (2, 3, 4), [] (1), [] (1, 4), [] (1, 3),
+              [] (1, 3, 4), [] (1, 2), [] (1, 2, 4), [] (1, 2, 3),
+              [] (1, 2, 3, 4)), "subsequences of four elements");
+    check(generateAllSubsequences(IntList.value) = [] (IntList.value),
+          "empty sequence");
+    check(length(generateAllSubsequences([] (1, 2, 3))) = 8,
+          "three elements have eight subsequences");
+    check(generateAllSubsequences([] (7)) =
+          [] (IntList.value, [] (7)), "single element");
+    finishTests("all_subsequences");
+  end func;

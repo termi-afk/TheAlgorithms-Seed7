@@ -11,6 +11,18 @@ assertions, prints `PASS <name>` and exits with status 0 on success. A failing
 check prints the violated expectation and exits with status 1, so the suite is
 usable in CI without any test framework.
 
+## Status
+
+Over 1,200 programs cover the algorithmic core of the upstream collection:
+sorts, searches, data structures, graphs, maths, strings, dynamic programming,
+greedy algorithms, backtracking, bit manipulation, ciphers, conversions,
+hashes, matrices, geometry, divide and conquer, scheduling, physics,
+electronics, finance, machine learning, neural networks, image kernels,
+Project Euler and more. `PORTING.md` contains the per-category coverage table,
+including the upstream modules that are intentionally not ported because they
+are thin wrappers around unavailable stacks (HTTP clients, sklearn, OpenCV,
+SymPy, plotting libraries) rather than algorithms.
+
 ## Requirements
 
 Seed7 3.5.10 or newer, with `s7c` on `PATH`. Nothing else is required: the
@@ -54,6 +66,14 @@ shared assertion module available to the include statement.
 | `bit_manipulation/` | Bit tricks and representations |
 | `ciphers/` | Classical and encoding ciphers |
 | `conversions/` | Radix, numeral and unit conversions |
+| `hashes/` | Non-cryptographic checksums and hash functions |
+| `matrix/`, `linear_algebra/`, `geometry/` | Matrix operations, decompositions and geometry |
+| `divide_and_conquer/` | Divide-and-conquer algorithms beyond sorting |
+| `scheduling/`, `knapsack/`, `networking_flow/` | Classic optimisation problems |
+| `boolean_algebra/`, `cellular_automata/`, `data_compression/` | Discrete and encoded computations |
+| `physics/`, `electronics/`, `financial/`, `blockchain/` | Applied formulas and simulations |
+| `machine_learning/`, `neural_network/` | Numerical cores and activation/optimiser functions |
+| `project_euler/` | Self-contained Project Euler solutions |
 | `other/` | Small classics that fit no other category |
 
 `PORTING.md` tracks upstream coverage and `DIRECTORY.md` lists every ported

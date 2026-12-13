@@ -1,0 +1,240 @@
+(********************************************************************)
+(*  Resistor colour code                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/resistor_color_code.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: resistorValue is new struct
+    var float: resistance is 0.0;
+    var float: tolerance is 20.0;
+    var integer: temperatureCoefficient is 0;
+  end struct;
+
+(**
+ *  Value of a significant-figure band (Black..White).
+ *)
+const func integer: significantDigit (in string: color) is func
+  result
+    var integer: digit is 0;
+  begin
+    case color of
+      when {"Black"}: digit := 0;
+      when {"Brown"}: digit := 1;
+      when {"Red"}: digit := 2;
+      when {"Orange"}: digit := 3;
+      when {"Yellow"}: digit := 4;
+      when {"Green"}: digit := 5;
+      when {"Blue"}: digit := 6;
+      when {"Violet"}: digit := 7;
+      when {"Grey"}: digit := 8;
+      when {"White"}: digit := 9;
+      otherwise: raise RANGE_ERROR;
+    end case;
+  end func;
+
+(**
+ *  Multiplier of a band, including Gold (0.1) and Silver (0.01).
+ *)
+const func float: multiplier (in string: color) is func
+  result
+    var float: factor is 1.0;
+  begin
+    case color of
+      when {"Black"}: factor := 1.0;
+      when {"Brown"}: factor := 10.0;
+      when {"Red"}: factor := 100.0;
+      when {"Orange"}: factor := 1000.0;
+      when {"Yellow"}: factor := 10000.0;
+      when {"Green"}: factor := 100000.0;
+      when {"Blue"}: factor := 1000000.0;
+      when {"Violet"}: factor := 10000000.0;
+      when {"Grey"}: factor := 100000000.0;
+      when {"White"}: factor := 1000000000.0;
+      when {"Gold"}: factor := 0.1;
+      when {"Silver"}: factor := 0.01;
+      otherwise: raise RANGE_ERROR;
+    end case;
+  end func;
+
+(**
+ *  Tolerance percentage of a band.
+ *)
+const func float: toleranceValue (in string: color) is func
+  result
+    var float: tolerance is 0.0;
+  begin
+    case color of
+      when {"Brown"}: tolerance := 1.0;
+      when {"Red"}: tolerance := 2.0;
+      when {"Orange"}: tolerance := 0.05;
+      when {"Yellow"}: tolerance := 0.02;
+      when {"Green"}: tolerance := 0.5;
+      when {"Blue"}: tolerance := 0.25;
+      when {"Violet"}: tolerance := 0.1;
+      when {"Grey"}: tolerance := 0.01;
+      when {"Gold"}: tolerance := 5.0;
+      when {"Silver"}: tolerance := 10.0;
+      otherwise: raise RANGE_ERROR;
+    end case;
+  end func;
+
+(**
+ *  Temperature coefficient in ppm/K of a band.
+ *)
+const func integer: temperatureCoefficient (in string: color) is func
+  result
+    var integer: coefficient is 0;
+  begin
+    case color of
+      when {"Black"}: coefficient := 250;
+      when {"Brown"}: coefficient := 100;
+      when {"Red"}: coefficient := 50;
+      when {"Orange"}: coefficient := 15;
+      when {"Yellow"}: coefficient := 25;
+      when {"Green"}: coefficient := 20;
+      when {"Blue"}: coefficient := 10;
+      when {"Violet"}: coefficient := 5;
+      when {"Grey"}: coefficient := 1;
+      otherwise: raise RANGE_ERROR;
+    end case;
+  end func;
+
+(**
+ *  Number of bands of the given type for an n-band resistor.
+ *)
+const func integer: bandTypeCount (in integer: totalBands,
+                                   in string: bandType) is func
+  result
+    var integer: count is 0;
+  begin
+    case totalBands of
+      when {3}:
+        if bandType = "significant" then
+          count := 2;
+        elsif bandType = "multiplier" then
+          count := 1;
+        else
+          raise RANGE_ERROR;
+        end if;
+      when {4}:
+        if bandType = "significant" then
+          count := 2;
+        elsif bandType = "multiplier" then
+          count := 1;
+        elsif bandType = "tolerance" then
+          count := 1;
+        else
+          raise RANGE_ERROR;
+        end if;
+      when {5}:
+        if bandType = "significant" then
+          count := 3;
+        elsif bandType = "multiplier" then
+          count := 1;
+        elsif bandType = "tolerance" then
+          count := 1;
+        else
+          raise RANGE_ERROR;
+        end if;
+      when {6}:
+        if bandType = "significant" then
+          count := 3;
+        elsif bandType = "multiplier" then
+          count := 1;
+        elsif bandType = "tolerance" then
+          count := 1;
+        elsif bandType = "temp_coefficient" then
+          count := 1;
+        else
+          raise RANGE_ERROR;
+        end if;
+      otherwise:
+        raise RANGE_ERROR;
+    end case;
+  end func;
+
+(**
+ *  Check that the number of bands and the number of colours agree.
+ *)
+const func boolean: checkValidity (in integer: numberOfBands,
+                                   in array string: colors) is func
+  result
+    var boolean: valid is TRUE;
+  begin
+    if numberOfBands < 3 or numberOfBands > 6 then
+      raise RANGE_ERROR;
+    end if;
+    if numberOfBands <> length(colors) then
+      raise RANGE_ERROR;
+    end if;
+    if significantDigit(colors[1]) < 0 then
+      valid := FALSE;
+    end if;
+  end func;
+
+(**
+ *  Decode a 3- to 6-band resistor.
+ *)
+const func resistorValue: calculateResistance (in integer: numberOfBands,
+                                               in array string: colors) is func
+  result
+    var resistorValue: value is resistorValue.value;
+  local
+    var integer: significantBands is 0;
+    var integer: digits is 0;
+    var integer: index is 1;
+  begin
+    if not checkValidity(numberOfBands, colors) then
+      raise RANGE_ERROR;
+    end if;
+    significantBands := bandTypeCount(numberOfBands, "significant");
+    for index range 1 to significantBands do
+      digits := digits * 10 + significantDigit(colors[index]);
+    end for;
+    value.resistance := float(digits) * multiplier(colors[significantBands + 1]);
+    if numberOfBands >= 4 then
+      value.tolerance := toleranceValue(colors[significantBands + 2]);
+    end if;
+    if numberOfBands = 6 then
+      value.temperatureCoefficient :=
+        temperatureCoefficient(colors[significantBands + 3]);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var resistorValue: value is resistorValue.value;
+  begin
+    check(significantDigit("Blue") = 6 and significantDigit("Black") = 0,
+          "significant figure colours");
+    check(multiplier("Gold") = 0.1 and multiplier("Orange") = 1000.0,
+          "multiplier colours include gold");
+    check(toleranceValue("Green") = 0.5 and toleranceValue("Gold") = 5.0,
+          "tolerance colours");
+    check(temperatureCoefficient("Yellow") = 25,
+          "temperature coefficient colour");
+    check(bandTypeCount(3, "significant") = 2 and
+          bandTypeCount(6, "significant") = 3,
+          "band type counts");
+    value := calculateResistance(3, [] ("Black", "Blue", "Orange"));
+    check(abs(value.resistance - 6000.0) < 1.0E-9 and value.tolerance = 20.0,
+          "3-band 06 * 1000 ohm with default tolerance");
+    value := calculateResistance(4, [] ("Orange", "Green", "Blue", "Gold"));
+    check(abs(value.resistance - 35000000.0) < 1.0E-6 and value.tolerance = 5.0,
+          "4-band 35 MOhm resistor");
+    value := calculateResistance(5,
+              [] ("Violet", "Brown", "Grey", "Silver", "Green"));
+    check(abs(value.resistance - 7.18) < 1.0E-99 and value.tolerance = 0.5,
+          "5-band 7.18 ohm resistor");
+    value := calculateResistance(6,
+              [] ("Red", "Green", "Blue", "Yellow", "Orange", "Grey"));
+    check(abs(value.resistance - 2560000.0) < 1.0E-6 and
+          value.tolerance = 0.05 and value.temperatureCoefficient = 1,
+          "6-band resistor with temperature coefficient");
+    finishTests("resistor_color_code");
+  end func;

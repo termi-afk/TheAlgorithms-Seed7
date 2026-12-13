@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Graham scan convex hull                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/graham_scan.py                                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: point is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const func float: angleOf (in point: target, in point: origin) is
+  return atan2(flt(target.y - origin.y), flt(target.x - origin.x));
+
+const func integer: cross (in point: origin, in point: first,
+                           in point: second) is
+  return (first.x - origin.x) * (second.y - origin.y) -
+         (first.y - origin.y) * (second.x - origin.x);
+
+(**
+ *  Return the convex hull of the points in counter-clockwise order,
+ *  keeping collinear boundary points.
+ *)
+const func array point: grahamScan (in array point: points) is func
+  result
+    var array point: hull is 0 times point.value;
+  local
+    var array point: remaining is 0 times point.value;
+    var array point: sorted is 0 times point.value;
+    var point: origin is point.value;
+    var point: current is point.value;
+    var integer: index is 1;
+    var integer: position is 0;
+    var integer: minimumIndex is 1;
+    var integer: stackSize is 0;
+  begin
+    if length(points) <= 2 then
+      hull := points;
+    else
+      minimumIndex := 1;
+      for index range 2 to length(points) do
+        if points[index].y < points[minimumIndex].y or
+           (points[index].y = points[minimumIndex].y and
+            points[index].x < points[minimumIndex].x) then
+          minimumIndex := index;
+        end if;
+      end for;
+      origin := points[minimumIndex];
+      for index range 1 to length(points) do
+        if index <> minimumIndex then
+          remaining &:= points[index];
+        end if;
+      end for;
+      sorted := remaining;
+      for index range 2 to length(sorted) do
+        current := sorted[index];
+        position := index - 1;
+        while position >= 1 and angleOf(sorted[position], origin) >
+              angleOf(current, origin) do
+          sorted[position + 1] := sorted[position];
+          position -:= 1;
+        end while;
+        sorted[position + 1] := current;
+      end for;
+      hull := [] (origin);
+      for index range 1 to length(sorted) do
+        while length(hull) >= 2 and
+              cross(hull[length(hull) - 1], hull[length(hull)], sorted[index]) < 0 do
+          hull := hull[1 .. length(hull) - 1];
+        end while;
+        hull &:= sorted[index];
+      end for;
+    end if;
+  end func;
+
+const func point: makePoint (in integer: x, in integer: y) is func
+  result
+    var point: created is point.value;
+  begin
+    created.x := x;
+    created.y := y;
+  end func;
+
+
+const func boolean: sameHull (in array point: actual, in array point: expected) is func
+  result
+    var boolean: same is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(actual) <> length(expected) then
+      same := FALSE;
+    else
+      for index range 1 to length(actual) do
+        if actual[index].x <> expected[index].x or
+           actual[index].y <> expected[index].y then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(sameHull(grahamScan([] (makePoint(0, 0), makePoint(7, 0), makePoint(9, 6),
+                         makePoint(5, 5), makePoint(1, 4))),
+          [] (makePoint(0, 0), makePoint(7, 0), makePoint(9, 6),
+              makePoint(5, 5), makePoint(1, 4))), "pentagon hull");
+    check(sameHull(grahamScan([] (makePoint(0, 0), makePoint(1, 0), makePoint(1, 1),
+                         makePoint(0, 1))),
+          [] (makePoint(0, 0), makePoint(1, 0), makePoint(1, 1),
+              makePoint(0, 1))), "square hull");
+    check(sameHull(grahamScan([] (makePoint(0, 0), makePoint(1, 1), makePoint(2, 2),
+                         makePoint(3, 3), makePoint(-1, 2))),
+          [] (makePoint(0, 0), makePoint(1, 1), makePoint(2, 2),
+              makePoint(3, 3), makePoint(-1, 2))), "collinear points kept");
+    check(length(grahamScan([] (makePoint(5133186, -25), makePoint(1, 10000001),
+                                makePoint(-100, 20), makePoint(-66, -4)))) = 4,
+          "four extreme points");
+    check(sameHull(grahamScan([] (makePoint(0, 0), makePoint(1, 0))),
+          [] (makePoint(0, 0), makePoint(1, 0))), "two points");
+    finishTests("graham_scan");
+  end func;

@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Intersection (regula falsi)                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/intersection.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  1: x^3 - 1
+ *  2: x^2 - 4x + 3
+ *  3: sin(x)
+ *)
+const func float: intersectionFunction (in integer: which, in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    if which = 1 then
+      y := x ** 3.0 - 1.0;
+    elsif which = 2 then
+      y := x * x - 4.0 * x + 3.0;
+    else
+      y := sin(x);
+    end if;
+  end func;
+
+(**
+ *  Iterate the false-position formula until successive estimates differ by
+ *  less than 1e-5.  found is FALSE if the method breaks down.
+ *)
+const proc: intersection (in integer: which, in float: x0, in float: x1,
+    inout float: root, inout boolean: found) is func
+  local
+    var float: xN is 0.0;
+    var float: xN1 is 0.0;
+    var float: xN2 is 0.0;
+    var integer: iteration is 1;
+    var boolean: finished is FALSE;
+  begin
+    root := 0.0;
+    found := FALSE;
+    xN := x0;
+    xN1 := x1;
+    while iteration <= 10000 and not finished do
+      if xN = xN1 or intersectionFunction(which, xN1) =
+          intersectionFunction(which, xN) then
+        finished := TRUE;
+      else
+        xN2 := xN1 - intersectionFunction(which, xN1) /
+            ((intersectionFunction(which, xN1) - intersectionFunction(which, xN)) /
+             (xN1 - xN));
+        if abs(xN2 - xN1) < 1.0e-5 then
+          root := xN2;
+          found := TRUE;
+          finished := TRUE;
+        else
+          xN := xN1;
+          xN1 := xN2;
+        end if;
+      end if;
+      iteration +:= 1;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var float: root is 0.0;
+    var boolean: found is FALSE;
+  begin
+    intersection(1, -5.0, 5.0, root, found);
+    check(found and abs(root - 1.0) < 1.0e-6, "cubic root is 1");
+    intersection(2, 0.0, 2.0, root, found);
+    check(found and abs(root - 1.0) < 1.0e-5, "quadratic root is 1");
+    intersection(2, 4.0, 1000.0, root, found);
+    check(found and abs(root - 3.0) < 1.0e-5, "quadratic root is 3");
+    intersection(3, -PI, PI, root, found);
+    check(found and abs(root) < 1.0e-9, "sin root is 0");
+    intersection(1, 5.0, 5.0, root, found);
+    check(not found, "equal starting points are rejected");
+    finishTests("intersection");
+  end func;

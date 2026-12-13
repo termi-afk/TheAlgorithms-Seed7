@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  Local binary pattern                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/filters/local_binary_pattern.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  1 when ``image[x][y]`` is at least ``center`` and the coordinates
+ *  are inside the image, otherwise 0.
+ *)
+const func integer: getNeighborsPixel (in intMatrix: image, in integer: x,
+                                       in integer: y,
+                                       in integer: center) is func
+  result
+    var integer: bit is 0;
+  begin
+    if x >= 1 and x <= length(image) and y >= 1 and
+       y <= length(image[x]) and image[x][y] >= center then
+      bit := 1;
+    end if;
+  end func;
+
+(**
+ *  Decimal local binary pattern of the 3x3 neighbourhood. Neighbours
+ *  are read clockwise from the top-left with the upstream ordering.
+ *)
+const func integer: localBinaryValue (in intMatrix: image, in integer: x,
+                                      in integer: y) is func
+  result
+    var integer: value is 0;
+  local
+    var array integer: bits is 0 times 0;
+    var array integer: powers is [] (1, 2, 4, 8, 16, 32, 64, 128);
+    var integer: center is 0;
+    var integer: index is 1;
+  begin
+    center := image[x][y];
+    bits := [] (getNeighborsPixel(image, x - 1, y + 1, center),
+                getNeighborsPixel(image, x, y + 1, center),
+                getNeighborsPixel(image, x - 1, y, center),
+                getNeighborsPixel(image, x + 1, y + 1, center),
+                getNeighborsPixel(image, x + 1, y, center),
+                getNeighborsPixel(image, x + 1, y - 1, center),
+                getNeighborsPixel(image, x, y - 1, center),
+                getNeighborsPixel(image, x - 1, y - 1, center));
+    for index range 1 to 8 do
+      value +:= bits[index] * powers[index];
+    end for;
+  end func;
+
+(**
+ *  Local binary pattern of a whole image.
+ *)
+const func intMatrix: localBinaryPattern (in intMatrix: image) is func
+  result
+    var intMatrix: patterns is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(image) do
+      patterns &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        patterns[row] &:= localBinaryValue(image, row, col);
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    image := 3 times (3 times 5);
+    check(localBinaryValue(image, 2, 2) = 255,
+          "an equal neighbourhood sets every bit");
+    image := 3 times (3 times 1);
+    image[2][2] := 10;
+    check(localBinaryValue(image, 2, 2) = 0,
+          "a bright centre has no neighbour above it");
+    image := [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9));
+    check(localBinaryValue(image, 2, 2) = 58,
+          "the local pattern of the 1..9 image");
+    check(localBinaryPattern(image)[2][2] = 58,
+          "the whole image pattern at the centre");
+    check(getNeighborsPixel(image, 0, 0, 5) = 0,
+          "out of range neighbours contribute zero");
+    check(localBinaryPattern(1 times (1 times 9)) = [] ([] (0)),
+          "a 1x1 image has no neighbours");
+    check(localBinaryValue(image, 1, 1) = 26,
+          "a dark corner has no neighbours above it");
+    finishTests("local_binary_pattern");
+  end func;

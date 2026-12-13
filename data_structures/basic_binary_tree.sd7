@@ -1,0 +1,186 @@
+(********************************************************************)
+(*  Basic binary tree                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/basic_binary_tree.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  A binary tree stored in index based arrays.
+ *  Index 0 denotes the absent child; real nodes start at index 1.
+ *)
+const type: BinTree is new struct
+    var array integer: data is 0 times 0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+  end struct;
+
+const proc: resetTree (inout BinTree: tree) is func
+  begin
+    tree.data := 0 times 0;
+    tree.left := 0 times 0;
+    tree.right := 0 times 0;
+  end func;
+
+(**
+ *  Append a node with ``value`` and return its index.
+ *)
+const func integer: addNode (inout BinTree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    tree.data &:= [] (value);
+    tree.left &:= [] (0);
+    tree.right &:= [] (0);
+    node := length(tree.data);
+  end func;
+
+(**
+ *  In-order traversal of the subtree rooted at ``node``.
+ *)
+const func array integer: inorder (in BinTree: tree, in integer: node) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    if node <> 0 then
+      values := inorder(tree, tree.left[node]);
+      values &:= [] (tree.data[node]);
+      values := values & inorder(tree, tree.right[node]);
+    end if;
+  end func;
+
+(**
+ *  Number of nodes in the subtree rooted at ``node``.
+ *)
+const func integer: nodeCount (in BinTree: tree, in integer: node) is func
+  result
+    var integer: count is 0;
+  begin
+    if node <> 0 then
+      count := 1 + nodeCount(tree, tree.left[node]) +
+                     nodeCount(tree, tree.right[node]);
+    end if;
+  end func;
+
+(**
+ *  Depth of the subtree rooted at ``node``; an empty tree has depth 0.
+ *)
+const func integer: depth (in BinTree: tree, in integer: node) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: leftDepth is 0;
+    var integer: rightDepth is 0;
+  begin
+    if node <> 0 then
+      leftDepth := depth(tree, tree.left[node]);
+      rightDepth := depth(tree, tree.right[node]);
+      if leftDepth > rightDepth then
+        result := leftDepth + 1;
+      else
+        result := rightDepth + 1;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  A tree is full when every node has zero or two children.
+ *)
+const func boolean: isFull (in BinTree: tree, in integer: node) is func
+  result
+    var boolean: full is TRUE;
+  begin
+    if node <> 0 then
+      if tree.left[node] = 0 and tree.right[node] = 0 then
+        full := TRUE;
+      elsif tree.left[node] <> 0 and tree.right[node] <> 0 then
+        full := isFull(tree, tree.left[node]) and
+                isFull(tree, tree.right[node]);
+      else
+        full := FALSE;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  A small tree with three nodes: 1 <- 2 -> 3.
+ *)
+const func BinTree: smallTree is func
+  result
+    var BinTree: tree is BinTree.value;
+  local
+    var integer: root is 0;
+    var integer: child is 0;
+  begin
+    resetTree(tree);
+    root := addNode(tree, 2);
+    child := addNode(tree, 1);
+    tree.left[root] := child;
+    child := addNode(tree, 3);
+    tree.right[root] := child;
+  end func;
+
+(**
+ *  A median tree with seven nodes:
+ *          4
+ *         / \
+ *        2   5
+ *       / \   \
+ *      1   3   6
+ *               \
+ *                7
+ *)
+const func BinTree: mediumTree is func
+  result
+    var BinTree: tree is BinTree.value;
+  local
+    var integer: root is 0;
+    var integer: two is 0;
+    var integer: five is 0;
+    var integer: six is 0;
+    var integer: leaf is 0;
+  begin
+    resetTree(tree);
+    root := addNode(tree, 4);
+    two := addNode(tree, 2);
+    tree.left[root] := two;
+    leaf := addNode(tree, 1);
+    tree.left[two] := leaf;
+    leaf := addNode(tree, 3);
+    tree.right[two] := leaf;
+    five := addNode(tree, 5);
+    tree.right[root] := five;
+    six := addNode(tree, 6);
+    tree.right[five] := six;
+    leaf := addNode(tree, 7);
+    tree.right[six] := leaf;
+  end func;
+
+const proc: main is func
+  local
+    var BinTree: small is BinTree.value;
+    var BinTree: medium is BinTree.value;
+    var BinTree: single is BinTree.value;
+  begin
+    small := smallTree;
+    medium := mediumTree;
+    resetTree(single);
+    single.data := [] (1);
+    single.left := [] (0);
+    single.right := [] (0);
+
+    check(nodeCount(small, 1) = 3, "small tree has 3 nodes");
+    check(inorder(small, 1) = [] (1, 2, 3), "small tree in-order is sorted");
+    check(nodeCount(medium, 1) = 7, "medium tree has 7 nodes");
+    check(inorder(medium, 1) = [] (1, 2, 3, 4, 5, 6, 7),
+          "medium tree in-order traversal");
+    check(depth(single, 1) = 1, "single node tree has depth 1");
+    check(depth(small, 1) = 2, "small tree has depth 2");
+    check(depth(medium, 1) = 4, "medium tree has depth 4");
+    check(isFull(single, 1), "single node tree is full");
+    check(isFull(small, 1), "small tree is full");
+    check(not isFull(medium, 1), "medium tree is not full");
+    finishTests("basic_binary_tree");
+  end func;

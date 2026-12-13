@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  BFS shortest path and distance                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/breadth_first_search_shortest_path_2.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Shortest path from ``start`` to ``goal`` in an unweighted graph.
+ *  Empty array means that no path exists.
+ *)
+const func array integer: bfsShortestPath (in intMatrix: graph,
+                                           in integer: start,
+                                           in integer: goal) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var array integer: parent is 0 times 0;
+    var array boolean: visited is 0 times FALSE;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: node is 0;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+    var integer: cursor is 0;
+  begin
+    if start = goal then
+      path := [] (start);
+    elsif start >= 0 and start < length(graph) and
+          goal >= 0 and goal < length(graph) then
+      parent := length(graph) times -1;
+      visited := length(graph) times FALSE;
+      visited[start + 1] := TRUE;
+      queue := [] (start);
+      while head <= length(queue) do
+        node := queue[head];
+        head +:= 1;
+        for index range 1 to length(graph[node + 1]) do
+          neighbour := graph[node + 1][index];
+          if not visited[neighbour + 1] then
+            visited[neighbour + 1] := TRUE;
+            parent[neighbour + 1] := node;
+            queue &:= neighbour;
+          end if;
+        end for;
+      end while;
+      if visited[goal + 1] then
+        cursor := goal;
+        path := [] (goal);
+        while cursor <> start do
+          cursor := parent[cursor + 1];
+          path := [] (cursor) & path;
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func integer: bfsShortestPathDistance (in intMatrix: graph,
+                                             in integer: start,
+                                             in integer: target) is func
+  result
+    var integer: distance is -1;
+  local
+    var array integer: path is 0 times 0;
+  begin
+    if start >= 0 and start < length(graph) and
+       target >= 0 and target < length(graph) then
+      path := bfsShortestPath(graph, start, target);
+      if length(path) > 0 then
+        distance := length(path) - 1;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    (* A=0 B=1 C=2 D=3 E=4 F=5 G=6 *)
+    graph := [] ([] (1, 2, 4), [] (0, 3, 4), [] (0, 5, 6),
+                 [] (1), [] (0, 1, 3), [] (2), [] (2));
+    check(bfsShortestPath(graph, 6, 3) = [] (6, 2, 0, 1, 3),
+          "path from G to D is G-C-A-B-D");
+    check(bfsShortestPathDistance(graph, 6, 3) = 4,
+          "distance from G to D is four edges");
+    check(bfsShortestPath(graph, 6, 6) = [] (6),
+          "path from G to G is itself");
+    check(bfsShortestPathDistance(graph, 0, 0) = 0,
+          "distance from a vertex to itself is zero");
+    check(bfsShortestPathDistance(graph, 0, 100) = -1,
+          "unknown target has distance -1");
+    check(bfsShortestPath(graph, 0, 100) = 0 times 0,
+          "unknown target has no path");
+
+    graph := [] ([] (1), [] (0), [] (3), [] (2));
+    check(bfsShortestPathDistance(graph, 0, 3) = -1,
+          "disconnected vertices have no path");
+    check(bfsShortestPathDistance(graph, 0, 1) = 1,
+          "adjacent vertices have distance one");
+    finishTests("breadth_first_search_shortest_path_2");
+  end func;

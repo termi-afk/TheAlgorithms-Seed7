@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Electrical impedance                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/electrical_impedance.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: impedanceResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Apply Z^2 = R^2 + X^2 and solve for the single argument that is zero.
+ *)
+const func impedanceResult: electricalImpedance (in float: resistance,
+                                                 in float: reactance,
+                                                 in float: impedance) is func
+  result
+    var impedanceResult: answer is impedanceResult.value;
+  local
+    var integer: zeros is 0;
+  begin
+    if resistance = 0.0 then incr(zeros); end if;
+    if reactance = 0.0 then incr(zeros); end if;
+    if impedance = 0.0 then incr(zeros); end if;
+    if zeros <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    if resistance = 0.0 then
+      answer.label := "resistance";
+      answer.value := sqrt(impedance ** 2 - reactance ** 2);
+    elsif reactance = 0.0 then
+      answer.label := "reactance";
+      answer.value := sqrt(impedance ** 2 - resistance ** 2);
+    else
+      answer.label := "impedance";
+      answer.value := sqrt(resistance ** 2 + reactance ** 2);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var impedanceResult: answer is impedanceResult.value;
+  begin
+    answer := electricalImpedance(3.0, 4.0, 0.0);
+    check(answer.label = "impedance" and abs(answer.value - 5.0) < 1.0E-12,
+          "3-4-5 impedance triangle");
+    answer := electricalImpedance(0.0, 4.0, 5.0);
+    check(answer.label = "resistance" and abs(answer.value - 3.0) < 1.0E-12,
+          "resistance from reactance and impedance");
+    answer := electricalImpedance(3.0, 0.0, 5.0);
+    check(answer.label = "reactance" and abs(answer.value - 4.0) < 1.0E-12,
+          "reactance from resistance and impedance");
+    check(abs(electricalImpedance(6.0, 8.0, 0.0).value - 10.0) < 1.0E-12,
+          "6-8-10 impedance triangle");
+    check(abs(electricalImpedance(0.0, 3.0, 3.0).value) < 1.0E-12,
+          "reactance equal to impedance means zero resistance");
+    finishTests("electrical_impedance");
+  end func;

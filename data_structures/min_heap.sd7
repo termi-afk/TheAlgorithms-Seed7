@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  Min heap with decrease-key support                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/min_heap.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Nodes are identified by unique names; their priority is ``vals``.
+ *  ``heap`` stores node ids, ``idxOfElement`` maps a name to its heap
+ *  position and ``heapDict`` maps a name to its priority.
+ *)
+const type: MinHeap is new struct
+    var array string: names is 0 times "";
+    var array integer: vals is 0 times 0;
+    var array integer: heap is 0 times 0;
+    var hash [string] integer: idxOfElement is (hash [string] integer).value;
+    var hash [string] integer: heapDict is (hash [string] integer).value;
+  end struct;
+
+const proc: swapHeap (inout MinHeap: heap, in integer: first,
+                      in integer: second) is func
+  local
+    var integer: temp is 0;
+  begin
+    temp := heap.heap[first];
+    heap.heap[first] := heap.heap[second];
+    heap.heap[second] := temp;
+    heap.idxOfElement[heap.names[heap.heap[first]]] := first;
+    heap.idxOfElement[heap.names[heap.heap[second]]] := second;
+  end func;
+
+(**
+ *  Restore the heap property downwards from heap position ``index``.
+ *)
+const proc: siftDown (inout MinHeap: heap, in integer: index) is func
+  local
+    var integer: current is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: smallest is 0;
+    var boolean: done is FALSE;
+  begin
+    current := index;
+    while not done do
+      left := current * 2;
+      right := current * 2 + 1;
+      smallest := current;
+      if left <= length(heap.heap) and
+         heap.vals[heap.heap[left]] < heap.vals[heap.heap[current]] then
+        smallest := left;
+      end if;
+      if right <= length(heap.heap) and
+         heap.vals[heap.heap[right]] < heap.vals[heap.heap[smallest]] then
+        smallest := right;
+      end if;
+      if smallest <> current then
+        swapHeap(heap, current, smallest);
+        current := smallest;
+      else
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: siftUp (inout MinHeap: heap, in integer: index) is func
+  local
+    var integer: current is 0;
+    var integer: parent is 0;
+  begin
+    current := index;
+    parent := current div 2;
+    while parent >= 1 and
+          heap.vals[heap.heap[parent]] > heap.vals[heap.heap[current]] do
+      swapHeap(heap, parent, current);
+      current := parent;
+      parent := current div 2;
+    end while;
+  end func;
+
+(**
+ *  Build a heap from parallel name and value arrays.
+ *)
+const func MinHeap: createMinHeap (in array string: names,
+                                   in array integer: values) is func
+  result
+    var MinHeap: heap is MinHeap.value;
+  local
+    var integer: position is 1;
+  begin
+    heap.names := names;
+    heap.vals := values;
+    for position range 1 to length(names) do
+      heap.heap &:= [] (position);
+      heap.idxOfElement @:= [names[position]] position;
+      heap.heapDict @:= [names[position]] values[position];
+    end for;
+    for position range length(names) div 2 downto 1 do
+      siftDown(heap, position);
+    end for;
+  end func;
+
+const proc: insertNode (inout MinHeap: heap, in string: name,
+                        in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    heap.names &:= [] (name);
+    heap.vals &:= [] (value);
+    node := length(heap.names);
+    heap.heap &:= [] (node);
+    heap.idxOfElement @:= [name] length(heap.heap);
+    heap.heapDict @:= [name] value;
+    siftUp(heap, length(heap.heap));
+  end func;
+
+const func integer: getValue (in MinHeap: heap, in string: name) is
+  return heap.heapDict[name];
+
+const func boolean: isEmpty (in MinHeap: heap) is
+  return length(heap.heap) = 0;
+
+const func string: peekName (in MinHeap: heap) is
+  return heap.names[heap.heap[1]];
+
+const func integer: peekValue (in MinHeap: heap) is
+  return heap.vals[heap.heap[1]];
+
+(**
+ *  Remove and return the name with the smallest priority.
+ *)
+const func string: removeRoot (inout MinHeap: heap) is func
+  result
+    var string: name is "";
+  local
+    var integer: node is 0;
+    var integer: last is 0;
+  begin
+    last := length(heap.heap);
+    swapHeap(heap, 1, last);
+    node := heap.heap[last];
+    name := heap.names[node];
+    heap.heap := heap.heap[1 .. last - 1];
+    excl(heap.idxOfElement, name);
+    siftDown(heap, 1);
+  end func;
+
+const proc: decreaseKey (inout MinHeap: heap, in string: name,
+                         in integer: newValue) is func
+  local
+    var integer: index is 0;
+  begin
+    index := heap.idxOfElement[name];
+    heap.vals[heap.heap[index]] := newValue;
+    heap.heapDict[name] := newValue;
+    siftUp(heap, index);
+  end func;
+
+const proc: main is func
+  local
+    var MinHeap: heap is MinHeap.value;
+    var array string: names is [] ("R", "B", "A", "X", "E");
+    var array integer: values is [] (-1, 6, 3, 1, 4);
+    var array integer: expected is [] (-17, -1, 1, 3, 4);
+    var array integer: order is 0 times 0;
+    var boolean: ordered is TRUE;
+    var integer: index is 1;
+  begin
+    heap := createMinHeap(names, values);
+    check(peekName(heap) = "R" and peekValue(heap) = -1,
+          "the minimum value is at the root");
+    check(getValue(heap, "B") = 6, "lookup by name");
+    decreaseKey(heap, "B", -17);
+    check(getValue(heap, "B") = -17 and peekName(heap) = "B",
+          "decrease key moves the node to the root");
+
+    for index range 1 to length(values) do
+      order &:= [] (peekValue(heap));
+      if removeRoot(heap) = "" then
+        ordered := FALSE;
+      end if;
+    end for;
+    check(order = expected, "repeated removal yields sorted priorities");
+    check(ordered and isEmpty(heap), "every node is removed");
+
+    heap := createMinHeap(0 times "", 0 times 0);
+    insertNode(heap, "A", 3);
+    insertNode(heap, "N", -5);
+    insertNode(heap, "R", -1);
+    check(peekName(heap) = "N" and peekValue(heap) = -5,
+          "inserting keeps the minimum at the root");
+    check(removeRoot(heap) = "N" and removeRoot(heap) = "R" and
+          removeRoot(heap) = "A" and isEmpty(heap),
+          "inserted nodes come out in priority order");
+    finishTests("min_heap");
+  end func;

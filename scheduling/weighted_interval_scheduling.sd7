@@ -1,0 +1,177 @@
+(********************************************************************)
+(*  Weighted interval scheduling                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/weighted_interval_scheduling.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: interval is new struct
+    var float: start is 0.0;
+    var float: finish is 0.0;
+    var float: weight is 0.0;
+  end struct;
+
+const type: schedulingResult is new struct
+    var float: maxWeight is 0.0;
+    var array interval: selected is 0 times interval.value;
+  end struct;
+
+const func interval: makeInterval (in float: start, in float: finish,
+                                   in float: weight) is func
+  result
+    var interval: item is interval.value;
+  begin
+    item.start := start;
+    item.finish := finish;
+    item.weight := weight;
+  end func;
+
+const func integer: bisectRight (in array float: endTimes, in float: value) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: mid is 1;
+  begin
+    low := 1;
+    high := length(endTimes);
+    while low <= high do
+      mid := (low + high) div 2;
+      if value < endTimes[mid] then
+        high := mid - 1;
+      else
+        low := mid + 1;
+      end if;
+    end while;
+    position := low - 1;
+  end func;
+
+const func schedulingResult: weightedIntervalScheduling (in array interval: intervals) is func
+  result
+    var schedulingResult: answer is schedulingResult.value;
+  local
+    var array interval: sortedIntervals is 0 times interval.value;
+    var interval: current is interval.value;
+    var array float: endTimes is 0 times 0.0;
+    var array integer: predecessors is 0 times 0;
+    var array float: dp is 0 times 0.0;
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: inclWeight is 0.0;
+    var float: exclWeight is 0.0;
+    var integer: curr is 0;
+    var array interval: selected is 0 times interval.value;
+  begin
+    n := length(intervals);
+    if n = 0 then
+      answer.maxWeight := 0.0;
+      answer.selected := 0 times interval.value;
+    else
+      sortedIntervals := intervals;
+      for i range 2 to n do
+        current := sortedIntervals[i];
+        j := i - 1;
+        while j >= 1 and sortedIntervals[j].finish > current.finish do
+          sortedIntervals[j + 1] := sortedIntervals[j];
+          decr(j);
+        end while;
+        sortedIntervals[j + 1] := current;
+      end for;
+      endTimes := n times 0.0;
+      for i range 1 to n do
+        endTimes[i] := sortedIntervals[i].finish;
+      end for;
+      predecessors := n times 0;
+      for i range 1 to n do
+        predecessors[i] := bisectRight(endTimes, sortedIntervals[i].start);
+      end for;
+      dp := (n + 1) times 0.0;
+      for i range 1 to n do
+        inclWeight := sortedIntervals[i].weight + dp[predecessors[i] + 1];
+        exclWeight := dp[i];
+        dp[i + 1] := max(inclWeight, exclWeight);
+      end for;
+      curr := n;
+      while curr > 0 do
+        inclWeight := sortedIntervals[curr].weight +
+                      dp[predecessors[curr] + 1];
+        if inclWeight > dp[curr] then
+          selected &:= sortedIntervals[curr];
+          curr := predecessors[curr];
+        else
+          decr(curr);
+        end if;
+      end while;
+      answer.maxWeight := dp[n + 1];
+      answer.selected := 0 times interval.value;
+      for i range length(selected) downto 1 do
+        answer.selected &:= selected[i];
+      end for;
+    end if;
+  end func;
+
+const func boolean: sameStarts (in array interval: values,
+                                in array float: starts) is func
+  result
+    var boolean: same is TRUE;
+  local
+    var integer: i is 1;
+  begin
+    if length(values) <> length(starts) then
+      same := FALSE;
+    else
+      for i range 1 to length(values) do
+        if values[i].start <> starts[i] then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array interval: intervals is 0 times interval.value;
+    var schedulingResult: answer is schedulingResult.value;
+  begin
+    intervals := [] (makeInterval(0.0, 3.0, 3.0),
+                     makeInterval(1.0, 5.0, 4.0),
+                     makeInterval(4.0, 6.0, 2.0),
+                     makeInterval(6.0, 8.0, 5.0));
+    answer := weightedIntervalScheduling(intervals);
+    check(answer.maxWeight = 10.0 and
+          sameStarts(answer.selected, [] (0.0, 4.0, 6.0)),
+          "sample returns weight 10 with three intervals");
+    intervals := [] (makeInterval(1.0, 4.0, 10.0),
+                     makeInterval(3.0, 6.0, 12.0),
+                     makeInterval(5.0, 8.0, 10.0));
+    answer := weightedIntervalScheduling(intervals);
+    check(answer.maxWeight = 20.0 and
+          sameStarts(answer.selected, [] (1.0, 5.0)),
+          "greedy choice would fail here");
+    answer := weightedIntervalScheduling(0 times interval.value);
+    check(answer.maxWeight = 0.0 and length(answer.selected) = 0,
+          "empty input returns zero");
+    answer := weightedIntervalScheduling([] (makeInterval(2.0, 5.0, 7.5)));
+    check(answer.maxWeight = 7.5 and length(answer.selected) = 1,
+          "single interval");
+    intervals := [] (makeInterval(1.0, 10.0, 5.0),
+                     makeInterval(2.0, 9.0, 15.0),
+                     makeInterval(3.0, 8.0, 8.0));
+    answer := weightedIntervalScheduling(intervals);
+    check(answer.maxWeight = 15.0 and
+          sameStarts(answer.selected, [] (2.0)),
+          "overlapping intervals pick the highest weight");
+    intervals := [] (makeInterval(1.0, 2.0, 5.0),
+                     makeInterval(3.0, 4.0, 6.0),
+                     makeInterval(5.0, 6.0, 7.0));
+    answer := weightedIntervalScheduling(intervals);
+    check(answer.maxWeight = 18.0 and length(answer.selected) = 3,
+          "disjoint intervals are all selected");
+    finishTests("weighted_interval_scheduling");
+  end func;

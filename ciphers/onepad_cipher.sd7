@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  One pad cipher (textbook example)                                *)
+(*  Ported from TheAlgorithms/Python: ciphers/onepad_cipher.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: onepadSeed is 1;
+
+(**
+ *  Deterministic pseudo random byte in 1 .. 300. The original uses
+ *  Python's random module; a small LCG keeps runs reproducible.
+ *)
+const func integer: nextPadKey is func
+  result
+    var integer: padKey is 1;
+  begin
+    onepadSeed := (onepadSeed * 1103515245 + 12345) mod 2147483648;
+    padKey := onepadSeed mod 300 + 1;
+  end func;
+
+(**
+ *  Encrypt text. Each character is shifted by a random key value and
+ *  multiplied by it: cipher = (code + key) * key.
+ *)
+const proc: onepadEncrypt (in string: text,
+                          inout array integer: cipher,
+                          inout array integer: keyStream) is func
+  local
+    var char: symbol is ' ';
+    var integer: value is 0;
+  begin
+    cipher := 0 times 0;
+    keyStream := 0 times 0;
+    onepadSeed := 1;
+    for symbol range text do
+      value := nextPadKey;
+      keyStream &:= value;
+      cipher &:= (ord(symbol) + value) * value;
+    end for;
+  end func;
+
+(**
+ *  Decrypt with the key stream: plain = (cipher - key^2) / key.
+ *)
+const func string: onepadDecrypt (in array integer: cipher,
+                                  in array integer: keyStream) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(keyStream) do
+      plain &:= chr((cipher[index] - keyStream[index] * keyStream[index]) div keyStream[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: cipher is 0 times 0;
+    var array integer: keyStream is 0 times 0;
+    var boolean: raised is FALSE;
+  begin
+    onepadEncrypt("", cipher, keyStream);
+    check(length(cipher) = 0 and length(keyStream) = 0, "encrypt empty text");
+    check(onepadDecrypt(0 times 0, 0 times 0) = "", "decrypt empty arrays");
+    check(onepadDecrypt([] (35), 0 times 0) = "",
+          "an empty key yields an empty result");
+    check(onepadDecrypt([] (9729, 114756, 4653, 31309, 10492),
+                        [] (69, 292, 33, 131, 61)) = "Hello",
+          "decrypt documented key stream");
+    onepadEncrypt("Hello", cipher, keyStream);
+    check(length(cipher) = 5 and length(keyStream) = 5, "encrypt Hello");
+    check(onepadDecrypt(cipher, keyStream) = "Hello", "round trip Hello");
+    block
+      ignore(onepadDecrypt(0 times 0, [] (35)));
+    exception
+      catch INDEX_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "cipher shorter than key raises INDEX_ERROR");
+    finishTests("onepad_cipher");
+  end func;

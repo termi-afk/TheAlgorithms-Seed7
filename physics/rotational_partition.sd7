@@ -1,0 +1,46 @@
+(********************************************************************)
+(*  Rotational partition function                                   *)
+(*  Ported from TheAlgorithms/Python: physics/rotational_partition  *)
+(*  (the upstream file has no .py suffix)                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: BOLTZMANN_CONSTANT is 1.380649e-23;
+const float: PLANCK_CONSTANT is 6.62607015e-34;
+
+(**
+ *  Rotational partition function of a linear molecule:
+ *  ``q_rot = 2*pi*I*k_B*T / h^2``.
+ *)
+const func float: rotationPartitionFunction (in float: momentOfInertia,
+    in float: temperature) is
+  return 2.0 * PI * momentOfInertia * BOLTZMANN_CONSTANT * temperature /
+         PLANCK_CONSTANT ** 2;
+
+const func boolean: rotationInputValid (in float: momentOfInertia,
+    in float: temperature) is
+  return momentOfInertia > 0.0 and temperature > 0.0;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  begin
+    check(near(round10(rotationPartitionFunction(1.0e-46, 300.0), 4),
+          5.9275, 1.0e-12), "1e-46 kg m^2 at 300 K");
+    check(near(round10(rotationPartitionFunction(2.0e-46, 300.0), 4),
+          11.855, 1.0e-12), "2e-46 kg m^2 at 300 K");
+    check(near(round10(rotationPartitionFunction(1.0e-46, 150.0), 4),
+          2.9638, 1.0e-12), "half the temperature halves the result");
+    check(rotationInputValid(1.0e-46, 300.0), "positive inputs accepted");
+    check(not rotationInputValid(-2.0e-46, 300.0),
+          "negative moment of inertia rejected");
+    check(not rotationInputValid(1.0e-46, -300.0),
+          "negative temperature rejected");
+    finishTests("rotational_partition");
+  end func;

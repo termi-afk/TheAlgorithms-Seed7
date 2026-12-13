@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Streaming moving average                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/streaming_moving_average.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Feed ``values`` through a sliding window of ``windowSize`` and return
+ *  the moving average after every update. As in the streaming class, the
+ *  average is over all values seen so far until the window is full.
+ *)
+const func array float: streamingMovingAverages (in integer: windowSize,
+                                                 in array float: values) is func
+  result
+    var array float: averages is 0 times 0.0;
+  local
+    var array float: window is 0 times 0.0;
+    var float: total is 0.0;
+    var integer: index is 1;
+  begin
+    if windowSize < 1 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(values) do
+      if length(window) = windowSize then
+        total -:= window[1];
+        window := window[2 ..];
+      end if;
+      window &:= values[index];
+      total +:= values[index];
+      averages &:= total / float(length(window));
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: averages is 0 times 0.0;
+  begin
+    averages := streamingMovingAverages(3, [] (10.0, 12.0, 2.0, 1.0));
+    check(length(averages) = 4, "one average per update");
+    check(abs(averages[1] - 10.0) < 1.0E-12,
+          "the first average is the first value");
+    check(abs(averages[2] - 11.0) < 1.0E-12,
+          "two values average to 11");
+    check(abs(averages[3] - 8.0) < 1.0E-12,
+          "the full window of 10, 12 and 2 averages to 8");
+    check(abs(averages[4] - 5.0) < 1.0E-12,
+          "the window slides to 12, 2 and 1");
+    averages := streamingMovingAverages(5, [] (2.0, 3.0));
+    check(abs(averages[1] - 2.0) < 1.0E-12 and
+          abs(averages[2] - 2.5) < 1.0E-12,
+          "a window larger than the stream averages seen values");
+    check(streamingMovingAverages(1, [] (4.0, 9.0, 2.0)) =
+          [] (4.0, 9.0, 2.0),
+          "a window of one echoes the stream");
+    check(abs(streamingMovingAverages(2, [] (4.0, 8.0, 12.0))[3] - 10.0) <
+          1.0E-12, "a window of two averages adjacent values");
+    finishTests("streaming_moving_average");
+  end func;

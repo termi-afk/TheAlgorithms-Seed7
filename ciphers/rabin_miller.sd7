@@ -1,0 +1,141 @@
+(********************************************************************)
+(*  Rabin-Miller primality test                                      *)
+(*  Ported from TheAlgorithms/Python: ciphers/rabin_miller.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Modular exponentiation for non-negative integers.
+ *)
+const func integer: rabinPowMod (in integer: base, in integer: exponent,
+                                 in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        power := (power * b) mod modulus;
+      end if;
+      e := e div 2;
+      b := (b * b) mod modulus;
+    end while;
+  end func;
+
+(**
+ *  Rabin-Miller test with the fixed bases 2, 3, 5, 7 and 11.
+ *)
+const func boolean: rabinMiller (in integer: num) is func
+  result
+    var boolean: probablyPrime is TRUE;
+  local
+    var integer: s is 0;
+    var integer: t is 0;
+    var integer: a is 0;
+    var integer: v is 0;
+    var integer: i is 0;
+    var integer: baseIndex is 1;
+    var boolean: composite is FALSE;
+    const array integer: bases is [] (2, 3, 5, 7, 11);
+  begin
+    s := num - 1;
+    t := 0;
+    while s mod 2 = 0 do
+      s := s div 2;
+      incr(t);
+    end while;
+    while baseIndex <= length(bases) and probablyPrime do
+      a := bases[baseIndex];
+      if a < num - 1 then
+        v := rabinPowMod(a, s, num);
+        if v <> 1 then
+          i := 0;
+          composite := FALSE;
+          while v <> num - 1 and not composite do
+            if i = t - 1 then
+              composite := TRUE;
+            else
+              incr(i);
+              v := (v * v) mod num;
+            end if;
+          end while;
+          if composite then
+            probablyPrime := FALSE;
+          end if;
+        end if;
+      end if;
+      incr(baseIndex);
+    end while;
+  end func;
+
+(**
+ *  Primality test using trial division by small primes followed by
+ *  Rabin-Miller.
+ *)
+const func boolean: isPrimeLowNum (in integer: num) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: candidate is 2;
+  begin
+    if num < 2 then
+      prime := FALSE;
+    elsif num = 2 or num = 3 or num = 5 or num = 7 or
+          num = 11 or num = 13 or num = 17 then
+      prime := TRUE;
+    else
+      while candidate * candidate <= num and prime do
+        if num mod candidate = 0 then
+          prime := FALSE;
+        end if;
+        incr(candidate);
+      end while;
+      if prime then
+        prime := rabinMiller(num);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Find a prime with exactly keysize bits (at most 62 bits).
+ *)
+const func integer: generateLargePrime (in integer: keysize) is func
+  result
+    var integer: prime is 0;
+  local
+    var integer: candidate is 0;
+  begin
+    if keysize < 2 or keysize > 62 then
+      raise RANGE_ERROR;
+    end if;
+    candidate := (1 << (keysize - 1)) + 1;
+    while not isPrimeLowNum(candidate) do
+      candidate +:= 2;
+    end while;
+    prime := candidate;
+  end func;
+
+const proc: main is func
+  local
+    var integer: prime is 0;
+  begin
+    check(not isPrimeLowNum(1), "1 is not prime");
+    check(isPrimeLowNum(2), "2 is prime");
+    check(isPrimeLowNum(97), "97 is prime");
+    check(not isPrimeLowNum(100), "100 is composite");
+    check(isPrimeLowNum(7919), "7919 is prime");
+    check(not isPrimeLowNum(7920), "7920 is composite");
+    check(rabinMiller(7919), "Rabin-Miller accepts 7919");
+    check(not rabinMiller(7917), "Rabin-Miller rejects 7917");
+    prime := generateLargePrime(8);
+    check(prime >= 128 and prime < 256 and isPrimeLowNum(prime),
+          "generate an 8 bit prime");
+    check(generateLargePrime(16) >= 32768, "generate a 16 bit prime");
+    finishTests("rabin_miller");
+  end func;

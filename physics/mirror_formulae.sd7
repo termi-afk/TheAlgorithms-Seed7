@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Mirror formulae                                                 *)
+(*  Ported from TheAlgorithms/Python: physics/mirror_formulae.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(*  Focal length from object and image distances: 1/f = 1/u + 1/v.  *)
+const func float: focalLength (in float: distanceOfObject,
+    in float: distanceOfImage) is func
+  result
+    var float: focal is 0.0;
+  begin
+    if distanceOfObject = 0.0 or distanceOfImage = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    focal := 1.0 / (1.0 / distanceOfObject + 1.0 / distanceOfImage);
+  end func;
+
+(*  Object distance from focal length and image distance.  *)
+const func float: objectDistance (in float: focal,
+    in float: distanceOfImage) is func
+  result
+    var float: distance is 0.0;
+  begin
+    if distanceOfImage = 0.0 or focal = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    distance := 1.0 / (1.0 / focal - 1.0 / distanceOfImage);
+  end func;
+
+(*  Image distance from focal length and object distance.  *)
+const func float: imageDistance (in float: focal,
+    in float: distanceOfObject) is func
+  result
+    var float: distance is 0.0;
+  begin
+    if distanceOfObject = 0.0 or focal = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    distance := 1.0 / (1.0 / focal - 1.0 / distanceOfObject);
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(close(focalLength(10.0, 20.0), 6.66666666666666),
+        "object at 10, image at 20");
+    check(close(focalLength(9.5, 6.7), 3.929012346),
+        "object at 9.5, image at 6.7");
+    check(close(objectDistance(30.0, 20.0), -60.0),
+        "virtual image at 20 for a 30 cm focus");
+    check(close(objectDistance(10.5, 11.7), 102.375),
+        "object distance for f=10.5, v=11.7");
+    check(close(imageDistance(10.0, 40.0), 13.33333333),
+        "image distance for f=10, u=40");
+    check(close(imageDistance(1.5, 6.7), 1.932692308),
+        "image distance for f=1.5, u=6.7");
+    check(close(objectDistance(focalLength(10.0, 20.0), 20.0), 10.0),
+        "focal length and image distance recover the object distance");
+    finishTests("mirror_formulae");
+  end func;

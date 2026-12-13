@@ -1,0 +1,149 @@
+(********************************************************************)
+(*  Merge sort on a linked list                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  merge_sort_linked_list.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const func integer: buildList (in array integer: elements) is func
+  result
+    var integer: listHead is 0;
+  local
+    var integer: index is 1;
+    var integer: current is 0;
+    var integer: node is 0;
+  begin
+    for index range 1 to length(elements) do
+      node := newNode(elements[index]);
+      if listHead = 0 then
+        listHead := node;
+      else
+        nexts[current] := node;
+      end if;
+      current := node;
+    end for;
+  end func;
+
+const func integer: getMiddle (in integer: listHead) is func
+  result
+    var integer: middle is 0;
+  local
+    var integer: slow is 0;
+    var integer: fast is 0;
+  begin
+    if listHead <> 0 and nexts[listHead] <> 0 then
+      slow := listHead;
+      fast := nexts[listHead];
+      while fast <> 0 and nexts[fast] <> 0 do
+        slow := nexts[slow];
+        fast := nexts[nexts[fast]];
+      end while;
+      middle := slow;
+    end if;
+  end func;
+
+const func integer: mergeLists (in integer: left, in integer: right) is func
+  result
+    var integer: merged is 0;
+  begin
+    if left = 0 then
+      merged := right;
+    elsif right = 0 then
+      merged := left;
+    elsif values[left] <= values[right] then
+      nexts[left] := mergeLists(nexts[left], right);
+      merged := left;
+    else
+      nexts[right] := mergeLists(left, nexts[right]);
+      merged := right;
+    end if;
+  end func;
+
+const func integer: mergeSortList (in integer: listHead) is func
+  result
+    var integer: sortedHead is 0;
+  local
+    var integer: middle is 0;
+    var integer: nextToMiddle is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    if listHead = 0 or nexts[listHead] = 0 then
+      sortedHead := listHead;
+    else
+      middle := getMiddle(listHead);
+      nextToMiddle := nexts[middle];
+      nexts[middle] := 0;
+      left := mergeSortList(listHead);
+      right := mergeSortList(nextToMiddle);
+      sortedHead := mergeLists(left, right);
+    end if;
+  end func;
+
+const func string: listString (in integer: listHead) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    rendered := "[";
+    node := listHead;
+    while node <> 0 do
+      if rendered <> "[" then
+        rendered &:= ", ";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+    rendered &:= "]";
+  end func;
+
+const proc: checkSorted (in array integer: elements, in array integer: expected) is func
+  local
+    var integer: listHead is 0;
+  begin
+    resetList;
+    listHead := buildList(elements);
+    listHead := mergeSortList(listHead);
+    check(listString(listHead) = showInts(expected),
+          "merge sort of " & showInts(elements));
+  end func;
+
+const proc: main is func
+  local
+    var integer: listHead is 0;
+  begin
+    checkSorted([] (3, 1, 2), [] (1, 2, 3));
+    checkSorted([] (4, 2, 1, 3), [] (1, 2, 3, 4));
+    checkSorted(0 times 0, 0 times 0);
+    checkSorted([] (7), [] (7));
+    checkSorted([] (5, 2, 8, 1, 9, 3, 7, 4, 6), [] (1, 2, 3, 4, 5, 6, 7, 8, 9));
+    checkSorted([] (2, 2, 1, 1), [] (1, 1, 2, 2));
+
+    resetList;
+    listHead := buildList([] (3, 1, 2));
+    check(getMiddle(listHead) <> 0, "middle node exists for three nodes");
+    check(values[getMiddle(listHead)] = 1, "middle helper returns the first node");
+    finishTests("merge_sort_linked_list");
+  end func;

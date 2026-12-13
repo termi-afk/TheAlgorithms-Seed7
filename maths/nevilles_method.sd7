@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Neville's method                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/nevilles_method.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Evaluate with Neville's method the polynomial through (xPoints, yPoints)
+ *  at x0.  The Neville table is kept in the 1-based matrix q.
+ *)
+const func float: nevilleInterpolate (in array float: xPoints,
+    in array float: yPoints, in float: x0) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var array array float: q is 0 times (0 times 0.0);
+  begin
+    n := length(xPoints);
+    q := n times (n times 0.0);
+    for i range 1 to n do
+      q[i][2] := yPoints[i];
+    end for;
+    for i range 3 to n do
+      for j range i to n do
+        q[j][i] := ((x0 - xPoints[j - i + 2]) * q[j][i - 1] -
+                    (x0 - xPoints[j]) * q[j - 1][i - 1]) /
+                   (xPoints[j] - xPoints[j - i + 2]);
+      end for;
+    end for;
+    value := q[n][n];
+  end func;
+
+(**
+ *  Second column of the Neville table, used to check intermediate values.
+ *)
+const func float: nevilleCell (in array float: xPoints, in array float: yPoints,
+    in float: x0, in integer: row, in integer: column) is func
+  result
+    var float: cell is 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var array array float: q is 0 times (0 times 0.0);
+  begin
+    n := length(xPoints);
+    q := n times (n times 0.0);
+    for i range 1 to n do
+      q[i][2] := yPoints[i];
+    end for;
+    for i range 3 to n do
+      for j range i to n do
+        q[j][i] := ((x0 - xPoints[j - i + 2]) * q[j][i - 1] -
+                    (x0 - xPoints[j]) * q[j - 1][i - 1]) /
+                   (xPoints[j] - xPoints[j - i + 2]);
+      end for;
+    end for;
+    cell := q[row][column];
+  end func;
+
+const proc: main is func
+  local
+    var array float: xs is [] (1.0, 2.0, 3.0, 4.0, 6.0);
+    var array float: ys is [] (6.0, 7.0, 8.0, 9.0, 11.0);
+  begin
+    check(abs(nevilleInterpolate(xs, ys, 5.0) - 10.0) < 1.0e-12,
+        "interpolation at 5 is 10");
+    check(abs(nevilleInterpolate(xs, ys, 99.0) - 104.0) < 1.0e-12,
+        "interpolation at 99 is 104");
+    check(abs(nevilleCell(xs, ys, 99.0, 3, 3) - 104.0) < 1.0e-12,
+        "third diagonal entry is 104");
+    check(abs(nevilleCell(xs, ys, 99.0, 4, 4) - 104.0) < 1.0e-12,
+        "fourth diagonal entry is 104");
+    check(abs(nevilleCell(xs, ys, 99.0, 5, 5) - 104.0) < 1.0e-12,
+        "final table entry is 104");
+    finishTests("nevilles_method");
+  end func;

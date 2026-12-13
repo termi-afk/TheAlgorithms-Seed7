@@ -1,0 +1,105 @@
+(********************************************************************)
+(*  Sharpe ratio                                                    *)
+(*  Ported from TheAlgorithms/Python: financial/sharpe_ratio.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Sharpe ratio S = (mean(returns) - riskFree) / stddev(returns),
+ *  using the sample standard deviation with n-1.
+ *)
+const func float: sharpeRatio (in array float: returns,
+                               in float: riskFreeRate) is func
+  result
+    var float: ratio is 0.0;
+  local
+    var float: meanReturn is 0.0;
+    var float: excessReturn is 0.0;
+    var float: variance is 0.0;
+    var float: standardDeviation is 0.0;
+    var integer: index is 1;
+  begin
+    if length(returns) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if length(returns) < 2 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(returns) do
+      meanReturn +:= returns[index];
+    end for;
+    meanReturn := meanReturn / float(length(returns));
+    excessReturn := meanReturn - riskFreeRate;
+    for index range 1 to length(returns) do
+      variance +:= (returns[index] - meanReturn) ** 2;
+    end for;
+    variance := variance / float(length(returns) - 1);
+    standardDeviation := sqrt(variance);
+    if standardDeviation = 0.0 then
+      if excessReturn > 0.0 then
+        ratio := 1.0 / 0.0;
+      else
+        ratio := 0.0;
+      end if;
+    else
+      ratio := excessReturn / standardDeviation;
+    end if;
+  end func;
+
+(**
+ *  Annualized Sharpe ratio S_periodic * sqrt(periodsPerYear).
+ *)
+const func float: annualizedSharpeRatio (in array float: returns,
+                                         in float: riskFreeRate,
+                                         in integer: periodsPerYear) is func
+  result
+    var float: ratio is 0.0;
+  begin
+    if periodsPerYear <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    ratio := sharpeRatio(returns, riskFreeRate) *
+             sqrt(float(periodsPerYear));
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(roundTo(sharpeRatio([] (0.1, 0.2, 0.15, 0.05, 0.12), 0.0), 4) -
+              2.2164) < 1.0E-12,
+          "Sharpe ratio of five returns");
+    check(sharpeRatio([] (0.05, 0.05, 0.05, 0.05, 0.05), 0.0) > 1.0E300,
+          "constant positive returns have infinite Sharpe");
+    check(abs(roundTo(sharpeRatio([] (0.1, 0.2, 0.15, 0.05, 0.12), 0.02), 4) -
+              1.8589) < 1.0E-12,
+          "Sharpe ratio with a risk-free rate");
+    check(sharpeRatio([] (0.0, 0.0, 0.0, 0.0, 0.0), 0.0) = 0.0,
+          "zero returns have zero Sharpe");
+    check(abs(roundTo(sharpeRatio([] (-0.05, -0.1, -0.08, -0.12, -0.15), 0.0),
+              4) - (-2.6261)) < 1.0E-12,
+          "negative returns give a negative Sharpe");
+    check(abs(roundTo(annualizedSharpeRatio(
+                [] (0.001, 0.002, 0.0015, 0.0005, 0.0012), 0.0, 252), 4) -
+              35.1844) < 1.0E-12,
+          "daily returns annualized with 252 periods");
+    check(abs(roundTo(annualizedSharpeRatio(
+                [] (0.01, 0.02, 0.015, 0.005, 0.012), 0.0, 12), 4) -
+              7.6779) < 1.0E-12,
+          "monthly returns annualized with 12 periods");
+    check(abs(roundTo(annualizedSharpeRatio(
+                [] (0.001, 0.002, 0.0015), 0.0001, 252), 4) -
+              44.4486) < 1.0E-12,
+          "three returns with a risk-free rate");
+    finishTests("sharpe_ratio");
+  end func;

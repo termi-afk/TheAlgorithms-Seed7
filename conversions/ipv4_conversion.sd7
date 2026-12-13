@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  IPv4 conversion                                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/ipv4_conversion.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert a dotted IPv4 address to its 32-bit decimal value.
+ *)
+const func integer: ipv4ToDecimal (in string: ipv4Address) is func
+  result
+    var integer: decimalIpv4 is 0;
+  local
+    var array string: octets is 0 times "";
+    var integer: index is 1;
+    var integer: octet is 0;
+  begin
+    octets := split(ipv4Address, ".");
+    for index range 1 to length(octets) do
+      octet := integer(octets[index]);
+      decimalIpv4 := decimalIpv4 * 256 + octet;
+    end for;
+  end func;
+
+(**
+ *  Convert the 32-bit decimal value of an IPv4 address back to dotted
+ *  notation.
+ *)
+const func string: decimalToIpv4 (in integer: decimalIpv4) is func
+  result
+    var string: address is "";
+  local
+    var integer: value is 0;
+    var integer: index is 1;
+  begin
+    value := decimalIpv4;
+    for index range 1 to 4 do
+      if index > 1 then
+        address := "." & address;
+      end if;
+      address := str(value mod 256) & address;
+      value := value div 256;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(ipv4ToDecimal("192.168.0.1") = 3232235521, "192.168.0.1");
+    check(ipv4ToDecimal("10.0.0.255") = 167772415, "10.0.0.255");
+    check(ipv4ToDecimal("0.0.0.0") = 0, "all zeros");
+    check(ipv4ToDecimal("255.255.255.255") = 4294967295, "broadcast address");
+    check(decimalToIpv4(3232235521) = "192.168.0.1", "back to 192.168.0.1");
+    check(decimalToIpv4(167772415) = "10.0.0.255", "back to 10.0.0.255");
+    check(decimalToIpv4(0) = "0.0.0.0", "back to all zeros");
+    finishTests("ipv4_conversion");
+  end func;

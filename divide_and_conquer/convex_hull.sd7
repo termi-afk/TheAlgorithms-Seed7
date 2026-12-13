@@ -1,0 +1,319 @@
+(********************************************************************)
+(*  Convex hull (brute force, divide and conquer, Melkman)          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/convex_hull.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: point is new struct
+    var float: x is 0.0;
+    var float: y is 0.0;
+  end struct;
+
+const func point: makePoint (in float: x, in float: y) is func
+  result
+    var point: p is point.value;
+  begin
+    p.x := x;
+    p.y := y;
+  end func;
+
+const func boolean: pointLess (in point: a, in point: b) is func
+  result
+    var boolean: less is FALSE;
+  begin
+    less := a.x < b.x or (a.x = b.x and a.y < b.y);
+  end func;
+
+const func boolean: pointGreater (in point: a, in point: b) is func
+  result
+    var boolean: greater is FALSE;
+  begin
+    greater := a.x > b.x or (a.x = b.x and a.y > b.y);
+  end func;
+
+const func boolean: pointEqual (in point: a, in point: b) is func
+  result
+    var boolean: equal is FALSE;
+  begin
+    equal := a.x = b.x and a.y = b.y;
+  end func;
+
+const func array point: sortPoints (in array point: points) is func
+  result
+    var array point: sorted is 0 times point.value;
+  local
+    var point: current is point.value;
+    var integer: index is 1;
+    var integer: scan is 1;
+  begin
+    sorted := points;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      scan := index - 1;
+      while scan >= 1 and pointLess(current, sorted[scan]) do
+        sorted[scan + 1] := sorted[scan];
+        decr(scan);
+      end while;
+      sorted[scan + 1] := current;
+    end for;
+  end func;
+
+const proc: addUniquePoint (inout array point: points, in point: p) is func
+  local
+    var integer: index is 1;
+    var boolean: found is FALSE;
+  begin
+    for index range 1 to length(points) do
+      if pointEqual(points[index], p) then
+        found := TRUE;
+      end if;
+    end for;
+    if not found then
+      points &:= p;
+    end if;
+  end func;
+
+(**
+ *  Signed perpendicular distance of c from the line through a and b.
+ *)
+const func float: det (in point: a, in point: b, in point: c) is func
+  result
+    var float: value is 0.0;
+  begin
+    value := (a.x * b.y + b.x * c.y + c.x * a.y) -
+             (a.y * b.x + b.y * c.x + c.y * a.x);
+  end func;
+
+const func array point: convexHullBf (in array point: inputPoints) is func
+  result
+    var array point: convexSet is 0 times point.value;
+  local
+    var array point: points is 0 times point.value;
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+    var boolean: pointsLeftOfIj is FALSE;
+    var boolean: pointsRightOfIj is FALSE;
+    var boolean: ijPartOfConvexHull is TRUE;
+    var float: detK is 0.0;
+  begin
+    points := sortPoints(inputPoints);
+    n := length(points);
+    for i range 1 to n - 1 do
+      for j range i + 1 to n do
+        pointsLeftOfIj := FALSE;
+        pointsRightOfIj := FALSE;
+        ijPartOfConvexHull := TRUE;
+        k := 1;
+        while k <= n and ijPartOfConvexHull do
+          if k <> i and k <> j then
+            detK := det(points[i], points[j], points[k]);
+            if detK > 0.0 then
+              pointsLeftOfIj := TRUE;
+            elsif detK < 0.0 then
+              pointsRightOfIj := TRUE;
+            elsif pointLess(points[k], points[i]) or
+                  pointGreater(points[k], points[j]) then
+              ijPartOfConvexHull := FALSE;
+            end if;
+          end if;
+          if pointsLeftOfIj and pointsRightOfIj then
+            ijPartOfConvexHull := FALSE;
+          end if;
+          incr(k);
+        end while;
+        if ijPartOfConvexHull then
+          addUniquePoint(convexSet, points[i]);
+          addUniquePoint(convexSet, points[j]);
+        end if;
+      end for;
+    end for;
+    convexSet := sortPoints(convexSet);
+  end func;
+
+const proc: constructHull (in array point: points, in point: left,
+                           in point: right, inout array point: convexSet) is func
+  local
+    var point: extremePoint is point.value;
+    var boolean: hasExtreme is FALSE;
+    var float: extremePointDistance is -1.0e300;
+    var array point: candidatePoints is 0 times point.value;
+    var float: d is 0.0;
+    var integer: index is 1;
+  begin
+    if length(points) > 0 then
+      for index range 1 to length(points) do
+        d := det(left, right, points[index]);
+        if d > 0.0 then
+          candidatePoints &:= points[index];
+          if d > extremePointDistance then
+            extremePointDistance := d;
+            extremePoint := points[index];
+            hasExtreme := TRUE;
+          end if;
+        end if;
+      end for;
+      if hasExtreme then
+        constructHull(candidatePoints, left, extremePoint, convexSet);
+        addUniquePoint(convexSet, extremePoint);
+        constructHull(candidatePoints, extremePoint, right, convexSet);
+      end if;
+    end if;
+  end func;
+
+const func array point: convexHullRecursive (in array point: inputPoints) is func
+  result
+    var array point: convexSet is 0 times point.value;
+  local
+    var array point: points is 0 times point.value;
+    var integer: n is 0;
+    var point: leftMostPoint is point.value;
+    var point: rightMostPoint is point.value;
+    var array point: upperHull is 0 times point.value;
+    var array point: lowerHull is 0 times point.value;
+    var integer: index is 1;
+    var float: d is 0.0;
+  begin
+    points := sortPoints(inputPoints);
+    n := length(points);
+    leftMostPoint := points[1];
+    rightMostPoint := points[n];
+    addUniquePoint(convexSet, leftMostPoint);
+    addUniquePoint(convexSet, rightMostPoint);
+    for index range 2 to n - 1 do
+      d := det(leftMostPoint, rightMostPoint, points[index]);
+      if d > 0.0 then
+        upperHull &:= points[index];
+      elsif d < 0.0 then
+        lowerHull &:= points[index];
+      end if;
+    end for;
+    constructHull(upperHull, leftMostPoint, rightMostPoint, convexSet);
+    constructHull(lowerHull, rightMostPoint, leftMostPoint, convexSet);
+    convexSet := sortPoints(convexSet);
+  end func;
+
+const func array point: convexHullMelkman (in array point: inputPoints) is func
+  result
+    var array point: convexSet is 0 times point.value;
+  local
+    var array point: points is 0 times point.value;
+    var integer: n is 0;
+    var array point: hull is 0 times point.value;
+    var integer: i is 3;
+    var integer: j is 1;
+    var boolean: broke is FALSE;
+    var float: d is 0.0;
+  begin
+    points := sortPoints(inputPoints);
+    n := length(points);
+    hull := points[1 .. 2];
+    while i <= n and not broke do
+      d := det(hull[2], hull[1], points[i]);
+      if d > 0.0 then
+        hull := [] (points[i]) & hull;
+        broke := TRUE;
+      elsif d < 0.0 then
+        hull &:= points[i];
+        broke := TRUE;
+      else
+        hull[2] := points[i];
+        incr(i);
+      end if;
+    end while;
+    if broke then
+      incr(i);
+    end if;
+    for j range i to n do
+      if not (det(hull[1], hull[length(hull)], points[j]) > 0.0 and
+              det(hull[length(hull)], hull[1], points[2]) < 0.0) then
+        hull := [] (points[j]) & hull;
+        hull &:= points[j];
+        while length(hull) > 3 and
+              det(hull[1], hull[2], hull[3]) >= 0.0 do
+          hull := hull[1 .. 1] & hull[3 ..];
+        end while;
+        while length(hull) > 3 and
+              det(hull[length(hull)], hull[length(hull) - 1],
+                  hull[length(hull) - 2]) <= 0.0 do
+          hull := hull[1 .. length(hull) - 2] & hull[length(hull) ..];
+        end while;
+      end if;
+    end for;
+    if length(hull) > 3 then
+      convexSet := sortPoints(hull[2 ..]);
+    else
+      convexSet := sortPoints(hull);
+    end if;
+  end func;
+
+const func boolean: samePoints (in array point: a, in array point: b) is func
+  result
+    var boolean: same is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) <> length(b) then
+      same := FALSE;
+    else
+      for index range 1 to length(a) do
+        if not pointEqual(a[index], b[index]) then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array point: points is 0 times point.value;
+    var array point: expected is 0 times point.value;
+    var array point: resultBf is 0 times point.value;
+    var array point: resultRec is 0 times point.value;
+    var array point: resultMel is 0 times point.value;
+  begin
+    points := [] (makePoint(0.0, 0.0), makePoint(1.0, 0.0),
+                  makePoint(10.0, 1.0));
+    expected := [] (makePoint(0.0, 0.0), makePoint(1.0, 0.0),
+                    makePoint(10.0, 1.0));
+    check(samePoints(convexHullBf(points), expected),
+          "brute force keeps three non-collinear points");
+    points := [] (makePoint(0.0, 0.0), makePoint(1.0, 0.0),
+                  makePoint(10.0, 0.0));
+    expected := [] (makePoint(0.0, 0.0), makePoint(10.0, 0.0));
+    check(samePoints(convexHullBf(points), expected),
+          "brute force collapses collinear points");
+    points := [] (makePoint(-1.0, 1.0), makePoint(-1.0, -1.0),
+                  makePoint(0.0, 0.0), makePoint(0.5, 0.5),
+                  makePoint(1.0, -1.0), makePoint(1.0, 1.0),
+                  makePoint(-0.75, 1.0));
+    expected := [] (makePoint(-1.0, -1.0), makePoint(-1.0, 1.0),
+                    makePoint(1.0, -1.0), makePoint(1.0, 1.0));
+    resultBf := convexHullBf(points);
+    resultRec := convexHullRecursive(points);
+    resultMel := convexHullMelkman(points);
+    check(samePoints(resultBf, expected), "brute force square hull");
+    check(samePoints(resultRec, expected), "recursive square hull");
+    check(samePoints(resultMel, expected), "melkman square hull");
+    points := [] (makePoint(0.0, 3.0), makePoint(2.0, 2.0),
+                  makePoint(1.0, 1.0), makePoint(2.0, 1.0),
+                  makePoint(3.0, 0.0), makePoint(0.0, 0.0),
+                  makePoint(3.0, 3.0), makePoint(2.0, -1.0),
+                  makePoint(2.0, -4.0), makePoint(1.0, -3.0));
+    expected := [] (makePoint(0.0, 0.0), makePoint(0.0, 3.0),
+                    makePoint(1.0, -3.0), makePoint(2.0, -4.0),
+                    makePoint(3.0, 0.0), makePoint(3.0, 3.0));
+    check(samePoints(convexHullBf(points), expected),
+          "brute force matches the reference hull");
+    check(samePoints(convexHullRecursive(points), expected),
+          "divide and conquer matches the reference hull");
+    check(samePoints(convexHullMelkman(points), expected),
+          "melkman matches the reference hull");
+    finishTests("convex_hull");
+  end func;

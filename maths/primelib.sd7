@@ -1,0 +1,367 @@
+(********************************************************************)
+(*  Prime and whole-number library                                 *)
+(*  Ported from TheAlgorithms/Python: maths/primelib.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: gcdIterative (in integer: first, in integer: second) is func
+  result
+    var integer: gcd is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: remainder is 0;
+  begin
+    a := abs(first);
+    b := abs(second);
+    while b <> 0 do
+      remainder := a mod b;
+      a := b;
+      b := remainder;
+    end while;
+    gcd := a;
+  end func;
+
+(**
+ *  Return TRUE if number is prime. Requires number >= 0.
+ *)
+const func boolean: isPrime (in integer: number) is func
+  result
+    var boolean: status is TRUE;
+  local
+    var integer: divisor is 2;
+  begin
+    if number <= 1 then
+      status := FALSE;
+    else
+      while divisor * divisor <= number and status do
+        if number mod divisor = 0 then
+          status := FALSE;
+        end if;
+        divisor +:= 1;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Sieve of Eratosthenes. Requires n > 2.
+ *)
+const func array integer: sieveEr (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: candidate is 2;
+    var integer: multiple is 0;
+  begin
+    composite := n + 1 times FALSE;
+    candidate := 2;
+    while candidate * candidate <= n do
+      if not composite[candidate] then
+        multiple := candidate * candidate;
+        while multiple <= n do
+          composite[multiple] := TRUE;
+          multiple +:= candidate;
+        end while;
+      end if;
+      candidate +:= 1;
+    end while;
+    for candidate range 2 to n do
+      if not composite[candidate] then
+        primes &:= candidate;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return all primes from 2 up to n inclusive. Requires n > 2.
+ *)
+const func array integer: getPrimeNumbers (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var integer: number is 2;
+  begin
+    for number range 2 to n do
+      if isPrime(number) then
+        primes &:= number;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return the prime factors of number with multiplicity.
+ *  Numbers 0 and 1 are returned as a single-element list.
+ *)
+const func array integer: primeFactorization (in integer: number) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: quotient is 0;
+    var integer: factor is 2;
+  begin
+    if number <= 1 then
+      factors &:= number;
+    elsif isPrime(number) then
+      factors &:= number;
+    else
+      quotient := number;
+      while quotient <> 1 do
+        if isPrime(factor) and quotient mod factor = 0 then
+          factors &:= factor;
+          quotient := quotient div factor;
+        else
+          factor +:= 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: greatestPrimeFactor (in integer: number) is func
+  result
+    var integer: greatest is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var integer: factor is 0;
+  begin
+    factors := primeFactorization(number);
+    greatest := factors[1];
+    for factor range 2 to length(factors) do
+      if factors[factor] > greatest then
+        greatest := factors[factor];
+      end if;
+    end for;
+  end func;
+
+const func integer: smallestPrimeFactor (in integer: number) is func
+  result
+    var integer: smallest is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var integer: factor is 0;
+  begin
+    factors := primeFactorization(number);
+    smallest := factors[1];
+    for factor range 2 to length(factors) do
+      if factors[factor] < smallest then
+        smallest := factors[factor];
+      end if;
+    end for;
+  end func;
+
+const func boolean: isEven (in integer: number) is func
+  result
+    var boolean: status is FALSE;
+  begin
+    status := number mod 2 = 0;
+  end func;
+
+const func boolean: isOdd (in integer: number) is func
+  result
+    var boolean: status is FALSE;
+  begin
+    status := number mod 2 <> 0;
+  end func;
+
+(**
+ *  Return two primes that sum to the even number > 2.
+ *)
+const func array integer: goldbach (in integer: number) is func
+  result
+    var array integer: answer is 0 times 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: first is 0;
+    var integer: second is 0;
+    var boolean: found is FALSE;
+  begin
+    if number > 2 and isEven(number) then
+      primes := getPrimeNumbers(number);
+      first := 1;
+      while first <= length(primes) and not found do
+        second := first + 1;
+        while second <= length(primes) and not found do
+          if primes[first] + primes[second] = number then
+            answer := [] (primes[first], primes[second]);
+            found := TRUE;
+          end if;
+          second +:= 1;
+        end while;
+        first +:= 1;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Least common multiple of two positive integers.
+ *)
+const func integer: kgV (in integer: number1, in integer: number2) is func
+  result
+    var integer: answer is 1;
+  begin
+    if number1 >= 1 and number2 >= 1 then
+      answer := (number1 div gcdIterative(number1, number2)) * number2;
+    end if;
+  end func;
+
+(**
+ *  Return the n-th prime, starting with index 0.
+ *)
+const func integer: getPrime (in integer: n) is func
+  result
+    var integer: answer is 2;
+  local
+    var integer: index is 0;
+  begin
+    while index < n do
+      index +:= 1;
+      answer +:= 1;
+      while not isPrime(answer) do
+        answer +:= 1;
+      end while;
+    end while;
+  end func;
+
+(**
+ *  Return all primes strictly between two prime bounds.
+ *)
+const func array integer: getPrimesBetween (in integer: firstPrime,
+    in integer: secondPrime) is func
+  result
+    var array integer: answer is 0 times 0;
+  local
+    var integer: candidate is 0;
+  begin
+    if isPrime(firstPrime) and isPrime(secondPrime) and
+        firstPrime < secondPrime then
+      for candidate range firstPrime + 1 to secondPrime - 1 do
+        if isPrime(candidate) then
+          answer &:= candidate;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Return all divisors of n including 1 and n.
+ *)
+const func array integer: getDivisors (in integer: n) is func
+  result
+    var array integer: answer is 0 times 0;
+  local
+    var integer: divisor is 0;
+  begin
+    for divisor range 1 to n do
+      if n mod divisor = 0 then
+        answer &:= divisor;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPerfectNumber (in integer: number) is func
+  result
+    var boolean: status is FALSE;
+  local
+    var array integer: divisors is 0 times 0;
+    var integer: index is 0;
+    var integer: total is 0;
+  begin
+    if number > 1 then
+      divisors := getDivisors(number);
+      for index range 1 to length(divisors) - 1 do
+        total +:= divisors[index];
+      end for;
+      status := total = number;
+    end if;
+  end func;
+
+(**
+ *  Reduce a fraction to lowest terms.
+ *)
+const func array integer: simplifyFraction (in integer: numerator,
+    in integer: denominator) is func
+  result
+    var array integer: reduced is 0 times 0;
+  local
+    var integer: divisor is 1;
+  begin
+    if denominator <> 0 then
+      divisor := gcdIterative(numerator, denominator);
+      reduced := [] (numerator div divisor, denominator div divisor);
+    end if;
+  end func;
+
+const func integer: factorial (in integer: n) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: factor is 1;
+  begin
+    for factor range 2 to n do
+      answer := answer * factor;
+    end for;
+  end func;
+
+(**
+ *  Return the n-th Fibonacci term with indexing by 0, starting
+ *  with 1, 1, 2, 3, 5, ... (that is standard F(n+1)).
+ *)
+const func bigInteger: fib (in integer: n) is func
+  result
+    var bigInteger: answer is 1_;
+  local
+    var bigInteger: previous is 1_;
+    var bigInteger: temporary is 0_;
+    var integer: index is 0;
+  begin
+    for index range 1 to n - 1 do
+      temporary := answer;
+      answer := answer + previous;
+      previous := temporary;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(isPrime(3) and isPrime(97) and not isPrime(10) and not isPrime(9991)
+        and not isPrime(0), "isPrime spot checks");
+    check(sieveEr(8) = [] (2, 3, 5, 7), "sieveEr up to 8");
+    check(getPrimeNumbers(8) = [] (2, 3, 5, 7), "getPrimeNumbers up to 8");
+    check(primeFactorization(0) = [] (0), "factorization of 0");
+    check(primeFactorization(8) = [] (2, 2, 2), "factorization of 8");
+    check(primeFactorization(287) = [] (7, 41), "factorization of 287");
+    check(greatestPrimeFactor(287) = 41, "greatest prime factor of 287");
+    check(smallestPrimeFactor(287) = 7, "smallest prime factor of 287");
+    check(isEven(8) and isEven(0) and not isEven(287) and not isEven(-1),
+        "isEven spot checks");
+    check(isOdd(287) and isOdd(-1) and not isOdd(0) and not isOdd(8),
+        "isOdd spot checks");
+    check(goldbach(8) = [] (3, 5), "Goldbach for 8");
+    check(goldbach(824) = [] (3, 821), "Goldbach for 824");
+    check(kgV(8, 10) = 40 and kgV(824, 67) = 55208 and kgV(1, 10) = 10,
+        "least common multiples");
+    check(getPrime(0) = 2 and getPrime(8) = 23 and getPrime(824) = 6337,
+        "n-th prime");
+    check(getPrimesBetween(3, 67) =
+        [] (5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61),
+        "primes strictly between 3 and 67");
+    check(getDivisors(8) = [] (1, 2, 4, 8), "divisors of 8");
+    check(getDivisors(824) = [] (1, 2, 4, 8, 103, 206, 412, 824),
+        "divisors of 824");
+    check(isPerfectNumber(28) and not isPerfectNumber(824),
+        "perfect number check");
+    check(simplifyFraction(10, 20) = [] (1, 2), "simplify 10/20");
+    check(simplifyFraction(10, -1) = [] (10, -1), "simplify 10/-1");
+    check(factorial(0) = 1 and factorial(20) = 2432902008176640000,
+        "factorials");
+    check(fib(0) = 1_ and fib(5) = 8_ and fib(20) = 10946_,
+        "small Fibonacci terms");
+    check(fib(99) = 354224848179261915075_, "fib(99)");
+    finishTests("primelib");
+  end func;

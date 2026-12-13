@@ -1,0 +1,171 @@
+(********************************************************************)
+(*  Regression decision tree                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/decision_tree.py                           *)
+(*                                                                  *)
+(*  The recursive Python object tree is represented by node arrays. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: tree is new struct
+    var array float: boundaries is 0 times 0.0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var array float: predictions is 0 times 0.0;
+    var array boolean: hasPrediction is 0 times FALSE;
+  end struct;
+
+const func float: mean (in array float: values,
+                        in integer: first, in integer: last) is func
+  result
+    var float: average is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range first to last do
+      average +:= values[index];
+    end for;
+    if last >= first then
+      average /:= flt(last - first + 1);
+    end if;
+  end func;
+
+const func float: meanSquaredError (in array float: labels,
+                                    in integer: first, in integer: last,
+                                    in float: prediction) is func
+  result
+    var float: error is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range first to last do
+      error +:= (labels[index] - prediction) ** 2;
+    end for;
+    if last >= first then
+      error /:= flt(last - first + 1);
+    end if;
+  end func;
+
+const func integer: newNode (inout tree: t) is func
+  result
+    var integer: index is 1;
+  begin
+    t.boundaries &:= [] (0.0);
+    t.left &:= [] (0);
+    t.right &:= [] (0);
+    t.predictions &:= [] (0.0);
+    t.hasPrediction &:= [] (FALSE);
+    index := length(t.boundaries);
+  end func;
+
+const proc: trainNode (inout tree: t, in integer: node,
+                       in array float: x, in array float: y,
+                       in integer: depth, in integer: minLeafSize) is func
+  local
+    var integer: split is 1;
+    var integer: bestSplit is 0;
+    var float: minError is 0.0;
+    var float: error is 0.0;
+    var float: allMean is 0.0;
+    var array float: leftX is 0 times 0.0;
+    var array float: leftY is 0 times 0.0;
+    var array float: rightX is 0 times 0.0;
+    var array float: rightY is 0 times 0.0;
+    var integer: index is 1;
+    var integer: newIndex is 1;
+  begin
+    if length(x) < 2 * minLeafSize or depth = 1 then
+      t.predictions[node] := mean(y, 1, length(y));
+      t.hasPrediction[node] := TRUE;
+    else
+      allMean := mean(y, 1, length(y));
+      minError := 2.0 * meanSquaredError(y, 1, length(y), allMean);
+      for split range minLeafSize to length(x) - minLeafSize do
+        error := meanSquaredError(y, 1, split, mean(y, 1, split)) +
+                 meanSquaredError(y, split + 1, length(y),
+                                  mean(y, split + 1, length(y)));
+        if error < minError then
+          minError := error;
+          bestSplit := split;
+        end if;
+      end for;
+      if bestSplit = 0 then
+        t.predictions[node] := allMean;
+        t.hasPrediction[node] := TRUE;
+      else
+        leftX := x[1 .. bestSplit];
+        leftY := y[1 .. bestSplit];
+        rightX := x[bestSplit + 1 ..];
+        rightY := y[bestSplit + 1 ..];
+        t.boundaries[node] := x[bestSplit + 1];
+        newIndex := newNode(t);
+        t.left[node] := newIndex;
+        newIndex := newNode(t);
+        t.right[node] := newIndex;
+        trainNode(t, t.left[node], leftX, leftY, depth - 1, minLeafSize);
+        trainNode(t, t.right[node], rightX, rightY, depth - 1, minLeafSize);
+      end if;
+    end if;
+  end func;
+
+const func tree: trainTree (in array float: x, in array float: y,
+                            in integer: depth, in integer: minLeafSize) is func
+  result
+    var tree: t is tree.value;
+  local
+    var integer: rootIndex is 1;
+  begin
+    rootIndex := newNode(t);
+    trainNode(t, 1, x, y, depth, minLeafSize);
+  end func;
+
+const func float: predictNode (in tree: t, in integer: node,
+                               in float: value) is func
+  result
+    var float: prediction is 0.0;
+  begin
+    if t.hasPrediction[node] then
+      prediction := t.predictions[node];
+    elsif value >= t.boundaries[node] then
+      prediction := predictNode(t, t.right[node], value);
+    else
+      prediction := predictNode(t, t.left[node], value);
+    end if;
+  end func;
+
+const func float: predictTree (in tree: t, in float: value) is
+  return predictNode(t, 1, value);
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var array float: x is [] (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0);
+    var array float: y is [] (1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0);
+    var tree: t is tree.value;
+    var tree: shallow is tree.value;
+    var float: prediction is 0.0;
+  begin
+    check(near(meanSquaredError(x, 1, 10, 6.0), 8.5),
+          "mean squared error around six");
+    t := trainTree(x, y, 5, 2);
+    check(length(t.boundaries) >= 1, "tree has nodes");
+    prediction := predictTree(t, 3.0);
+    check(prediction >= 1.0 and prediction <= 10.0, "prediction in range");
+    check(near(predictTree(t, 1.0), 1.0) or predictTree(t, 1.0) < 2.0,
+          "left end prediction");
+    check(near(predictTree(t, 10.0), 10.0) or predictTree(t, 10.0) > 8.0,
+          "right end prediction");
+    shallow := trainTree(x, y, 1, 2);
+    check(near(predictTree(shallow, 1.0), 5.5), "depth one predicts the mean");
+    check(near(predictTree(shallow, 10.0), 5.5), "depth one constant");
+    t := trainTree([] (10.0, 20.0, 30.0, 40.0, 50.0),
+                   [] (0.0, 0.0, 0.0, 1.0, 1.0), 5, 5);
+    check(near(predictTree(t, 10.0), 0.4), "small dataset predicts mean");
+    finishTests("decision_tree");
+  end func;

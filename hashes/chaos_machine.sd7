@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Chaos machine                                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  hashes/chaos_machine.py                                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const array float: K is [] (0.33, 0.44, 0.55, 0.44, 0.33);
+const integer: T is 3;
+const integer: M is 5;
+const integer: MASK_32 is 16#FFFFFFFF;
+
+var array float: bufferSpace is 0 times 0.0;
+var array float: paramsSpace is 0 times 0.0;
+var integer: machineTime is 0;
+
+const func integer: bitXor (in integer: a, in integer: b) is
+  return integer(bin64(a) >< bin64(b));
+
+const func integer: bitAnd (in integer: a, in integer: b) is
+  return integer(bin64(a) & bin64(b));
+
+const func float: frac (in float: value) is
+  return value - floor(value);
+
+const func float: maxValue (in array float: values) is func
+  result
+    var float: maximum is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] > maximum then
+        maximum := values[index];
+      end if;
+    end for;
+  end func;
+
+const proc: reset is func
+  begin
+    bufferSpace := K;
+    paramsSpace := M times 0.0;
+    machineTime := 0;
+  end func;
+
+(**
+ *  Push a seed value into the chaos machine.
+ *)
+const proc: push (in float: seed) is func
+  local
+    var integer: position is 1;
+    var integer: nextIndex is 1;
+    var float: e is 0.0;
+    var float: value is 0.0;
+    var float: r is 0.0;
+  begin
+    for position range 1 to length(bufferSpace) do
+      e := seed / bufferSpace[position];
+      nextIndex := (position mod M) + 1;
+      value := frac(bufferSpace[nextIndex] + e);
+      r := frac(paramsSpace[position] + e) + 3.0;
+      bufferSpace[position] := round10(r * value * (1.0 - value), 10);
+      paramsSpace[position] := r;
+    end for;
+    machineTime := machineTime + 1;
+  end func;
+
+(**
+ *  Pull a pseudo-random 32-bit unsigned number from the machine.
+ *)
+const func integer: pull is func
+  result
+    var integer: randomValue is 0;
+  local
+    var integer: position is 1;
+    var integer: iteration is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+    var float: r is 0.0;
+    var float: value is 0.0;
+  begin
+    position := (machineTime mod M) + 1;
+    for iteration range 1 to T do
+      r := paramsSpace[position];
+      value := bufferSpace[position];
+      bufferSpace[position] := round10(r * value * (1.0 - value), 10);
+      paramsSpace[position] := frac(float(machineTime) * 0.01 + r * 1.01) + 3.0;
+    end for;
+    x := trunc(bufferSpace[((position + 1) mod M) + 1] * 10000000000.0);
+    y := trunc(bufferSpace[((position - 3) mod M) + 1] * 10000000000.0);
+    machineTime := machineTime + 1;
+    x := bitXor(x, y >> 13);
+    y := bitXor(y, x << 17);
+    x := bitXor(x, y >> 5);
+    randomValue := bitAnd(x, MASK_32);
+  end func;
+
+const proc: main is func
+  local
+    var integer: firstPull is 0;
+    var integer: secondPull is 0;
+  begin
+    reset;
+    check(pull = 4189593717, "initial pull");
+    reset;
+    push(42.0);
+    firstPull := pull;
+    secondPull := pull;
+    check(firstPull >= 0 and firstPull <= MASK_32, "pull is a 32-bit value");
+    check(secondPull >= 0 and secondPull <= MASK_32,
+          "second pull is a 32-bit value");
+    check(maxValue(bufferSpace) < 1.0, "buffer stays below one");
+    check(maxValue(paramsSpace) < 4.0, "parameters stay below four");
+    reset;
+    push(42.0);
+    check(pull = firstPull, "same seed yields the same sequence");
+    reset;
+    push(1.5);
+    check(pull <= MASK_32, "a different seed still yields a 32-bit value");
+    reset;
+    check(length(bufferSpace) = M and machineTime = 0,
+          "reset restores the machine state");
+    finishTests("chaos_machine");
+  end func;

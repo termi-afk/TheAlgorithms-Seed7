@@ -1,0 +1,115 @@
+(********************************************************************)
+(*  Solovay-Strassen primality test                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/solovay_strassen_primality_test.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Jacobi symbol (random_a / number).
+ *)
+const func integer: jacobiSymbol (in integer: randomA, in integer: number) is func
+  result
+    var integer: t is 1;
+  local
+    var integer: a is 0;
+    var integer: n is 0;
+    var integer: r is 0;
+    var integer: temp is 0;
+  begin
+    a := randomA;
+    n := number;
+    if a = 0 or a = 1 then
+      t := a;
+    else
+      a := a mod n;
+      t := 1;
+      while a <> 0 do
+        while a mod 2 = 0 do
+          a := a div 2;
+          r := n mod 8;
+          if r = 3 or r = 5 then
+            t := -t;
+          end if;
+        end while;
+        temp := a;
+        a := n;
+        n := temp;
+        if a mod 4 = 3 and n mod 4 = 3 then
+          t := -t;
+        end if;
+        a := a mod n;
+      end while;
+      if n <> 1 then
+        t := 0;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Modular exponentiation base^exponent mod modulus.
+ *)
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(**
+ *  Probabilistic Solovay-Strassen primality test.
+ *)
+const func boolean: solovayStrassen (in integer: number, in integer: iterations) is func
+  result
+    var boolean: isPrime is TRUE;
+  local
+    var integer: index is 0;
+    var integer: a is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    if number <= 1 then
+      isPrime := FALSE;
+    elsif number <= 3 then
+      isPrime := TRUE;
+    else
+      for index range 1 to iterations do
+        a := rand(2, number - 2);
+        x := jacobiSymbol(a, number);
+        y := powMod(a, (number - 1) div 2, number);
+        if x = 0 or y <> x mod number then
+          isPrime := FALSE;
+          index := iterations + 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(jacobiSymbol(2, 13) = -1, "Jacobi (2/13) = -1");
+    check(jacobiSymbol(5, 19) = 1, "Jacobi (5/19) = 1");
+    check(jacobiSymbol(7, 14) = 0, "Jacobi (7/14) = 0");
+    check(jacobiSymbol(1, 9) = 1, "Jacobi (1/9) = 1");
+    check(solovayStrassen(13, 5), "13 is prime");
+    check(not solovayStrassen(9, 10), "9 is composite");
+    check(solovayStrassen(17, 15), "17 is prime");
+    check(not solovayStrassen(1, 5), "1 is not prime");
+    check(solovayStrassen(2, 5), "2 is prime");
+    check(not solovayStrassen(15, 5), "15 is composite");
+    finishTests("solovay_strassen_primality_test");
+  end func;

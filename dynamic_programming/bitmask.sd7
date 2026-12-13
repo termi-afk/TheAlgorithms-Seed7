@@ -1,0 +1,120 @@
+(********************************************************************)
+(*  Task assignment with bitmask dynamic programming                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/bitmask.py                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Bitwise AND of two non-negative integers.
+ *)
+const func integer: bitAnd (in integer: left, in integer: right) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: leftRest is 0;
+    var integer: rightRest is 0;
+    var integer: bit is 1;
+  begin
+    leftRest := left;
+    rightRest := right;
+    while leftRest > 0 and rightRest > 0 do
+      if leftRest mod 2 = 1 and rightRest mod 2 = 1 then
+        result +:= bit;
+      end if;
+      leftRest := leftRest div 2;
+      rightRest := rightRest div 2;
+      bit := bit * 2;
+    end while;
+  end func;
+
+(**
+ *  Count assignments of tasks to people, given the tasks every person
+ *  can perform (taskPerformed[person]).
+ *)
+const func integer: countWaysUntil (in integer: mask, in integer: taskNo,
+                                     in array array integer: personForTask,
+                                     in integer: totalTasks,
+                                     in integer: finalMask,
+                                     inout array array integer: dp) is func
+  result
+    var integer: ways is 0;
+  local
+    var integer: p is 1;
+    var integer: person is 0;
+    var integer: bit is 0;
+    var integer: shiftStep is 1;
+  begin
+    if mask = finalMask then
+      ways := 1;
+    elsif taskNo > totalTasks then
+      ways := 0;
+    elsif dp[mask + 1][taskNo] <> -1 then
+      ways := dp[mask + 1][taskNo];
+    else
+      ways := countWaysUntil(mask, taskNo + 1, personForTask, totalTasks,
+                             finalMask, dp);
+      for p range 1 to length(personForTask[taskNo]) do
+        person := personForTask[taskNo][p];
+        bit := 1;
+        for shiftStep range 2 to person do
+          bit *:= 2;
+        end for;
+        if bitAnd(mask, bit) = 0 then
+          ways +:= countWaysUntil(mask + bit, taskNo + 1, personForTask,
+                                  totalTasks, finalMask, dp);
+        end if;
+      end for;
+      dp[mask + 1][taskNo] := ways;
+    end if;
+  end func;
+
+(**
+ *  Number of ways to distribute ``totalTasks`` tasks among the people.
+ *)
+const func integer: countNoOfWays (in array array integer: taskPerformed,
+                                    in integer: totalTasks) is func
+  result
+    var integer: ways is 0;
+  local
+    var integer: people is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: finalMask is 0;
+    var integer: bit is 1;
+    var array array integer: personForTask is 0 times (0 times 0);
+    var array array integer: dp is 0 times (0 times 0);
+  begin
+    people := length(taskPerformed);
+    finalMask := 1;
+    for i range 1 to people do
+      finalMask *:= 2;
+    end for;
+    decr(finalMask);
+    personForTask := totalTasks times (0 times 0);
+    for i range 1 to people do
+      for j range 1 to length(taskPerformed[i]) do
+        personForTask[taskPerformed[i][j]] &:= [] (i);
+      end for;
+    end for;
+    dp := (finalMask + 1) times ((totalTasks + 1) times -1);
+    ways := countWaysUntil(0, 1, personForTask, totalTasks, finalMask, dp);
+  end func;
+
+const proc: main is func
+  begin
+    check(countNoOfWays([] ([] (1, 3, 4), [] (1, 2, 5), [] (3, 4)), 5) = 10,
+          "classic three people example");
+    check(countNoOfWays([] ([] (1)), 1) = 1, "one person one task");
+    check(countNoOfWays([] ([] (1), [] (1)), 1) = 0,
+          "not every person can get a task");
+    check(countNoOfWays([] ([] (1, 2), [] (1, 2)), 2) = 2,
+          "two people two tasks");
+    check(countNoOfWays([] ([] (1), [] (2)), 2) = 1, "forced assignment");
+    check(countNoOfWays([] ([] (1, 2), [] (1, 2), [] (1, 2)), 2) = 0,
+          "more people than tasks");
+    finishTests("bitmask");
+  end func;

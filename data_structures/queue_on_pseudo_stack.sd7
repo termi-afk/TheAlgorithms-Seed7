@@ -1,0 +1,113 @@
+(********************************************************************)
+(*  Queue on a pseudo stack                                         *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  queue_on_pseudo_stack.py                                        *)
+(*                                                                  *)
+(*  A plain array acts as the stack; rotations move the front         *)
+(*  element to the back until the wanted item reaches the end.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: stack is 0 times 0;
+
+const proc: resetQueue is func
+  begin
+    stack := 0 times 0;
+  end func;
+
+const proc: rotate (in integer: rotation) is func
+  local
+    var integer: iteration is 1;
+    var integer: temp is 0;
+  begin
+    for iteration range 1 to rotation do
+      if length(stack) <> 0 then
+        temp := stack[1];
+        stack := stack[2 ..] & [] (temp);
+      end if;
+    end for;
+  end func;
+
+const proc: put (in integer: item) is func
+  begin
+    stack &:= [] (item);
+  end func;
+
+const func integer: get is func
+  result
+    var integer: dequeued is 0;
+  begin
+    if length(stack) <> 0 then
+      rotate(1);
+      dequeued := stack[length(stack)];
+      if length(stack) = 1 then
+        stack := 0 times 0;
+      else
+        stack := stack[1 .. length(stack) - 1];
+      end if;
+      rotate(length(stack));
+    end if;
+  end func;
+
+const func integer: front is func
+  result
+    var integer: frontValue is 0;
+  begin
+    if length(stack) <> 0 then
+      frontValue := get;
+      put(frontValue);
+      rotate(length(stack) - 1);
+    end if;
+  end func;
+
+const func integer: size is
+  return length(stack);
+
+const func string: queueString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: index is 1;
+  begin
+    rendered := "<";
+    for index range 1 to length(stack) do
+      if index > 1 then
+        rendered &:= ", ";
+      end if;
+      rendered &:= str(stack[index]);
+    end for;
+    rendered &:= ">";
+  end func;
+
+const proc: main is func
+  begin
+    resetQueue;
+    check(size = 0, "new pseudo stack queue is empty");
+    check(get = 0, "get on an empty queue is safe");
+    put(1);
+    put(2);
+    put(3);
+    check(size = 3, "size after three puts");
+    check(queueString = "<1, 2, 3>", "queue contents after puts");
+    check(get = 1, "first get returns the oldest item");
+    check(size = 2, "size after one get");
+    check(queueString = "<2, 3>", "contents after one get");
+    check(front = 2, "front returns the next item");
+    check(size = 2, "front leaves the size unchanged");
+    check(get = 2, "second get returns 2");
+    check(get = 3, "third get returns 3");
+    check(size = 0, "queue is empty after draining");
+    put(10);
+    put(20);
+    put(30);
+    put(40);
+    check(get = 10, "first of four");
+    check(get = 20, "second of four");
+    check(get = 30, "third of four");
+    check(get = 40, "fourth of four");
+    check(size = 0, "all four items removed");
+    finishTests("queue_on_pseudo_stack");
+  end func;

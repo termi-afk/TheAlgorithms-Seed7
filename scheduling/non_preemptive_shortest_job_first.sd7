@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Non-preemptive shortest job first scheduling                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/non_preemptive_shortest_job_first.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func array integer: calculateWaitingTime (in array integer: arrivalTime,
+                                                in array integer: burstTime,
+                                                in integer: noOfProcesses) is func
+  result
+    var array integer: waitingTime is 0 times 0;
+  local
+    var array integer: remainingTime is 0 times 0;
+    var array integer: readyProcess is 0 times 0;
+    var integer: completed is 0;
+    var integer: totalTime is 0;
+    var integer: i is 1;
+    var integer: targetProcess is 1;
+  begin
+    waitingTime := noOfProcesses times 0;
+    remainingTime := burstTime;
+    while completed <> noOfProcesses do
+      readyProcess := 0 times 0;
+      targetProcess := 0;
+      for i range 1 to noOfProcesses do
+        if arrivalTime[i] <= totalTime and remainingTime[i] > 0 then
+          readyProcess &:= i;
+        end if;
+      end for;
+      if length(readyProcess) > 0 then
+        targetProcess := readyProcess[1];
+        for i range 1 to length(readyProcess) do
+          if remainingTime[readyProcess[i]] < remainingTime[targetProcess] then
+            targetProcess := readyProcess[i];
+          end if;
+        end for;
+        totalTime +:= burstTime[targetProcess];
+        incr(completed);
+        remainingTime[targetProcess] := 0;
+        waitingTime[targetProcess] := totalTime - arrivalTime[targetProcess] -
+                                      burstTime[targetProcess];
+      else
+        incr(totalTime);
+      end if;
+    end while;
+  end func;
+
+const func array integer: calculateTurnaroundTime (in array integer: burstTime,
+                                                   in integer: noOfProcesses,
+                                                   in array integer: waitingTime) is func
+  result
+    var array integer: turnAroundTime is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    turnAroundTime := noOfProcesses times 0;
+    for i range 1 to noOfProcesses do
+      turnAroundTime[i] := burstTime[i] + waitingTime[i];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: waitingTime is 0 times 0;
+    var array integer: turnAroundTime is 0 times 0;
+  begin
+    check(calculateWaitingTime([] (0, 1, 2), [] (10, 5, 8), 3) =
+          [] (0, 9, 13), "first sample waiting times");
+    check(calculateWaitingTime([] (1, 2, 2, 4), [] (4, 6, 3, 1), 4) =
+          [] (0, 7, 4, 1), "second sample waiting times");
+    check(calculateWaitingTime([] (0, 0, 0), [] (12, 2, 10), 3) =
+          [] (12, 0, 2), "third sample waiting times");
+    check(calculateTurnaroundTime([] (0, 1, 2), 3, [] (0, 10, 15)) =
+          [] (0, 11, 17), "first sample turnaround times");
+    check(calculateTurnaroundTime([] (1, 2, 2, 4), 4, [] (1, 8, 5, 4)) =
+          [] (2, 10, 7, 8), "second sample turnaround times");
+    check(calculateTurnaroundTime([] (0, 0, 0), 3, [] (12, 0, 2)) =
+          [] (12, 0, 2), "third sample turnaround times");
+    waitingTime := calculateWaitingTime([] (0, 0, 0, 0), [] (2, 5, 3, 7), 4);
+    turnAroundTime := calculateTurnaroundTime([] (2, 5, 3, 7), 4, waitingTime);
+    check(waitingTime = [] (0, 5, 2, 10) and
+          turnAroundTime = [] (2, 10, 5, 17),
+          "four process sample");
+    finishTests("non_preemptive_shortest_job_first");
+  end func;

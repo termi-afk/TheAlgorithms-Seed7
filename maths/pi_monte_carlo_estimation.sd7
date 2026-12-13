@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Monte Carlo estimation of pi                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/pi_monte_carlo_estimation.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  True when the point (x, y) lies inside the unit circle.
+ *)
+const func boolean: isInUnitCircle (in float: x, in float: y) is func
+  result
+    var boolean: inside is FALSE;
+  begin
+    inside := x * x + y * y <= 1.0;
+  end func;
+
+(**
+ *  Estimate pi with number_of_simulations random points in the unit
+ *  square: pi is approximately 4 * points inside the quarter circle
+ *  divided by the number of simulations.
+ *)
+const func float: estimatePi (in integer: number_of_simulations) is func
+  result
+    var float: estimate is 0.0;
+  local
+    var integer: numberInUnitCircle is 0;
+    var integer: index is 0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+  begin
+    if number_of_simulations > 0 then
+      for index range 1 to number_of_simulations do
+        x := rand(0.0, 1.0);
+        y := rand(0.0, 1.0);
+        if isInUnitCircle(x, y) then
+          numberInUnitCircle +:= 1;
+        end if;
+      end for;
+      estimate := 4.0 * float(numberInUnitCircle) /
+                  float(number_of_simulations);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var float: estimate is 0.0;
+  begin
+    check(isInUnitCircle(0.5, 0.5), "(0.5, 0.5) is inside the unit circle");
+    check(isInUnitCircle(1.0, 0.0), "(1, 0) is on the unit circle");
+    check(not isInUnitCircle(1.0, 1.0), "(1, 1) is outside the unit circle");
+    check(not isInUnitCircle(-1.0, 1.0), "(-1, 1) is outside the unit circle");
+
+    estimate := estimatePi(1);
+    check(estimate = 0.0 or estimate = 4.0, "one simulation gives 0 or 4");
+
+    estimate := estimatePi(1000);
+    check(estimate > 2.5 and estimate < 3.7, "1000 simulations are near pi");
+
+    estimate := estimatePi(200000);
+    check(abs(estimate - PI) < 0.02, "200000 simulations are close to pi");
+    finishTests("pi_monte_carlo_estimation");
+  end func;

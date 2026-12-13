@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  Graph coloring (m coloring problem)                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/coloring.py                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: Graph is array array integer;
+
+(**
+ *  TRUE when no neighbour of ``vertex`` already uses ``color``.
+ *)
+const func boolean: validColoring (in Graph: graph, in integer: vertex,
+                                   in array integer: coloredVertices,
+                                   in integer: color) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph[vertex]) do
+      if graph[vertex][index] = 1 and coloredVertices[index] = color then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Try to color vertex ``index`` and the remaining vertices.
+ *)
+const func boolean: utilColor (in Graph: graph, in integer: maxColors,
+                               inout array integer: coloredVertices,
+                               in integer: index) is func
+  result
+    var boolean: colored is FALSE;
+  local
+    var integer: color is 0;
+  begin
+    if index > length(graph) then
+      colored := TRUE;
+    else
+      color := 0;
+      while color < maxColors and not colored do
+        if validColoring(graph, index, coloredVertices, color) then
+          coloredVertices[index] := color;
+          if utilColor(graph, maxColors, coloredVertices, index + 1) then
+            colored := TRUE;
+          else
+            coloredVertices[index] := -1;
+          end if;
+        end if;
+        incr(color);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  A color assignment using at most ``maxColors`` colors, or an empty
+ *  array when no coloring exists.
+ *)
+const func array integer: color (in Graph: graph,
+                                 in integer: maxColors) is func
+  result
+    var array integer: coloredVertices is 0 times 0;
+  begin
+    coloredVertices := length(graph) times -1;
+    if not utilColor(graph, maxColors, coloredVertices, 1) then
+      coloredVertices := 0 times 0;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Graph: graph is 0 times [] (0);
+  begin
+    graph := [] ([] (0, 1, 0, 0, 0),
+                 [] (1, 0, 1, 0, 1),
+                 [] (0, 1, 0, 1, 0),
+                 [] (0, 1, 1, 0, 0),
+                 [] (0, 1, 0, 0, 0));
+    check(color(graph, 3) = [] (0, 1, 0, 2, 0), "five node graph with three colors");
+    check(color(graph, 2) = (0 times 0), "five node graph with two colors");
+
+    graph := [] ([] (0, 1), [] (1, 0));
+    check(color(graph, 2) = [] (0, 1), "two node graph with two colors");
+    check(color(graph, 1) = (0 times 0), "two node graph with one color");
+
+    graph := [] ([] (0, 1, 1), [] (1, 0, 1), [] (1, 1, 0));
+    check(color(graph, 2) = (0 times 0), "triangle needs three colors");
+    check(color(graph, 3) = [] (0, 1, 2), "triangle with three colors");
+
+    graph := 0 times [] (0);
+    check(color(graph, 2) = (0 times 0), "empty graph");
+    graph := [] ([] (0));
+    check(color(graph, 1) = [] (0), "single node");
+    finishTests("coloring");
+  end func;

@@ -1,0 +1,119 @@
+(********************************************************************)
+(*  Affine cipher                                                   *)
+(*  Ported from TheAlgorithms/Python: ciphers/affine_cipher.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: SYMBOLS is
+  " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+
+const func integer: positiveMod (in integer: value, in integer: modulus) is func
+  result
+    var integer: remainder is 0;
+  begin
+    remainder := value mod modulus;
+    if remainder < 0 then
+      remainder +:= modulus;
+    end if;
+  end func;
+
+const func integer: gcdIterative (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: temp is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      temp := y;
+      y := x mod y;
+      x := temp;
+    end while;
+    divisor := x;
+  end func;
+
+(**
+ *  Find the multiplicative inverse of ``a`` modulo ``m``.
+ *)
+const func integer: findModInverse (in integer: a, in integer: m) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: x is 1;
+  begin
+    while x < m and inverse = 0 do
+      if positiveMod(a * x, m) = 1 then
+        inverse := x;
+      else
+        x +:= 1;
+      end if;
+    end while;
+  end func;
+
+const func string: encryptMessage (in integer: cipherKey, in string: message) is func
+  result
+    var string: cipherText is "";
+  local
+    var integer: keyA is 0;
+    var integer: keyB is 0;
+    var integer: i is 1;
+    var integer: symbolIndex is 0;
+  begin
+    keyA := cipherKey div length(SYMBOLS);
+    keyB := positiveMod(cipherKey, length(SYMBOLS));
+    for i range 1 to length(message) do
+      symbolIndex := pos(SYMBOLS, str(message[i]));
+      if symbolIndex = 0 then
+        cipherText &:= message[i];
+      else
+        cipherText &:= SYMBOLS[
+          positiveMod((symbolIndex - 1) * keyA + keyB, length(SYMBOLS)) + 1];
+      end if;
+    end for;
+  end func;
+
+const func string: decryptMessage (in integer: cipherKey, in string: message) is func
+  result
+    var string: plainText is "";
+  local
+    var integer: keyA is 0;
+    var integer: keyB is 0;
+    var integer: inverse is 0;
+    var integer: i is 1;
+    var integer: symbolIndex is 0;
+  begin
+    keyA := cipherKey div length(SYMBOLS);
+    keyB := positiveMod(cipherKey, length(SYMBOLS));
+    inverse := findModInverse(keyA, length(SYMBOLS));
+    for i range 1 to length(message) do
+      symbolIndex := pos(SYMBOLS, str(message[i]));
+      if symbolIndex = 0 then
+        plainText &:= message[i];
+      else
+        plainText &:= SYMBOLS[
+          positiveMod((symbolIndex - 1 - keyB) * inverse, length(SYMBOLS)) + 1];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: plain is
+      "The affine cipher is a type of monoalphabetic substitution cipher.";
+    var string: cipher is
+      "VL}p MM{I}p~{HL}Gp{vp pFsH}pxMpyxIx JHL O}F{~pvuOvF{FuF{xIp~{HL}Gi";
+  begin
+    check(length(SYMBOLS) = 95, "symbol set has 95 characters");
+    check(encryptMessage(4545, plain) = cipher, "encrypt with key 4545");
+    check(decryptMessage(4545, cipher) = plain, "decrypt with key 4545");
+    check(decryptMessage(4545, encryptMessage(4545, "This is a test!")) =
+          "This is a test!", "round trip preserves the message");
+    check(gcdIterative(47, 95) = 1, "key A and symbol set are relatively prime");
+    check(gcdIterative(95, 47) = 1, "gcd is symmetric");
+    finishTests("affine_cipher");
+  end func;

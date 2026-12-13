@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Change brightness                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/change_brightness.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Clamp an integer to the 8-bit range.
+ *)
+const func integer: clampByte (in integer: value) is func
+  result
+    var integer: clamped is 0;
+  begin
+    if value < 0 then
+      clamped := 0;
+    elsif value > 255 then
+      clamped := 255;
+    else
+      clamped := value;
+    end if;
+  end func;
+
+(**
+ *  Add ``level`` to every channel, clamping to [0, 255].
+ *)
+const func intMatrix: changeBrightness (in intMatrix: image,
+                                        in integer: level) is func
+  result
+    var intMatrix: changed is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    if level < -255 or level > 255 then
+      raise RANGE_ERROR;
+    end if;
+    for row range 1 to length(image) do
+      changed &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        changed[row] &:= clampByte(image[row][col] + level);
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    image := [] ([] (100, 100), [] (100, 100));
+    check(changeBrightness(image, 50) = [] ([] (150, 150), [] (150, 150)),
+          "brightening by 50");
+    check(changeBrightness(image, -50) = [] ([] (50, 50), [] (50, 50)),
+          "darkening by 50");
+    check(changeBrightness(image, 0) = image, "zero level keeps the image");
+    check(changeBrightness([] ([] (10)), -50) = [] ([] (0)),
+          "the result is clamped at black");
+    check(changeBrightness([] ([] (250)), 50) = [] ([] (255)),
+          "the result is clamped at white");
+    check(changeBrightness([] ([] (0, 255)), 100) = [] ([] (100, 255)),
+          "each channel is adjusted independently");
+    finishTests("change_brightness");
+  end func;

@@ -1,0 +1,124 @@
+(********************************************************************)
+(*  Sparse table for range minimum queries                          *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  sparse_table.py                                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: floorLog2 (in integer: value) is func
+  result
+    var integer: exponent is 0;
+  local
+    var integer: power is 1;
+  begin
+    while power * 2 <= value do
+      power *:= 2;
+      incr(exponent);
+    end while;
+  end func;
+
+const func integer: minInt (in integer: first, in integer: second) is
+  return first < second ? first : second;
+
+const proc: buildSparseTable (in array integer: numberList,
+                              inout array array integer: sparseTable,
+                              inout boolean: valid) is func
+  local
+    var integer: lengthOfList is 0;
+    var integer: rowCount is 0;
+    var integer: row is 1;
+    var integer: index is 1;
+    var integer: j is 1;
+  begin
+    sparseTable := 0 times (0 times 0);
+    valid := length(numberList) <> 0;
+    if valid then
+      lengthOfList := length(numberList);
+      rowCount := floorLog2(lengthOfList) + 1;
+      sparseTable := rowCount times (lengthOfList times 0);
+      for index range 1 to lengthOfList do
+        sparseTable[1][index] := numberList[index];
+      end for;
+      j := 1;
+      while (1 << j) <= lengthOfList do
+        index := 1;
+        while index + (1 << j) - 1 <= lengthOfList do
+          sparseTable[j + 1][index] :=
+              minInt(sparseTable[j][index + (1 << (j - 1))],
+                     sparseTable[j][index]);
+          incr(index);
+        end while;
+        incr(j);
+      end while;
+    end if;
+  end func;
+
+const func boolean: queryIsValid (in array array integer: sparseTable,
+                                  in integer: leftBound,
+                                  in integer: rightBound) is
+  return length(sparseTable) <> 0 and
+         leftBound >= 0 and rightBound >= leftBound and
+         rightBound < length(sparseTable[1]);
+
+const func integer: query (in array array integer: sparseTable,
+                           in integer: leftBound,
+                           in integer: rightBound) is func
+  result
+    var integer: minimum is -1;
+  local
+    var integer: j is 0;
+  begin
+    if queryIsValid(sparseTable, leftBound, rightBound) then
+      j := floorLog2(rightBound - leftBound + 1);
+      minimum := minInt(sparseTable[j + 1][rightBound - (1 << j) + 2],
+                        sparseTable[j + 1][leftBound + 1]);
+    end if;
+  end func;
+
+const func string: sparseTableString (in array array integer: sparseTable) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(sparseTable) do
+      if row > 1 then
+        rendered &:= " / ";
+      end if;
+      rendered &:= str(sparseTable[row][1]);
+      for column range 2 to length(sparseTable[row]) do
+        rendered &:= "," & str(sparseTable[row][column]);
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: table is 0 times (0 times 0);
+    var boolean: valid is TRUE;
+  begin
+    buildSparseTable([] (8, 1, 0, 3, 4, 9, 3), table, valid);
+    check(valid, "non-empty list builds a table");
+    check(length(table) = 3, "table has floor(log2(n)) + 1 rows");
+    check(sparseTableString(table) =
+          "8,1,0,3,4,9,3 / 1,0,0,3,4,3,0 / 0,0,0,3,0,0,0",
+          "precomputed rows match the reference table");
+    check(query(table, 0, 4) = 0, "minimum over the first five elements");
+    check(query(table, 4, 6) = 3, "minimum over the last three elements");
+    check(query(table, 2, 2) = 0, "single element query");
+
+    buildSparseTable([] (3, 1, 9), table, valid);
+    check(valid and length(table) = 2, "three elements need two rows");
+    check(query(table, 2, 2) = 9, "last element is its own minimum");
+    check(query(table, 0, 1) = 1, "minimum of the first two elements");
+
+    check(not queryIsValid(table, 0, 11), "out-of-range query is rejected");
+    buildSparseTable(0 times 0, table, valid);
+    check(not valid, "empty list is rejected");
+    check(not queryIsValid(table, 0, 0), "empty table cannot answer queries");
+    finishTests("sparse_table");
+  end func;

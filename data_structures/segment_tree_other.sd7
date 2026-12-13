@@ -1,0 +1,174 @@
+(********************************************************************)
+(*  Segment tree over a node structure with BFS traversal           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/segment_tree_other.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: OP_SUM is 0;
+const integer: OP_MIN is 1;
+const integer: OP_MAX is 2;
+
+const type: NodeTree is new struct
+    var array integer: start is 256 times 0;
+    var array integer: endPos is 256 times 0;
+    var array integer: mid is 256 times 0;
+    var array integer: nodeValue is 256 times 0;
+    var array integer: left is 256 times 0;
+    var array integer: right is 256 times 0;
+    var integer: count is 0;
+    var integer: root is 0;
+    var integer: operation is OP_SUM;
+    var array integer: collection is 0 times 0;
+  end struct;
+
+const func integer: newNode (inout NodeTree: tree, in integer: start,
+                             in integer: endPos, in integer: nodeValue) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.start[node] := start;
+    tree.endPos[node] := endPos;
+    tree.mid[node] := (start + endPos) div 2;
+    tree.nodeValue[node] := nodeValue;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: combine (in integer: operation, in integer: first,
+                             in integer: second) is func
+  result
+    var integer: value is 0;
+  begin
+    case operation of
+      when {OP_SUM}: value := first + second;
+      when {OP_MIN}: value := min(first, second);
+      when {OP_MAX}: value := max(first, second);
+    end case;
+  end func;
+
+const func integer: buildTree (inout NodeTree: tree, in integer: start,
+                               in integer: endPos) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: leftNode is 0;
+    var integer: rightNode is 0;
+    var integer: mid is 0;
+  begin
+    if start = endPos then
+      node := newNode(tree, start, endPos, tree.collection[start + 1]);
+    else
+      mid := (start + endPos) div 2;
+      leftNode := buildTree(tree, start, mid);
+      rightNode := buildTree(tree, mid + 1, endPos);
+      node := newNode(tree, start, endPos,
+                      combine(tree.operation, tree.nodeValue[leftNode],
+                              tree.nodeValue[rightNode]));
+      tree.left[node] := leftNode;
+      tree.right[node] := rightNode;
+    end if;
+  end func;
+
+const func NodeTree: createTree (in array integer: values,
+                                 in integer: operation) is func
+  result
+    var NodeTree: tree is NodeTree.value;
+  begin
+    tree.collection := values;
+    tree.operation := operation;
+    if length(values) > 0 then
+      tree.root := buildTree(tree, 0, length(values) - 1);
+    end if;
+  end func;
+
+const proc: updateNode (inout NodeTree: tree, in integer: node,
+                        in integer: index, in integer: value) is func
+  begin
+    if tree.start[node] = index and tree.endPos[node] = index then
+      tree.nodeValue[node] := value;
+    else
+      if index <= tree.mid[node] then
+        updateNode(tree, tree.left[node], index, value);
+      else
+        updateNode(tree, tree.right[node], index, value);
+      end if;
+      tree.nodeValue[node] := combine(tree.operation,
+                                      tree.nodeValue[tree.left[node]],
+                                      tree.nodeValue[tree.right[node]]);
+    end if;
+  end func;
+
+const func integer: queryRange (in NodeTree: tree, in integer: node,
+                                in integer: start, in integer: endPos) is func
+  result
+    var integer: value is 0;
+  begin
+    if tree.start[node] = start and tree.endPos[node] = endPos then
+      value := tree.nodeValue[node];
+    elsif start <= tree.mid[node] then
+      if endPos <= tree.mid[node] then
+        value := queryRange(tree, tree.left[node], start, endPos);
+      else
+        value := combine(tree.operation,
+                         queryRange(tree, tree.left[node], start,
+                                    tree.mid[node]),
+                         queryRange(tree, tree.right[node],
+                                    tree.mid[node] + 1, endPos));
+      end if;
+    else
+      value := queryRange(tree, tree.right[node], start, endPos);
+    end if;
+  end func;
+
+const proc: traverse (in NodeTree: tree, inout array integer: values) is func
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: node is 0;
+  begin
+    if tree.root <> 0 then
+      queue := [] (tree.root);
+      while head <= length(queue) do
+        node := queue[head];
+        incr(head);
+        values &:= [] (tree.nodeValue[node]);
+        if tree.left[node] <> 0 then
+          queue &:= tree.left[node];
+        end if;
+        if tree.right[node] <> 0 then
+          queue &:= tree.right[node];
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var NodeTree: tree is NodeTree.value;
+    var array integer: values is 0 times 0;
+  begin
+    tree := createTree([] (2, 1, 5, 3, 4), OP_SUM);
+    check(tree.nodeValue[tree.root] = 15, "root holds the total sum");
+    check(queryRange(tree, tree.root, 3, 4) = 7, "sum over [3, 4]");
+    check(queryRange(tree, tree.root, 2, 2) = 5, "single element query");
+    check(queryRange(tree, tree.root, 1, 3) = 9, "sum over [1, 3]");
+    updateNode(tree, tree.root, 1, 5);
+    check(queryRange(tree, tree.root, 1, 3) = 13 and
+          queryRange(tree, tree.root, 0, 4) = 19, "sum after update");
+    traverse(tree, values);
+    check(values = [] (19, 12, 7, 7, 5, 3, 4, 2, 5),
+          "breadth first traversal after the update");
+
+    tree := createTree([] (2, 1, 5, 3, 4), OP_MAX);
+    check(queryRange(tree, tree.root, 1, 3) = 5 and
+          queryRange(tree, tree.root, 3, 4) = 4, "maximum queries");
+    tree := createTree([] (2, 1, 5, 3, 4), OP_MIN);
+    check(queryRange(tree, tree.root, 3, 4) = 3 and
+          queryRange(tree, tree.root, 2, 2) = 5, "minimum queries");
+    finishTests("segment_tree_other");
+  end func;

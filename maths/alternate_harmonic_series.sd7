@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Alternate harmonic series checker (validating variant)          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/series/alternate_harmonic_series.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  True when the reciprocals form an arithmetic progression with
+ *  alternating signs.  Empty series and series containing 0 are rejected.
+ *)
+const func boolean: isAlternateHarmonicSeriesValid (
+    in array float: series) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+    var float: commonDifference is 0.0;
+    var array float: reciprocal is 0 times 0.0;
+  begin
+    if length(series) = 0 then
+      valid := FALSE;
+    elsif length(series) = 1 then
+      valid := series[1] <> 0.0;
+    else
+      for index range 1 to length(series) do
+        if series[index] = 0.0 then
+          valid := FALSE;
+        else
+          reciprocal &:= 1.0 / series[index];
+        end if;
+      end for;
+      if valid then
+        commonDifference := abs(reciprocal[2]) - abs(reciprocal[1]);
+        for index range 3 to length(series) do
+          if abs(abs(reciprocal[index]) - abs(reciprocal[index - 1]) -
+              commonDifference) > 1.0e-9 or
+              reciprocal[index] * reciprocal[index - 1] >= 0.0 then
+            valid := FALSE;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isAlternateHarmonicSeriesValid([] (1.0, -1.0 / 2.0, 1.0 / 3.0,
+        -1.0 / 4.0, 1.0 / 5.0)), "five-term series from doctest");
+    check(isAlternateHarmonicSeriesValid([] (2.0 / 5.0, -2.0 / 10.0,
+        2.0 / 15.0, -2.0 / 20.0, 2.0 / 25.0)),
+        "scaled series from doctest");
+    check(not isAlternateHarmonicSeriesValid([] (1.0, 1.0 / 2.0, 1.0 / 3.0,
+        1.0 / 4.0)), "positive signs are rejected");
+    check(not isAlternateHarmonicSeriesValid([] (1.0, -1.0 / 2.0, 1.0 / 4.0,
+        -1.0 / 8.0)), "geometric series is rejected");
+    check(not isAlternateHarmonicSeriesValid([] (0.0)),
+        "zero element is rejected");
+    check(not isAlternateHarmonicSeriesValid((0 times 0.0)),
+        "empty series is rejected");
+    finishTests("alternate_harmonic_series");
+  end func;

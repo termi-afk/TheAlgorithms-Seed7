@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  Evaluate a prefix expression                                    *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  prefix_evaluation.py                                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func array string: tokenize (in string: expression) is func
+  result
+    var array string: tokens is 0 times "";
+  local
+    var string: current is "";
+    var integer: index is 1;
+    var char: symbol is ' ';
+  begin
+    for index range 1 to length(expression) do
+      symbol := expression[index];
+      if symbol = ' ' then
+        if current <> "" then
+          tokens &:= [] (current);
+          current := "";
+        end if;
+      else
+        current &:= str(symbol);
+      end if;
+    end for;
+    if current <> "" then
+      tokens &:= [] (current);
+    end if;
+  end func;
+
+const func boolean: isOperand (in string: token) is func
+  result
+    var boolean: operand is length(token) <> 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(token) do
+      if token[index] < '0' or token[index] > '9' then
+        operand := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func integer: apply (in string: operator, in integer: left,
+                          in integer: right) is func
+  result
+    var integer: value is 0;
+  begin
+    if operator = "+" then
+      value := left + right;
+    elsif operator = "-" then
+      value := left - right;
+    elsif operator = "*" then
+      value := left * right;
+    elsif operator = "/" then
+      value := left div right;
+    end if;
+  end func;
+
+const func integer: evaluatePrefix (in string: expression) is func
+  result
+    var integer: value is 0;
+  local
+    var array string: tokens is 0 times "";
+    var array integer: stack is 0 times 0;
+    var integer: index is 0;
+    var integer: firstOperand is 0;
+    var integer: secondOperand is 0;
+  begin
+    tokens := tokenize(expression);
+    for index range length(tokens) downto 1 do
+      if isOperand(tokens[index]) then
+        stack &:= [] (integer(tokens[index]));
+      else
+        firstOperand := stack[length(stack)];
+        stack := stack[1 .. length(stack) - 1];
+        secondOperand := stack[length(stack)];
+        stack := stack[1 .. length(stack) - 1];
+        stack &:= [] (apply(tokens[index], firstOperand, secondOperand));
+      end if;
+    end for;
+    value := stack[length(stack)];
+  end func;
+
+const proc: main is func
+  local
+    var array string: tokens is 0 times "";
+  begin
+    check(evaluatePrefix("+ 9 * 2 6") = 21, "addition with multiplication");
+    check(evaluatePrefix("/ * 10 2 + 4 1 ") = 4, "division with nested operands");
+    check(evaluatePrefix("2") = 2, "single operand");
+    check(evaluatePrefix("+ * 2 3 / 8 4") = 8, "two subtrees");
+    check(evaluatePrefix("- 10 3") = 7, "subtraction order");
+    tokens := tokenize("+ 9 * 2 6");
+    check(length(tokens) = 5 and tokens[1] = "+" and tokens[5] = "6",
+          "tokenizer keeps operand order");
+    check(isOperand("123"), "multi-digit token is an operand");
+    check(not isOperand("+"), "operator is not an operand");
+    finishTests("prefix_evaluation");
+  end func;

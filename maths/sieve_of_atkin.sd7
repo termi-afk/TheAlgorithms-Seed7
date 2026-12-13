@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Sieve of Atkin                                                  *)
+(*  Ported from TheAlgorithms/Python: maths/sieve_of_atkin.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Generate all primes up to limit with the Sieve of Atkin.
+ *)
+const func array integer: sieveOfAtkin (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: sqrtLimit is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: n is 0;
+    var integer: r is 0;
+    var integer: square is 0;
+    var integer: i is 0;
+  begin
+    if limit >= 0 then
+      if limit >= 2 then
+        sieve := (limit + 1) times FALSE;
+        sieve[2] := TRUE;
+        if limit >= 3 then
+          sieve[3] := TRUE;
+        end if;
+        sqrtLimit := trunc(sqrt(float(limit))) + 1;
+        for x range 1 to sqrtLimit - 1 do
+          for y range 1 to sqrtLimit - 1 do
+            n := 4 * x * x + y * y;
+            if n <= limit and (n mod 12 = 1 or n mod 12 = 5) then
+              sieve[n] := not sieve[n];
+            end if;
+            n := 3 * x * x + y * y;
+            if n <= limit and n mod 12 = 7 then
+              sieve[n] := not sieve[n];
+            end if;
+            if x > y then
+              n := 3 * x * x - y * y;
+              if n <= limit and n mod 12 = 11 then
+                sieve[n] := not sieve[n];
+              end if;
+            end if;
+          end for;
+        end for;
+        for r range 5 to sqrtLimit - 1 do
+          if sieve[r] then
+            square := r * r;
+            i := square;
+            while i <= limit do
+              sieve[i] := FALSE;
+              i +:= square;
+            end while;
+          end if;
+        end for;
+        for i range 2 to limit do
+          if sieve[i] then
+            primes &:= [] (i);
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(sieveOfAtkin(30) = [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29),
+          "primes up to 30");
+    check(sieveOfAtkin(10) = [] (2, 3, 5, 7), "primes up to 10");
+    check(sieveOfAtkin(2) = [] (2), "primes up to 2");
+    check(sieveOfAtkin(1) = (0 times 0), "no primes up to 1");
+    check(sieveOfAtkin(0) = (0 times 0), "no primes up to 0");
+    check(sieveOfAtkin(-5) = (0 times 0), "negative input is rejected");
+    check(length(sieveOfAtkin(100)) = 25, "25 primes up to 100");
+    check(length(sieveOfAtkin(1000)) = 168, "168 primes up to 1000");
+    finishTests("sieve_of_atkin");
+  end func;

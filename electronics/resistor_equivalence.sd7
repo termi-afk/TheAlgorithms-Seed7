@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Equivalent resistance of parallel and series resistors          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/resistor_equivalence.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Series resistors add up: Req = R1 + R2 + ... + Rn.
+ *)
+const func float: resistorSeries (in array float: resistors) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(resistors) do
+      if resistors[index] < 0.0 then
+        raise RANGE_ERROR;
+      end if;
+      total +:= resistors[index];
+    end for;
+  end func;
+
+(**
+ *  Parallel resistors: Req = 1 / (1/R1 + 1/R2 + ... + 1/Rn).
+ *)
+const func float: resistorParallel (in array float: resistors) is func
+  result
+    var float: reciprocalSum is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(resistors) do
+      if resistors[index] <= 0.0 then
+        raise RANGE_ERROR;
+      end if;
+      reciprocalSum +:= 1.0 / resistors[index];
+    end for;
+    reciprocalSum := 1.0 / reciprocalSum;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(resistorParallel([] (3.21389, 2.0, 3.0)) - 0.8737571620498019) <
+          1.0E-12, "parallel combination of three resistors");
+    check(abs(resistorSeries([] (3.21389, 2.0, 3.0)) - 8.21389) < 1.0E-12,
+          "series combination of three resistors");
+    check(abs(resistorSeries([] (5.0)) - 5.0) < 1.0E-12,
+          "a single series resistor is unchanged");
+    check(abs(resistorParallel([] (5.0)) - 5.0) < 1.0E-12,
+          "a single parallel resistor is unchanged");
+    check(abs(resistorParallel([] (2.0, 2.0)) - 1.0) < 1.0E-12,
+          "two equal parallel resistors halve");
+    check(abs(resistorParallel([] (2.0, 2.0, 2.0)) - (2.0 / 3.0)) < 1.0E-12,
+          "three equal parallel resistors third");
+    check(resistorSeries(0 times 0.0) = 0.0,
+          "an empty series circuit has zero resistance");
+    finishTests("resistor_equivalence");
+  end func;

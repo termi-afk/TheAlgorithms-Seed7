@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Job sequencing with deadlines (task ids)                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/job_sequence_with_deadline.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: task is new struct
+    var integer: taskId is 0;
+    var integer: deadline is 0;
+    var integer: reward is 0;
+  end struct;
+
+(**
+ *  Return the ids of the tasks that can be completed in the given
+ *  order.  Tasks are considered by descending reward, stably.
+ *)
+const func array integer: maxTasks (in array integer: deadlines,
+                                    in array integer: rewards) is func
+  result
+    var array integer: ids is 0 times 0;
+  local
+    var array task: tasks is 0 times task.value;
+    var task: current is task.value;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    for i range 1 to length(deadlines) do
+      current.taskId := i - 1;
+      current.deadline := deadlines[i];
+      current.reward := rewards[i];
+      tasks &:= current;
+    end for;
+    for i range 2 to length(tasks) do
+      current := tasks[i];
+      j := i - 1;
+      while j >= 1 and tasks[j].reward < current.reward do
+        tasks[j + 1] := tasks[j];
+        decr(j);
+      end while;
+      tasks[j + 1] := current;
+    end for;
+    for i range 1 to length(tasks) do
+      if tasks[i].deadline >= i then
+        ids &:= tasks[i].taskId;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(maxTasks([] (4, 1, 1, 1), [] (20, 10, 40, 30)) = [] (2, 0),
+          "sample returns tasks 2 and 0");
+    check(maxTasks([] (1, 2, 3, 2), [] (10, 20, 30, 40)) = [] (3, 2),
+          "second sample returns tasks 3 and 2");
+    check(maxTasks([] (9), [] (10)) = [] (0), "single schedulable task");
+    check(maxTasks([] (-9), [] (10)) = 0 times 0,
+          "negative deadline cannot be scheduled");
+    check(maxTasks(0 times 0, 0 times 0) = 0 times 0, "no tasks");
+    check(maxTasks([] (0, 0, 0, 0), [] (10, 20, 30, 40)) = 0 times 0,
+          "zero deadlines cannot be scheduled");
+    check(maxTasks([] (-1, -2, -3, -4), [] (10, 20, 30, 40)) = 0 times 0,
+          "all negative deadlines cannot be scheduled");
+    finishTests("job_sequence_with_deadline");
+  end func;

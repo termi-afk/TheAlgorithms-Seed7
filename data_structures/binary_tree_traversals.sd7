@@ -1,0 +1,239 @@
+(********************************************************************)
+(*  Binary tree traversals                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/binary_tree_traversals.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: BinTree is new struct
+    var array integer: data is 0 times 0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var integer: root is 0;
+  end struct;
+
+const proc: clearTree (inout BinTree: tree) is func
+  begin
+    tree.data := 0 times 0;
+    tree.left := 0 times 0;
+    tree.right := 0 times 0;
+    tree.root := 0;
+  end func;
+
+const func integer: addNode (inout BinTree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    tree.data &:= [] (value);
+    tree.left &:= [] (0);
+    tree.right &:= [] (0);
+    node := length(tree.data);
+  end func;
+
+const proc: preorder (in BinTree: tree, in integer: node,
+                      inout array integer: values) is func
+  begin
+    if node <> 0 then
+      values &:= [] (tree.data[node]);
+      preorder(tree, tree.left[node], values);
+      preorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: postorder (in BinTree: tree, in integer: node,
+                       inout array integer: values) is func
+  begin
+    if node <> 0 then
+      postorder(tree, tree.left[node], values);
+      postorder(tree, tree.right[node], values);
+      values &:= [] (tree.data[node]);
+    end if;
+  end func;
+
+const proc: inorder (in BinTree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.data[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: reverseInorder (in BinTree: tree, in integer: node,
+                            inout array integer: values) is func
+  begin
+    if node <> 0 then
+      reverseInorder(tree, tree.right[node], values);
+      values &:= [] (tree.data[node]);
+      reverseInorder(tree, tree.left[node], values);
+    end if;
+  end func;
+
+const func integer: height (in BinTree: tree, in integer: node) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: leftHeight is 0;
+    var integer: rightHeight is 0;
+  begin
+    if node <> 0 then
+      leftHeight := height(tree, tree.left[node]);
+      rightHeight := height(tree, tree.right[node]);
+      if leftHeight > rightHeight then
+        result := leftHeight + 1;
+      else
+        result := rightHeight + 1;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Level order traversal using a queue held in a growable array.
+ *)
+const func array integer: levelOrder (in BinTree: tree, in integer: node) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 0;
+  begin
+    if node <> 0 then
+      queue &:= [] (node);
+      while head <= length(queue) do
+        current := queue[head];
+        incr(head);
+        values &:= [] (tree.data[current]);
+        if tree.left[current] <> 0 then
+          queue &:= [] (tree.left[current]);
+        end if;
+        if tree.right[current] <> 0 then
+          queue &:= [] (tree.right[current]);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: collectLevel (in BinTree: tree, in integer: node, in integer: level,
+                          in boolean: leftToRight, inout array integer: values) is func
+  begin
+    if node <> 0 then
+      if level = 1 then
+        values &:= [] (tree.data[node]);
+      elsif level > 1 then
+        if leftToRight then
+          collectLevel(tree, tree.left[node], level - 1, leftToRight, values);
+          collectLevel(tree, tree.right[node], level - 1, leftToRight, values);
+        else
+          collectLevel(tree, tree.right[node], level - 1, leftToRight, values);
+          collectLevel(tree, tree.left[node], level - 1, leftToRight, values);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func array integer: getNodesFromLeftToRight (in BinTree: tree,
+                                                   in integer: node,
+                                                   in integer: level) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    collectLevel(tree, node, level, TRUE, values);
+  end func;
+
+const func array integer: getNodesFromRightToLeft (in BinTree: tree,
+                                                   in integer: node,
+                                                   in integer: level) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    collectLevel(tree, node, level, FALSE, values);
+  end func;
+
+(**
+ *  Zig-zag traversal: alternate left-to-right and right-to-left per level.
+ *)
+const func array integer: zigzag (in BinTree: tree, in integer: node) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: level is 1;
+    var integer: treeHeight is 0;
+    var array integer: levelValues is 0 times 0;
+  begin
+    treeHeight := height(tree, node);
+    for level range 1 to treeHeight do
+      if odd(level) then
+        levelValues := getNodesFromLeftToRight(tree, node, level);
+      else
+        levelValues := getNodesFromRightToLeft(tree, node, level);
+      end if;
+      values := values & levelValues;
+    end for;
+  end func;
+
+(**
+ *  Tree used by the upstream doctests:
+ *       1
+ *      / \
+ *     2   3
+ *    / \
+ *   4   5
+ *)
+const func BinTree: makeTree is func
+  result
+    var BinTree: tree is BinTree.value;
+  local
+    var integer: root is 0;
+    var integer: two is 0;
+    var integer: child is 0;
+  begin
+    clearTree(tree);
+    root := addNode(tree, 1);
+    tree.root := root;
+    two := addNode(tree, 2);
+    tree.left[root] := two;
+    child := addNode(tree, 3);
+    tree.right[root] := child;
+    child := addNode(tree, 4);
+    tree.left[two] := child;
+    child := addNode(tree, 5);
+    tree.right[two] := child;
+  end func;
+
+const proc: main is func
+  local
+    var BinTree: tree is BinTree.value;
+    var array integer: result is 0 times 0;
+  begin
+    tree := makeTree;
+
+    result := 0 times 0;
+    inorder(tree, tree.root, result);
+    check(result = [] (4, 2, 5, 1, 3), "in-order traversal");
+    result := 0 times 0;
+    reverseInorder(tree, tree.root, result);
+    check(result = [] (3, 1, 5, 2, 4), "reverse in-order traversal");
+    result := 0 times 0;
+    preorder(tree, tree.root, result);
+    check(result = [] (1, 2, 4, 5, 3), "pre-order traversal");
+    result := 0 times 0;
+    postorder(tree, tree.root, result);
+    check(result = [] (4, 5, 2, 3, 1), "post-order traversal");
+    check(height(tree, tree.root) = 3, "height of the tree");
+    check(height(tree, 0) = 0, "height of an empty tree");
+    check(levelOrder(tree, tree.root) = [] (1, 2, 3, 4, 5),
+          "level order traversal");
+    check(getNodesFromLeftToRight(tree, tree.root, 1) = [] (1),
+          "level 1 left to right");
+    check(getNodesFromLeftToRight(tree, tree.root, 2) = [] (2, 3),
+          "level 2 left to right");
+    check(getNodesFromRightToLeft(tree, tree.root, 2) = [] (3, 2),
+          "level 2 right to left");
+    check(zigzag(tree, tree.root) = [] (1, 3, 2, 4, 5),
+          "zig-zag traversal");
+    finishTests("binary_tree_traversals");
+  end func;

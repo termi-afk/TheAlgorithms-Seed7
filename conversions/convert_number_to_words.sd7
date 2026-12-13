@@ -1,0 +1,134 @@
+(********************************************************************)
+(*  Convert number to words                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/convert_number_to_words.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const array string: onesWords is [] ("", "one", "two", "three", "four", "five",
+                                     "six", "seven", "eight", "nine");
+const array string: teensWords is [] ("ten", "eleven", "twelve", "thirteen",
+                                      "fourteen", "fifteen", "sixteen",
+                                      "seventeen", "eighteen", "nineteen");
+const array string: tensWords is [] ("", "", "twenty", "thirty", "forty",
+                                     "fifty", "sixty", "seventy", "eighty",
+                                     "ninety");
+
+(**
+ *  Render a non-negative integer below 100 in English words.
+ *)
+const func string: convertSmallNumber (in integer: num) is func
+  result
+    var string: words is "";
+  local
+    var integer: tens is 0;
+    var integer: ones is 0;
+  begin
+    tens := num div 10;
+    ones := num mod 10;
+    if tens = 0 then
+      words := onesWords[ones + 1];
+      if words = "" then
+        words := "zero";
+      end if;
+    elsif tens = 1 then
+      words := teensWords[ones + 1];
+    else
+      words := tensWords[tens + 1];
+      if onesWords[ones + 1] <> "" then
+        words &:= "-" & onesWords[ones + 1];
+      end if;
+    end if;
+  end func;
+
+const func integer: powerOfTen (in integer: exponent) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: iteration is 1;
+  begin
+    for iteration range 1 to exponent do
+      value *:= 10;
+    end for;
+  end func;
+
+(**
+ *  Convert a number to English words.  Supported numbering systems are
+ *  "short", "long" and "indian".
+ *)
+const func string: convertNumber (in integer: number, in string: numberingSystem) is func
+  result
+    var string: rendered is "";
+  local
+    var array string: groups is 0 times "";
+    var array integer: powers is 0 times 0;
+    var array string: units is 0 times "";
+    var integer: num is 0;
+    var integer: index is 1;
+    var integer: digitGroup is 0;
+    var string: groupWords is "";
+  begin
+    num := number;
+    if num < 0 then
+      groups &:= "negative";
+      num := -num;
+    end if;
+    if numberingSystem = "short" then
+      powers := [] (15, 12, 9, 6, 3, 2);
+      units := [] ("quadrillion", "trillion", "billion", "million",
+                   "thousand", "hundred");
+    elsif numberingSystem = "long" then
+      powers := [] (15, 9, 6, 3, 2);
+      units := [] ("billiard", "milliard", "million", "thousand", "hundred");
+    else
+      powers := [] (14, 12, 7, 5, 3, 2);
+      units := [] ("crore crore", "lakh crore", "crore", "lakh",
+                   "thousand", "hundred");
+    end if;
+    for index range 1 to length(powers) do
+      digitGroup := num div powerOfTen(powers[index]);
+      num := num mod powerOfTen(powers[index]);
+      if digitGroup > 0 then
+        if digitGroup >= 100 then
+          groupWords := convertNumber(digitGroup, numberingSystem);
+        else
+          groupWords := convertSmallNumber(digitGroup);
+        end if;
+        groups &:= groupWords & " " & units[index];
+      end if;
+    end for;
+    if num > 0 or length(groups) = 0 then
+      groups &:= convertSmallNumber(num);
+    end if;
+    for index range 1 to length(groups) do
+      if index > 1 then
+        rendered &:= " ";
+      end if;
+      rendered &:= groups[index];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(convertNumber(0, "short") = "zero", "zero");
+    check(convertNumber(1, "short") = "one", "one");
+    check(convertNumber(25, "short") = "twenty-five", "twenty-five");
+    check(convertNumber(100, "short") = "one hundred", "one hundred");
+    check(convertNumber(-100, "short") = "negative one hundred", "negative");
+    check(convertNumber(123456789012345, "short") =
+          "one hundred twenty-three trillion four hundred fifty-six billion " &
+          "seven hundred eighty-nine million twelve thousand three hundred forty-five",
+          "short scale");
+    check(convertNumber(123456789012345, "long") =
+          "one hundred twenty-three thousand four hundred fifty-six milliard " &
+          "seven hundred eighty-nine million twelve thousand three hundred forty-five",
+          "long scale");
+    check(convertNumber(123456789012345, "indian") =
+          "one crore crore twenty-three lakh crore forty-five thousand " &
+          "six hundred seventy-eight crore ninety lakh twelve thousand " &
+          "three hundred forty-five", "indian scale");
+    finishTests("convert_number_to_words");
+  end func;

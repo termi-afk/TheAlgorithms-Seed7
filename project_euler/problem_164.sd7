@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  Three consecutive digital sum limit                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_164/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+(**
+ *  Number of ways to append ``digit`` more digits, given the two previous
+ *  digits, so that no three consecutive digits sum to more than 9.
+ *)
+const func integer: countWays (in integer: digit, in integer: prev1,
+                               in integer: prev2,
+                               inout hash [integer] integer: memo) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: cacheKey is 0;
+    var integer: current is 0;
+    var integer: upper is 0;
+  begin
+    if digit = 0 then
+      total := 1;
+    else
+      cacheKey := ((digit * 10 + prev1) * 10 + prev2);
+      if cacheKey in memo then
+        total := memo[cacheKey];
+      else
+        upper := 9 - prev1 - prev2;
+        for current range 0 to upper do
+          total +:= countWays(digit - 1, current, prev1, memo);
+        end for;
+        memo @:= [cacheKey] total;
+      end if;
+    end if;
+  end func;
+
+const func integer: solution (in integer: nDigits) is func
+  result
+    var integer: total is 0;
+  local
+    var hash [integer] integer: memo is (hash [integer] integer).value;
+    var integer: first is 0;
+  begin
+    for first range 1 to 9 do
+      total +:= countWays(nDigits - 1, first, 0, memo);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(20) = 378158756814587, "problem 164");
+    finishTests("problem_164");
+  end func;

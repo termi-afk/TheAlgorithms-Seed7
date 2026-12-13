@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Nesterov accelerated gradient                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/optimizers/nesterov_accelerated_sgd.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func array float: nesterovUpdate (in array float: params,
+                                        in array float: gradients,
+                                        inout array float: velocity,
+                                        in float: learningRate,
+                                        in float: momentum) is func
+  result
+    var array float: updated is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var float: previous is 0.0;
+  begin
+    if length(velocity) <> length(params) then
+      velocity := length(params) times 0.0;
+    end if;
+    updated := length(params) times 0.0;
+    for index range 1 to length(params) do
+      previous := velocity[index];
+      velocity[index] := momentum * velocity[index] -
+                         learningRate * gradients[index];
+      updated[index] := params[index] - momentum * previous +
+                        (1.0 + momentum) * velocity[index];
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: params is [] (1.0, 2.0);
+    var array float: velocity is 0 times 0.0;
+    var array float: updated is 0 times 0.0;
+    var integer: iteration is 1;
+  begin
+    updated := nesterovUpdate(params, [] (0.1, 0.2), velocity, 0.1, 0.9);
+    check(near(updated[1], 0.981), "first parameter");
+    check(near(updated[2], 1.962), "second parameter");
+    check(near(velocity[1], -0.01), "velocity updated");
+    updated := nesterovUpdate(updated, [] (0.1, 0.2), velocity, 0.1, 0.9);
+    check(near(velocity[1], -0.019), "velocity accumulates");
+    check(near(updated[1], 0.9539), "lookahead step");
+    params := [] (5.0);
+    velocity := 0 times 0.0;
+    for iteration range 1 to 20 do
+      params[1] := nesterovUpdate(params, [] (2.0 * params[1]), velocity,
+                                  0.1, 0.9)[1];
+    end for;
+    check(params[1] < 0.4, "minimizes x^2");
+    finishTests("nesterov_accelerated_sgd");
+  end func;

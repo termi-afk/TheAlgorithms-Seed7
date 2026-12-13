@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Hexadecimal to decimal                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/hexadecimal_to_decimal.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert a hexadecimal string to an integer. Leading and trailing
+ *  whitespace is ignored, a leading minus sign is accepted, and both
+ *  upper and lower case digits are supported.
+ *)
+const func integer: hex_to_decimal (in string: hex_string) is func
+  result
+    var integer: decimal_number is 0;
+  local
+    var string: stripped is "";
+    var boolean: is_negative is FALSE;
+    var boolean: valid is TRUE;
+    var integer: index is 1;
+    var integer: digit is 0;
+  begin
+    stripped := lower(trim(hex_string));
+    if length(stripped) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if stripped[1] = '-' then
+      is_negative := TRUE;
+      if length(stripped) > 1 then
+        stripped := stripped[2 .. length(stripped)];
+      else
+        stripped := "";
+      end if;
+    end if;
+    for index range 1 to length(stripped) do
+      digit := pos("0123456789abcdef", stripped[index]) - 1;
+      if digit < 0 then
+        valid := FALSE;
+      end if;
+    end for;
+    if not valid or length(stripped) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(stripped) do
+      digit := pos("0123456789abcdef", stripped[index]) - 1;
+      decimal_number := 16 * decimal_number + digit;
+    end for;
+    if is_negative then
+      decimal_number := -decimal_number;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(hex_to_decimal("a") = 10, "a is 10");
+    check(hex_to_decimal("12f") = 303, "12f is 303");
+    check(hex_to_decimal("   12f   ") = 303, "whitespace is ignored");
+    check(hex_to_decimal("FfFf") = 65535, "FfFf is 65535");
+    check(hex_to_decimal("-Ff") = -255, "negative hexadecimal value");
+    check(hex_to_decimal("0") = 0, "zero is 0");
+    finishTests("hex_to_decimal");
+  end func;

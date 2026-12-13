@@ -1,0 +1,53 @@
+(********************************************************************)
+(*  de Broglie wavelength                                           *)
+(*  Ported from TheAlgorithms/Python: physics/de_broglie            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(*  Planck constant in joule-seconds and in electronvolt-seconds.  *)
+const float: PLANCK_CONSTANT_JS is 6.62607015e-34;
+const float: PLANCK_CONSTANT_EVS is 4.135667696e-15;
+
+const func boolean: validMomentum (in float: momentum) is
+  return momentum > 0.0;
+
+(**
+ *  de Broglie wavelength of a particle with the given momentum.
+ *  When ``inEv`` is TRUE the momentum is taken in eV*s, otherwise
+ *  in kg*m/s.  The wavelength is returned in scientific notation with
+ *  eight decimals.
+ *)
+const func string: deBroglieWavelength (in float: momentum,
+    in boolean: inEv) is func
+  result
+    var string: wavelength is "";
+  local
+    var float: value is 0.0;
+  begin
+    if not validMomentum(momentum) then
+      raise RANGE_ERROR;
+    end if;
+    if inEv then
+      value := PLANCK_CONSTANT_EVS / momentum;
+    else
+      value := PLANCK_CONSTANT_JS / momentum;
+    end if;
+    wavelength := (value sci 8) exp 2;
+  end func;
+
+const proc: main is func
+  begin
+    check(deBroglieWavelength(1.0e-24, FALSE) = "6.62607015e-10",
+        "momentum 1e-24 kg*m/s");
+    check(deBroglieWavelength(1.0e-24, TRUE) = "4.13566770e+09",
+        "momentum 1e-24 eV*s");
+    check(deBroglieWavelength(5.0e-20, FALSE) = "1.32521403e-14",
+        "momentum 5e-20 kg*m/s");
+    check(not validMomentum(0.0), "zero momentum is rejected");
+    check(not validMomentum(-1.0e-24), "negative momentum is rejected");
+    check(validMomentum(2.0e-24), "positive momentum is accepted");
+    finishTests("de_broglie");
+  end func;

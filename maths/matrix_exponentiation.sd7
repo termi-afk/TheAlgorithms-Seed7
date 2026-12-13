@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Matrix exponentiation                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/matrix_exponentiation.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* A 2 by 2 matrix is stored as [a, b, c, d] = [[a, b], [c, d]]. *)
+const func array integer: multiply2 (in array integer: a,
+    in array integer: b) is
+  return [] (a[1] * b[1] + a[2] * b[3],
+             a[1] * b[2] + a[2] * b[4],
+             a[3] * b[1] + a[4] * b[3],
+             a[3] * b[2] + a[4] * b[4]);
+
+const func array integer: modularExponentiation (in array integer: a,
+    in integer: b) is func
+  result
+    var array integer: matrix is [] (1, 0, 0, 1);
+  local
+    var array integer: base is 0 times 0;
+    var integer: exponent is 0;
+  begin
+    base := a;
+    exponent := b;
+    while exponent > 0 do
+      if exponent mod 2 = 1 then
+        matrix := multiply2(matrix, base);
+      end if;
+      base := multiply2(base, base);
+      exponent := exponent div 2;
+    end while;
+  end func;
+
+const func integer: fibonacciWithMatrixExponentiation (in integer: n,
+    in integer: f1, in integer: f2) is func
+  result
+    var integer: value is 0;
+  local
+    var array integer: matrix is 0 times 0;
+  begin
+    if n = 1 then
+      value := f1;
+    elsif n = 2 then
+      value := f2;
+    else
+      matrix := modularExponentiation([] (1, 1, 1, 0), n - 2);
+      value := f2 * matrix[1] + f1 * matrix[2];
+    end if;
+  end func;
+
+const func integer: simpleFibonacci (in integer: n, in integer: f1,
+    in integer: f2) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: first is 0;
+    var integer: second is 0;
+    var integer: temp is 0;
+    var integer: remaining is 0;
+  begin
+    if n = 1 then
+      value := f1;
+    elsif n = 2 then
+      value := f2;
+    else
+      first := f1;
+      second := f2;
+      remaining := n - 2;
+      while remaining > 0 do
+        temp := first + second;
+        first := second;
+        second := temp;
+        decr(remaining);
+      end while;
+      value := second;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(fibonacciWithMatrixExponentiation(1, 5, 6) = 5, "first term");
+    check(fibonacciWithMatrixExponentiation(2, 10, 11) = 11, "second term");
+    check(fibonacciWithMatrixExponentiation(13, 0, 1) = 144,
+        "thirteenth Fibonacci number");
+    check(fibonacciWithMatrixExponentiation(10, 5, 9) = 411,
+        "tenth term of 5, 9 sequence");
+    check(fibonacciWithMatrixExponentiation(9, 2, 3) = 89,
+        "ninth term of 2, 3 sequence");
+    check(simpleFibonacci(13, 0, 1) = 144, "simple Fibonacci 13");
+    check(simpleFibonacci(10, 5, 9) = 411, "simple Fibonacci tenth term");
+    check(simpleFibonacci(9, 2, 3) = 89, "simple Fibonacci ninth term");
+    finishTests("matrix_exponentiation");
+  end func;

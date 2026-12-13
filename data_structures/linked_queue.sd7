@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Queue backed by a linked list                                   *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  linked_queue.py                                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array string: values is 0 times "";
+var array integer: nexts is 0 times 0;
+var integer: front is 0;
+var integer: rear is 0;
+
+const proc: resetQueue is func
+  begin
+    values := 0 times "";
+    nexts := 0 times 0;
+    front := 0;
+    rear := 0;
+  end func;
+
+const func integer: newNode (in string: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const func boolean: isEmpty is
+  return front = 0;
+
+const func integer: queueLength is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := front;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: put (in string: item) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(item);
+    if isEmpty then
+      front := node;
+      rear := node;
+    else
+      nexts[rear] := node;
+      rear := node;
+    end if;
+  end func;
+
+const func string: get is func
+  result
+    var string: item is "";
+  local
+    var integer: node is 0;
+  begin
+    if not isEmpty then
+      node := front;
+      item := values[node];
+      front := nexts[node];
+      if front = 0 then
+        rear := 0;
+      end if;
+    end if;
+  end func;
+
+const proc: clear is func
+  begin
+    front := 0;
+    rear := 0;
+  end func;
+
+const func string: queueString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := front;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= " <- ";
+      end if;
+      rendered &:= values[node];
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    resetQueue;
+    check(isEmpty, "new linked queue is empty");
+    put("5");
+    put("9");
+    put("python");
+    check(not isEmpty, "queue with items is not empty");
+    check(queueString = "5 <- 9 <- python", "queue renders in FIFO order");
+    check(queueLength = 3, "queue length after three puts");
+
+    check(get = "5", "first get returns the oldest item");
+    put("algorithms");
+    check(get = "9", "second get returns 9");
+    check(get = "python", "third get returns python");
+    check(get = "algorithms", "fourth get returns algorithms");
+    check(isEmpty, "queue is empty after draining");
+    check(get = "", "get on an empty queue is safe");
+
+    resetQueue;
+    put("1");
+    put("2");
+    check(queueLength = 2, "length for two items");
+    clear;
+    check(queueLength = 0, "clear empties the queue");
+    check(queueString = "", "cleared queue renders empty");
+    check(isEmpty, "cleared queue reports empty");
+    finishTests("linked_queue");
+  end func;

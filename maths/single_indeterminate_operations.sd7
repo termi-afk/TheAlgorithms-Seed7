@@ -1,0 +1,194 @@
+(********************************************************************)
+(*  Single-indeterminate polynomial operations                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/polynomials/single_indeterminate_operations.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Format one coefficient without a trailing ".0" when it is integral.
+ *)
+const func string: formatCoefficient (in float: value) is func
+  result
+    var string: rendered is "";
+  begin
+    if abs(value - flt(round(value))) < 1.0e-12 then
+      rendered := str(round(value));
+    else
+      rendered := str(value);
+    end if;
+  end func;
+
+(**
+ *  Polynomial addition of coefficient arrays in ascending degree order.
+ *)
+const func array float: polyAdd (in array float: a, in array float: b) is func
+  result
+    var array float: sum is 0 times 0.0;
+  local
+    var integer: lengthA is 0;
+    var integer: lengthB is 0;
+    var integer: lengthSum is 0;
+    var integer: index is 1;
+  begin
+    lengthA := length(a);
+    lengthB := length(b);
+    if lengthA > lengthB then
+      lengthSum := lengthA;
+    else
+      lengthSum := lengthB;
+    end if;
+    sum := lengthSum times 0.0;
+    for index range 1 to lengthSum do
+      if index <= lengthA then
+        sum[index] +:= a[index];
+      end if;
+      if index <= lengthB then
+        sum[index] +:= b[index];
+      end if;
+    end for;
+  end func;
+
+const func array float: polyNeg (in array float: a) is func
+  result
+    var array float: negated is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    negated := length(a) times 0.0;
+    for index range 1 to length(a) do
+      negated[index] := -a[index];
+    end for;
+  end func;
+
+const func array float: polySub (in array float: a, in array float: b) is
+  return polyAdd(a, polyNeg(b));
+
+(**
+ *  Polynomial multiplication of coefficient arrays.
+ *)
+const func array float: polyMul (in array float: a, in array float: b) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: other is 1;
+  begin
+    if length(a) > 0 and length(b) > 0 then
+      product := (length(a) + length(b) - 1) times 0.0;
+      for index range 1 to length(a) do
+        for other range 1 to length(b) do
+          product[index + other - 1] +:= a[index] * b[other];
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func float: polyEvaluate (in array float: a, in float: x) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range length(a) downto 1 do
+      value := value * x + a[index];
+    end for;
+  end func;
+
+(**
+ *  Render a polynomial in descending degree order.
+ *)
+const func string: polyString (in array float: a) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: degree is 0;
+  begin
+    for degree range length(a) - 1 downto 0 do
+      if a[degree + 1] <> 0.0 then
+        if a[degree + 1] > 0.0 then
+          if rendered <> "" then
+            rendered &:= " + ";
+          end if;
+        else
+          rendered &:= " - ";
+        end if;
+        if degree = 0 then
+          rendered &:= formatCoefficient(abs(a[degree + 1]));
+        elsif degree = 1 then
+          rendered &:= formatCoefficient(abs(a[degree + 1])) & "x";
+        else
+          rendered &:= formatCoefficient(abs(a[degree + 1])) & "x^" & str(degree);
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func array float: polyDerivative (in array float: a) is func
+  result
+    var array float: derivative is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) > 1 then
+      derivative := (length(a) - 1) times 0.0;
+      for index range 1 to length(a) - 1 do
+        derivative[index] := a[index + 1] * flt(index);
+      end for;
+    end if;
+  end func;
+
+const func array float: polyIntegral (in array float: a,
+    in float: constant) is func
+  result
+    var array float: integral is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    integral := (length(a) + 1) times 0.0;
+    integral[1] := constant;
+    for index range 1 to length(a) do
+      integral[index + 1] := a[index] / flt(index);
+    end for;
+  end func;
+
+const func boolean: polyEqual (in array float: a, in array float: b) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) <> length(b) then
+      equal := FALSE;
+    else
+      for index range 1 to length(a) do
+        if a[index] <> b[index] then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: p is [] (1.0, 2.0, 3.0);
+    var array float: q is [] (1.0, 2.0, 3.0);
+    var array float: r is [] (1.0, 2.0, 4.0);
+  begin
+    check(polyAdd(p, q) = [] (2.0, 4.0, 6.0), "p + q coefficients");
+    check(polyString(polyAdd(p, q)) = "6x^2 + 4x + 2", "p + q rendering");
+    check(polyString(polySub(r, q)) = "1x^2", "p - q rendering");
+    check(polyString(polyNeg(p)) = " - 3x^2 - 2x - 1", "negation rendering");
+    check(polyMul(p, q) = [] (1.0, 4.0, 10.0, 12.0, 9.0), "p * q coefficients");
+    check(polyString(polyMul(p, q)) = "9x^4 + 12x^3 + 10x^2 + 4x + 1",
+        "p * q rendering");
+    check(abs(polyEvaluate(p, 2.0) - 17.0) < 1.0e-12, "evaluate p at 2");
+    check(polyString(polyDerivative(p)) = "6x + 2", "derivative rendering");
+    check(polyString(polyIntegral(p, 0.0)) = "1x^3 + 1x^2 + 1x",
+        "integral rendering");
+    check(polyEqual(p, q) and not polyEqual(p, r), "polynomial equality");
+    finishTests("single_indeterminate_operations");
+  end func;

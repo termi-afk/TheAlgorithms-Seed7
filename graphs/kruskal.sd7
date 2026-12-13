@@ -1,0 +1,163 @@
+(********************************************************************)
+(*  Kruskal minimum spanning tree                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/minimum_spanning_tree_kruskal.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: edge is new struct
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: weight is 0;
+  end struct;
+
+const proc: addEdge (inout array edge: edges, in integer: u,
+                     in integer: v, in integer: weight) is func
+  begin
+    edges &:= edge.value;
+    edges[length(edges)].u := u;
+    edges[length(edges)].v := v;
+    edges[length(edges)].weight := weight;
+  end func;
+
+(**
+ *  Stable sort of the edges by ascending weight.
+ *)
+const func array edge: sortByWeight (in array edge: edges) is func
+  result
+    var array edge: sorted is 0 times edge.value;
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var edge: current is edge.value;
+  begin
+    sorted := edges;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position].weight > current.weight do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := current;
+    end for;
+  end func;
+
+const func integer: findParent (inout array integer: parent,
+                                in integer: vertex) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: candidate is 0;
+  begin
+    candidate := parent[vertex + 1];
+    if vertex <> candidate then
+      candidate := findParent(parent, candidate);
+      parent[vertex + 1] := candidate;
+    end if;
+    root := parent[vertex + 1];
+  end func;
+
+(**
+ *  Build a minimum spanning tree with Kruskal's algorithm.
+ *)
+const func array edge: kruskal (in integer: numNodes,
+                                in array edge: edges) is func
+  result
+    var array edge: spanningTree is 0 times edge.value;
+  local
+    var array edge: sorted is 0 times edge.value;
+    var array integer: parent is 0 times 0;
+    var integer: index is 1;
+    var integer: rootA is 0;
+    var integer: rootB is 0;
+  begin
+    sorted := sortByWeight(edges);
+    parent := numNodes times 0;
+    for index range 1 to numNodes do
+      parent[index] := index - 1;
+    end for;
+    spanningTree := 0 times edge.value;
+    for index range 1 to length(sorted) do
+      rootA := findParent(parent, sorted[index].u);
+      rootB := findParent(parent, sorted[index].v);
+      if rootA <> rootB then
+        spanningTree &:= sorted[index];
+        parent[rootA + 1] := rootB;
+      end if;
+    end for;
+  end func;
+
+const func boolean: edgesEqual (in array edge: left, in array edge: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index].u <> right[index].u or
+           left[index].v <> right[index].v or
+           left[index].weight <> right[index].weight then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array edge: edges is 0 times edge.value;
+    var array edge: expected is 0 times edge.value;
+  begin
+    addEdge(edges, 0, 1, 3);
+    addEdge(edges, 1, 2, 5);
+    addEdge(edges, 2, 3, 1);
+    addEdge(expected, 2, 3, 1);
+    addEdge(expected, 0, 1, 3);
+    addEdge(expected, 1, 2, 5);
+    check(edgesEqual(kruskal(4, edges), expected),
+          "simple chain uses all three edges");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 3);
+    addEdge(edges, 1, 2, 5);
+    addEdge(edges, 2, 3, 1);
+    addEdge(edges, 0, 2, 1);
+    addEdge(edges, 0, 3, 2);
+    expected := 0 times edge.value;
+    addEdge(expected, 2, 3, 1);
+    addEdge(expected, 0, 2, 1);
+    addEdge(expected, 0, 1, 3);
+    check(edgesEqual(kruskal(4, edges), expected),
+          "cycle is broken by the cheapest edges");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 3);
+    addEdge(edges, 1, 2, 5);
+    addEdge(edges, 2, 3, 1);
+    addEdge(edges, 0, 2, 1);
+    addEdge(edges, 0, 3, 2);
+    addEdge(edges, 2, 1, 1);
+    expected := 0 times edge.value;
+    addEdge(expected, 2, 3, 1);
+    addEdge(expected, 0, 2, 1);
+    addEdge(expected, 2, 1, 1);
+    check(edgesEqual(kruskal(4, edges), expected),
+          "equal weights keep their input order");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 4);
+    expected := 0 times edge.value;
+    addEdge(expected, 0, 1, 4);
+    check(edgesEqual(kruskal(3, edges), expected),
+          "a forest is returned for disconnected input");
+
+    check(length(kruskal(2, 0 times edge.value)) = 0,
+          "no edges yields an empty tree");
+    finishTests("kruskal");
+  end func;

@@ -1,0 +1,186 @@
+(********************************************************************)
+(*  Partition a linked list around a value                          *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  partition_linked_list.py                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+var integer: listSize is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+    listSize := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+(**
+ *  Add at a 0-based position.  Returns false for negative or
+ *  out-of-bounds positions, like the Python ValueError branches.
+ *)
+const func boolean: addItem (in integer: value, in integer: position) is func
+  result
+    var boolean: added is FALSE;
+  local
+    var integer: current is 0;
+    var integer: node is 0;
+    var integer: index is 1;
+    var boolean: outOfBounds is FALSE;
+  begin
+    if position >= 0 then
+      if position = 0 or head = 0 then
+        node := newNode(value);
+        nexts[node] := head;
+        head := node;
+        incr(listSize);
+        added := TRUE;
+      else
+        current := head;
+        index := 1;
+        while index <= position - 1 and current <> 0 do
+          if nexts[current] = 0 then
+            outOfBounds := TRUE;
+          end if;
+          current := nexts[current];
+          incr(index);
+        end while;
+        if current = 0 or outOfBounds then
+          added := FALSE;
+        else
+          node := newNode(value);
+          nexts[node] := nexts[current];
+          nexts[current] := node;
+          incr(listSize);
+          added := TRUE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func string: listString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= " --> ";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: appendNode (inout integer: listHead, inout integer: listTail,
+                        in integer: node) is func
+  begin
+    nexts[node] := 0;
+    if listHead = 0 then
+      listHead := node;
+    else
+      nexts[listTail] := node;
+    end if;
+    listTail := node;
+  end func;
+
+(**
+ *  Values below ``pivot`` come first, preserving the relative order.
+ *)
+const proc: partitionList (in integer: pivot) is func
+  local
+    var integer: lessHead is 0;
+    var integer: lessTail is 0;
+    var integer: greaterHead is 0;
+    var integer: greaterTail is 0;
+    var integer: current is 0;
+    var integer: nxt is 0;
+  begin
+    current := head;
+    while current <> 0 do
+      nxt := nexts[current];
+      if values[current] < pivot then
+        appendNode(lessHead, lessTail, current);
+      else
+        appendNode(greaterHead, greaterTail, current);
+      end if;
+      current := nxt;
+    end while;
+    if lessHead = 0 then
+      head := greaterHead;
+    else
+      head := lessHead;
+      if greaterHead <> 0 then
+        nexts[lessTail] := greaterHead;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    resetList;
+    check(addItem(1, 0), "add at the head");
+    check(addItem(2, 0), "add 2 at the head");
+    check(addItem(3, 0), "add 3 at the head");
+    check(addItem(4, 2), "add 4 at position 2");
+    check(addItem(5, 4), "add 5 at the tail position");
+    check(listString = "3 --> 2 --> 4 --> 1 --> 5", "list before partitioning");
+    partitionList(3);
+    check(listString = "2 --> 1 --> 3 --> 4 --> 5", "partition around 3");
+
+    resetList;
+    ignore(addItem(1, 0));
+    ignore(addItem(2, 0));
+    ignore(addItem(3, 0));
+    check(listString = "3 --> 2 --> 1", "second list before partitioning");
+    partitionList(3);
+    check(listString = "2 --> 1 --> 3", "second list after partitioning");
+
+    resetList;
+    ignore(addItem(5, 0));
+    ignore(addItem(5, 0));
+    ignore(addItem(5, 0));
+    partitionList(5);
+    check(listString = "5 --> 5 --> 5", "equal values are all on the right");
+
+    resetList;
+    ignore(addItem(1, 0));
+    ignore(addItem(2, 1));
+    ignore(addItem(3, 2));
+    ignore(addItem(4, 3));
+    ignore(addItem(5, 4));
+    partitionList(6);
+    check(listString = "1 --> 2 --> 3 --> 4 --> 5", "all values below the pivot");
+    partitionList(0);
+    check(listString = "1 --> 2 --> 3 --> 4 --> 5", "all values above the pivot");
+
+    resetList;
+    ignore(addItem(1, 0));
+    partitionList(1);
+    check(listString = "1", "single element is unchanged");
+    check(not addItem(5, -3), "negative position is rejected");
+    resetList;
+    ignore(addItem(1, 0));
+    ignore(addItem(2, 0));
+    ignore(addItem(3, 0));
+    ignore(addItem(4, 0));
+    check(not addItem(5, 7), "out-of-bounds position is rejected");
+    finishTests("partition_linked_list");
+  end func;

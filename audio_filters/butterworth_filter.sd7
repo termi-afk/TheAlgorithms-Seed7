@@ -1,0 +1,361 @@
+(********************************************************************)
+(*  Butterworth biquad coefficient design (RBJ cookbook)            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  audio_filters/butterworth_filter.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: biquad is new struct
+    var array float: aCoeffs is 0 times 0.0;
+    var array float: bCoeffs is 0 times 0.0;
+  end struct;
+
+(**
+ *  Validate frequency, samplerate and quality factor.
+ *)
+const proc: validateFrequency (in integer: frequency, in integer: samplerate,
+                               in float: qFactor) is func
+  begin
+    if frequency <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    if samplerate <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    if float(frequency) >= float(samplerate) / 2.0 then
+      raise RANGE_ERROR;
+    end if;
+    if qFactor <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+const func biquad: makeBiquad (in array float: a, in array float: b) is func
+  result
+    var biquad: filter is biquad.value;
+  begin
+    filter.aCoeffs := a;
+    filter.bCoeffs := b;
+  end func;
+
+(**
+ *  Low-pass biquad.
+ *)
+const func biquad: makeLowpass (in integer: frequency, in integer: samplerate,
+                                in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+    var float: b0 is 0.0;
+    var float: b1 is 0.0;
+    var float: a0 is 0.0;
+    var float: a1 is 0.0;
+    var float: a2 is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    b0 := (1.0 - cosW) / 2.0;
+    b1 := 1.0 - cosW;
+    a0 := 1.0 + alpha;
+    a1 := -2.0 * cosW;
+    a2 := 1.0 - alpha;
+    filter := makeBiquad([] (a0, a1, a2), [] (b0, b1, b0));
+  end func;
+
+(**
+ *  High-pass biquad.
+ *)
+const func biquad: makeHighpass (in integer: frequency, in integer: samplerate,
+                                 in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    filter := makeBiquad([] (1.0 + alpha, -2.0 * cosW, 1.0 - alpha),
+                         [] ((1.0 + cosW) / 2.0, -1.0 - cosW,
+                             (1.0 + cosW) / 2.0));
+  end func;
+
+(**
+ *  Band-pass biquad with constant skirt gain.
+ *)
+const func biquad: makeBandpass (in integer: frequency, in integer: samplerate,
+                                 in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    filter := makeBiquad([] (1.0 + alpha, -2.0 * cosW, 1.0 - alpha),
+                         [] (sinW / 2.0, 0.0, -sinW / 2.0));
+  end func;
+
+(**
+ *  All-pass biquad.
+ *)
+const func biquad: makeAllpass (in integer: frequency, in integer: samplerate,
+                                in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+    var float: b0 is 0.0;
+    var float: b1 is 0.0;
+    var float: b2 is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    b0 := 1.0 - alpha;
+    b1 := -2.0 * cosW;
+    b2 := 1.0 + alpha;
+    filter := makeBiquad([] (b2, b1, b0), [] (b0, b1, b2));
+  end func;
+
+(**
+ *  Peaking EQ biquad.
+ *)
+const func biquad: makePeak (in integer: frequency, in integer: samplerate,
+                             in float: gainDb, in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+    var float: bigA is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    bigA := 10.0 ** (gainDb / 40.0);
+    filter := makeBiquad(
+      [] (1.0 + alpha / bigA, -2.0 * cosW, 1.0 - alpha / bigA),
+      [] (1.0 + alpha * bigA, -2.0 * cosW, 1.0 - alpha * bigA));
+  end func;
+
+(**
+ *  Low-shelf biquad.
+ *)
+const func biquad: makeLowshelf (in integer: frequency, in integer: samplerate,
+                                 in float: gainDb, in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+    var float: bigA is 0.0;
+    var float: pmc is 0.0;
+    var float: ppmc is 0.0;
+    var float: mpc is 0.0;
+    var float: pmpc is 0.0;
+    var float: aa2 is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    bigA := 10.0 ** (gainDb / 40.0);
+    pmc := (bigA + 1.0) - (bigA - 1.0) * cosW;
+    ppmc := (bigA + 1.0) + (bigA - 1.0) * cosW;
+    mpc := (bigA - 1.0) - (bigA + 1.0) * cosW;
+    pmpc := (bigA - 1.0) + (bigA + 1.0) * cosW;
+    aa2 := 2.0 * sqrt(bigA) * alpha;
+    filter := makeBiquad(
+      [] (ppmc + aa2, -2.0 * pmpc, ppmc - aa2),
+      [] (bigA * (pmc + aa2), 2.0 * bigA * mpc, bigA * (pmc - aa2)));
+  end func;
+
+(**
+ *  High-shelf biquad.
+ *)
+const func biquad: makeHighshelf (in integer: frequency, in integer: samplerate,
+                                  in float: gainDb, in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+    var float: bigA is 0.0;
+    var float: pmc is 0.0;
+    var float: ppmc is 0.0;
+    var float: mpc is 0.0;
+    var float: pmpc is 0.0;
+    var float: aa2 is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    bigA := 10.0 ** (gainDb / 40.0);
+    pmc := (bigA + 1.0) - (bigA - 1.0) * cosW;
+    ppmc := (bigA + 1.0) + (bigA - 1.0) * cosW;
+    mpc := (bigA - 1.0) - (bigA + 1.0) * cosW;
+    pmpc := (bigA - 1.0) + (bigA + 1.0) * cosW;
+    aa2 := 2.0 * sqrt(bigA) * alpha;
+    filter := makeBiquad(
+      [] (pmc + aa2, 2.0 * mpc, pmc - aa2),
+      [] (bigA * (ppmc + aa2), -2.0 * bigA * pmpc, bigA * (ppmc - aa2)));
+  end func;
+
+(**
+ *  Notch (band-reject) biquad.
+ *)
+const func biquad: makeNotch (in integer: frequency, in integer: samplerate,
+                              in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    filter := makeBiquad([] (1.0 + alpha, -2.0 * cosW, 1.0 - alpha),
+                         [] (1.0, -2.0 * cosW, 1.0));
+  end func;
+
+(**
+ *  Band-pass biquad with 0 dB peak gain.
+ *)
+const func biquad: makeBandpassPeak (in integer: frequency,
+                                     in integer: samplerate,
+                                     in float: qFactor) is func
+  result
+    var biquad: filter is biquad.value;
+  local
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+  begin
+    validateFrequency(frequency, samplerate, qFactor);
+    w0 := 2.0 * PI * float(frequency) / float(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * qFactor);
+    filter := makeBiquad([] (1.0 + alpha, -2.0 * cosW, 1.0 - alpha),
+                         [] (alpha, 0.0, -alpha));
+  end func;
+
+const func boolean: nearArray (in array float: left, in array float: right,
+                               in float: epsilon) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) <> length(right) then
+      equal := FALSE;
+    else
+      for index range 1 to length(left) do
+        if abs(left[index] - right[index]) > epsilon then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var biquad: filter is biquad.value;
+    var float: q is 0.7071067811865476;
+  begin
+    filter := makeLowpass(1000, 48000, q);
+    check(nearArray(filter.aCoeffs,
+                    [] (1.0922959556412573, -1.9828897227476208,
+                        0.9077040443587427), 1.0E-12),
+          "low-pass feedback coefficients");
+    check(nearArray(filter.bCoeffs,
+                    [] (0.004277569313094809, 0.008555138626189618,
+                        0.004277569313094809), 1.0E-15),
+          "low-pass feed-forward coefficients");
+    filter := makeHighpass(1000, 48000, q);
+    check(nearArray(filter.bCoeffs,
+                    [] (0.9957224306869052, -1.9914448613738105,
+                        0.9957224306869052), 1.0E-12),
+          "high-pass feed-forward coefficients");
+    filter := makeBandpass(1000, 48000, q);
+    check(nearArray(filter.bCoeffs,
+                    [] (0.06526309611002579, 0.0, -0.06526309611002579),
+                    1.0E-15),
+          "band-pass feed-forward coefficients");
+    filter := makeAllpass(1000, 48000, q);
+    check(nearArray(filter.bCoeffs,
+                    [] (0.9077040443587427, -1.9828897227476208,
+                        1.0922959556412573), 1.0E-12),
+          "all-pass feed-forward coefficients");
+    filter := makePeak(1000, 48000, 6.0, q);
+    check(nearArray(filter.bCoeffs,
+                    [] (1.1303715025601122, -1.9828897227476208,
+                        0.8696284974398878), 1.0E-12),
+          "peak filter feed-forward coefficients");
+    filter := makeNotch(1000, 48000, q);
+    check(nearArray(filter.bCoeffs,
+                    [] (1.0, -1.9828897227476208, 1.0), 1.0E-12),
+          "notch feed-forward coefficients");
+    filter := makeBandpassPeak(1000, 48000, q);
+    check(nearArray(filter.bCoeffs,
+                    [] (0.09229595564125725, 0.0, -0.09229595564125725),
+                    1.0E-15),
+          "0 dB peak band-pass coefficients");
+    filter := makeLowshelf(1000, 48000, 6.0, q);
+    check(nearArray(filter.aCoeffs,
+                    [] (3.0409336710888786, -5.608870992220748,
+                        2.602157875636628), 1.0E-12),
+          "low-shelf feedback coefficients");
+    filter := makeHighshelf(1000, 48000, 6.0, q);
+    check(nearArray(filter.aCoeffs,
+                    [] (2.2229172136088806, -3.9587208137297303,
+                        1.7841414181566304), 1.0E-12),
+          "high-shelf feedback coefficients");
+    finishTests("butterworth_filter");
+  end func;

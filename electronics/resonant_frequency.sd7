@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  Resonant frequency of an LC circuit                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/resonant_frequency.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: frequencyResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Resonant frequency f = 1 / (2*pi*sqrt(L*C)).
+ *)
+const func frequencyResult: resonantFrequency (in float: inductance,
+                                               in float: capacitance) is func
+  result
+    var frequencyResult: answer is frequencyResult.value;
+  begin
+    if inductance <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if capacitance <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    answer.label := "Resonant frequency";
+    answer.value := 1.0 / (2.0 * PI * sqrt(inductance * capacitance));
+  end func;
+
+const proc: main is func
+  local
+    var frequencyResult: answer is frequencyResult.value;
+  begin
+    answer := resonantFrequency(10.0, 5.0);
+    check(answer.label = "Resonant frequency" and
+          abs(answer.value - 0.022507907903927652) < 1.0E-15,
+          "10 H and 5 F resonate at 0.0225 Hz");
+    check(abs(resonantFrequency(1.0, 1.0).value - 1.0 / (2.0 * PI)) < 1.0E-12,
+          "unit LC resonates at 1/(2*pi)");
+    check(abs(resonantFrequency(4.0, 1.0).value -
+              1.0 / (2.0 * PI * 2.0)) < 1.0E-12,
+          "quadrupling inductance halves the frequency");
+    check(abs(resonantFrequency(1.0, 4.0).value) =
+          abs(resonantFrequency(4.0, 1.0).value),
+          "the formula is symmetric in L and C");
+    check(resonantFrequency(1.0E-3, 1.0E-6).value > 1000.0,
+          "millihenry and microfarad resonate in the kilohertz range");
+    check(resonantFrequency(0.001, 0.000001).value >
+          resonantFrequency(0.01, 0.000001).value,
+          "a larger inductance lowers the frequency");
+    finishTests("resonant_frequency");
+  end func;

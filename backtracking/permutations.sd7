@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  All permutations                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/all_permutations.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Depth-first generation of every permutation of ``sequence``.
+ *  Time complexity: O(n! * n).
+ *)
+const proc: permuteRec (in array integer: sequence, in integer: index,
+                        inout array integer: current,
+                        inout array boolean: used,
+                        inout array array integer: results) is func
+  local
+    var integer: i is 1;
+  begin
+    if index = length(sequence) then
+      results &:= current[1 .. length(current)];
+    else
+      for i range 1 to length(sequence) do
+        if not used[i] then
+          used[i] := TRUE;
+          current &:= sequence[i];
+          permuteRec(sequence, index + 1, current, used, results);
+          current := current[1 .. (length(current) - 1)];
+          used[i] := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: generateAllPermutations (in array integer: sequence,
+                                    inout array array integer: permutations) is func
+  local
+    var array integer: current is 0 times 0;
+    var array boolean: used is 0 times FALSE;
+  begin
+    permutations := 0 times [] (0);
+    used := length(sequence) times FALSE;
+    permuteRec(sequence, 0, current, used, permutations);
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: result is 0 times [] (0);
+  begin
+    generateAllPermutations([] (1, 2), result);
+    check(result = [] ([] (1, 2), [] (2, 1)), "two element doctest");
+
+    generateAllPermutations([] (1, 2, 3), result);
+    check(result = [] ([] (1, 2, 3), [] (1, 3, 2), [] (2, 1, 3),
+                       [] (2, 3, 1), [] (3, 1, 2), [] (3, 2, 1)),
+          "three element state space tree");
+
+    generateAllPermutations([] (1), result);
+    check(result = [] ([] (1)), "single element doctest");
+
+    generateAllPermutations(0 times 0, result);
+    check(result = [] (0 times 0), "empty sequence has one permutation");
+
+    generateAllPermutations([] (3, 1, 2, 4), result);
+    check(length(result) = 24, "four elements produce 24 permutations");
+    finishTests("permutations");
+  end func;

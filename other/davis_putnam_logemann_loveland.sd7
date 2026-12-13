@@ -1,0 +1,255 @@
+(********************************************************************)
+(*  Davis-Putnam-Logemann-Loveland (DPLL) SAT solver                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/davis_putnam_logemann_loveland.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: assignment is hash [string] boolean;
+
+(**
+ *  Return the uncomplemented symbol of a literal.
+ *)
+const func string: literalSymbol (in string: literal) is func
+  result
+    var string: symbol is "";
+  begin
+    if length(literal) > 0 and literal[length(literal)] = '\'' then
+      symbol := literal[1 .. length(literal) - 1];
+    else
+      symbol := literal;
+    end if;
+  end func;
+
+const func boolean: literalIsNegated (in string: literal) is
+  return length(literal) > 0 and literal[length(literal)] = '\'';
+
+(**
+ *  Evaluate a clause: 1 when true, 0 when false, -1 when still unknown.
+ *)
+const func integer: clauseStatus (in array string: clause,
+                                  in assignment: model) is func
+  result
+    var integer: status is -1;
+  local
+    var integer: index is 1;
+    var string: symbol is "";
+    var boolean: value is FALSE;
+    var boolean: unknown is FALSE;
+    var boolean: satisfied is FALSE;
+  begin
+    for index range 1 to length(clause) do
+      symbol := literalSymbol(clause[index]);
+      if symbol in model then
+        value := model[symbol];
+        if literalIsNegated(clause[index]) then
+          value := not value;
+        end if;
+        if value then
+          satisfied := TRUE;
+        end if;
+      else
+        unknown := TRUE;
+      end if;
+    end for;
+    if satisfied then
+      status := 1;
+    elsif unknown then
+      status := -1;
+    else
+      status := 0;
+    end if;
+  end func;
+
+const func boolean: allClausesTrue (in array array string: clauses,
+                                    in assignment: model) is func
+  result
+    var boolean: allTrue is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(clauses) do
+      if clauseStatus(clauses[index], model) <> 1 then
+        allTrue := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: hasFalseClause (in array array string: clauses,
+                                    in assignment: model) is func
+  result
+    var boolean: falsified is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(clauses) do
+      if clauseStatus(clauses[index], model) = 0 then
+        falsified := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: dpll (in array array string: clauses,
+                          in array string: symbols,
+                          inout assignment: model) is func
+  result
+    var boolean: satisfiable is FALSE;
+  local
+    var integer: index is 1;
+    var integer: clauseIndex is 1;
+    var integer: literalIndex is 1;
+    var integer: unassigned is 0;
+    var string: onlyLiteral is "";
+    var string: symbol is "";
+    var string: literal is "";
+    var boolean: hasPositive is FALSE;
+    var boolean: hasNegative is FALSE;
+    var boolean: isPure is FALSE;
+    var boolean: isUnit is FALSE;
+    var assignment: trial is assignment.value;
+  begin
+    if hasFalseClause(clauses, model) then
+      satisfiable := FALSE;
+    elsif allClausesTrue(clauses, model) then
+      satisfiable := TRUE;
+    else
+      (* Pure literal rule. *)
+      index := 1;
+      while index <= length(symbols) and not satisfiable do
+        symbol := symbols[index];
+        if symbol not in model then
+          hasPositive := FALSE;
+          hasNegative := FALSE;
+          for clauseIndex range 1 to length(clauses) do
+            if clauseStatus(clauses[clauseIndex], model) = -1 then
+              for literalIndex range 1 to length(clauses[clauseIndex]) do
+                literal := clauses[clauseIndex][literalIndex];
+                if literalSymbol(literal) = symbol then
+                  if literalIsNegated(literal) then
+                    hasNegative := TRUE;
+                  else
+                    hasPositive := TRUE;
+                  end if;
+                end if;
+              end for;
+            end if;
+          end for;
+          if hasPositive <> hasNegative then
+            isPure := TRUE;
+            trial := model;
+            trial @:= [symbol] hasPositive;
+            satisfiable := dpll(clauses, symbols, trial);
+            model := trial;
+          end if;
+        end if;
+        incr(index);
+      end while;
+
+      (* Unit clause rule. *)
+      if not satisfiable then
+        clauseIndex := 1;
+        while clauseIndex <= length(clauses) and not isUnit do
+          if clauseStatus(clauses[clauseIndex], model) = -1 then
+            unassigned := 0;
+            onlyLiteral := "";
+            for literalIndex range 1 to length(clauses[clauseIndex]) do
+              literal := clauses[clauseIndex][literalIndex];
+              if literalSymbol(literal) not in model then
+                incr(unassigned);
+                onlyLiteral := literal;
+              end if;
+            end for;
+            if unassigned = 1 then
+              isUnit := TRUE;
+              trial := model;
+              trial @:= [literalSymbol(onlyLiteral)] not literalIsNegated(onlyLiteral);
+              satisfiable := dpll(clauses, symbols, trial);
+              model := trial;
+            end if;
+          end if;
+          incr(clauseIndex);
+        end while;
+      end if;
+
+      (* Branch on the first unassigned symbol. *)
+      if not satisfiable and not isUnit then
+        index := 1;
+        while index <= length(symbols) and symbols[index] in model do
+          incr(index);
+        end while;
+        if index <= length(symbols) then
+          symbol := symbols[index];
+          trial := model;
+          trial @:= [symbol] TRUE;
+          satisfiable := dpll(clauses, symbols, trial);
+          if satisfiable then
+            model := trial;
+          else
+            trial := model;
+            trial @:= [symbol] FALSE;
+            satisfiable := dpll(clauses, symbols, trial);
+            model := trial;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: containsSymbol (in array string: symbols,
+                                    in string: symbol) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(symbols) do
+      if symbols[index] = symbol then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func array string: symbolsOf (in array array string: clauses) is func
+  result
+    var array string: symbols is 0 times "";
+  local
+    var integer: clauseIndex is 1;
+    var integer: literalIndex is 1;
+    var string: symbol is "";
+  begin
+    for clauseIndex range 1 to length(clauses) do
+      for literalIndex range 1 to length(clauses[clauseIndex]) do
+        symbol := literalSymbol(clauses[clauseIndex][literalIndex]);
+        if not containsSymbol(symbols, symbol) then
+          symbols &:= symbol;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var assignment: model is assignment.value;
+    var array array string: clauses is [] ([] ("A4", "A3", "A5'", "A1", "A3'"),
+                                            [] ("A4"));
+  begin
+    check(dpll(clauses, symbolsOf(clauses), model), "first formula is satisfiable");
+    check(model["A4"], "A4 is true in the model");
+    model := assignment.value;
+    clauses := [] ([] ("A1"), [] ("A1'"));
+    check(not dpll(clauses, symbolsOf(clauses), model), "contradiction is unsatisfiable");
+    model := assignment.value;
+    clauses := [] ([] ("A1", "A2'"), [] ("A5'", "A2'", "A1"));
+    check(dpll(clauses, symbolsOf(clauses), model), "second formula is satisfiable");
+    model := assignment.value;
+    clauses := [] ([] ("A1", "A2"), [] ("A1'", "A2"), [] ("A1", "A2'"),
+                   [] ("A1'", "A2'"));
+    check(not dpll(clauses, symbolsOf(clauses), model), "four clauses are unsatisfiable");
+    model := assignment.value;
+    clauses := [] ([] ("A1", "A1'"));
+    check(dpll(clauses, symbolsOf(clauses), model), "tautology is satisfiable");
+    finishTests("davis_putnam_logemann_loveland");
+  end func;

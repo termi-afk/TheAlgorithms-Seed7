@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Hamiltonian cycle                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/hamiltonian_cycle.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: Graph is array array integer;
+
+(**
+ *  TRUE when ``nextVertex`` can follow the current path.
+ *)
+const func boolean: validConnection (in Graph: graph, in integer: nextVertex,
+                                     in integer: currentIndex,
+                                     in array integer: path) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if graph[path[currentIndex - 1] + 1][nextVertex + 1] = 0 then
+      valid := FALSE;
+    else
+      for index range 1 to length(path) do
+        if path[index] = nextVertex then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Extend the path until a Hamiltonian cycle is found.
+ *)
+const func boolean: utilHamiltonCycle (in Graph: graph,
+                                       inout array integer: path,
+                                       in integer: currentIndex) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: nextVertex is 0;
+  begin
+    if currentIndex = length(graph) + 1 then
+      found := graph[path[currentIndex - 1] + 1][path[1] + 1] = 1;
+    else
+      for nextVertex range 0 to length(graph) - 1 do
+        if not found and validConnection(graph, nextVertex, currentIndex, path) then
+          path[currentIndex] := nextVertex;
+          if utilHamiltonCycle(graph, path, currentIndex + 1) then
+            found := TRUE;
+          else
+            path[currentIndex] := -1;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  A Hamiltonian cycle starting at ``startIndex`` as a list of
+ *  vertices, or an empty list when none exists.
+ *)
+const func array integer: hamiltonCycle (in Graph: graph,
+                                         in integer: startIndex) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var array integer: working is 0 times 0;
+  begin
+    working := (length(graph) + 1) times -1;
+    working[1] := startIndex;
+    working[length(working)] := startIndex;
+    if utilHamiltonCycle(graph, working, 2) then
+      path := working;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Graph: graph is 0 times [] (0);
+    var integer: index is 1;
+    var array integer: cycle is 0 times 0;
+  begin
+    graph := [] ([] (0, 1, 0, 1, 0),
+                 [] (1, 0, 1, 1, 1),
+                 [] (0, 1, 0, 0, 1),
+                 [] (1, 1, 0, 0, 1),
+                 [] (0, 1, 1, 1, 0));
+    check(hamiltonCycle(graph, 0) = [] (0, 1, 2, 4, 3, 0),
+          "cycle from zero");
+    check(hamiltonCycle(graph, 3) = [] (3, 0, 1, 2, 4, 3),
+          "cycle from three");
+
+    graph := [] ([] (0, 1, 0, 1, 0),
+                 [] (1, 0, 1, 1, 1),
+                 [] (0, 1, 0, 0, 1),
+                 [] (1, 1, 0, 0, 0),
+                 [] (0, 1, 1, 0, 0));
+    check(hamiltonCycle(graph, 4) = (0 times 0), "no cycle after edge removal");
+
+    graph := [] ([] (0, 1), [] (1, 0));
+    check(hamiltonCycle(graph, 0) = [] (0, 1, 0), "two node cycle");
+    check(hamiltonCycle(graph, 1) = [] (1, 0, 1), "two node cycle from one");
+
+    graph := [] ([] (0));
+    check(hamiltonCycle(graph, 0) = (0 times 0), "single node without self loop");
+    graph := [] ([] (1));
+    check(hamiltonCycle(graph, 0) = [] (0, 0), "single node with self loop");
+
+    graph := [] ([] (0, 1, 1), [] (1, 0, 1), [] (1, 1, 0));
+    cycle := hamiltonCycle(graph, 0);
+    check(length(cycle) = 4 and cycle[1] = 0 and cycle[4] = 0,
+          "triangle cycle");
+    finishTests("hamiltonian_cycle");
+  end func;

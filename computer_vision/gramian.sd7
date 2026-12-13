@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Gram matrix and Gram loss for image style reconstruction        *)
+(*  Ported from TheAlgorithms/Python: computer_vision/gramian.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Gram matrix of a (channels x pixels) feature map. ``matrix`` is
+ *  indexed [channel][pixel] and holds channels*pixels values.
+ *)
+const func floatMatrix: gramMatrix (in floatMatrix: matrix) is func
+  result
+    var floatMatrix: gram is 0 times (0 times 0.0);
+  local
+    var integer: channels is 0;
+    var integer: pixels is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: index is 1;
+    var float: total is 0.0;
+    var float: scale is 0.0;
+  begin
+    channels := length(matrix);
+    pixels := length(matrix[1]);
+    scale := float(channels * pixels);
+    for row range 1 to channels do
+      gram &:= 0 times 0.0;
+      for col range 1 to channels do
+        total := 0.0;
+        for index range 1 to pixels do
+          total +:= matrix[row][index] * matrix[col][index];
+        end for;
+        gram[row] &:= total / scale;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Squared Frobenius norm of the difference of two Gram matrices.
+ *)
+const func float: gramLoss (in floatMatrix: inputFeatures,
+                            in floatMatrix: referenceFeatures) is func
+  result
+    var float: loss is 0.0;
+  local
+    var floatMatrix: inputGram is 0 times (0 times 0.0);
+    var floatMatrix: referenceGram is 0 times (0 times 0.0);
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: difference is 0.0;
+  begin
+    inputGram := gramMatrix(inputFeatures);
+    referenceGram := gramMatrix(referenceFeatures);
+    for row range 1 to length(inputGram) do
+      for col range 1 to length(inputGram[row]) do
+        difference := inputGram[row][col] - referenceGram[row][col];
+        loss +:= difference * difference;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: onesFeature is 0 times (0 times 0.0);
+    var floatMatrix: zerosFeature is 0 times (0 times 0.0);
+    var floatMatrix: gram is 0 times (0 times 0.0);
+    var integer: row is 1;
+  begin
+    onesFeature := 2 times (5 times 1.0);
+    gram := gramMatrix(onesFeature);
+    check(length(gram) = 2 and length(gram[1]) = 2,
+          "two channels give a 2x2 Gram matrix");
+    check(gram[1][1] = 0.5 and gram[1][2] = 0.5 and gram[2][2] = 0.5,
+          "the Gram matrix of two constant channels is 0.5");
+    onesFeature := 3 times (5 times 1.0);
+    gram := gramMatrix(onesFeature);
+    check(abs(gram[1][1] - 1.0 / 3.0) < 1.0E-15 and
+          abs(gram[2][3] - 1.0 / 3.0) < 1.0E-15,
+          "three constant channels give one third");
+    zerosFeature := 3 times (5 times 0.0);
+    check(gramLoss(zerosFeature, zerosFeature) = 0.0,
+          "a feature map has zero loss against itself");
+    onesFeature := 3 times (5 times 1.0);
+    check(abs(gramLoss(zerosFeature, onesFeature) - 1.0) < 1.0E-15,
+          "zero versus constant features has loss 1");
+    onesFeature := 2 times (2 times 1.0);
+    gram := gramMatrix(onesFeature);
+    for row range 1 to length(gram) do
+      check(abs(gram[row][1] - 0.5) < 1.0E-15,
+            "2 channels of 2 pixels give 0.5");
+    end for;
+    finishTests("gramian");
+  end func;

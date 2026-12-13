@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Sine function with a Taylor series                              *)
+(*  Ported from TheAlgorithms/Python: maths/sin.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Factorial of a small integer as a float.
+ *)
+const func float: factorialFloat (in integer: n) is func
+  result
+    var float: result is 1.0;
+  local
+    var integer: index is 2;
+  begin
+    for index range 2 to n do
+      result *:= float(index);
+    end for;
+  end func;
+
+(**
+ *  Compute sin(angleInDegrees) with a Taylor series.
+ *  sin(x) = x - x^3/3! + x^5/5! - x^7/7! + ...
+ *)
+const func float: sine (in float: angleInDegrees, in integer: accuracy,
+                        in integer: roundedValuesCount) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: angle is 0.0;
+    var float: angleInRadians is 0.0;
+    var float: term is 0.0;
+    var float: b is -1.0;
+    var integer: a is 3;
+    var integer: index is 0;
+  begin
+    angle := angleInDegrees - (floor(angleInDegrees / 360.0) * 360.0);
+    angleInRadians := angle * PI / 180.0;
+    value := angleInRadians;
+    for index range 1 to accuracy do
+      term := b * (angleInRadians ** a) / factorialFloat(a);
+      value +:= term;
+      b := -b;
+      a +:= 2;
+    end for;
+    value := round10(value, roundedValuesCount);
+  end func;
+
+const proc: main is func
+  begin
+    check(sine(0.0, 18, 10) = 0.0, "sin(0) = 0");
+    check(abs(sine(90.0, 18, 10) - 1.0) < 1.0e-10, "sin(90) = 1");
+    check(abs(sine(180.0, 18, 10)) < 1.0e-10, "sin(180) = 0");
+    check(abs(sine(270.0, 18, 10) + 1.0) < 1.0e-10, "sin(270) = -1");
+    check(abs(sine(0.68, 18, 10) - 0.0118679603) < 1.0e-10, "sin(0.68)");
+    check(abs(sine(1.97, 18, 10) - 0.0343762121) < 1.0e-10, "sin(1.97)");
+    check(abs(sine(64.0, 18, 10) - 0.8987940463) < 1.0e-9, "sin(64)");
+    check(abs(sine(9999.0, 18, 10) + 0.9876883406) < 1.0e-9, "sin(9999)");
+    check(abs(sine(-689.0, 18, 10) - 0.5150380749) < 1.0e-9, "sin(-689)");
+    check(abs(sine(89.7, 18, 10) - 0.9999862922) < 1.0e-9, "sin(89.7)");
+    finishTests("sin");
+  end func;

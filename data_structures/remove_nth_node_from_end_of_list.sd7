@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Remove the nth node from the end of a linked list               *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  remove_nth_node_from_end_of_list.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+(**
+ *  Push a value to the front, mirroring LinkedList.append in the
+ *  Python module (despite the name, it prepends).
+ *)
+const proc: appendFront (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    nexts[node] := head;
+    head := node;
+  end func;
+
+const func string: view is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      rendered &:= str(values[node]);
+      if nexts[node] <> 0 then
+        rendered &:= "->";
+      end if;
+      node := nexts[node];
+    end while;
+  end func;
+
+const func integer: listSize is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func boolean: removeNthFromEnd (in integer: positionFromEnd) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: size is 0;
+    var integer: target is 0;
+    var integer: current is 0;
+    var integer: previous is 0;
+    var integer: index is 0;
+  begin
+    size := listSize;
+    if size <> 0 and positionFromEnd >= 1 and positionFromEnd <= size then
+      target := size - positionFromEnd + 1;
+      previous := 0;
+      current := head;
+      for index range 1 to target - 1 do
+        previous := current;
+        current := nexts[current];
+      end for;
+      if previous = 0 then
+        head := nexts[head];
+      else
+        nexts[previous] := nexts[current];
+      end if;
+      removed := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    resetList;
+    check(not removeNthFromEnd(3), "removing from an empty list fails");
+    appendFront(5);
+    check(view = "5", "append 5 prepends the first value");
+    appendFront(6);
+    check(view = "6->5", "append 6 prepends again");
+    appendFront(8);
+    appendFront(8);
+    appendFront(10);
+    appendFront(12);
+    appendFront(17);
+    check(view = "17->12->10->8->8->6->5", "seven values are prepended");
+    check(not removeNthFromEnd(100), "index beyond the list size fails");
+
+    appendFront(-25);
+    appendFront(-20);
+    check(view = "-20->-25->17->12->10->8->8->6->5", "negative values prepended");
+    check(removeNthFromEnd(3), "removing the third node from the end");
+    check(view = "-20->-25->17->12->10->8->6->5", "the third value from the end is gone");
+    check(removeNthFromEnd(1), "removing the last node");
+    check(view = "-20->-25->17->12->10->8->6", "tail removal updates the list");
+    check(removeNthFromEnd(7), "removing the head node");
+    check(view = "-25->17->12->10->8->6", "head removal works");
+    check(not removeNthFromEnd(0), "zero position is rejected");
+    finishTests("remove_nth_node_from_end_of_list");
+  end func;

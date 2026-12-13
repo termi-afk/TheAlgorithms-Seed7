@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Detect a loop in a linked list                                  *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  has_loop.py                                                     *)
+(*                                                                  *)
+(*  Floyd's tortoise and hare replaces the visited-node set of the  *)
+(*  Python version: the fast pointer gains one node per step, so a  *)
+(*  cycle necessarily makes the two pointers meet.                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const func boolean: hasLoop (in integer: listHead) is func
+  result
+    var boolean: loopFound is FALSE;
+  local
+    var integer: slow is 0;
+    var integer: fast is 0;
+  begin
+    slow := listHead;
+    fast := listHead;
+    while fast <> 0 and nexts[fast] <> 0 and not loopFound do
+      slow := nexts[slow];
+      fast := nexts[nexts[fast]];
+      if slow = fast then
+        loopFound := TRUE;
+      end if;
+    end while;
+  end func;
+
+const func integer: nodeCount (in integer: listHead) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+    var integer: steps is 0;
+  begin
+    node := listHead;
+    while node <> 0 and steps <= length(values) do
+      incr(count);
+      incr(steps);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: root is 0;
+    var integer: n1 is 0;
+    var integer: n2 is 0;
+    var integer: n3 is 0;
+    var integer: n4 is 0;
+  begin
+    resetList;
+    root := newNode(1);
+    n1 := newNode(2);
+    n2 := newNode(3);
+    n3 := newNode(4);
+    nexts[root] := n1;
+    nexts[n1] := n2;
+    nexts[n2] := n3;
+    check(not hasLoop(root), "acyclic list of four nodes has no loop");
+    check(nodeCount(root) = 4, "acyclic list has four nodes");
+
+    nexts[n3] := n1;
+    check(hasLoop(root), "linking the tail back to node 2 creates a loop");
+    check(nodeCount(root) = 5, "node count stops at the cyclic repeat");
+
+    resetList;
+    root := newNode(5);
+    n1 := newNode(6);
+    n2 := newNode(5);
+    n3 := newNode(6);
+    nexts[root] := n1;
+    nexts[n1] := n2;
+    nexts[n2] := n3;
+    check(not hasLoop(root), "repeated values without a cycle are safe");
+
+    resetList;
+    root := newNode(1);
+    check(not hasLoop(root), "single node has no loop");
+    nexts[root] := root;
+    check(hasLoop(root), "single node pointing to itself has a loop");
+    check(not hasLoop(0), "empty list has no loop");
+    finishTests("has_loop");
+  end func;

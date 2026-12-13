@@ -1,0 +1,82 @@
+(********************************************************************)
+(*  Investigating the David Wilson laser beam                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_144/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Reflect the beam at (pointX, pointY) with incoming gradient and return
+ *  the next intersection with the ellipse 4*x^2 + y^2 = 100.
+ *)
+const func array float: nextPoint (in float: pointX, in float: pointY,
+                                  in float: incomingGradient) is func
+  result
+    var array float: point is 0 times 0.0;
+  local
+    var float: normalGradient is 0.0;
+    var float: s2 is 0.0;
+    var float: c2 is 0.0;
+    var float: outgoingGradient is 0.0;
+    var float: quadraticTerm is 0.0;
+    var float: linearTerm is 0.0;
+    var float: constantTerm is 0.0;
+    var float: discriminant is 0.0;
+    var float: xMinus is 0.0;
+    var float: xPlus is 0.0;
+    var float: nextX is 0.0;
+    var float: nextY is 0.0;
+  begin
+    normalGradient := pointY / 4.0 / pointX;
+    s2 := 2.0 * normalGradient / (1.0 + normalGradient * normalGradient);
+    c2 := (1.0 - normalGradient * normalGradient) /
+          (1.0 + normalGradient * normalGradient);
+    outgoingGradient := (s2 - c2 * incomingGradient) /
+                        (c2 + s2 * incomingGradient);
+    quadraticTerm := outgoingGradient * outgoingGradient + 4.0;
+    linearTerm := 2.0 * outgoingGradient *
+                  (pointY - outgoingGradient * pointX);
+    constantTerm := (pointY - outgoingGradient * pointX) ** 2 - 100.0;
+    discriminant := linearTerm * linearTerm -
+                    4.0 * quadraticTerm * constantTerm;
+    xMinus := (-linearTerm - sqrt(discriminant)) /
+              (2.0 * quadraticTerm);
+    xPlus := (-linearTerm + sqrt(discriminant)) /
+             (2.0 * quadraticTerm);
+    if abs(xPlus - pointX) < abs(xMinus - pointX) then
+      nextX := xMinus;
+    else
+      nextX := xPlus;
+    end if;
+    nextY := pointY + outgoingGradient * (nextX - pointX);
+    point := [] (nextX, nextY, outgoingGradient);
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: reflections is 0;
+  local
+    var float: pointX is 1.4;
+    var float: pointY is -9.6;
+    var float: gradient is 0.0;
+    var array float: point is 0 times 0.0;
+  begin
+    gradient := (10.1 - pointY) / (0.0 - pointX);
+    while not (pointX >= -0.01 and pointX <= 0.01 and pointY > 0.0) do
+      point := nextPoint(pointX, pointY, gradient);
+      pointX := point[1];
+      pointY := point[2];
+      gradient := point[3];
+      incr(reflections);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution = 354, "problem 144");
+    finishTests("problem_144");
+  end func;

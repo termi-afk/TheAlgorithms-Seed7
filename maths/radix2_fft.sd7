@@ -1,0 +1,169 @@
+(********************************************************************)
+(*  Fast polynomial multiplication with radix-2 FFT                *)
+(*  Ported from TheAlgorithms/Python: maths/radix2_fft.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+(**
+ *  In-place iterative radix-2 Cooley-Tukey FFT. The inverse
+ *  transform uses the conjugated roots and divides by n.
+ *)
+const func array complex: fft (in array complex: values,
+    in boolean: invert) is func
+  result
+    var array complex: a is 0 times complex.value;
+  local
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: m is 0;
+    var integer: size is 2;
+    var integer: start is 1;
+    var integer: offset is 0;
+    var integer: half is 0;
+    var float: angle is 0.0;
+    var complex: wlen is complex.value;
+    var complex: w is complex.value;
+    var complex: u is complex.value;
+    var complex: v is complex.value;
+    var complex: temporary is complex.value;
+  begin
+    n := length(values);
+    a := values;
+    j := 0;
+    for i range 1 to n do
+      if i - 1 < j then
+        temporary := a[i];
+        a[i] := a[j + 1];
+        a[j + 1] := temporary;
+      end if;
+      m := n div 2;
+      while m >= 1 and j >= m do
+        j := j - m;
+        m := m div 2;
+      end while;
+      j := j + m;
+    end for;
+    while size <= n do
+      half := size div 2;
+      if invert then
+        angle := 2.0 * PI / flt(size);
+      else
+        angle := -2.0 * PI / flt(size);
+      end if;
+      wlen := complex(cos(angle), sin(angle));
+      start := 1;
+      while start <= n do
+        w := complex(1.0);
+        for offset range 0 to half - 1 do
+          u := a[start + offset];
+          v := a[start + offset + half] * w;
+          a[start + offset] := u + v;
+          a[start + offset + half] := u - v;
+          w := w * wlen;
+        end for;
+        start +:= size;
+      end while;
+      size := size * 2;
+    end while;
+    if invert then
+      for i range 1 to n do
+        a[i] := a[i] / complex(flt(n));
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Multiply two real polynomials given by coefficient lists.
+ *  The lists start with the constant coefficient.
+ *)
+const func array float: polyMultiply (in array float: polyA,
+    in array float: polyB) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: needed is 0;
+    var integer: n is 1;
+    var integer: index is 0;
+    var array complex: left is 0 times complex.value;
+    var array complex: right is 0 times complex.value;
+    var array complex: transformed is 0 times complex.value;
+  begin
+    needed := length(polyA) + length(polyB) - 1;
+    while n < needed do
+      n := n * 2;
+    end while;
+    left := n times complex(0.0);
+    right := n times complex(0.0);
+    for index range 1 to length(polyA) do
+      left[index] := complex(polyA[index]);
+    end for;
+    for index range 1 to length(polyB) do
+      right[index] := complex(polyB[index]);
+    end for;
+    left := fft(left, FALSE);
+    right := fft(right, FALSE);
+    for index range 1 to n do
+      left[index] := left[index] * right[index];
+    end for;
+    transformed := fft(left, TRUE);
+    product := needed times 0.0;
+    for index range 1 to needed do
+      product[index] := transformed[index].re;
+    end for;
+    while length(product) > 1 and
+        abs(product[length(product)]) < 1.0E-9 do
+      product := product[1 .. length(product) - 1];
+    end while;
+  end func;
+
+const func boolean: polynomialsNear (in array float: actual,
+    in array float: expected, in float: tolerance) is func
+  result
+    var boolean: near is TRUE;
+  local
+    var integer: index is 0;
+  begin
+    if length(actual) <> length(expected) then
+      near := FALSE;
+    else
+      for index range 1 to length(actual) do
+        if abs(actual[index] - expected[index]) > tolerance then
+          near := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(polynomialsNear(
+        polyMultiply([] (0.0, 1.0, 0.0, 2.0), [] (2.0, 3.0, 4.0)),
+        [] (0.0, 2.0, 3.0, 8.0, 6.0, 8.0), 1.0E-6),
+        "x + 2x^3 times 2 + 3x + 4x^2");
+    check(polynomialsNear(
+        polyMultiply([] (1.0, 2.0, 3.0), [] (1.0, 2.0, 3.0)),
+        [] (1.0, 4.0, 10.0, 12.0, 9.0), 1.0E-6),
+        "square of 1 + 2x + 3x^2");
+    check(polynomialsNear(
+        polyMultiply([] (1.0, 1.0), [] (1.0, -1.0)),
+        [] (1.0, 0.0, -1.0), 1.0E-6),
+        "difference of squares");
+    check(polynomialsNear(
+        polyMultiply([] (2.0), [] (3.0)), [] (6.0), 1.0E-6),
+        "constant polynomials");
+    check(polynomialsNear(
+        polyMultiply([] (1.0), [] (5.0, 6.0)), [] (5.0, 6.0), 1.0E-6),
+        "multiplicative identity");
+    check(polynomialsNear(
+        polyMultiply([] (1.0, 0.0, 1.0), [] (0.0, 1.0)),
+        [] (0.0, 1.0, 0.0, 1.0), 1.0E-6),
+        "polynomial with an internal zero");
+    finishTests("radix2_fft");
+  end func;

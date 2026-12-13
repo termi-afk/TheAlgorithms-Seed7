@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  P-series generator                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/series/p_series.py                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Integer exponentiation with a non-negative exponent.
+ *)
+const func integer: intPower (in integer: base, in integer: exponent) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to exponent do
+      value *:= base;
+    end for;
+  end func;
+
+(**
+ *  Render base^power the way the Python implementation does: integers for
+ *  non-negative powers and floats for negative powers.
+ *)
+const func string: powerTerm (in integer: base, in integer: power) is func
+  result
+    var string: term is "";
+  begin
+    if power >= 0 then
+      term := str(intPower(base, power));
+    else
+      term := str(1.0 / flt(intPower(base, -power)));
+    end if;
+  end func;
+
+(**
+ *  Return 1, 1/2^p, 1/3^p, ... up to the requested number of terms.
+ *)
+const func array string: pSeries (in integer: nthTerm,
+    in integer: power) is func
+  result
+    var array string: series is 0 times "";
+  local
+    var integer: index is 1;
+  begin
+    if nthTerm > 0 then
+      series &:= "1";
+      for index range 2 to nthTerm do
+        series &:= "1 / " & powerTerm(index, power);
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array string: series is 0 times "";
+  begin
+    check(pSeries(5, 2) = [] ("1", "1 / 4", "1 / 9", "1 / 16", "1 / 25"),
+        "p-series with p = 2");
+    check(pSeries(1, 1) = [] ("1"), "single term");
+    check(pSeries(0, 0) = (0 times ""), "zero terms is empty");
+    check(pSeries(-5, 2) = (0 times ""), "negative terms is empty");
+    check(pSeries(5, 0) = [] ("1", "1 / 1", "1 / 1", "1 / 1", "1 / 1"),
+        "p-series with p = 0");
+    series := pSeries(5, -2);
+    check(length(series) = 5 and series[1] = "1" and series[2] = "1 / 0.25",
+        "negative power from doctest");
+    finishTests("p_series");
+  end func;

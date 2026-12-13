@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  Volumes of various shapes                                       *)
+(*  Ported from TheAlgorithms/Python: maths/volume.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  True when a and b agree within a small relative tolerance.
+ *)
+const func boolean: nearlyEqual (in float: a, in float: b) is func
+  result
+    var boolean: equal is FALSE;
+  begin
+    equal := abs(a - b) <= 1.0e-9 * (1.0 + abs(b));
+  end func;
+
+const func float: volCube (in float: sideLength) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := sideLength ** 3;
+  end func;
+
+const func float: volSphericalCap (in float: height, in float: radius) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := 1.0 / 3.0 * PI * height ** 2 * (3.0 * radius - height);
+  end func;
+
+const func float: volSphere (in float: radius) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := 4.0 / 3.0 * PI * radius ** 3;
+  end func;
+
+const func float: volSpheresIntersect (in float: radius1, in float: radius2,
+                                       in float: centersDistance) is func
+  result
+    var float: volume is 0.0;
+  local
+    var float: h1 is 0.0;
+    var float: h2 is 0.0;
+  begin
+    if centersDistance = 0.0 then
+      volume := volSphere(radius1);
+      if radius2 < radius1 then
+        volume := volSphere(radius2);
+      end if;
+    else
+      h1 := (radius1 - radius2 + centersDistance) *
+            (radius1 + radius2 - centersDistance) / (2.0 * centersDistance);
+      h2 := (radius2 - radius1 + centersDistance) *
+            (radius2 + radius1 - centersDistance) / (2.0 * centersDistance);
+      volume := volSphericalCap(h1, radius2) + volSphericalCap(h2, radius1);
+    end if;
+  end func;
+
+const func float: volSpheresUnion (in float: radius1, in float: radius2,
+                                   in float: centersDistance) is func
+  result
+    var float: volume is 0.0;
+  begin
+    if centersDistance = 0.0 then
+      volume := volSphere(radius1);
+      if radius2 > radius1 then
+        volume := volSphere(radius2);
+      end if;
+    else
+      volume := volSphere(radius1) + volSphere(radius2) -
+                volSpheresIntersect(radius1, radius2, centersDistance);
+    end if;
+  end func;
+
+const func float: volCuboid (in float: width, in float: height,
+                             in float: length) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := width * height * length;
+  end func;
+
+const func float: volCone (in float: areaOfBase, in float: height) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := areaOfBase * height / 3.0;
+  end func;
+
+const func float: volRightCircCone (in float: radius, in float: height) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := PI * radius ** 2 * height / 3.0;
+  end func;
+
+const func float: volPrism (in float: areaOfBase, in float: height) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := areaOfBase * height;
+  end func;
+
+const func float: volPyramid (in float: areaOfBase, in float: height) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := areaOfBase * height / 3.0;
+  end func;
+
+const func float: volHemisphere (in float: radius) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := radius ** 3 * PI * 2.0 / 3.0;
+  end func;
+
+const func float: volCircularCylinder (in float: radius, in float: height) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := radius ** 2 * height * PI;
+  end func;
+
+const func float: volHollowCircularCylinder (in float: innerRadius,
+                                             in float: outerRadius,
+                                             in float: height) is func
+  result
+    var float: volume is 0.0;
+  begin
+    if outerRadius > innerRadius then
+      volume := PI * (outerRadius ** 2 - innerRadius ** 2) * height;
+    end if;
+  end func;
+
+const func float: volConicalFrustum (in float: height, in float: radius1,
+                                     in float: radius2) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := 1.0 / 3.0 * PI * height *
+              (radius1 ** 2 + radius2 ** 2 + radius1 * radius2);
+  end func;
+
+const func float: volTorus (in float: torusRadius, in float: tubeRadius) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := 2.0 * PI ** 2 * torusRadius * tubeRadius ** 2;
+  end func;
+
+const func float: volOctahedron (in float: octSide) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := octSide ** 3 * sqrt(2.0) / 3.0;
+  end func;
+
+const func float: volIcosahedron (in float: triSide) is func
+  result
+    var float: volume is 0.0;
+  begin
+    volume := triSide ** 3 * (3.0 + sqrt(5.0)) * 5.0 / 12.0;
+  end func;
+
+const proc: main is func
+  begin
+    check(volCube(3.0) = 27.0 and volCuboid(1.0, 2.0, 3.0) = 6.0 and
+          volPrism(11.0, 1.0) = 11.0,
+          "cube, cuboid and prism volumes");
+    check(volCone(10.0, 3.0) = 10.0 and volPyramid(10.0, 3.0) = 10.0 and
+          volPyramid(1.5, 3.0) = 1.5,
+          "cone and pyramid volumes");
+    check(nearlyEqual(volRightCircCone(2.0, 3.0), 12.566370614359172),
+          "right circular cone");
+    check(nearlyEqual(volSphere(5.0), 523.5987755982989) and
+          nearlyEqual(volHemisphere(7.0), 718.377520120866) and
+          nearlyEqual(volSphericalCap(1.0, 2.0), 5.235987755982988),
+          "sphere, hemisphere and spherical cap");
+    check(nearlyEqual(volCircularCylinder(4.0, 3.0), 150.79644737231007) and
+          nearlyEqual(volHollowCircularCylinder(1.0, 2.0, 3.0),
+                      28.274333882308138),
+          "cylinder volumes");
+    check(nearlyEqual(volSpheresIntersect(2.0, 2.0, 1.0), 21.205750411731103) and
+          nearlyEqual(volSpheresUnion(2.0, 2.0, 1.0), 45.814892864851146),
+          "spheres intersection and union");
+    check(nearlyEqual(volConicalFrustum(45.0, 7.0, 28.0), 48490.482608158454) and
+          nearlyEqual(volTorus(4.0, 3.0), 710.6115168784338),
+          "conical frustum and torus");
+    check(nearlyEqual(volOctahedron(5.0), 58.92556509887896) and
+          nearlyEqual(volIcosahedron(5.0), 272.711873828114047),
+          "octahedron and icosahedron");
+    finishTests("volume");
+  end func;

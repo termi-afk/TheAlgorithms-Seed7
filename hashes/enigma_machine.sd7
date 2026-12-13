@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Enigma machine                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  hashes/enigma_machine.py                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: ALPHABET_SIZE is 94;
+
+var array integer: gearOne is 0 times 0;
+var array integer: gearTwo is 0 times 0;
+var array integer: gearThree is 0 times 0;
+var array integer: reflector is 0 times 0;
+var array char: code is 0 times ' ';
+var integer: gearOnePos is 0;
+var integer: gearTwoPos is 0;
+var integer: gearThreePos is 0;
+
+(**
+ *  Character with index ``position`` (1 .. 94) of the alphabet
+ *  made of the ASCII codes 32 through 125.
+ *)
+const func char: alphabetChar (in integer: position) is
+  return chr(31 + position);
+
+const proc: resetMachine is func
+  local
+    var integer: index is 1;
+  begin
+    gearOne := 0 times 0;
+    gearTwo := 0 times 0;
+    gearThree := 0 times 0;
+    reflector := 0 times 0;
+    code := 0 times ' ';
+    gearOnePos := 0;
+    gearTwoPos := 0;
+    gearThreePos := 0;
+    for index range 1 to ALPHABET_SIZE do
+      gearOne &:= index;
+      gearTwo &:= index;
+      gearThree &:= index;
+      reflector &:= ALPHABET_SIZE + 1 - index;
+    end for;
+  end func;
+
+const proc: rotateGear (inout array integer: gear) is func
+  local
+    var integer: first is 0;
+    var integer: index is 1;
+  begin
+    first := gear[1];
+    for index range 1 to length(gear) - 1 do
+      gear[index] := gear[index + 1];
+    end for;
+    gear[length(gear)] := first;
+  end func;
+
+const proc: rotator is func
+  begin
+    rotateGear(gearOne);
+    gearOnePos := gearOnePos + 1;
+    if gearOnePos mod ALPHABET_SIZE = 0 then
+      rotateGear(gearTwo);
+      gearTwoPos := gearTwoPos + 1;
+      if gearTwoPos mod ALPHABET_SIZE = 0 then
+        rotateGear(gearThree);
+        gearThreePos := gearThreePos + 1;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  First index of ``value`` in ``values``, or 0 when it is absent.
+ *)
+const func integer: indexOf (in array integer: values, in integer: value) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: index is 1;
+  begin
+    while found = 0 and index <= length(values) do
+      if values[index] = value then
+        found := index;
+      end if;
+      index := index + 1;
+    end while;
+  end func;
+
+const proc: engine (in char: inputCharacter) is func
+  local
+    var integer: target is 0;
+  begin
+    target := ord(inputCharacter) - 31;
+    target := gearOne[target];
+    target := gearTwo[target];
+    target := gearThree[target];
+    target := reflector[target];
+    target := indexOf(gearThree, target);
+    target := indexOf(gearTwo, target);
+    target := indexOf(gearOne, target);
+    code &:= alphabetChar(target);
+    rotator;
+  end func;
+
+(**
+ *  Encipher (or decipher) ``message`` after rotating ``token`` steps.
+ *)
+const func string: encodeOrDecode (in string: message, in integer: token) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var integer: rotations is 1;
+  begin
+    for rotations range 1 to token do
+      rotator;
+    end for;
+    for index range 1 to length(message) do
+      engine(message[index]);
+    end for;
+    for index range 1 to length(code) do
+      encoded &:= code[index];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    resetMachine;
+    check(encodeOrDecode("hello", 3) = "/0'% ", "encode hello with token 3");
+    resetMachine;
+    check(encodeOrDecode("a", 0) = "<", "encode a with token 0");
+    resetMachine;
+    check(encodeOrDecode("a", 1) = ":", "encode a with token 1");
+    resetMachine;
+    check(encodeOrDecode("ab", 2) = "85", "encode ab with token 2");
+    resetMachine;
+    check(encodeOrDecode("", 10) = "", "empty message stays empty");
+    resetMachine;
+    check(length(gearOne) = ALPHABET_SIZE and gearOne[1] = 1,
+          "machine reset restores the gears");
+    finishTests("enigma_machine");
+  end func;

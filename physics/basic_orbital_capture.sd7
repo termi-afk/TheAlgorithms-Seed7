@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Basic orbital capture                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  physics/basic_orbital_capture.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  Gravitational constant and speed of light in SI units.  *)
+const float: GRAVITATIONAL_CONSTANT is 6.67430e-11;
+const float: LIGHT_SPEED is 299792458.0;
+
+const func boolean: validCaptureInput (in float: targetBodyRadius,
+    in float: targetBodyMass, in float: projectileVelocity) is
+  return targetBodyRadius > 0.0 and targetBodyMass >= 0.0 and
+      projectileVelocity >= 0.0 and projectileVelocity <= LIGHT_SPEED;
+
+(**
+ *  Radius of impact (in metres) for a projectile with velocity v
+ *  passing a body of mass M and radius R:
+ *  R_capture = R * sqrt(1 + 2 * G * M / (R * v^2)).
+ *)
+const func float: captureRadii (in float: targetBodyRadius,
+    in float: targetBodyMass, in float: projectileVelocity) is func
+  result
+    var float: captureRadius is 0.0;
+  local
+    var float: escapeVelocitySquared is 0.0;
+  begin
+    if not validCaptureInput(targetBodyRadius, targetBodyMass,
+        projectileVelocity) then
+      raise RANGE_ERROR;
+    end if;
+    escapeVelocitySquared := 2.0 * GRAVITATIONAL_CONSTANT * targetBodyMass /
+        targetBodyRadius;
+    captureRadius := round10(targetBodyRadius *
+        sqrt(1.0 + escapeVelocitySquared / (projectileVelocity ** 2)), 0);
+  end func;
+
+(*  Effective capture cross section sigma = pi * R_capture^2.  *)
+const func float: captureArea (in float: captureRadius) is func
+  result
+    var float: area is 0.0;
+  begin
+    if captureRadius < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    area := round10(PI * captureRadius * captureRadius, 0);
+  end func;
+
+const func boolean: relativeClose (in float: actual, in float: expected) is
+  return abs(actual - expected) <= 0.000000001 * abs(expected);
+
+const proc: main is func
+  begin
+    check(relativeClose(captureRadii(6.957e8, 1.99e30, 25000.0),
+        17209590691.0), "Sun capture radius at 25 km/s");
+    check(relativeClose(captureArea(17209590691.0), 9.304455331329126e20),
+        "capture area of the Sun");
+    check(captureRadii(6.957e8, 0.0, 25000.0) = 6.957e8,
+        "massless target has no capture enhancement");
+    check(captureArea(0.0) = 0.0, "zero radius gives zero area");
+    check(not validCaptureInput(-6.957e8, 1.99e30, 25000.0),
+        "negative radius is rejected");
+    check(not validCaptureInput(6.957e8, -1.99e30, 25000.0),
+        "negative mass is rejected");
+    check(not validCaptureInput(6.957e8, 1.99e30, LIGHT_SPEED + 1.0),
+        "superluminal projectile is rejected");
+    finishTests("basic_orbital_capture");
+  end func;

@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Binary search tree insertion and inorder traversal              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/inorder_tree_traversal_2022.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: data is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: data) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.data[node] := data;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Insert a value into the subtree and return its root (unchanged when
+ *  the value is a duplicate, which goes to the right).
+ *)
+const func integer: insert (inout Tree: tree, in integer: node,
+                            in integer: newValue) is func
+  result
+    var integer: root is 0;
+  begin
+    if node = 0 then
+      root := addNode(tree, newValue);
+    else
+      root := node;
+      if newValue < tree.data[node] then
+        tree.left[node] := insert(tree, tree.left[node], newValue);
+      else
+        tree.right[node] := insert(tree, tree.right[node], newValue);
+      end if;
+    end if;
+  end func;
+
+const proc: inorder (in Tree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.data[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+    var array integer: values is 0 times 0;
+  begin
+    inorder(tree, 0, values);
+    check(values = (0 times 0), "an empty tree has an empty traversal");
+
+    root := insert(tree, 0, 15);
+    check(tree.data[root] = 15, "first insertion becomes the root");
+    root := insert(tree, root, 10);
+    root := insert(tree, root, 25);
+    root := insert(tree, root, 6);
+    root := insert(tree, root, 14);
+    root := insert(tree, root, 20);
+    root := insert(tree, root, 60);
+
+    check(root = 1, "insertion keeps the original root");
+    check(tree.left[root] = 2 and tree.right[root] = 3,
+          "values below and above the root are placed on both sides");
+    inorder(tree, root, values);
+    check(values = [] (6, 10, 14, 15, 20, 25, 60),
+          "inorder traversal sorts the inserted values");
+
+    values := 0 times 0;
+    root := insert(tree, root, 60);
+    inorder(tree, root, values);
+    check(length(values) = 8 and values[7] = 60,
+          "duplicate insertion grows the right subtree");
+    check(tree.data[tree.left[tree.right[root]]] = 20,
+          "left child of the right subtree keeps its value");
+    finishTests("inorder_tree_traversal_2022");
+  end func;

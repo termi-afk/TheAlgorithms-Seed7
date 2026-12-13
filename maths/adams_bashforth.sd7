@@ -1,0 +1,225 @@
+(********************************************************************)
+(*  Adams-Bashforth methods                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/adams_bashforth.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  1: x
+ *  2: x + y
+ *)
+const func float: adamsFunction (in integer: which, in float: x,
+    in float: y) is func
+  result
+    var float: value is 0.0;
+  begin
+    if which = 1 then
+      value := x;
+    else
+      value := x + y;
+    end if;
+  end func;
+
+(**
+ *  Common validation of the initial data.
+ *)
+const func boolean: adamsValid (in array float: xInitials,
+    in float: stepSize, in float: xFinal, in integer: requiredLength) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(xInitials) <> requiredLength or
+        xInitials[requiredLength] >= xFinal or stepSize <= 0.0 then
+      valid := FALSE;
+    else
+      for index range 1 to requiredLength - 1 do
+        if abs((xInitials[index + 1] - xInitials[index]) - stepSize) > 1.0e-9 then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func array float: adamsBashforthStep2 (in integer: which,
+    in array float: xInitials, in array float: yInitials,
+    in float: stepSize, in float: xFinal) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var float: x0 is 0.0;
+    var float: x1 is 0.0;
+  begin
+    if adamsValid(xInitials, stepSize, xFinal, 2) and
+        length(yInitials) = 2 then
+      x0 := xInitials[1];
+      x1 := xInitials[2];
+      n := trunc((xFinal - x1) / stepSize);
+      y := (n + 2) times 0.0;
+      y[1] := yInitials[1];
+      y[2] := yInitials[2];
+      for i range 1 to n do
+        y[i + 2] := y[i + 1] + (stepSize / 2.0) *
+            (3.0 * adamsFunction(which, x1, y[i + 1]) -
+              adamsFunction(which, x0, y[i]));
+        x0 := x1;
+        x1 +:= stepSize;
+      end for;
+    end if;
+  end func;
+
+const func array float: adamsBashforthStep3 (in integer: which,
+    in array float: xInitials, in array float: yInitials,
+    in float: stepSize, in float: xFinal) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var float: x0 is 0.0;
+    var float: x1 is 0.0;
+    var float: x2 is 0.0;
+  begin
+    if adamsValid(xInitials, stepSize, xFinal, 3) and
+        length(yInitials) = 3 then
+      x0 := xInitials[1];
+      x1 := xInitials[2];
+      x2 := xInitials[3];
+      n := trunc((xFinal - x2) / stepSize);
+      y := (n + 4) times 0.0;
+      y[1] := yInitials[1];
+      y[2] := yInitials[2];
+      y[3] := yInitials[3];
+      for i range 1 to n + 1 do
+        y[i + 3] := y[i + 2] + (stepSize / 12.0) *
+            (23.0 * adamsFunction(which, x2, y[i + 2]) -
+             16.0 * adamsFunction(which, x1, y[i + 1]) +
+              5.0 * adamsFunction(which, x0, y[i]));
+        x0 := x1;
+        x1 := x2;
+        x2 +:= stepSize;
+      end for;
+    end if;
+  end func;
+
+const func array float: adamsBashforthStep4 (in integer: which,
+    in array float: xInitials, in array float: yInitials,
+    in float: stepSize, in float: xFinal) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var float: x0 is 0.0;
+    var float: x1 is 0.0;
+    var float: x2 is 0.0;
+    var float: x3 is 0.0;
+  begin
+    if adamsValid(xInitials, stepSize, xFinal, 4) and
+        length(yInitials) = 4 then
+      x0 := xInitials[1];
+      x1 := xInitials[2];
+      x2 := xInitials[3];
+      x3 := xInitials[4];
+      n := trunc((xFinal - x3) / stepSize);
+      y := (n + 4) times 0.0;
+      y[1] := yInitials[1];
+      y[2] := yInitials[2];
+      y[3] := yInitials[3];
+      y[4] := yInitials[4];
+      for i range 1 to n do
+        y[i + 4] := y[i + 3] + (stepSize / 24.0) *
+            (55.0 * adamsFunction(which, x3, y[i + 3]) -
+             59.0 * adamsFunction(which, x2, y[i + 2]) +
+             37.0 * adamsFunction(which, x1, y[i + 1]) -
+              9.0 * adamsFunction(which, x0, y[i]));
+        x0 := x1;
+        x1 := x2;
+        x2 := x3;
+        x3 +:= stepSize;
+      end for;
+    end if;
+  end func;
+
+const func array float: adamsBashforthStep5 (in integer: which,
+    in array float: xInitials, in array float: yInitials,
+    in float: stepSize, in float: xFinal) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var float: x0 is 0.0;
+    var float: x1 is 0.0;
+    var float: x2 is 0.0;
+    var float: x3 is 0.0;
+    var float: x4 is 0.0;
+  begin
+    if adamsValid(xInitials, stepSize, xFinal, 5) and
+        length(yInitials) = 5 then
+      x0 := xInitials[1];
+      x1 := xInitials[2];
+      x2 := xInitials[3];
+      x3 := xInitials[4];
+      x4 := xInitials[5];
+      n := trunc((xFinal - x4) / stepSize);
+      y := (n + 6) times 0.0;
+      y[1] := yInitials[1];
+      y[2] := yInitials[2];
+      y[3] := yInitials[3];
+      y[4] := yInitials[4];
+      y[5] := yInitials[5];
+      for i range 1 to n + 1 do
+        y[i + 5] := y[i + 4] + (stepSize / 720.0) *
+            (1901.0 * adamsFunction(which, x4, y[i + 4]) -
+             2774.0 * adamsFunction(which, x3, y[i + 3]) -
+             2616.0 * adamsFunction(which, x2, y[i + 2]) -
+             1274.0 * adamsFunction(which, x1, y[i + 1]) +
+              251.0 * adamsFunction(which, x0, y[i]));
+        x0 := x1;
+        x1 := x2;
+        x2 := x3;
+        x3 := x4;
+        x4 +:= stepSize;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: y is 0 times 0.0;
+  begin
+    y := adamsBashforthStep2(1, [] (0.0, 0.2), [] (0.0, 0.0), 0.2, 1.0);
+    check(length(y) = 6 and abs(y[1]) < 1.0e-15 and abs(y[2]) < 1.0e-15 and
+          abs(y[3] - 0.06) < 1.0e-12 and abs(y[4] - 0.16) < 1.0e-12 and
+          abs(y[5] - 0.3) < 1.0e-12 and abs(y[6] - 0.48) < 1.0e-12,
+        "two-step method for y' = x");
+    y := adamsBashforthStep3(2, [] (0.0, 0.2, 0.4), [] (0.0, 0.0, 0.04),
+        0.2, 1.0);
+    check(abs(y[4] - 0.15533333333333332) < 1.0e-12,
+        "three-step method at index 4");
+    y := adamsBashforthStep4(2, [] (0.0, 0.2, 0.4, 0.6),
+        [] (0.0, 0.0, 0.04, 0.128), 0.2, 1.0);
+    check(abs(y[5] - 0.30699999999999994) < 1.0e-12,
+        "four-step method at index 5");
+    check(abs(y[6] - 0.5771083333333333) < 1.0e-12,
+        "four-step method at index 6");
+    y := adamsBashforthStep5(2, [] (0.0, 0.2, 0.4, 0.6, 0.8),
+        [] (0.0, 0.02140, 0.02140, 0.22211, 0.42536), 0.2, 1.0);
+    check(abs(y[6] - 0.05436839444444452) < 1.0e-12,
+        "five-step method final value");
+    check(length(adamsBashforthStep5(2, [] (0.0, 0.2, 0.4),
+        [] (0.0, 0.0, 0.04), 0.2, 1.0)) = 0,
+        "insufficient initial points are rejected");
+    check(length(adamsBashforthStep3(2, [] (0.0, 0.2, 0.3),
+        [] (0.0, 0.0, 0.04), 0.2, 1.0)) = 0,
+        "unequally spaced points are rejected");
+    finishTests("adams_bashforth");
+  end func;

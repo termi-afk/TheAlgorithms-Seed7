@@ -1,0 +1,130 @@
+(********************************************************************)
+(*  Power iteration                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/power_iteration.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: dotProduct (in array float: a, in array float: b) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      total +:= a[index] * b[index];
+    end for;
+  end func;
+
+const func array float: matrixVectorProduct (
+    in array array float: matrix, in array float: vector) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var float: total is 0.0;
+  begin
+    product := length(matrix) times 0.0;
+    for row range 1 to length(matrix) do
+      total := 0.0;
+      for column range 1 to length(vector) do
+        total +:= matrix[row][column] * vector[column];
+      end for;
+      product[row] := total;
+    end for;
+  end func;
+
+(**
+ *  Find the dominant eigenvalue and corresponding eigenvector with
+ *  power iteration.  ``vector`` is updated in place.
+ *)
+const func float: powerIteration (in array array float: inputMatrix,
+    inout array float: vector, in float: errorTolerance,
+    in integer: maxIterations) is func
+  result
+    var float: eigenvalue is 0.0;
+  local
+    var integer: size is 0;
+    var integer: iterations is 0;
+    var integer: index is 1;
+    var float: previous is 0.0;
+    var float: error is 0.0;
+    var float: norm is 0.0;
+    var array float: product is 0 times 0.0;
+    var boolean: converged is FALSE;
+  begin
+    size := length(vector);
+    previous := 0.0;
+    error := 1.0e12;
+    iterations := 0;
+    while not converged do
+      product := matrixVectorProduct(inputMatrix, vector);
+      norm := sqrt(dotProduct(product, product));
+      for index range 1 to size do
+        vector[index] := product[index] / norm;
+      end for;
+      product := matrixVectorProduct(inputMatrix, vector);
+      eigenvalue := dotProduct(vector, product);
+      error := abs(eigenvalue - previous) / eigenvalue;
+      iterations +:= 1;
+      if error <= errorTolerance or iterations >= maxIterations then
+        converged := TRUE;
+      end if;
+      previous := eigenvalue;
+    end while;
+  end func;
+
+const func boolean: nearVector (in array float: a, in array float: b,
+    in float: tolerance) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    same := length(a) = length(b);
+    if same then
+      for index range 1 to length(a) do
+        if abs(a[index] - b[index]) >= tolerance then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: matrix is [] ([] (41.0, 4.0, 20.0),
+        [] (4.0, 26.0, 30.0), [] (20.0, 30.0, 50.0));
+    var array float: vector is [] (41.0, 4.0, 20.0);
+    var array float: initialVector is [] (1.0, 0.0);
+    var array float: product is 0 times 0.0;
+    var array float: expected is [] (0.44472726, 0.46209842, 0.76725662);
+    var float: eigenvalue is 0.0;
+    var float: norm is 0.0;
+  begin
+    eigenvalue := powerIteration(matrix, vector, 1.0e-12, 100);
+    check(abs(eigenvalue - 79.66086378788381) < 1.0e-6,
+        "dominant eigenvalue matches the doctest");
+    check(nearVector(vector, expected, 1.0e-6),
+        "dominant eigenvector matches the doctest");
+    product := matrixVectorProduct(matrix, vector);
+    check(abs(product[1] - eigenvalue * vector[1]) < 1.0e-4 and
+        abs(product[2] - eigenvalue * vector[2]) < 1.0e-4 and
+        abs(product[3] - eigenvalue * vector[3]) < 1.0e-4,
+        "eigenpair satisfies A v = lambda v");
+    norm := sqrt(dotProduct(vector, vector));
+    check(abs(norm - 1.0) < 1.0e-9, "eigenvector is normalized");
+
+    eigenvalue := powerIteration([] ([] (2.0, 1.0), [] (1.0, 2.0)),
+        initialVector, 1.0e-12, 100);
+    check(abs(eigenvalue - 3.0) < 1.0e-6,
+        "2x2 symmetric matrix has the expected dominant eigenvalue");
+    check(nearVector(initialVector, [] (0.70710678, 0.70710678), 1.0e-6),
+        "2x2 symmetric matrix has the expected eigenvector");
+    finishTests("power_iteration");
+  end func;

@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Lempel-Ziv-Welch compression                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/lempel_ziv.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Lexicon is hash [string] string;
+
+(**
+ *  True when ``number`` is a positive power of two.
+ *)
+const func boolean: isPowerOfTwo (in integer: number) is func
+  result
+    var boolean: power is FALSE;
+  local
+    var integer: value is 0;
+  begin
+    if number > 0 then
+      value := number;
+      while value mod 2 = 0 do
+        value := value div 2;
+      end while;
+      power := value = 1;
+    end if;
+  end func;
+
+(**
+ *  Binary representation without a prefix.
+ *)
+const func string: toBinary (in integer: number) is func
+  result
+    var string: bits is "";
+  local
+    var integer: value is 0;
+  begin
+    value := number;
+    if value = 0 then
+      bits := "0";
+    else
+      while value > 0 do
+        bits := str(value mod 2) & bits;
+        value := value div 2;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Add the two extensions of ``currString`` to the dictionary, widening
+ *  every stored code whenever the dictionary size reaches a power of two.
+ *)
+const proc: addKeyToLexicon (inout Lexicon: lexicon, in string: currString,
+                             in integer: index, in string: lastMatchId) is func
+  local
+    var Lexicon: widened is Lexicon.value;
+    var array string: currentKeys is 0 times "";
+    var integer: position is 1;
+    var string: currentKey is "";
+    var string: code is "";
+  begin
+    excl(lexicon, currString);
+    lexicon @:= [currString & "0"] lastMatchId;
+    if isPowerOfTwo(index) then
+      currentKeys := keys(lexicon);
+      for position range 1 to length(currentKeys) do
+        currentKey := currentKeys[position];
+        code := lexicon[currentKey];
+        widened @:= [currentKey] "0" & code;
+      end for;
+      lexicon := widened;
+    end if;
+    code := toBinary(index);
+    lexicon @:= [currString & "1"] code;
+  end func;
+
+(**
+ *  Compress a bit string with LZW.
+ *)
+const func string: compressData (in string: dataBits) is func
+  result
+    var string: compressed is "";
+  local
+    var Lexicon: lexicon is Lexicon.value;
+    var string: currString is "";
+    var string: lastMatchId is "";
+    var integer: index is 2;
+    var integer: position is 1;
+  begin
+    lexicon @:= ["0"] "0";
+    lexicon @:= ["1"] "1";
+    for position range 1 to length(dataBits) do
+      currString &:= str(dataBits[position]);
+      if currString in lexicon then
+        lastMatchId := lexicon[currString];
+        compressed &:= lastMatchId;
+        addKeyToLexicon(lexicon, currString, index, lastMatchId);
+        incr(index);
+        currString := "";
+      end if;
+    end for;
+    while currString <> "" and currString not in lexicon do
+      currString &:= "0";
+    end while;
+    if currString <> "" then
+      compressed &:= lexicon[currString];
+    end if;
+  end func;
+
+(**
+ *  Prefix a compressed stream with the source length in Elias gamma code.
+ *)
+const func string: addLengthPrefix (in integer: sourceLength,
+                                    in string: compressed) is func
+  result
+    var string: prefixed is "";
+  local
+    var string: lengthBits is "";
+  begin
+    lengthBits := toBinary(sourceLength);
+    prefixed := "0" mult (length(lengthBits) - 1) & lengthBits & compressed;
+  end func;
+
+const proc: main is func
+  begin
+    check(compressData("0") = "0", "compress single zero bit");
+    check(compressData("1") = "1", "compress single one bit");
+    check(compressData("01") = "001", "compress 01");
+    check(compressData("10") = "100", "compress 10");
+    check(compressData("0101") = "00110", "compress 0101");
+    check(compressData("111000") = "11000000", "compress 111000");
+    check(compressData("1011001110001111") = "10010000100000110",
+          "compress a longer stream");
+    check(addLengthPrefix(5, "101") = "00101101",
+          "Elias gamma length prefix for five");
+    finishTests("lempel_ziv");
+  end func;

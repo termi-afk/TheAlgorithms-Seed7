@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Serialize and deserialize a binary tree                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/serialize_deserialize_binary_tree.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: value is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.value[node] := value;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Preorder representation where absent children are written as null.
+ *)
+const func string: serialize (in Tree: tree, in integer: node) is func
+  result
+    var string: data is "";
+  begin
+    if node = 0 then
+      data := "null";
+    else
+      data := str(tree.value[node]) & "," & serialize(tree, tree.left[node]) &
+              "," & serialize(tree, tree.right[node]);
+    end if;
+  end func;
+
+(**
+ *  Read one comma separated token starting at ``position``.
+ *)
+const func string: nextToken (in string: data, inout integer: position) is func
+  result
+    var string: token is "";
+  begin
+    while position <= length(data) and data[position] <> ',' do
+      token &:= str(data[position]);
+      incr(position);
+    end while;
+    if position <= length(data) and data[position] = ',' then
+      incr(position);
+    end if;
+  end func;
+
+const func integer: deserializeNode (inout Tree: tree,
+                                     in string: data,
+                                     inout integer: position) is func
+  result
+    var integer: node is 0;
+  local
+    var string: token is "";
+  begin
+    token := nextToken(data, position);
+    if token <> "null" then
+      node := addNode(tree, integer(token));
+      tree.left[node] := deserializeNode(tree, data, position);
+      tree.right[node] := deserializeNode(tree, data, position);
+    end if;
+  end func;
+
+const func integer: deserialize (inout Tree: tree, in string: data) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: position is 1;
+  begin
+    if data <> "" then
+      root := deserializeNode(tree, data, position);
+    end if;
+  end func;
+
+const proc: preorder (in Tree: tree, in integer: node,
+                      inout array integer: values) is func
+  begin
+    if node <> 0 then
+      values &:= [] (tree.value[node]);
+      preorder(tree, tree.left[node], values);
+      preorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var Tree: copy is Tree.value;
+    var integer: root is 0;
+    var integer: copyRoot is 0;
+    var array integer: values is 0 times 0;
+    var string: data is "";
+  begin
+    root := addNode(tree, 1);
+    tree.left[root] := addNode(tree, 2);
+    tree.right[root] := addNode(tree, 3);
+    tree.left[tree.right[root]] := addNode(tree, 4);
+    tree.right[tree.right[root]] := addNode(tree, 5);
+
+    data := serialize(tree, root);
+    check(data = "1,2,null,null,3,4,null,null,5,null,null",
+          "serialization uses preorder with null markers");
+    check(serialize(tree, 0) = "null", "an absent node serializes to null");
+
+    copyRoot := deserialize(copy, data);
+    preorder(copy, copyRoot, values);
+    check(values = [] (1, 2, 3, 4, 5), "deserialized preorder matches the source");
+    check(copy.count = 5, "deserialization creates exactly five nodes");
+    check(copy.value[copyRoot] = 1, "deserialized root value");
+    check(copy.value[copy.left[copyRoot]] = 2, "deserialized left child");
+
+    copy := Tree.value;
+    copyRoot := deserialize(copy, "7,null,null");
+    check(copy.count = 1 and copyRoot = 1 and copy.value[1] = 7,
+          "single value round trip");
+    finishTests("serialize_deserialize_binary_tree");
+  end func;

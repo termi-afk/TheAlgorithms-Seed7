@@ -1,0 +1,269 @@
+(********************************************************************)
+(*  Support vector classifier (linear and RBF kernels)              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/support_vector_machines.py                 *)
+(*                                                                  *)
+(*  The scipy SLSQP dual solve is replaced by a deterministic SMO   *)
+(*  solver for the same Wolfe dual.                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func integer: labelOf (in float: value) is func
+  result
+    var integer: label is -1;
+  begin
+    if value > 0.0 then
+      label := 1;
+    end if;
+  end func;
+
+const func float: normSquared (in array float: values) is func
+  result
+    var float: result is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      result +:= values[index] * values[index];
+    end for;
+  end func;
+
+const func float: linearKernel (in array float: a, in array float: b) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      value +:= a[index] * b[index];
+    end for;
+  end func;
+
+const func float: rbfKernel (in array float: a, in array float: b,
+                             in float: gamma) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: distance is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      distance +:= (a[index] - b[index]) ** 2;
+    end for;
+    value := exp(-gamma * distance);
+  end func;
+
+const func float: kernelValue (in array float: a, in array float: b,
+                               in boolean: useRbf, in float: gamma) is func
+  result
+    var float: value is 0.0;
+  begin
+    if useRbf then
+      value := rbfKernel(a, b, gamma);
+    else
+      value := linearKernel(a, b);
+    end if;
+  end func;
+
+(**
+ *  Decision function before the sign.
+ *)
+const func float: svmScore (in matrix: samples, in vector: tags,
+                            in vector: alphas, in float: bias,
+                            in array float: point,
+                            in boolean: useRbf, in float: gamma) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    score := bias;
+    for index range 1 to length(samples) do
+      if alphas[index] > 0.0 then
+        score +:= alphas[index] * tags[index] *
+                  kernelValue(samples[index], point, useRbf, gamma);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Fit the soft-margin SVM with deterministic SMO.
+ *)
+const proc: fitSvm (in matrix: samples, in vector: tags,
+                    in float: cost, in float: tolerance,
+                    in boolean: useRbf, in float: gamma,
+                    inout vector: alphas, inout float: bias) is func
+  local
+    var integer: n is 1;
+    var integer: iteration is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: bestJ is 1;
+    var integer: changed is 0;
+    var float: eI is 0.0;
+    var float: eJ is 0.0;
+    var float: bestDiff is 0.0;
+    var float: aiOld is 0.0;
+    var float: ajOld is 0.0;
+    var float: aiNew is 0.0;
+    var float: ajNew is 0.0;
+    var float: low is 0.0;
+    var float: high is 0.0;
+    var float: eta is 0.0;
+    var float: b1 is 0.0;
+    var float: b2 is 0.0;
+    var float: kII is 0.0;
+    var float: kJJ is 0.0;
+    var float: kIJ is 0.0;
+    var boolean: converged is FALSE;
+  begin
+    n := length(samples);
+    alphas := n times 0.0;
+    bias := 0.0;
+    iteration := 1;
+    while iteration <= 200 and not converged do
+      changed := 0;
+      for i range 1 to n do
+        eI := svmScore(samples, tags, alphas, bias, samples[i], useRbf, gamma) -
+              tags[i];
+        if (tags[i] * eI < -tolerance and alphas[i] < cost) or
+           (tags[i] * eI > tolerance and alphas[i] > 0.0) then
+          bestJ := 0;
+          bestDiff := -1.0;
+          for j range 1 to n do
+            if j <> i then
+              eJ := svmScore(samples, tags, alphas, bias, samples[j],
+                             useRbf, gamma) - tags[j];
+              if abs(eI - eJ) > bestDiff then
+                bestDiff := abs(eI - eJ);
+                bestJ := j;
+              end if;
+            end if;
+          end for;
+          if bestJ <> 0 then
+            j := bestJ;
+            eJ := svmScore(samples, tags, alphas, bias, samples[j],
+                           useRbf, gamma) - tags[j];
+            aiOld := alphas[i];
+            ajOld := alphas[j];
+            if tags[i] <> tags[j] then
+              low := max(0.0, ajOld - aiOld);
+              high := min(cost, cost + ajOld - aiOld);
+            else
+              low := max(0.0, aiOld + ajOld - cost);
+              high := min(cost, aiOld + ajOld);
+            end if;
+            if low < high then
+              kII := kernelValue(samples[i], samples[i], useRbf, gamma);
+              kJJ := kernelValue(samples[j], samples[j], useRbf, gamma);
+              kIJ := kernelValue(samples[i], samples[j], useRbf, gamma);
+              eta := 2.0 * kIJ - kII - kJJ;
+              if eta < 0.0 then
+                ajNew := ajOld - tags[j] * (eI - eJ) / eta;
+                if ajNew > high then
+                  ajNew := high;
+                end if;
+                if ajNew < low then
+                  ajNew := low;
+                end if;
+                if abs(ajNew - ajOld) > 0.000001 then
+                  aiNew := aiOld + tags[i] * tags[j] * (ajOld - ajNew);
+                  alphas[i] := aiNew;
+                  alphas[j] := ajNew;
+                  b1 := bias - eI - tags[i] * kII * (aiNew - aiOld) -
+                        tags[j] * kIJ * (ajNew - ajOld);
+                  b2 := bias - eJ - tags[j] * kJJ * (ajNew - ajOld) -
+                        tags[i] * kIJ * (aiNew - aiOld);
+                  if aiNew > 0.0 and aiNew < cost then
+                    bias := b1;
+                  elsif ajNew > 0.0 and ajNew < cost then
+                    bias := b2;
+                  else
+                    bias := (b1 + b2) / 2.0;
+                  end if;
+                  incr(changed);
+                end if;
+              end if;
+            end if;
+          end if;
+        end if;
+      end for;
+      if changed = 0 then
+        converged := TRUE;
+      end if;
+      incr(iteration);
+    end while;
+  end func;
+
+const func integer: predictSvm (in matrix: samples, in vector: tags,
+                                in vector: alphas, in float: bias,
+                                in array float: point,
+                                in boolean: useRbf, in float: gamma) is func
+  result
+    var integer: label is 0;
+  begin
+    if svmScore(samples, tags, alphas, bias, point, useRbf, gamma) >= 0.0 then
+      label := 1;
+    else
+      label := -1;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: samples is [] ([] (1.0, 1.0), [] (2.0, 2.0),
+                               [] (-1.0, -1.0), [] (-2.0, -2.0));
+    var vector: tags is [] (1.0, 1.0, -1.0, -1.0);
+    var vector: alphas is 0 times 0.0;
+    var float: bias is 0.0;
+    var integer: index is 1;
+    var integer: correct is 0;
+    var matrix: xorData is [] ([] (1.0, 1.0), [] (-1.0, -1.0),
+                               [] (1.0, -1.0), [] (-1.0, 1.0));
+    var vector: xorTags is [] (1.0, 1.0, -1.0, -1.0);
+    var vector: xorAlphas is 0 times 0.0;
+    var float: xorBias is 0.0;
+    var integer: xorCorrect is 0;
+  begin
+    check(normSquared([] (1.0, 2.0)) = 5.0, "squared norm");
+    check(linearKernel([] (1.0, 2.0), [] (3.0, 4.0)) = 11.0, "linear kernel");
+    check(near(rbfKernel([] (1.0, 2.0), [] (1.0, 2.0), 0.5), 1.0),
+          "rbf kernel at zero distance");
+    check(rbfKernel([] (0.0, 0.0), [] (1.0, 0.0), 0.5) < 1.0,
+          "rbf kernel decays");
+    fitSvm(samples, tags, 1.0, 0.001, FALSE, 1.0, alphas, bias);
+    check(length(alphas) = 4, "one alpha per sample");
+    check(alphas[1] >= 0.0 and alphas[1] <= 1.0, "alpha inside the box");
+    for index range 1 to 4 do
+      if predictSvm(samples, tags, alphas, bias, samples[index], FALSE, 1.0) =
+         labelOf(tags[index]) then
+        incr(correct);
+      end if;
+    end for;
+    check(correct = 4, "separates the training data");
+    check(predictSvm(samples, tags, alphas, bias, [] (3.0, 3.0), FALSE, 1.0) = 1,
+          "positive test point");
+    check(predictSvm(samples, tags, alphas, bias, [] (-3.0, -3.0), FALSE, 1.0) = -1,
+          "negative test point");
+    fitSvm(xorData, xorTags, 10.0, 0.001, TRUE, 1.0, xorAlphas, xorBias);
+    for index range 1 to 4 do
+      if predictSvm(xorData, xorTags, xorAlphas, xorBias, xorData[index],
+                    TRUE, 1.0) = labelOf(xorTags[index]) then
+        incr(xorCorrect);
+      end if;
+    end for;
+    check(xorCorrect >= 3, "rbf handles the xor pattern");
+    check(normSquared([] (0.0, 0.0)) = 0.0, "zero norm");
+    finishTests("support_vector_machines");
+  end func;

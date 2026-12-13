@@ -1,0 +1,294 @@
+(********************************************************************)
+(*  Genetic algorithm over strings                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  genetic_algorithm/basic_string.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: N_POPULATION is 200;
+const integer: N_SELECTED is 50;
+const float: MUTATION_PROBABILITY is 0.4;
+
+const type: Scored is new struct
+    var string: item is "";
+    var float: score is 0.0;
+  end struct;
+
+const type: EvolutionResult is new struct
+    var integer: generation is 0;
+    var integer: totalPopulation is 0;
+    var string: bestString is "";
+  end struct;
+
+(**
+ *  Fitness: number of character positions that already match the target.
+ *)
+const func Scored: evaluate (in string: item, in string: mainTarget) is func
+  result
+    var Scored: scored is Scored.value;
+  local
+    var integer: position is 1;
+  begin
+    scored.item := item;
+    scored.score := 0.0;
+    for position range 1 to length(item) do
+      if position <= length(mainTarget) and item[position] = mainTarget[position] then
+        scored.score +:= 1.0;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Cut both parents at a random point and exchange the suffixes.
+ *)
+const func array string: crossover (in string: parent1,
+                                    in string: parent2) is func
+  result
+    var array string: children is 0 times "";
+  local
+    var integer: randomSlice is 0;
+    var string: child1 is "";
+    var string: child2 is "";
+  begin
+    randomSlice := rand(0, length(parent1) - 1);
+    child1 := "";
+    child2 := "";
+    if randomSlice > 0 then
+      child1 &:= parent1[1 .. randomSlice];
+      child2 &:= parent2[1 .. randomSlice];
+    end if;
+    if randomSlice + 1 <= length(parent2) then
+      child1 &:= parent2[randomSlice + 1 ..];
+    end if;
+    if randomSlice + 1 <= length(parent1) then
+      child2 &:= parent1[randomSlice + 1 ..];
+    end if;
+    children &:= child1;
+    children &:= child2;
+  end func;
+
+(**
+ *  Replace one random character with a random gene.
+ *)
+const func string: mutate (in string: child, in array string: genes) is func
+  result
+    var string: mutated is "";
+  local
+    var integer: position is 1;
+    var integer: mutationPosition is 0;
+    var string: replacement is "";
+  begin
+    mutationPosition := 0;
+    if rand(0.0, 1.0) < MUTATION_PROBABILITY and length(child) > 0 then
+      mutationPosition := rand(1, length(child));
+      replacement := genes[rand(1, length(genes))];
+    end if;
+    for position range 1 to length(child) do
+      if position = mutationPosition then
+        mutated &:= replacement;
+      else
+        mutated &:= str(child[position]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Generate a new population proportional to the first parent's score.
+ *)
+const func array string: select (in Scored: parent1,
+                                 in array Scored: populationScore,
+                                 in array string: genes) is func
+  result
+    var array string: population is 0 times "";
+  local
+    var integer: childCount is 0;
+    var integer: iteration is 1;
+    var integer: maxIndex is 1;
+    var string: parent2 is "";
+    var array string: children is 0 times "";
+  begin
+    childCount := trunc(parent1.score * 100.0) + 1;
+    if childCount >= 10 then
+      childCount := 10;
+    end if;
+    maxIndex := N_SELECTED + 1;
+    if maxIndex > length(populationScore) then
+      maxIndex := length(populationScore);
+    end if;
+    if maxIndex > 0 then
+      for iteration range 1 to childCount do
+        parent2 := populationScore[rand(1, maxIndex)].item;
+        children := crossover(parent1.item, parent2);
+        population &:= mutate(children[1], genes);
+        population &:= mutate(children[2], genes);
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Genes of ``target`` that are missing from ``genes``, sorted.
+ *)
+const func array string: missingGenes (in string: target,
+                                       in array string: genes) is func
+  result
+    var array string: missing is 0 times "";
+  local
+    var integer: targetIndex is 1;
+    var integer: geneIndex is 1;
+    var boolean: found is FALSE;
+    var boolean: alreadyMissing is FALSE;
+    var string: character is "";
+  begin
+    for targetIndex range 1 to length(target) do
+      character := str(target[targetIndex]);
+      found := FALSE;
+      for geneIndex range 1 to length(genes) do
+        if genes[geneIndex] = character then
+          found := TRUE;
+        end if;
+      end for;
+      if not found then
+        alreadyMissing := FALSE;
+        for geneIndex range 1 to length(missing) do
+          if missing[geneIndex] = character then
+            alreadyMissing := TRUE;
+          end if;
+        end for;
+        if not alreadyMissing then
+          missing &:= character;
+        end if;
+      end if;
+    end for;
+    missing := sort(missing);
+  end func;
+
+const func array string: characterList (in string: characters) is func
+  result
+    var array string: list is 0 times "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(characters) do
+      list &:= str(characters[index]);
+    end for;
+  end func;
+
+const proc: sortByScoreDescending (inout array Scored: scores) is func
+  local
+    var integer: index is 2;
+    var integer: compareIndex is 1;
+    var Scored: current is Scored.value;
+  begin
+    for index range 2 to length(scores) do
+      current := scores[index];
+      compareIndex := index - 1;
+      while compareIndex >= 1 and scores[compareIndex].score < current.score do
+        scores[compareIndex + 1] := scores[compareIndex];
+        decr(compareIndex);
+      end while;
+      scores[compareIndex + 1] := current;
+    end for;
+  end func;
+
+(**
+ *  Evolve a population until ``target`` is found.
+ *)
+const func EvolutionResult: basic (in string: target, in array string: genes,
+                                   in boolean: debug) is func
+  result
+    var EvolutionResult: outcome is EvolutionResult.value;
+  local
+    var array string: population is 0 times "";
+    var array string: populationBest is 0 times "";
+    var array Scored: populationScore is 0 times Scored.value;
+    var array string: randomGenes is 0 times "";
+    var Scored: score is Scored.value;
+    var integer: generation is 0;
+    var integer: totalPopulation is 0;
+    var integer: index is 1;
+    var integer: selectedIndex is 1;
+    var boolean: found is FALSE;
+    var string: individual is "";
+  begin
+    if length(missingGenes(target, genes)) > 0 then
+      found := TRUE;
+    end if;
+    if not found then
+      for index range 1 to N_POPULATION do
+        individual := "";
+        for selectedIndex range 1 to length(target) do
+          individual &:= genes[rand(1, length(genes))];
+        end for;
+        population &:= individual;
+      end for;
+    end if;
+    while not found do
+      incr(generation);
+      totalPopulation +:= length(population);
+      populationScore := 0 times Scored.value;
+      for index range 1 to length(population) do
+        populationScore &:= evaluate(population[index], target);
+      end for;
+      sortByScoreDescending(populationScore);
+      if populationScore[1].item = target then
+        outcome.generation := generation;
+        outcome.totalPopulation := totalPopulation;
+        outcome.bestString := populationScore[1].item;
+        found := TRUE;
+      else
+        if debug and generation mod 10 = 0 then
+          writeln("Generation: " & str(generation) & " best score: " &
+                  str(populationScore[1].score) & " best string: " &
+                  populationScore[1].item);
+        end if;
+        populationBest := 0 times "";
+        for index range 1 to N_POPULATION div 3 do
+          if index <= length(population) then
+            populationBest &:= population[index];
+          end if;
+        end for;
+        population := populationBest;
+        for index range 1 to length(populationScore) do
+          score := populationScore[index];
+          score.score := score.score / float(length(target));
+          populationScore[index] := score;
+        end for;
+        selectedIndex := 1;
+        while selectedIndex <= N_SELECTED and
+              length(population) <= N_POPULATION do
+          population &:= select(populationScore[selectedIndex],
+                                populationScore, genes);
+          incr(selectedIndex);
+        end while;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array string: genes is 0 times "";
+    var array string: missing is 0 times "";
+    var EvolutionResult: outcome is EvolutionResult.value;
+    var Scored: scored is Scored.value;
+  begin
+    scored := evaluate("Helxo Worlx", "Hello World");
+    check(scored.score = 9.0, "evaluate counts matching positions");
+    scored := evaluate("xxxxxxxxxxx", "Hello World");
+    check(scored.score = 0.0, "evaluate all mismatching");
+    genes := characterList("abcdefghijklmnopqrstuvwxyz");
+    missing := missingGenes("test", genes);
+    check(length(missing) = 0, "lowercase genes cover test");
+    missing := missingGenes("test", characterList("abcdfghijklmnopqrstuvwxyz"));
+    check(missing = [] ("e"), "missing gene is found");
+    outcome := basic("doctest", genes, FALSE);
+    check(outcome.bestString = "doctest", "evolution reaches doctest");
+    check(outcome.generation >= 1 and outcome.totalPopulation >= N_POPULATION,
+          "evolution counts generations and population");
+    outcome := basic("abc", characterList("abc"), FALSE);
+    check(outcome.bestString = "abc", "evolution reaches a short target");
+    finishTests("basic_string");
+  end func;

@@ -1,0 +1,56 @@
+(********************************************************************)
+(*  Brute force Caesar cipher                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/brute_force_caesar_cipher.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Return all 26 Caesar shifts of an uppercase message.
+ *)
+const func array string: decrypt (in string: message) is func
+  result
+    var array string: shifts is 0 times "";
+  local
+    var integer: shift is 0;
+    var integer: index is 1;
+    var integer: position is 0;
+    var string: translated is "";
+  begin
+    for shift range 0 to 25 do
+      translated := "";
+      for index range 1 to length(message) do
+        position := pos(ALPHABET, str(message[index]));
+        if position = 0 then
+          translated &:= message[index];
+        else
+          translated &:= ALPHABET[(position - 1 - shift + 26) mod 26 + 1];
+        end if;
+      end for;
+      shifts &:= "Decryption using Key #" & str(shift) & ": " & translated;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: shifts is 0 times "";
+  begin
+    shifts := decrypt("TMDETUX PMDVU");
+    check(length(shifts) = 26, "produces 26 candidate shifts");
+    check(shifts[1] = "Decryption using Key #0: TMDETUX PMDVU",
+          "shift 0 keeps the message");
+    check(shifts[2] = "Decryption using Key #1: SLCDSTW OLCUT",
+          "shift 1");
+    check(shifts[13] = "Decryption using Key #12: HARSHIL DARJI",
+          "shift 12 reveals the plaintext");
+    check(shifts[26] = "Decryption using Key #25: UNEFUVY QNEWV",
+          "shift 25");
+    shifts := decrypt("ABC XYZ!");
+    check(shifts[2] = "Decryption using Key #1: ZAB WXY!",
+          "shift wraps and keeps punctuation");
+    finishTests("brute_force_caesar_cipher");
+  end func;

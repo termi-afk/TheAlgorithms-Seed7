@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  k-Nearest Neighbors classifier                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/k_nearest_neighbors.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const func float: euclideanDistance (in array float: a,
+                                     in array float: b) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      distance +:= (a[index] - b[index]) ** 2;
+    end for;
+    distance := sqrt(distance);
+  end func;
+
+(**
+ *  Classify ``point`` by majority vote of its ``k`` nearest neighbours.
+ *  ``labels`` maps the integer training targets to class names.
+ *)
+const func string: classify (in matrix: trainData,
+                             in array integer: trainTarget,
+                             in array string: labels,
+                             in array float: point,
+                             in integer: k) is func
+  result
+    var string: answer is "";
+  local
+    var array float: distances is 0 times 0.0;
+    var array integer: order is 0 times 0;
+    var integer: index is 1;
+    var integer: scan is 1;
+    var integer: current is 0;
+    var integer: votes is 0;
+    var integer: bestVotes is 0;
+    var integer: bestClass is 0;
+    var integer: classIndex is 1;
+    var integer: voteCount is 0;
+  begin
+    distances := length(trainData) times 0.0;
+    order := length(trainData) times 0;
+    for index range 1 to length(trainData) do
+      distances[index] := euclideanDistance(trainData[index], point);
+      order[index] := index;
+    end for;
+    for index range 2 to length(order) do
+      current := order[index];
+      scan := index - 1;
+      while scan >= 1 and distances[order[scan]] > distances[current] do
+        order[scan + 1] := order[scan];
+        decr(scan);
+      end while;
+      order[scan + 1] := current;
+    end for;
+    for classIndex range 0 to length(labels) - 1 do
+      voteCount := 0;
+      for index range 1 to k do
+        if trainTarget[order[index]] = classIndex then
+          incr(voteCount);
+        end if;
+      end for;
+      if voteCount > bestVotes then
+        bestVotes := voteCount;
+        bestClass := classIndex;
+      end if;
+    end for;
+    answer := labels[bestClass + 1];
+  end func;
+
+const proc: main is func
+  local
+    var matrix: trainX is [] ([] (0.0, 0.0), [] (1.0, 0.0), [] (0.0, 1.0),
+                              [] (0.5, 0.5), [] (3.0, 3.0), [] (2.0, 3.0),
+                              [] (3.0, 2.0));
+    var array integer: trainY is [] (0, 0, 0, 0, 1, 1, 1);
+    var array string: classes is [] ("A", "B");
+  begin
+    check(euclideanDistance([] (0.0, 0.0), [] (3.0, 4.0)) = 5.0, "distance 3-4-5");
+    check(euclideanDistance([] (1.0, 2.0, 3.0), [] (1.0, 8.0, 11.0)) = 10.0,
+          "distance in three dimensions");
+    check(classify(trainX, trainY, classes, [] (1.2, 1.2), 5) = "A",
+          "documented classification");
+    check(classify(trainX, trainY, classes, [] (2.9, 2.9), 3) = "B",
+          "nearby B cluster");
+    check(classify(trainX, trainY, classes, [] (0.0, 0.0), 1) = "A",
+          "single neighbour vote");
+    check(classify(trainX, trainY, classes, [] (3.0, 3.0), 1) = "B",
+          "exact training point");
+    check(classify(trainX, trainY, classes, [] (0.2, 0.2), 3) = "A",
+          "three neighbour vote");
+    check(length(trainX) = 7, "training set size");
+    finishTests("k_nearest_neighbors");
+  end func;

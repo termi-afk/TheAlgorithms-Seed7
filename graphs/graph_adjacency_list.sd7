@@ -1,0 +1,174 @@
+(********************************************************************)
+(*  Unweighted graph backed by an adjacency list                    *)
+(*  Ported from TheAlgorithms/Python: graphs/graph_adjacency_list.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: graphList is new struct
+    var array string: vertices is 0 times "";
+    var array array boolean: adjacency is 0 times (0 times FALSE);
+    var boolean: directed is TRUE;
+  end struct;
+
+const func integer: indexOfVertex (in graphList: graph,
+                                   in string: vertex) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph.vertices) do
+      if graph.vertices[index] = vertex then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const func boolean: containsVertex (in graphList: graph,
+                                    in string: vertex) is func
+  result
+    var boolean: present is FALSE;
+  begin
+    present := indexOfVertex(graph, vertex) <> -1;
+  end func;
+
+const func boolean: containsEdge (in graphList: graph, in string: source,
+                                  in string: destination) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    sourceIndex := indexOfVertex(graph, source);
+    destinationIndex := indexOfVertex(graph, destination);
+    if sourceIndex <> -1 and destinationIndex <> -1 then
+      present := graph.adjacency[sourceIndex][destinationIndex];
+    end if;
+  end func;
+
+const proc: addVertex (inout graphList: graph, in string: vertex) is func
+  local
+    var integer: index is 1;
+    var integer: oldSize is 0;
+  begin
+    if not containsVertex(graph, vertex) then
+      oldSize := length(graph.vertices);
+      graph.vertices &:= vertex;
+      for index range 1 to oldSize do
+        graph.adjacency[index] &:= FALSE;
+      end for;
+      graph.adjacency &:= (oldSize + 1) times FALSE;
+    end if;
+  end func;
+
+const func boolean: addEdge (inout graphList: graph, in string: source,
+                             in string: destination) is func
+  result
+    var boolean: added is FALSE;
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    if containsVertex(graph, source) and containsVertex(graph, destination) and
+       not containsEdge(graph, source, destination) then
+      sourceIndex := indexOfVertex(graph, source);
+      destinationIndex := indexOfVertex(graph, destination);
+      graph.adjacency[sourceIndex][destinationIndex] := TRUE;
+      if not graph.directed then
+        graph.adjacency[destinationIndex][sourceIndex] := TRUE;
+      end if;
+      added := TRUE;
+    end if;
+  end func;
+
+const func boolean: removeEdge (inout graphList: graph, in string: source,
+                                in string: destination) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    if containsEdge(graph, source, destination) then
+      sourceIndex := indexOfVertex(graph, source);
+      destinationIndex := indexOfVertex(graph, destination);
+      graph.adjacency[sourceIndex][destinationIndex] := FALSE;
+      if not graph.directed then
+        graph.adjacency[destinationIndex][sourceIndex] := FALSE;
+      end if;
+      removed := TRUE;
+    end if;
+  end func;
+
+const func boolean: removeVertex (inout graphList: graph,
+                                  in string: vertex) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: position is 0;
+    var integer: index is 1;
+    var array string: newVertices is 0 times "";
+    var array array boolean: newAdjacency is 0 times (0 times FALSE);
+    var integer: row is 0;
+    var integer: column is 0;
+  begin
+    position := indexOfVertex(graph, vertex);
+    if position <> -1 then
+      newVertices := 0 times "";
+      for index range 1 to length(graph.vertices) do
+        if index <> position then
+          newVertices &:= graph.vertices[index];
+        end if;
+      end for;
+      newAdjacency := 0 times (0 times FALSE);
+      for row range 1 to length(graph.vertices) do
+        if row <> position then
+          newAdjacency &:= 0 times FALSE;
+          for column range 1 to length(graph.vertices) do
+            if column <> position then
+              newAdjacency[length(newAdjacency)] &:=
+                  graph.adjacency[row][column];
+            end if;
+          end for;
+        end if;
+      end for;
+      graph.vertices := newVertices;
+      graph.adjacency := newAdjacency;
+      removed := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var graphList: directed is graphList.value;
+    var graphList: undirected is graphList.value;
+  begin
+    directed.directed := TRUE;
+    addVertex(directed, "A");
+    addVertex(directed, "B");
+    addVertex(directed, "C");
+    if not addEdge(directed, "A", "B") then noop; end if;
+    check(containsVertex(directed, "B"), "vertex B exists");
+    check(containsEdge(directed, "A", "B"), "directed edge A->B exists");
+    check(not containsEdge(directed, "B", "A"), "directed reverse edge is absent");
+    check(not addEdge(directed, "A", "B"), "duplicate edge is rejected");
+    check(removeEdge(directed, "A", "B") and not containsEdge(directed, "A", "B"),
+          "edge can be removed");
+
+    undirected.directed := FALSE;
+    addVertex(undirected, "A");
+    addVertex(undirected, "B");
+    if not addEdge(undirected, "A", "B") then noop; end if;
+    check(containsEdge(undirected, "B", "A"),
+          "undirected edge is present in both directions");
+    check(removeVertex(undirected, "A") and not containsVertex(undirected, "A"),
+          "vertex removal deletes its edges");
+    check(not containsEdge(undirected, "B", "A"),
+          "incoming edge is removed with the vertex");
+    check(length(undirected.vertices) = 1, "one vertex remains after removal");
+    finishTests("graph_adjacency_list");
+  end func;

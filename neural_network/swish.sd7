@@ -1,0 +1,59 @@
+(********************************************************************)
+(*  Swish / Sigmoid Linear Unit                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/activation_functions/swish.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: sigmoid (in float: x) is
+  return 1.0 / (1.0 + exp(-x));
+
+const func array float: sigmoidLinearUnit (in array float: vector) is func
+  result
+    var array float: activated is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    activated := length(vector) times 0.0;
+    for index range 1 to length(vector) do
+      activated[index] := vector[index] * sigmoid(vector[index]);
+    end for;
+  end func;
+
+const func array float: swish (in array float: vector,
+                               in float: trainableParameter) is func
+  result
+    var array float: activated is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    activated := length(vector) times 0.0;
+    for index range 1 to length(vector) do
+      activated[index] :=
+          vector[index] * sigmoid(trainableParameter * vector[index]);
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: result is 0 times 0.0;
+  begin
+    check(near(sigmoid(-1.0), 0.26894142), "sigmoid -1");
+    result := sigmoidLinearUnit([] (-1.0, 1.0, 2.0));
+    check(near(result[1], -0.26894142), "silu -1");
+    check(near(result[2], 0.73105858), "silu 1");
+    check(near(result[3], 1.76159416), "silu 2");
+    result := swish([] (-1.0, 1.0, 2.0), 2.0);
+    check(near(result[1], -0.11920292), "swish beta 2 at -1");
+    check(near(result[3], 1.96402758), "swish beta 2 at 2");
+    check(near(swish([] (-2.0), 1.0)[1], -0.23840584), "swish beta 1");
+    finishTests("swish");
+  end func;

@@ -1,0 +1,196 @@
+(********************************************************************)
+(*  Back propagation neural network                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/back_propagation_neural_network.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func matrix: filled (in integer: rows, in integer: cols,
+                           in float: value) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    res := zeros(rows, cols);
+    for row range 1 to rows do
+      for col range 1 to cols do
+        res[row][col] := value;
+      end for;
+    end for;
+  end func;
+
+const func float: sigmoid (in float: x) is
+  return 1.0 / (1.0 + exp(-x));
+
+(**
+ *  Matrix-vector product.  ``weight`` has shape units x inputs.
+ *)
+const func vector: matVec (in matrix: weight, in vector: values) is func
+  result
+    var vector: res is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    res := length(weight) times 0.0;
+    for row range 1 to length(weight) do
+      for col range 1 to length(values) do
+        res[row] +:= weight[row][col] * values[col];
+      end for;
+    end for;
+  end func;
+
+const func vector: activate (in vector: values, in vector: bias) is func
+  result
+    var vector: res is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    res := length(values) times 0.0;
+    for index range 1 to length(values) do
+      res[index] := sigmoid(values[index] + bias[index]);
+    end for;
+  end func;
+
+const func vector: forwardLayer1 (in matrix: w1, in vector: b1,
+                                  in vector: input, inout vector: hidden) is func
+  result
+    var vector: output is 0 times 0.0;
+  begin
+    hidden := activate(matVec(w1, input), b1);
+    output := hidden;
+  end func;
+
+const func vector: forwardNet (in matrix: w1, in vector: b1,
+                               in matrix: w2, in vector: b2,
+                               in vector: input, inout vector: hidden) is func
+  result
+    var vector: output is 0 times 0.0;
+  begin
+    hidden := activate(matVec(w1, input), b1);
+    output := activate(matVec(w2, hidden), b2);
+  end func;
+
+const func float: squaredLoss (in vector: expected, in vector: predicted) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(expected) do
+      loss +:= (expected[index] - predicted[index]) ** 2;
+    end for;
+  end func;
+
+(**
+ *  Train one sample for ``rounds`` iterations and return the final loss.
+ *)
+const func float: trainSample (in vector: input, in vector: expected,
+                               inout matrix: w1, inout vector: b1,
+                               inout matrix: w2, inout vector: b2,
+                               in float: learningRate,
+                               in integer: rounds) is func
+  result
+    var float: loss is 0.0;
+  local
+    var vector: hidden is 0 times 0.0;
+    var vector: output is 0 times 0.0;
+    var vector: deltaOut is 0 times 0.0;
+    var vector: deltaHidden is 0 times 0.0;
+    var integer: round is 1;
+    var integer: unit is 1;
+    var integer: source is 1;
+    var float: total is 0.0;
+  begin
+    for round range 1 to rounds do
+      output := forwardNet(w1, b1, w2, b2, input, hidden);
+      deltaOut := length(output) times 0.0;
+      for unit range 1 to length(output) do
+        deltaOut[unit] := 2.0 * (output[unit] - expected[unit]) *
+                          output[unit] * (1.0 - output[unit]);
+      end for;
+      deltaHidden := length(hidden) times 0.0;
+      for unit range 1 to length(hidden) do
+        total := 0.0;
+        for source range 1 to length(deltaOut) do
+          total +:= deltaOut[source] * w2[source][unit];
+        end for;
+        deltaHidden[unit] := total * hidden[unit] * (1.0 - hidden[unit]);
+      end for;
+      for unit range 1 to length(b2) do
+        b2[unit] -:= learningRate * deltaOut[unit];
+      end for;
+      for unit range 1 to length(deltaOut) do
+        for source range 1 to length(hidden) do
+          w2[unit][source] -:= learningRate * deltaOut[unit] * hidden[source];
+        end for;
+      end for;
+      for unit range 1 to length(b1) do
+        b1[unit] -:= learningRate * deltaHidden[unit];
+      end for;
+      for unit range 1 to length(deltaHidden) do
+        for source range 1 to length(input) do
+          w1[unit][source] -:= learningRate * deltaHidden[unit] * input[source];
+        end for;
+      end for;
+    end for;
+    output := forwardNet(w1, b1, w2, b2, input, hidden);
+    loss := squaredLoss(expected, output);
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.00001;
+
+const proc: main is func
+  local
+    var matrix: w1 is 0 times 0 times 0.0;
+    var vector: b1 is 0 times 0.0;
+    var matrix: w2 is 0 times 0 times 0.0;
+    var vector: b2 is 0 times 0.0;
+    var vector: input is [] (0.0, 1.0);
+    var vector: expected is [] (1.0, 0.0);
+    var vector: hidden is 0 times 0.0;
+    var vector: output is 0 times 0.0;
+    var float: initialLoss is 0.0;
+    var float: finalLoss is 0.0;
+  begin
+    w1 := filled(3, 2, 0.5);
+    b1 := [] (0.0, -0.5, 0.5);
+    w2 := filled(2, 3, 0.5);
+    b2 := [] (0.0, -0.5);
+    output := forwardNet(w1, b1, w2, b2, input, hidden);
+    check(length(hidden) = 3, "hidden layer has three units");
+    check(length(output) = 2, "output layer has two units");
+    check(output[1] > 0.0 and output[1] < 1.0, "sigmoid output bounded");
+    check(near(hidden[1], sigmoid(0.5 * 0.0 + 0.5 * 1.0 + 0.0)), "layer one value");
+    initialLoss := squaredLoss(expected, output);
+    check(initialLoss > 0.0, "initial loss is positive");
+    finalLoss := trainSample(input, expected, w1, b1, w2, b2, 0.5, 300);
+    check(finalLoss < initialLoss, "training reduces loss");
+    check(finalLoss < 0.05, "training reaches low loss");
+    output := forwardNet(w1, b1, w2, b2, input, hidden);
+    check(output[1] > output[2], "predicts the first class");
+    finishTests("back_propagation_neural_network");
+  end func;

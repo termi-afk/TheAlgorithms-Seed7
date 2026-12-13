@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Minimum cost for tickets                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/minimum_tickets_cost.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array boolean: travelDay is 366 times FALSE;
+var array integer: ticketCost is 0 times 0;
+var array integer: ticketMemo is 400 times -1;
+
+(**
+ *  Cheapest way to cover all travel days starting at ``day``.
+ *)
+const func integer: ticketCostFrom (in integer: day) is func
+  result
+    var integer: cost is 0;
+  local
+    var integer: oneDay is 0;
+    var integer: sevenDay is 0;
+    var integer: thirtyDay is 0;
+  begin
+    if day > 365 then
+      cost := 0;
+    elsif ticketMemo[day] >= 0 then
+      cost := ticketMemo[day];
+    elsif not travelDay[day] then
+      cost := ticketCostFrom(day + 1);
+      ticketMemo[day] := cost;
+    else
+      oneDay := ticketCost[1] + ticketCostFrom(day + 1);
+      sevenDay := ticketCost[2] + ticketCostFrom(day + 7);
+      thirtyDay := ticketCost[3] + ticketCostFrom(day + 30);
+      cost := oneDay;
+      if sevenDay < cost then
+        cost := sevenDay;
+      end if;
+      if thirtyDay < cost then
+        cost := thirtyDay;
+      end if;
+      ticketMemo[day] := cost;
+    end if;
+  end func;
+
+(**
+ *  Minimum cost to travel on all ``days`` with the three costs.
+ *)
+const func integer: mincostTickets (in array integer: days,
+                                    in array integer: costs) is func
+  result
+    var integer: cost is 0;
+  local
+    var integer: index is 1;
+  begin
+    if length(costs) <> 3 then
+      raise RANGE_ERROR;
+    end if;
+    if length(days) = 0 then
+      cost := 0;
+    else
+      travelDay := 366 times FALSE;
+      for index range 1 to length(days) do
+        if days[index] <= 0 or days[index] >= 366 then
+          raise RANGE_ERROR;
+        end if;
+        travelDay[days[index]] := TRUE;
+      end for;
+      ticketCost := costs;
+      ticketMemo := 400 times -1;
+      cost := ticketCostFrom(1);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(mincostTickets([] (1, 4, 6, 7, 8, 20), [] (2, 7, 15)) = 11,
+          "first doctest");
+    check(mincostTickets([] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30, 31),
+                         [] (2, 7, 15)) = 17, "second doctest");
+    check(mincostTickets([] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 30, 31),
+                         [] (2, 90, 150)) = 24, "third doctest");
+    check(mincostTickets([] (2), [] (2, 90, 150)) = 2, "single day");
+    check(mincostTickets(0 times 0, [] (2, 90, 150)) = 0, "no travel days");
+    check(mincostTickets([] (1, 365), [] (10, 20, 30)) = 20,
+          "yearly tickets");
+    finishTests("minimum_tickets_cost");
+  end func;

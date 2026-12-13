@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Maximum area of an island                                       *)
+(*  Ported from TheAlgorithms/Python: matrix/max_area_of_island.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: BoolMatrix is array array boolean;
+
+const func boolean: isSafe (in integer: row, in integer: column,
+                            in integer: rows, in integer: cols) is
+  return row >= 1 and row <= rows and column >= 1 and column <= cols;
+
+const func integer: depthFirstSearch (in integer: row, in integer: column,
+                                      inout BoolMatrix: seen,
+                                      in array array integer: mat) is func
+  result
+    var integer: area is 0;
+  begin
+    if isSafe(row, column, length(mat), length(mat[1])) and
+       not seen[row][column] and mat[row][column] = 1 then
+      seen[row][column] := TRUE;
+      area := 1 +
+              depthFirstSearch(row + 1, column, seen, mat) +
+              depthFirstSearch(row - 1, column, seen, mat) +
+              depthFirstSearch(row, column + 1, seen, mat) +
+              depthFirstSearch(row, column - 1, seen, mat);
+    end if;
+  end func;
+
+const func integer: findMaxArea (in array array integer: mat) is func
+  result
+    var integer: maxArea is 0;
+  local
+    var BoolMatrix: seen is 0 times 0 times FALSE;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: area is 0;
+  begin
+    seen := length(mat) times (length(mat[1]) times FALSE);
+    for row range 1 to length(mat) do
+      for column range 1 to length(mat[1]) do
+        if mat[row][column] = 1 and not seen[row][column] then
+          area := depthFirstSearch(row, column, seen, mat);
+          if area > maxArea then
+            maxArea := area;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const array array integer: SAMPLE is [] (
+      [] (0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0),
+      [] (0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0),
+      [] (0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0),
+      [] (0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0),
+      [] (0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 0),
+      [] (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0),
+      [] (0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0),
+      [] (0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0));
+  begin
+    check(findMaxArea(SAMPLE) = 6, "sample grid maximum area");
+    check(findMaxArea([] ([] (1))) = 1, "single land cell");
+    check(findMaxArea([] ([] (0))) = 0, "single water cell");
+    check(findMaxArea([] ([] (1, 0, 1))) = 1, "two separate single cells");
+    check(findMaxArea([] ([] (1, 1), [] (1, 0))) = 3, "L shaped island");
+    check(findMaxArea([] ([] (0, 0), [] (0, 0))) = 0, "all water");
+    finishTests("max_area_of_island");
+  end func;

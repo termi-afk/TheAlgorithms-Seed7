@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Chudnovsky algorithm for pi                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/chudnovsky_algorithm.py                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "bigrat.s7i";
+  include "test.s7i";
+
+(* Guard digits used in the fixed-point square root of 10005. *)
+const integer: guardDigits is 30;
+
+(**
+ *  Return n! as a big integer.
+ *)
+const func bigInteger: factorialBig (in integer: n) is func
+  result
+    var bigInteger: fact is 1_;
+  local
+    var integer: factor is 2;
+  begin
+    for factor range 2 to n do
+      fact := fact * bigInteger(factor);
+    end for;
+  end func;
+
+(**
+ *  Calculate pi with the Chudnovsky algorithm and return it as a
+ *  string with ``precision`` digits after the decimal point.
+ *  Every iteration of the series yields roughly 14 correct digits.
+ *)
+const func string: chudnovskyPi (in integer: precision) is func
+  result
+    var string: digits is "";
+  local
+    var integer: iterations is 1;
+    var integer: k is 1;
+    var bigInteger: multinomial is 0_;
+    var bigInteger: linear is 13591409_;
+    var bigInteger: exponential is 1_;
+    var bigRational: partialSum is bigRational.value;
+    var bigInteger: scale is 1_;
+    var bigInteger: squareRoot is 0_;
+    var bigInteger: truncated is 0_;
+    var string: plain is "";
+  begin
+    if precision >= 1 then
+      iterations := (precision + 13) div 14;
+      partialSum := rat(13591409_);
+      for k range 1 to iterations - 1 do
+        multinomial := factorialBig(6 * k) div
+            (factorialBig(3 * k) * factorialBig(k) ** 3);
+        linear +:= 545140134_;
+        exponential := exponential * (-262537412640768000_);
+        partialSum := partialSum + rat(multinomial * linear) / rat(exponential);
+      end for;
+      scale := 10_ ** (precision + guardDigits);
+      squareRoot := sqrt(10005_ * scale * scale);
+      truncated := floor((rat(426880_ * squareRoot) / partialSum) /
+          rat(10_ ** guardDigits));
+      plain := str(truncated);
+      digits := plain[1 .. 1] & "." & plain[2 ..];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(chudnovskyPi(0) = "", "non-positive precision yields no digits");
+    check(chudnovskyPi(1) = "3.1", "one decimal digit");
+    check(chudnovskyPi(5) = "3.14159", "five decimal digits");
+    check(chudnovskyPi(10) = "3.1415926535", "ten decimal digits");
+    check(chudnovskyPi(50) =
+        "3.14159265358979323846264338327950288419716939937510",
+        "fifty decimal digits");
+    check(chudnovskyPi(100) =
+        "3.14159265358979323846264338327950288419716939937510" &
+        "58209749445923078164062862089986280348253421170679",
+        "one hundred decimal digits");
+    check(chudnovskyPi(100)[1 .. 12] = "3.1415926535",
+        "digit prefix is stable");
+    finishTests("chudnovsky_algorithm");
+  end func;

@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Ford-Fulkerson maximum flow                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      networking_flow/ford_fulkerson.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Breadth first search in the residual graph.  Returns TRUE when the
+ *  sink is reachable and fills ``parents`` with the traversal tree.
+ *)
+const func boolean: breadthFirstSearch (in intMatrix: graph,
+                                        in integer: source,
+                                        in integer: sink,
+                                        inout array integer: parents) is func
+  result
+    var boolean: reached is FALSE;
+  local
+    var integer: numNodes is 0;
+    var array boolean: visited is 0 times FALSE;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 0;
+    var integer: neighbor is 0;
+  begin
+    numNodes := length(graph);
+    visited := numNodes times FALSE;
+    queue := [] (source);
+    visited[source + 1] := TRUE;
+    head := 1;
+    while head <= length(queue) do
+      current := queue[head];
+      incr(head);
+      if current = sink then
+        reached := TRUE;
+        head := length(queue) + 1;
+      else
+        for neighbor range 0 to numNodes - 1 do
+          if not visited[neighbor + 1] and graph[current + 1][neighbor + 1] > 0 then
+            visited[neighbor + 1] := TRUE;
+            parents[neighbor + 1] := current;
+            queue &:= neighbor;
+          end if;
+        end for;
+      end if;
+    end while;
+    reached := visited[sink + 1];
+  end func;
+
+const func integer: fordFulkerson (in intMatrix: graph, in integer: source,
+                                   in integer: sink) is func
+  result
+    var integer: maxFlow is 0;
+  local
+    var intMatrix: residualGraph is 0 times [] (0);
+    var integer: numNodes is 0;
+    var array integer: parents is 0 times 0;
+    var integer: pathFlow is 0;
+    var integer: currentNode is 0;
+    var integer: parentNode is 0;
+    var integer: row is 1;
+  begin
+    numNodes := length(graph);
+    residualGraph := 0 times [] (0);
+    for row range 1 to numNodes do
+      residualGraph &:= graph[row];
+    end for;
+    parents := numNodes times -1;
+    while breadthFirstSearch(residualGraph, source, sink, parents) do
+      pathFlow := 1000000000;
+      currentNode := sink;
+      while currentNode <> source do
+        parentNode := parents[currentNode + 1];
+        pathFlow := min(pathFlow,
+                        residualGraph[parentNode + 1][currentNode + 1]);
+        currentNode := parentNode;
+      end while;
+      maxFlow +:= pathFlow;
+      currentNode := sink;
+      while currentNode <> source do
+        parentNode := parents[currentNode + 1];
+        residualGraph[parentNode + 1][currentNode + 1] -:= pathFlow;
+        residualGraph[currentNode + 1][parentNode + 1] +:= pathFlow;
+        currentNode := parentNode;
+      end while;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times [] (0);
+    var array integer: parents is 0 times 0;
+  begin
+    graph := [] ([] (0, 16, 13, 0, 0, 0),
+                 [] (0, 0, 10, 12, 0, 0),
+                 [] (0, 4, 0, 0, 14, 0),
+                 [] (0, 0, 9, 0, 0, 20),
+                 [] (0, 0, 0, 7, 0, 4),
+                 [] (0, 0, 0, 0, 0, 0));
+    parents := 6 times -1;
+    check(breadthFirstSearch(graph, 0, 5, parents), "sink is reachable");
+    check(fordFulkerson(graph, 0, 5) = 23, "classic network has flow 23");
+    check(graph[1][2] = 16, "input graph is not modified");
+    check(fordFulkerson([] ([] (0, 7), [] (0, 0)), 0, 1) = 7,
+          "single edge carries its capacity");
+    check(fordFulkerson([] ([] (0, 0), [] (0, 0)), 0, 1) = 0,
+          "disconnected sink has zero flow");
+    check(fordFulkerson([] ([] (0, 3, 2), [] (0, 0, 5), [] (0, 0, 0)), 0, 2) =
+          5, "two parallel paths give five");
+    finishTests("ford_fulkerson");
+  end func;

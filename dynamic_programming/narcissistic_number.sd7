@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Narcissistic numbers                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/narcissistic_number.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Raise ``digit`` to ``power`` by repeated multiplication.
+ *)
+const func integer: digitPower (in integer: digit, in integer: power) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: factor is 1;
+  begin
+    for factor range 1 to power do
+      value *:= digit;
+    end for;
+  end func;
+
+(**
+ *  All narcissistic numbers below ``limit`` in increasing order.
+ *)
+const func array integer: findNarcissisticNumbers (in integer: limit) is func
+  result
+    var array integer: numbers is 0 times 0;
+  local
+    var integer: number is 0;
+    var integer: digitCount is 1;
+    var integer: remaining is 0;
+    var integer: digitSum is 0;
+    var integer: scale is 1;
+  begin
+    if limit <= 0 then
+      numbers := 0 times 0;
+    else
+      for number range 0 to limit - 1 do
+        digitCount := 1;
+        scale := 10;
+        while scale <= number do
+          incr(digitCount);
+          scale *:= 10;
+        end while;
+        remaining := number;
+        digitSum := 0;
+        while remaining > 0 do
+          digitSum +:= digitPower(remaining mod 10, digitCount);
+          remaining := remaining div 10;
+        end while;
+        if digitSum = number then
+          numbers &:= [] (number);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(findNarcissisticNumbers(10) = [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9),
+          "single digit numbers");
+    check(findNarcissisticNumbers(160) = [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 153),
+          "up to 160");
+    check(findNarcissisticNumbers(400) = [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 153,
+                                             370, 371), "up to 400");
+    check(findNarcissisticNumbers(1000) = [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 153,
+                                              370, 371, 407), "up to 1000");
+    check(findNarcissisticNumbers(10000) = [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+                                               153, 370, 371, 407, 1634,
+                                               8208, 9474), "up to 10000");
+    check(findNarcissisticNumbers(1) = [] (0), "limit one");
+    check(findNarcissisticNumbers(0) = (0 times 0), "limit zero");
+    finishTests("narcissistic_number");
+  end func;

@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Inductive reactance                                             *)
+(*  Ported from TheAlgorithms/Python: electronics/ind_reactance.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: reactanceResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Solve XL = 2*pi*f*L for the single argument that is zero.
+ *)
+const func reactanceResult: indReactance (in float: inductance,
+                                          in float: frequency,
+                                          in float: reactance) is func
+  result
+    var reactanceResult: answer is reactanceResult.value;
+  local
+    var integer: zeros is 0;
+  begin
+    if inductance = 0.0 then incr(zeros); end if;
+    if frequency = 0.0 then incr(zeros); end if;
+    if reactance = 0.0 then incr(zeros); end if;
+    if zeros <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    if inductance < 0.0 or frequency < 0.0 or reactance < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if inductance = 0.0 then
+      answer.label := "inductance";
+      answer.value := reactance / (2.0 * PI * frequency);
+    elsif frequency = 0.0 then
+      answer.label := "frequency";
+      answer.value := reactance / (2.0 * PI * inductance);
+    else
+      answer.label := "reactance";
+      answer.value := 2.0 * PI * frequency * inductance;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var reactanceResult: answer is reactanceResult.value;
+  begin
+    answer := indReactance(0.0, 10.0E3, 50.0);
+    check(answer.label = "inductance" and
+          abs(answer.value - 0.0007957747154594767) < 1.0E-18,
+          "inductance from 10 kHz and 50 ohm");
+    answer := indReactance(35.0E-3, 0.0, 50.0);
+    check(answer.label = "frequency" and
+          abs(answer.value - 227.36420441699332) < 1.0E-9,
+          "frequency from 35 mH and 50 ohm");
+    answer := indReactance(35.0E-6, 1.0E3, 0.0);
+    check(answer.label = "reactance" and
+          abs(answer.value - 0.2199114857512855) < 1.0E-15,
+          "reactance of 35 uH at 1 kHz");
+    check(abs(indReactance(1.0, 1.0, 0.0).value - 2.0 * PI) < 1.0E-12,
+          "one henry at one hertz is 2*pi ohms");
+    check(indReactance(2.0, 0.0, 100.0).value <
+          indReactance(1.0, 0.0, 100.0).value,
+          "more inductance needs a lower frequency");
+    finishTests("ind_reactance");
+  end func;

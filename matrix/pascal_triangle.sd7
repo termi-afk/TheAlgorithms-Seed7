@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  Pascal's triangle                                               *)
+(*  Ported from TheAlgorithms/Python: matrix/pascal_triangle.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+const func array integer: populateCurrentRow (in IntMatrix: triangle,
+                                          in integer: currentRowIdx) is func
+  result
+    var array integer: currentRow is 0 times 0;
+  local
+    var integer: columnIdx is 1;
+    var integer: rowLength is 0;
+    var integer: previousRow is 1;
+  begin
+    rowLength := currentRowIdx + 1;
+    currentRow := rowLength times 0;
+    currentRow[1] := 1;
+    currentRow[rowLength] := 1;
+    previousRow := currentRowIdx;
+    for columnIdx range 2 to rowLength - 1 do
+      currentRow[columnIdx] := triangle[previousRow][columnIdx - 1] +
+                               triangle[previousRow][columnIdx];
+    end for;
+  end func;
+
+const func IntMatrix: generatePascalTriangle (in integer: numRows) is func
+  result
+    var IntMatrix: triangle is 0 times 0 times 0;
+  local
+    var integer: currentRowIdx is 1;
+    var array integer: currentRow is 0 times 0;
+  begin
+    triangle := 0 times 0 times 0;
+    if numRows >= 1 then
+      for currentRowIdx range 0 to numRows - 1 do
+        currentRow := populateCurrentRow(triangle, currentRowIdx);
+        triangle &:= currentRow;
+      end for;
+    end if;
+  end func;
+
+const func IntMatrix: generatePascalTriangleOptimized (in integer: numRows) is func
+  result
+    var IntMatrix: triangle is 0 times 0 times 0;
+  local
+    var array integer: tempRow is 0 times 0;
+    var array integer: firstHalf is 0 times 0;
+    var array integer: secondHalf is 0 times 0;
+    var array integer: row is 0 times 0;
+    var integer: rowIndex is 1;
+    var integer: rowLength is 0;
+    var integer: distinctElements is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    triangle := 0 times 0 times 0;
+    if numRows >= 1 then
+      triangle := [] ([] (1));
+      for rowIndex range 1 to numRows - 1 do
+        tempRow := [] (0) & triangle[length(triangle)] & [] (0);
+        rowLength := rowIndex + 1;
+        distinctElements := (rowLength + 1) div 2;
+        firstHalf := 0 times 0;
+        for i range 1 to distinctElements do
+          firstHalf &:= tempRow[i] + tempRow[i + 1];
+        end for;
+        secondHalf := 0 times 0;
+        for j range 1 to (rowIndex + 1) div 2 do
+          secondHalf := [] (firstHalf[j]) & secondHalf;
+        end for;
+        row := firstHalf & secondHalf;
+        triangle &:= row;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(generatePascalTriangle(0) = (0 times 0 times 0), "zero rows");
+    check(generatePascalTriangle(1) = [] ([] (1)), "one row");
+    check(generatePascalTriangle(3) = [] ([] (1), [] (1, 1), [] (1, 2, 1)),
+          "three rows");
+    check(generatePascalTriangle(5) = [] ([] (1), [] (1, 1), [] (1, 2, 1),
+                                          [] (1, 3, 3, 1), [] (1, 4, 6, 4, 1)),
+          "five rows");
+    check(generatePascalTriangleOptimized(3) = generatePascalTriangle(3),
+          "optimized agrees for three rows");
+    check(generatePascalTriangleOptimized(7) = generatePascalTriangle(7),
+          "optimized agrees for seven rows");
+    check(generatePascalTriangle(6)[6] = [] (1, 5, 10, 10, 5, 1),
+          "sixth row coefficients");
+    finishTests("pascal_triangle");
+  end func;

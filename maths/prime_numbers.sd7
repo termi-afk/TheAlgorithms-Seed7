@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  Prime number generators                                         *)
+(*  Ported from TheAlgorithms/Python: maths/prime_numbers.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return all primes up to maxN, testing every divisor.
+ *  This is the slow variant and exists for comparison only.
+ *)
+const func array integer: slowPrimes (in integer: maxN) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var integer: candidate is 2;
+    var integer: divisor is 2;
+    var boolean: isPrime is TRUE;
+  begin
+    for candidate range 2 to maxN do
+      isPrime := TRUE;
+      divisor := 2;
+      while divisor < candidate and isPrime do
+        if candidate mod divisor = 0 then
+          isPrime := FALSE;
+        end if;
+        divisor +:= 1;
+      end while;
+      if isPrime then
+        primes &:= candidate;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return all primes up to maxN, testing divisors up to sqrt(candidate).
+ *)
+const func array integer: primes (in integer: maxN) is func
+  result
+    var array integer: found is 0 times 0;
+  local
+    var integer: candidate is 2;
+    var integer: divisor is 2;
+    var boolean: isPrime is TRUE;
+  begin
+    for candidate range 2 to maxN do
+      isPrime := TRUE;
+      divisor := 2;
+      while divisor * divisor <= candidate and isPrime do
+        if candidate mod divisor = 0 then
+          isPrime := FALSE;
+        end if;
+        divisor +:= 1;
+      end while;
+      if isPrime then
+        found &:= candidate;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return all primes up to maxN. Even numbers are skipped; 2 is
+ *  emitted separately.
+ *)
+const func array integer: fastPrimes (in integer: maxN) is func
+  result
+    var array integer: found is 0 times 0;
+  local
+    var integer: candidate is 3;
+    var integer: divisor is 3;
+    var boolean: isPrime is TRUE;
+  begin
+    if maxN > 2 then
+      found &:= 2;
+    end if;
+    while candidate <= maxN do
+      isPrime := TRUE;
+      divisor := 3;
+      while divisor * divisor <= candidate and isPrime do
+        if candidate mod divisor = 0 then
+          isPrime := FALSE;
+        end if;
+        divisor +:= 2;
+      end while;
+      if isPrime then
+        found &:= candidate;
+      end if;
+      candidate +:= 2;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: expected is [] (2, 3, 5, 7, 11, 13, 17, 19, 23);
+  begin
+    check(slowPrimes(0) = (0 times 0), "slow: no primes up to 0");
+    check(slowPrimes(-10) = (0 times 0), "slow: no primes up to -10");
+    check(slowPrimes(25) = expected, "slow: primes up to 25");
+    check(primes(11) = [] (2, 3, 5, 7, 11), "primes: up to 11");
+    check(primes(33) = [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31),
+        "primes: up to 33");
+    check(fastPrimes(25) = expected, "fast: primes up to 25");
+    check(fastPrimes(-1) = (0 times 0), "fast: no primes up to -1");
+    check(length(primes(1000)) = 168 and primes(1000)[168] = 997,
+        "primes: 168 primes up to 1000, last is 997");
+    check(slowPrimes(1000) = primes(1000) and fastPrimes(1000) = primes(1000),
+        "all three variants agree up to 1000");
+    finishTests("prime_numbers");
+  end func;

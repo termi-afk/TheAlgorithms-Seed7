@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Largest divisible subset                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/largest_divisible_subset.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Biggest subset in which every pair is divisible in one direction.
+ *  The result is returned in descending order, matching the upstream
+ *  reconstruction.
+ *)
+const func array integer: largestDivisibleSubset (in array integer: items) is func
+  result
+    var array integer: subset is 0 times 0;
+  local
+    var array integer: sorted is 0 times 0;
+    var integer: n is 0;
+    var array integer: memo is 0 times 0;
+    var array integer: chain is 0 times 0;
+    var integer: i is 1;
+    var integer: prev is 1;
+    var integer: best is -1;
+    var integer: lastIndex is 1;
+    var integer: item is 0;
+    var boolean: divides is FALSE;
+  begin
+    sorted := sort(items);
+    n := length(sorted);
+    if n = 0 then
+      subset := 0 times 0;
+    else
+      memo := n times 1;
+      chain := n times 1;
+      for i range 1 to n do
+        chain[i] := i;
+      end for;
+      for i range 1 to n do
+        item := sorted[i];
+        for prev range 1 to i - 1 do
+          divides := sorted[prev] = 0 or
+                      (sorted[prev] <> 0 and item mod sorted[prev] = 0);
+          if divides and 1 + memo[prev] > memo[i] then
+            memo[i] := 1 + memo[prev];
+            chain[i] := prev;
+          end if;
+        end for;
+      end for;
+      best := -1;
+      for i range 1 to n do
+        if memo[i] > best then
+          best := memo[i];
+          lastIndex := i;
+        end if;
+      end for;
+      subset := [] (sorted[lastIndex]);
+      while chain[lastIndex] <> lastIndex do
+        lastIndex := chain[lastIndex];
+        subset &:= [] (sorted[lastIndex]);
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(largestDivisibleSubset([] (1, 16, 7, 8, 4)) = [] (16, 8, 4, 1),
+          "first doctest");
+    check(largestDivisibleSubset([] (1, 2, 3)) = [] (2, 1), "second doctest");
+    check(largestDivisibleSubset([] (-1, -2, -3)) = [] (-3), "negative items");
+    check(largestDivisibleSubset([] (1, 2, 4, 8)) = [] (8, 4, 2, 1),
+          "powers of two");
+    check(largestDivisibleSubset([] (1, 1, 1)) = [] (1, 1, 1), "three ones");
+    check(largestDivisibleSubset([] (0, 0, 0)) = [] (0, 0, 0), "three zeros");
+    check(largestDivisibleSubset(0 times 0) = (0 times 0), "empty array");
+    finishTests("largest_divisible_subset");
+  end func;

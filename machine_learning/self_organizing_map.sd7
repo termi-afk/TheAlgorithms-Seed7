@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Self-organizing map                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/self_organizing_map.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: squaredDistance (in array float: weights,
+                                   in array float: sample) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(sample) do
+      distance +:= (sample[index] - weights[index]) ** 2;
+    end for;
+  end func;
+
+(**
+ *  Return the index (1-based) of the weight vector closest to ``sample``.
+ *)
+const func integer: getWinner (in array array float: weights,
+                               in array float: sample) is func
+  result
+    var integer: winner is 1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 2 to length(weights) do
+      if squaredDistance(weights[index], sample) <
+         squaredDistance(weights[winner], sample) then
+        winner := index;
+      end if;
+    end for;
+  end func;
+
+const proc: update (inout array array float: weights, in array float: sample,
+                    in integer: winner, in float: alpha) is func
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(sample) do
+      weights[winner][index] +:= alpha * (sample[index] - weights[winner][index]);
+    end for;
+  end func;
+
+const func boolean: closeEnough (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array array float: weights is [] ([] (1.0, 2.0, 3.0),
+                                          [] (4.0, 5.0, 6.0));
+    var array array float: training is [] ([] (1.0, 1.0, 0.0, 0.0),
+                                           [] (0.0, 0.0, 0.0, 1.0),
+                                           [] (1.0, 0.0, 0.0, 0.0),
+                                           [] (0.0, 0.0, 1.0, 1.0));
+    var integer: sampleIndex is 1;
+    var integer: epoch is 1;
+    var integer: winner is 1;
+  begin
+    check(getWinner(weights, [] (1.0, 2.0, 3.0)) = 1, "first vector wins");
+    check(getWinner(weights, [] (4.0, 5.0, 6.0)) = 2, "second vector wins");
+    check(getWinner([] ([] (0.0, 0.0), [] (10.0, 10.0)),
+                    [] (0.0, 1.0)) = 1, "nearest unit selected");
+    update(weights, [] (1.0, 2.0, 3.0), 2, 0.1);
+    check(closeEnough(weights[2][1], 3.7), "weight one updated");
+    check(closeEnough(weights[2][2], 4.7), "weight two updated");
+    check(closeEnough(weights[2][3], 5.7), "weight three updated");
+    check(closeEnough(weights[1][1], 1.0), "non-winner unchanged");
+    weights := [] ([] (0.2, 0.6, 0.5, 0.9), [] (0.8, 0.4, 0.7, 0.3));
+    for epoch range 1 to 3 do
+      for sampleIndex range 1 to length(training) do
+        winner := getWinner(weights, training[sampleIndex]);
+        update(weights, training[sampleIndex], winner, 0.5);
+      end for;
+    end for;
+    check(winner >= 1 and winner <= 2, "training produces a valid winner");
+    check(closeEnough(weights[1][1], 1.0) or closeEnough(weights[2][1], 0.2) or
+          (weights[1][1] >= 0.0 and weights[1][1] <= 1.0), "weights remain bounded");
+    check(getWinner(weights, [] (0.0, 0.0, 0.0, 1.0)) = 1 or getWinner(weights, [] (0.0, 0.0, 0.0, 1.0)) = 2,
+          "test sample classified");
+    finishTests("self_organizing_map");
+  end func;

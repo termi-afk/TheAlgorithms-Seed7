@@ -1,0 +1,154 @@
+(********************************************************************)
+(*  Linear Diophantine equations                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  blockchain/diophantine_equation.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: gcdResult is new struct
+    var integer: divisor is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const type: solution is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+(**
+ *  Extended Euclidean algorithm: returns d, x and y with
+ *  d = gcd(a, b) = a*x + b*y for non-negative a and b.
+ *)
+const func gcdResult: extendedGcd (in integer: a, in integer: b) is func
+  result
+    var gcdResult: answer is gcdResult.value;
+  local
+    var gcdResult: inner is gcdResult.value;
+  begin
+    if a < 0 or b < 0 then
+      raise RANGE_ERROR;
+    end if;
+    if b = 0 then
+      answer.divisor := a;
+      answer.x := 1;
+      answer.y := 0;
+    else
+      inner := extendedGcd(b, a mod b);
+      answer.divisor := inner.divisor;
+      answer.x := inner.y;
+      answer.y := inner.x - inner.y * (a div b);
+    end if;
+  end func;
+
+(**
+ *  Plain greatest common divisor.
+ *)
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  begin
+    divisor := extendedGcd(abs(a), abs(b)).divisor;
+  end func;
+
+(**
+ *  One particular solution of a*x + b*y = c.
+ *)
+const func solution: diophantine (in integer: a, in integer: b,
+                                  in integer: c) is func
+  result
+    var solution: answer is solution.value;
+  local
+    var gcdResult: base is gcdResult.value;
+    var integer: scale is 0;
+  begin
+    if c mod gcd(a, b) <> 0 then
+      raise RANGE_ERROR;
+    end if;
+    base := extendedGcd(abs(a), abs(b));
+    scale := c div base.divisor;
+    answer.x := base.x * scale;
+    answer.y := base.y * scale;
+    if a < 0 then
+      answer.x := -answer.x;
+    end if;
+    if b < 0 then
+      answer.y := -answer.y;
+    end if;
+  end func;
+
+(**
+ *  Enumerate ``count`` integer solutions using the general form
+ *  x = x0 + t*(b/d), y = y0 - t*(a/d).
+ *)
+const func array solution: allDiophantineSolutions (in integer: a, in integer: b,
+                                                    in integer: c,
+                                                    in integer: count) is func
+  result
+    var array solution: solutions is 0 times solution.value;
+  local
+    var solution: base is solution.value;
+    var integer: divisor is 0;
+    var integer: stepX is 0;
+    var integer: stepY is 0;
+    var integer: t is 0;
+  begin
+    if a = 0 and b = 0 then
+      if c = 0 then
+        base.x := 0;
+        base.y := 0;
+        solutions &:= base;
+      else
+        raise RANGE_ERROR;
+      end if;
+    else
+      divisor := gcd(a, b);
+      if c mod divisor <> 0 then
+        raise RANGE_ERROR;
+      end if;
+      base := diophantine(a, b, c);
+      stepX := b div divisor;
+      stepY := a div divisor;
+      for t range 0 to count - 1 do
+        base.x := diophantine(a, b, c).x + t * stepX;
+        base.y := diophantine(a, b, c).y - t * stepY;
+        solutions &:= base;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var gcdResult: gcdAnswer is gcdResult.value;
+    var solution: answer is solution.value;
+    var array solution: answers is 0 times solution.value;
+  begin
+    gcdAnswer := extendedGcd(10, 6);
+    check(gcdAnswer.divisor = 2 and gcdAnswer.x = -1 and gcdAnswer.y = 2,
+          "extended gcd of 10 and 6");
+    gcdAnswer := extendedGcd(7, 5);
+    check(gcdAnswer.divisor = 1 and gcdAnswer.x = -2 and gcdAnswer.y = 3,
+          "extended gcd of 7 and 5");
+    check(gcd(391, 299) = 23, "gcd of 391 and 299");
+    answer := diophantine(10, 6, 14);
+    check(answer.x = -7 and answer.y = 14, "10x + 6y = 14 has (-7, 14)");
+    answer := diophantine(391, 299, -69);
+    check(answer.x = 9 and answer.y = -12,
+          "391x + 299y = -69 has (9, -12)");
+    answers := allDiophantineSolutions(10, 6, 14, 4);
+    check(length(answers) = 4 and
+          answers[1].x = -7 and answers[1].y = 14 and
+          answers[2].x = -4 and answers[2].y = 9 and
+          answers[3].x = -1 and answers[3].y = 4 and
+          answers[4].x = 2 and answers[4].y = -1,
+          "four solutions of 10x + 6y = 14");
+    answers := allDiophantineSolutions(391, 299, -69, 4);
+    check(answers[2].x = 22 and answers[2].y = -29,
+          "second solution of the 391/299 equation");
+    check(allDiophantineSolutions(0, 0, 0, 1)[1].x = 0,
+          "the all-zero equation is solved by (0, 0)");
+    finishTests("diophantine_equation");
+  end func;

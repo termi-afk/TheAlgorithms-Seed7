@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Boyle's law                                                     *)
+(*  Ported from TheAlgorithms/Python: physics/boyles_law.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: ValueHash is hash [string] float;
+const type: ResultHash is hash [string] string;
+
+const func boolean: validBoyleVariable (in string: name) is
+  return name = "v1" or name = "v2" or name = "p1" or name = "p2";
+
+(**
+ *  Valid input has exactly three entries, all named after one of the
+ *  four gas variables, all strictly positive.
+ *)
+const func boolean: validBoyleInput (in ValueHash: values) is func
+  result
+    var boolean: valid is length(values) = 3;
+  local
+    var string: name is "";
+  begin
+    for key name range values do
+      if not validBoyleVariable(name) or values[name] <= 0.0 then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+(*  First gas variable that is missing from a valid input.  *)
+const func string: findTargetVariable (in ValueHash: values) is func
+  result
+    var string: target is "";
+  begin
+    if not validBoyleInput(values) then
+      raise RANGE_ERROR;
+    end if;
+    if "v1" not in values then
+      target := "v1";
+    elsif "v2" not in values then
+      target := "v2";
+    elsif "p1" not in values then
+      target := "p1";
+    elsif "p2" not in values then
+      target := "p2";
+    else
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Compute the missing pressure or volume with P1*V1 = P2*V2 and
+ *  return it as a single-entry hash with the unit appended.
+ *)
+const func ResultHash: boylesLaw (in ValueHash: values) is func
+  result
+    var ResultHash: result is ResultHash.value;
+  local
+    var string: target is "";
+    var float: computed is 0.0;
+  begin
+    if not validBoyleInput(values) then
+      raise RANGE_ERROR;
+    end if;
+    target := findTargetVariable(values);
+    if target = "p1" then
+      computed := round10(values["p2"] * values["v2"] / values["v1"], 3);
+      result @:= ["p1"] str(computed) & " Pa";
+    elsif target = "v1" then
+      computed := round10(values["p2"] * values["v2"] / values["p1"], 3);
+      result @:= ["v1"] str(computed) & " L";
+    elsif target = "p2" then
+      computed := round10(values["p1"] * values["v1"] / values["v2"], 3);
+      result @:= ["p2"] str(computed) & " Pa";
+    else
+      computed := round10(values["p1"] * values["v1"] / values["p2"], 3);
+      result @:= ["v2"] str(computed) & " L";
+    end if;
+  end func;
+
+const func ValueHash: makeValues (in string: name1, in float: value1,
+    in string: name2, in float: value2, in string: name3, in float: value3) is func
+  result
+    var ValueHash: values is ValueHash.value;
+  begin
+    values @:= [name1] value1;
+    values @:= [name2] value2;
+    values @:= [name3] value3;
+  end func;
+
+const proc: main is func
+  local
+    var ValueHash: values is ValueHash.value;
+    var ResultHash: result is ResultHash.value;
+  begin
+    values := makeValues("p1", 100.0, "v2", 150.0, "v1", 120.0);
+    result := boylesLaw(values);
+    check(result["p2"] = "80.0 Pa", "p2 = 100 * 120 / 150");
+
+    values := makeValues("p1", 10.0, "v1", 20.0, "p2", 20.0);
+    result := boylesLaw(values);
+    check(result["v2"] = "10.0 L", "v2 = 10 * 20 / 20");
+
+    values := makeValues("v1", 13.0, "p2", 17.0, "v2", 19.0);
+    result := boylesLaw(values);
+    check(result["p1"] = "24.846 Pa", "p1 = 17 * 19 / 13");
+
+    values := makeValues("v2", 27.0, "p1", 25.0, "p2", 29.0);
+    result := boylesLaw(values);
+    check(result["v1"] = "31.32 L", "v1 = 25 * 27 / 29");
+
+    values := makeValues("v1", 1.0, "v2", 2.0, "p2", 4.0);
+    check(findTargetVariable(values) = "p1", "missing variable is p1");
+    check(validBoyleInput(values), "three positive variables are valid");
+    values := makeValues("v1", 2.0, "v2", 4.0, "p1", -6.0);
+    check(not validBoyleInput(values), "negative pressure is rejected");
+    values := makeValues("v1", 2.0, "v2", 4.0, "k", 6.0);
+    check(not validBoyleInput(values), "unknown variable is rejected");
+    finishTests("boyles_law");
+  end func;

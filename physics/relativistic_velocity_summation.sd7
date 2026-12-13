@@ -1,0 +1,50 @@
+(********************************************************************)
+(*  Relativistic velocity summation                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  physics/relativistic_velocity_summation.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const float: SPEED_OF_LIGHT is 299792458.0;
+
+(**
+ *  Combined velocity ``(v1 + v) / (1 + v1*v/c^2)``.
+ *)
+const func float: relativisticVelocitySummation (in float: objectVelocity,
+    in float: frameVelocity) is
+  return (objectVelocity + frameVelocity) /
+         (1.0 + objectVelocity * frameVelocity / SPEED_OF_LIGHT ** 2);
+
+(**
+ *  The object speed may not exceed c and the frame speed must be
+ *  strictly below c (in either direction).
+ *)
+const func boolean: speedsValid (in float: objectVelocity,
+    in float: frameVelocity) is
+  return abs(objectVelocity) <= SPEED_OF_LIGHT and
+         abs(frameVelocity) < SPEED_OF_LIGHT;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  begin
+    check(near(relativisticVelocitySummation(200000000.0, 200000000.0),
+          276805111.0636436, 1.0e-12), "two 2/3 c speeds combine");
+    check(relativisticVelocitySummation(299792458.0, 100000000.0) =
+          299792458.0, "light speed plus frame speed is light speed");
+    check(near(relativisticVelocitySummation(100000000.0, 100000000.0),
+          179975072.5445097, 1.0e-12), "two 1/3 c speeds combine");
+    check(relativisticVelocitySummation(0.0, 0.0) = 0.0,
+          "zero velocities stay zero");
+    check(speedsValid(200000000.0, 200000000.0), "valid sub-light speeds");
+    check(not speedsValid(100000000.0, 299792458.0),
+          "frame speed equal to c is rejected");
+    check(not speedsValid(299792459.0, 0.0),
+          "object speed above c is rejected");
+    finishTests("relativistic_velocity_summation");
+  end func;

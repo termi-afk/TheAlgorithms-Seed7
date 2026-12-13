@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Change contrast                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/change_contrast.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const func integer: clampByte (in integer: value) is func
+  result
+    var integer: clamped is 0;
+  begin
+    if value < 0 then
+      clamped := 0;
+    elsif value > 255 then
+      clamped := 255;
+    else
+      clamped := value;
+    end if;
+  end func;
+
+(**
+ *  Contrast factor (259 * (level + 255)) / (255 * (259 - level)).
+ *)
+const func float: contrastFactor (in integer: level) is
+  return float(259 * (level + 255)) / float(255 * (259 - level));
+
+(**
+ *  Apply int(128 + factor * (c - 128)) with clamping.
+ *)
+const func intMatrix: changeContrast (in intMatrix: image,
+                                      in integer: level) is func
+  result
+    var intMatrix: changed is 0 times (0 times 0);
+  local
+    var float: factor is 1.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: value is 0;
+  begin
+    if level = 259 then
+      raise RANGE_ERROR;
+    end if;
+    factor := contrastFactor(level);
+    for row range 1 to length(image) do
+      changed &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        value := trunc(128.0 + factor * float(image[row][col] - 128));
+        changed[row] &:= clampByte(value);
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    image := [] ([] (50, 100, 200));
+    check(changeContrast(image, 0) = image,
+          "level 0 leaves the image unchanged");
+    check(abs(contrastFactor(0) - 1.0) < 1.0E-15,
+          "level 0 has unit contrast factor");
+    check(changeContrast(image, 128) = [] ([] (0, 44, 255)),
+          "level 128 spreads the values and clamps");
+    check(changeContrast([] ([] (128)), 128) = [] ([] (128)),
+          "mid grey is unaffected by contrast changes");
+    check(changeContrast([] ([] (200)), -128) = [] ([] (151)),
+          "negative levels reduce contrast");
+    check(contrastFactor(100) > contrastFactor(50),
+          "a larger level increases the contrast factor");
+    finishTests("change_contrast");
+  end func;

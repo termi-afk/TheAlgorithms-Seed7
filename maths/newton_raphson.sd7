@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Newton-Raphson method                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/newton_raphson.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  1: x^2 - 5x + 2
+ *  2: ln(x) - 1
+ *  3: sin(x)
+ *  4: cos(x)
+ *  5: x^2 + 1
+ *)
+const func float: nrFunction (in integer: which, in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    if which = 1 then
+      y := x * x - 5.0 * x + 2.0;
+    elsif which = 2 then
+      y := log(x) - 1.0;
+    elsif which = 3 then
+      y := sin(x);
+    elsif which = 4 then
+      y := cos(x);
+    elsif which = 5 then
+      y := x * x + 1.0;
+    else
+      y := x * x;
+    end if;
+  end func;
+
+(**
+ *  Central finite-difference approximation of f'(x).
+ *)
+const func float: calcDerivative (in integer: which, in float: x,
+    in float: deltaX) is
+  return (nrFunction(which, x + deltaX / 2.0) -
+          nrFunction(which, x - deltaX / 2.0)) / deltaX;
+
+(**
+ *  Find a root.  status is 0 on success, 1 when the derivative vanishes,
+ *  and 2 when the iteration limit is reached.
+ *)
+const proc: newtonRaphson (in integer: which, in float: x0,
+    in integer: maxIterations, in float: stepSize, in float: maxError,
+    inout float: root, inout float: error, inout integer: status) is func
+  local
+    var float: a is 0.0;
+    var float: derivative is 0.0;
+    var integer: iteration is 1;
+    var boolean: finished is FALSE;
+  begin
+    a := x0;
+    root := x0;
+    error := 0.0;
+    status := 2;
+    for iteration range 1 to maxIterations do
+      if not finished then
+        error := abs(nrFunction(which, a));
+        if error < maxError then
+          root := a;
+          status := 0;
+          finished := TRUE;
+        else
+          derivative := calcDerivative(which, a, stepSize);
+          if derivative = 0.0 then
+            root := a;
+            status := 1;
+            finished := TRUE;
+          else
+            a := a - nrFunction(which, a) / derivative;
+          end if;
+        end if;
+      end if;
+    end for;
+    if not finished then
+      root := a;
+      status := 2;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var float: root is 0.0;
+    var float: error is 0.0;
+    var integer: status is 0;
+  begin
+    check(abs(calcDerivative(6, 2.0, 1.0e-3) - 4.0) < 1.0e-4,
+        "derivative of x^2 at 2 is 4");
+    newtonRaphson(1, 0.4, 100, 1.0e-6, 1.0e-6, root, error, status);
+    check(status = 0 and abs(root - (5.0 - sqrt(17.0)) / 2.0) < 1.0e-6,
+        "quadratic root matches doctest");
+    newtonRaphson(2, 2.0, 100, 1.0e-6, 1.0e-6, root, error, status);
+    check(status = 0 and abs(root - exp(1.0)) < 1.0e-6, "ln root is e");
+    newtonRaphson(3, 1.0, 100, 1.0e-6, 1.0e-6, root, error, status);
+    check(status = 0 and abs(root) < 1.0e-6, "sin root is 0");
+    newtonRaphson(4, 0.0, 100, 1.0e-6, 1.0e-6, root, error, status);
+    check(status = 1, "cos has zero derivative at 0");
+    newtonRaphson(5, 2.0, 100, 1.0e-6, 1.0e-6, root, error, status);
+    check(status = 2, "x^2 + 1 does not converge");
+    finishTests("newton_raphson");
+  end func;

@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Hamiltonian                                                     *)
+(*  Ported from TheAlgorithms/Python: physics/hamiltonian.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: FloatMatrix is array array float;
+
+(*  Total classical energy H = T + V, with T = 0.5 * m * v^2.  *)
+const func float: classicalHamiltonian (in float: mass, in float: velocity,
+    in float: potentialEnergy) is func
+  result
+    var float: hamiltonian is 0.0;
+  begin
+    if mass <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    hamiltonian := 0.5 * mass * velocity * velocity + potentialEnergy;
+  end func;
+
+(**
+ *  Hamiltonian matrix of a particle in a 1D potential, built with the
+ *  finite-difference form of the time-independent Schrodinger
+ *  equation.  The diagonal is hbar^2 / (m * dx^2) + V and the
+ *  neighbouring off-diagonal entries are -hbar^2 / (2 * m * dx^2).
+ *)
+const func FloatMatrix: quantumHamiltonian (in integer: numPoints,
+    in array float: potential, in float: mass, in float: hbar,
+    in float: dx) is func
+  result
+    var FloatMatrix: hamiltonian is FloatMatrix.value;
+  local
+    var float: diagonalTerm is 0.0;
+    var float: offDiagonalTerm is 0.0;
+    var integer: index is 1;
+  begin
+    if numPoints <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    if length(potential) <> numPoints then
+      raise RANGE_ERROR;
+    end if;
+    diagonalTerm := hbar ** 2 / (mass * dx ** 2);
+    offDiagonalTerm := -(hbar ** 2) / (2.0 * mass * dx ** 2);
+    hamiltonian := numPoints times (numPoints times 0.0);
+    for index range 1 to numPoints do
+      hamiltonian[index][index] := diagonalTerm + potential[index];
+      if index > 1 then
+        hamiltonian[index][index - 1] := offDiagonalTerm;
+      end if;
+      if index < numPoints then
+        hamiltonian[index][index + 1] := offDiagonalTerm;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: matrix is 0 times (0 times 0.0);
+  begin
+    check(classicalHamiltonian(2.0, 3.0, 5.0) = 14.0,
+        "H = 0.5*2*9 + 5");
+    check(classicalHamiltonian(1.0, 0.0, 10.0) = 10.0,
+        "particle at rest has only potential energy");
+    check(classicalHamiltonian(2.0, -4.0, 0.0) = 16.0,
+        "velocity is squared");
+    matrix := quantumHamiltonian(3, [] (0.0, 0.0, 0.0), 1.0, 1.0, 1.0);
+    check(matrix = [] ([] (1.0, -0.5, 0.0), [] (-0.5, 1.0, -0.5),
+        [] (0.0, -0.5, 1.0)), "free particle on three grid points");
+    matrix := quantumHamiltonian(2, [] (1.0, 2.0), 2.0, 1.0, 1.0);
+    check(matrix = [] ([] (1.5, -0.25), [] (-0.25, 2.5)),
+        "two grid points with potential and mass 2");
+    matrix := quantumHamiltonian(4, [] (0.0, 1.0, 2.0, 3.0), 1.0, 2.0, 0.5);
+    check(length(matrix) = 4 and matrix[2][2] = 17.0,
+        "diagonal includes the potential");
+    finishTests("hamiltonian");
+  end func;

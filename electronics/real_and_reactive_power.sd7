@@ -1,0 +1,59 @@
+(********************************************************************)
+(*  Real and reactive power                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/real_and_reactive_power.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Real power P = S * cos(phi).
+ *)
+const func float: realPower (in float: apparentPower,
+                             in float: powerFactor) is func
+  result
+    var float: power is 0.0;
+  begin
+    if powerFactor < -1.0 or powerFactor > 1.0 then
+      raise RANGE_ERROR;
+    end if;
+    power := apparentPower * powerFactor;
+  end func;
+
+(**
+ *  Reactive power Q = S * sin(acos(phi)) = S * sqrt(1 - phi^2).
+ *)
+const func float: reactivePower (in float: apparentPower,
+                                 in float: powerFactor) is func
+  result
+    var float: power is 0.0;
+  begin
+    if powerFactor < -1.0 or powerFactor > 1.0 then
+      raise RANGE_ERROR;
+    end if;
+    power := apparentPower * sqrt(1.0 - powerFactor ** 2);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(realPower(100.0, 0.9) - 90.0) < 1.0E-12,
+          "100 VA at 0.9 gives 90 W");
+    check(realPower(0.0, 0.8) = 0.0, "zero apparent power gives zero real power");
+    check(abs(realPower(100.0, -0.9) - (-90.0)) < 1.0E-12,
+          "a negative power factor gives negative real power");
+    check(abs(reactivePower(100.0, 0.9) - 43.58898943540673) < 1.0E-12,
+          "100 VA at 0.9 gives 43.59 var");
+    check(reactivePower(0.0, 0.8) = 0.0,
+          "zero apparent power gives zero reactive power");
+    check(abs(reactivePower(100.0, -0.9) - 43.58898943540673) < 1.0E-12,
+          "reactive power is independent of the sign of the factor");
+    check(reactivePower(100.0, 1.0) = 0.0,
+          "unity power factor has no reactive component");
+    check(abs(reactivePower(5.0, 0.0) - 5.0) < 1.0E-12,
+          "zero power factor is purely reactive");
+    finishTests("real_and_reactive_power");
+  end func;

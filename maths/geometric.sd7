@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Geometric series and mean                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/series/geometric.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  True when consecutive ratios are constant.
+ *)
+const func boolean: isGeometricSeries (in array float: series) is func
+  result
+    var boolean: isGeometric is TRUE;
+  local
+    var integer: index is 1;
+    var float: commonRatio is 0.0;
+  begin
+    if length(series) = 0 then
+      isGeometric := FALSE;
+    elsif length(series) > 1 then
+      if series[1] = 0.0 then
+        isGeometric := FALSE;
+      else
+        commonRatio := series[2] / series[1];
+        for index range 1 to length(series) - 1 do
+          if series[index] = 0.0 or
+              abs(series[index + 1] / series[index] - commonRatio) > 1.0e-12 then
+            isGeometric := FALSE;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Geometric mean, or 0.0 for an empty series.
+ *)
+const func float: geometricMean (in array float: series) is func
+  result
+    var float: mean is 0.0;
+  local
+    var float: product is 1.0;
+    var integer: index is 1;
+  begin
+    if length(series) > 0 then
+      for index range 1 to length(series) do
+        product *:= series[index];
+      end for;
+      mean := product ** (1.0 / flt(length(series)));
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isGeometricSeries([] (2.0, 4.0, 8.0)), "[2, 4, 8] is geometric");
+    check(isGeometricSeries([] (3.0, 6.0, 12.0, 24.0)),
+        "[3, 6, 12, 24] is geometric");
+    check(not isGeometricSeries([] (1.0, 2.0, 3.0)),
+        "[1, 2, 3] is not geometric");
+    check(not isGeometricSeries([] (0.0, 0.0, 3.0)),
+        "series starting at 0 is rejected");
+    check(abs(geometricMean([] (2.0, 4.0, 8.0)) - 3.9999999999999996) < 1.0e-12,
+        "mean of [2, 4, 8]");
+    check(abs(geometricMean([] (3.0, 6.0, 12.0, 24.0)) - 8.48528137423857) <
+        1.0e-12, "mean of [3, 6, 12, 24]");
+    check(abs(geometricMean([] (1.0, 2.0, 3.0)) - 1.8171205928321397) < 1.0e-12,
+        "mean of [1, 2, 3]");
+    check(geometricMean([] (0.0, 2.0, 3.0)) = 0.0, "zero product has mean 0");
+    finishTests("geometric");
+  end func;

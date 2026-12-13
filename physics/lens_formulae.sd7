@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Lens formulae                                                   *)
+(*  Ported from TheAlgorithms/Python: physics/lens_formulae.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(*  Focal length from object and image distances: 1/f = 1/v - 1/u.  *)
+const func float: focalLengthOfLens (in float: objectDistance,
+    in float: imageDistance) is func
+  result
+    var float: focalLength is 0.0;
+  begin
+    if objectDistance = 0.0 or imageDistance = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    focalLength := 1.0 / (1.0 / imageDistance - 1.0 / objectDistance);
+  end func;
+
+(*  Object distance from focal length and image distance.  *)
+const func float: objectDistance (in float: focalLength,
+    in float: imageDistance) is func
+  result
+    var float: distance is 0.0;
+  begin
+    if imageDistance = 0.0 or focalLength = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    distance := 1.0 / (1.0 / imageDistance - 1.0 / focalLength);
+  end func;
+
+(*  Image distance from focal length and object distance.  *)
+const func float: imageDistance (in float: focalLength,
+    in float: objectDistance) is func
+  result
+    var float: distance is 0.0;
+  begin
+    if objectDistance = 0.0 or focalLength = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    distance := 1.0 / (1.0 / objectDistance + 1.0 / focalLength);
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000000001;
+
+const func boolean: nearZero (in float: value) is
+  return abs(value) < 0.000000001;
+
+const proc: main is func
+  begin
+    check(close(focalLengthOfLens(10.0, 4.0), 6.666666666666667),
+        "object at 10, image at 4");
+    check(close(focalLengthOfLens(2.7, 5.8), -5.0516129032258075),
+        "diverging lens focal length");
+    check(close(objectDistance(10.0, 40.0), -13.333333333333332),
+        "object distance for f=10, v=40");
+    check(close(objectDistance(6.2, 1.5), 1.9787234042553192),
+        "object distance for f=6.2, v=1.5");
+    check(close(imageDistance(50.0, 40.0), 22.22222222222222),
+        "image distance for f=50, u=40");
+    check(close(imageDistance(5.3, 7.9), 3.1719696969696973),
+        "image distance for f=5.3, u=7.9");
+    check(not nearZero(focalLengthOfLens(10.0, 4.0)),
+        "finite distances give a finite focal length");
+    finishTests("lens_formulae");
+  end func;

@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Move-to-front transform                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/move_to_front.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: symbolList is array char;
+
+(**
+ *  Turn the alphabet string into a list of symbols.
+ *)
+const func symbolList: validatedAlphabet (in string: alphabet) is func
+  result
+    var symbolList: symbols is 0 times ' ';
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(alphabet) do
+      symbols &:= alphabet[index];
+    end for;
+  end func;
+
+(**
+ *  Move the symbol at ``position`` to the front, keeping the rest in order.
+ *)
+const proc: moveSymbolToFront (inout symbolList: symbols,
+                               in integer: position) is func
+  local
+    var symbolList: reordered is 0 times ' ';
+    var integer: index is 1;
+  begin
+    reordered &:= symbols[position];
+    for index range 1 to length(symbols) do
+      if index <> position then
+        reordered &:= symbols[index];
+      end if;
+    end for;
+    symbols := reordered;
+  end func;
+
+(**
+ *  Encode ``text`` as 0-based positions in the evolving alphabet.
+ *)
+const func array integer: moveToFrontEncode (in string: text,
+                                             in string: alphabet) is func
+  result
+    var array integer: encoded is 0 times 0;
+  local
+    var symbolList: symbols is 0 times ' ';
+    var integer: index is 1;
+    var integer: position is 1;
+    var integer: charIndex is 0;
+  begin
+    symbols := validatedAlphabet(alphabet);
+    for index range 1 to length(text) do
+      charIndex := 0;
+      for position range 1 to length(symbols) do
+        if symbols[position] = text[index] then
+          charIndex := position;
+        end if;
+      end for;
+      encoded &:= charIndex - 1;
+      moveSymbolToFront(symbols, charIndex);
+    end for;
+  end func;
+
+(**
+ *  Decode a list of 0-based move-to-front indexes.
+ *)
+const func string: moveToFrontDecode (in array integer: encodedText,
+                                      in string: alphabet) is func
+  result
+    var string: decoded is "";
+  local
+    var symbolList: symbols is 0 times ' ';
+    var integer: index is 1;
+  begin
+    symbols := validatedAlphabet(alphabet);
+    for index range 1 to length(encodedText) do
+      if encodedText[index] >= 0 and encodedText[index] < length(symbols) then
+        decoded &:= str(symbols[encodedText[index] + 1]);
+        moveSymbolToFront(symbols, encodedText[index] + 1);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: letters is "abcdefghijklmnopqrstuvwxyz";
+  begin
+    check(moveToFrontEncode("banana", letters) = [] (1, 1, 13, 1, 1, 1),
+          "encode banana with the full alphabet");
+    check(moveToFrontEncode("banana", "abn") = [] (1, 1, 2, 1, 1, 1),
+          "encode banana with a short alphabet");
+    check(length(moveToFrontEncode("", "abc")) = 0, "empty text encodes to empty");
+    check(moveToFrontDecode([] (1, 1, 13, 1, 1, 1), letters) = "banana",
+          "decode banana with the full alphabet");
+    check(moveToFrontDecode([] (1, 1, 2, 1, 1, 1), "abn") = "banana",
+          "decode banana with a short alphabet");
+    check(moveToFrontDecode(0 times 0, "abc") = "", "empty list decodes to empty");
+    check(moveToFrontDecode(moveToFrontEncode("mississippi", letters), letters) =
+          "mississippi", "round trip mississippi");
+    finishTests("move_to_front");
+  end func;

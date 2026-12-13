@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Joint probability distribution                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/joint_probability_distribution.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const type: JointDistribution is hash [string] float;
+
+const func float: expectation (in array integer: values,
+    in array float: probabilities) is func
+  result
+    var float: mean is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      mean +:= flt(values[index]) * probabilities[index];
+    end for;
+  end func;
+
+const func float: variance (in array integer: values,
+    in array float: probabilities) is func
+  result
+    var float: result is 0.0;
+  local
+    var float: mean is 0.0;
+    var integer: index is 1;
+  begin
+    mean := expectation(values, probabilities);
+    for index range 1 to length(values) do
+      result +:= (flt(values[index]) - mean) * (flt(values[index]) - mean) *
+          probabilities[index];
+    end for;
+  end func;
+
+const func float: covariance (in array integer: xValues,
+    in array integer: yValues, in array float: xProbabilities,
+    in array float: yProbabilities) is func
+  result
+    var float: result is 0.0;
+  local
+    var float: meanX is 0.0;
+    var float: meanY is 0.0;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    meanX := expectation(xValues, xProbabilities);
+    meanY := expectation(yValues, yProbabilities);
+    for i range 1 to length(xValues) do
+      for j range 1 to length(yValues) do
+        result +:= (flt(xValues[i]) - meanX) * (flt(yValues[j]) - meanY) *
+            xProbabilities[i] * yProbabilities[j];
+      end for;
+    end for;
+  end func;
+
+const func float: standardDeviation (in float: varianceValue) is
+  return varianceValue ** 0.5;
+
+const func JointDistribution: jointProbabilityDistribution (
+    in array integer: xValues, in array integer: yValues,
+    in array float: xProbabilities, in array float: yProbabilities) is func
+  result
+    var JointDistribution: distribution is JointDistribution.value;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var string: theKey is "";
+  begin
+    for i range 1 to length(xValues) do
+      for j range 1 to length(yValues) do
+        theKey := str(xValues[i]) & "," & str(yValues[j]);
+        distribution @:= [theKey] xProbabilities[i] * yProbabilities[j];
+      end for;
+    end for;
+  end func;
+
+const func boolean: close (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    const array integer: xValues is [] (1, 2);
+    const array integer: yValues is [] (-2, 5, 8);
+    const array float: xProbabilities is [] (0.7, 0.3);
+    const array float: yProbabilities is [] (0.3, 0.5, 0.2);
+    var JointDistribution: distribution is JointDistribution.value;
+  begin
+    distribution := jointProbabilityDistribution(xValues, yValues,
+        xProbabilities, yProbabilities);
+    check(close(distribution["1,8"], 0.14), "probability of (1, 8)");
+    check(close(distribution["1,-2"], 0.21), "probability of (1, -2)");
+    check(close(distribution["2,5"], 0.15), "probability of (2, 5)");
+    check(close(distribution["2,8"], 0.06), "probability of (2, 8)");
+    check(close(expectation(xValues, xProbabilities), 1.3),
+        "expectation of X");
+    check(close(variance(xValues, xProbabilities), 0.21),
+        "variance of X");
+    check(abs(covariance(xValues, yValues, xProbabilities, yProbabilities)) <
+        0.000001, "covariance of independent variables");
+    check(close(standardDeviation(0.21), 0.458257569495584),
+        "standard deviation");
+    finishTests("joint_probability_distribution");
+  end func;

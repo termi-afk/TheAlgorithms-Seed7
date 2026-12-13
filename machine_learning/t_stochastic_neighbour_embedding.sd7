@@ -1,0 +1,211 @@
+(********************************************************************)
+(*  t-distributed stochastic neighbor embedding (core)              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/t_stochastic_neighbour_embedding.py        *)
+(*                                                                  *)
+(*  Pairwise affinities, low-dimensional Student-t affinities and   *)
+(*  the gradient descent kernel are ported.  The Iris loading and   *)
+(*  plotting are not.                                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+(**
+ *  Symmetrized Gaussian affinities.  ``sigma`` is the kernel bandwidth.
+ *)
+const func matrix: computePairwiseAffinities (in matrix: data,
+                                              in float: sigma) is func
+  result
+    var matrix: probabilities is 0 times 0 times 0.0;
+  local
+    var array float: squaredNorms is 0 times 0.0;
+    var matrix: squaredDistance is 0 times 0 times 0.0;
+    var float: total is 0.0;
+    var matrix: symmetrized is 0 times 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var integer: n is 1;
+  begin
+    n := length(data);
+    squaredNorms := n times 0.0;
+    for row range 1 to n do
+      for k range 1 to length(data[row]) do
+        squaredNorms[row] +:= data[row][k] ** 2;
+      end for;
+    end for;
+    squaredDistance := zeros(n, n);
+    for row range 1 to n do
+      for col range 1 to n do
+        squaredDistance[row][col] := squaredNorms[row] + squaredNorms[col];
+        for k range 1 to length(data[row]) do
+          squaredDistance[row][col] -:= 2.0 * data[row][k] * data[col][k];
+        end for;
+      end for;
+    end for;
+    probabilities := zeros(n, n);
+    for row range 1 to n do
+      for col range 1 to n do
+        if row <> col then
+          probabilities[row][col] :=
+              exp(-squaredDistance[row][col] / (2.0 * sigma * sigma));
+        end if;
+      end for;
+    end for;
+    total := 0.0;
+    for row range 1 to n do
+      for col range 1 to n do
+        total +:= probabilities[row][col];
+      end for;
+    end for;
+    symmetrized := zeros(n, n);
+    for row range 1 to n do
+      for col range 1 to n do
+        symmetrized[row][col] :=
+            (probabilities[row][col] / total +
+             probabilities[col][row] / total) / (2.0 * flt(n));
+      end for;
+    end for;
+    probabilities := symmetrized;
+  end func;
+
+(**
+ *  Student-t low-dimensional affinities.  Returns Q and the numerators.
+ *)
+const func matrix: computeLowDimAffinities (in matrix: embedding,
+                                            inout matrix: numerators) is func
+  result
+    var matrix: qMatrix is 0 times 0 times 0.0;
+  local
+    var float: total is 0.0;
+    var float: distance is 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var integer: n is 1;
+  begin
+    n := length(embedding);
+    numerators := zeros(n, n);
+    for row range 1 to n do
+      for col range 1 to n do
+        if row <> col then
+          distance := 0.0;
+          for k range 1 to length(embedding[row]) do
+            distance +:= (embedding[row][k] - embedding[col][k]) ** 2;
+          end for;
+          numerators[row][col] := 1.0 / (1.0 + distance);
+          total +:= numerators[row][col];
+        end if;
+      end for;
+    end for;
+    qMatrix := zeros(n, n);
+    for row range 1 to n do
+      for col range 1 to n do
+        if total <> 0.0 then
+          qMatrix[row][col] := numerators[row][col] / total;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func matrix: applyTsne (in matrix: data, in integer: components,
+                              in float: learningRate, in integer: iterations) is func
+  result
+    var matrix: embedding is 0 times 0 times 0.0;
+  local
+    var matrix: highAffinities is 0 times 0 times 0.0;
+    var matrix: numerators is 0 times 0 times 0.0;
+    var matrix: lowAffinities is 0 times 0 times 0.0;
+    var matrix: increment is 0 times 0 times 0.0;
+    var matrix: gradient is 0 times 0 times 0.0;
+    var integer: iteration is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var integer: n is 1;
+    var float: momentum is 0.5;
+    var float: factor is 0.0;
+    var float: weighted is 0.0;
+  begin
+    n := length(data);
+    embedding := zeros(n, components);
+    for row range 1 to n do
+      for col range 1 to components do
+        embedding[row][col] := flt((row * 7 + col * 3) mod 11) * 0.0001;
+      end for;
+    end for;
+    increment := zeros(n, components);
+    highAffinities := computePairwiseAffinities(data, 1.0);
+    for iteration range 1 to iterations do
+      lowAffinities := computeLowDimAffinities(embedding, numerators);
+      gradient := zeros(n, components);
+      for row range 1 to n do
+        for col range 1 to components do
+          factor := 0.0;
+          for k range 1 to n do
+            if k <> row then
+              weighted := (highAffinities[row][k] - lowAffinities[row][k]) *
+                          numerators[row][k];
+              factor +:= weighted * (embedding[row][col] - embedding[k][col]);
+            end if;
+          end for;
+          gradient[row][col] := 4.0 * factor;
+          increment[row][col] := momentum * increment[row][col] -
+                                 learningRate * gradient[row][col];
+          embedding[row][col] +:= increment[row][col];
+        end for;
+      end for;
+      if iteration = iterations div 4 then
+        momentum := 0.8;
+      end if;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: x is [] ([] (0.0, 0.0), [] (1.0, 0.0));
+    var matrix: probabilities is 0 times 0 times 0.0;
+    var matrix: numerators is 0 times 0 times 0.0;
+    var matrix: qMatrix is 0 times 0 times 0.0;
+    var matrix: data is [] ([] (0.0, 0.0), [] (1.0, 0.0), [] (0.0, 1.0),
+                            [] (1.0, 1.0));
+    var matrix: embedding is 0 times 0 times 0.0;
+  begin
+    probabilities := computePairwiseAffinities(x, 1.0);
+    check(near(probabilities[1][2], 0.25), "documented affinity value");
+    check(probabilities[1][1] = 0.0 and probabilities[2][2] = 0.0,
+          "diagonal is zero");
+    check(near(probabilities[1][2], probabilities[2][1]), "symmetrized matrix");
+    qMatrix := computeLowDimAffinities(x, numerators);
+    check(length(qMatrix) = 2 and length(qMatrix[1]) = 2, "Q matrix shape");
+    check(near(qMatrix[1][2], 0.5), "low-dimensional affinity");
+    check(numerators[1][1] = 0.0, "numerator diagonal zero");
+    embedding := applyTsne(data, 2, 1.0, 50);
+    check(length(embedding) = 4 and length(embedding[1]) = 2, "embedding shape");
+    check(embedding[1][1] < 100.0 and embedding[1][1] > -100.0,
+          "embedding values bounded");
+    embedding := applyTsne(data, 1, 50.0, 10);
+    check(length(embedding[1]) = 1, "single component embedding");
+    finishTests("t_stochastic_neighbour_embedding");
+  end func;

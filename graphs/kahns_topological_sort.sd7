@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Kahn's topological sort                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/kahns_algorithm_topo.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Topological order of a directed graph using Kahn's algorithm.
+ *  ``isDag`` is set to FALSE when the graph contains a cycle.
+ *)
+const func array integer: kahnsSort (in intMatrix: graph,
+                                     inout boolean: isDag) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var array integer: indegree is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: count is 0;
+    var integer: vertex is 1;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+    var integer: head is 1;
+  begin
+    count := length(graph);
+    indegree := count times 0;
+    for vertex range 1 to count do
+      for index range 1 to length(graph[vertex]) do
+        neighbour := graph[vertex][index];
+        indegree[neighbour + 1] +:= 1;
+      end for;
+    end for;
+    queue := 0 times 0;
+    for vertex range 1 to count do
+      if indegree[vertex] = 0 then
+        queue &:= vertex - 1;
+      end if;
+    end for;
+    order := 0 times 0;
+    head := 1;
+    while head <= length(queue) do
+      vertex := queue[head] + 1;
+      head +:= 1;
+      order &:= vertex - 1;
+      for index range 1 to length(graph[vertex]) do
+        neighbour := graph[vertex][index];
+        indegree[neighbour + 1] -:= 1;
+        if indegree[neighbour + 1] = 0 then
+          queue &:= neighbour;
+        end if;
+      end for;
+    end while;
+    isDag := length(order) = count;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array integer: order is 0 times 0;
+    var boolean: isDag is FALSE;
+  begin
+    graph := [] ([] (1, 2), [] (3), [] (3), [] (4, 5), 0 times 0, 0 times 0);
+    order := kahnsSort(graph, isDag);
+    check(order = [] (0, 1, 2, 3, 4, 5), "sorts the sample DAG");
+    check(isDag, "sample graph is acyclic");
+
+    graph := [] ([] (1), [] (2), [] (0));
+    order := kahnsSort(graph, isDag);
+    check(not isDag, "detects a cycle in a three vertex graph");
+
+    graph := [] ([] (1), 0 times 0);
+    order := kahnsSort(graph, isDag);
+    check(order = [] (0, 1) and isDag, "sorts a sparse two vertex graph");
+
+    graph := [] ([] (1), [] (0));
+    order := kahnsSort(graph, isDag);
+    check(not isDag, "detects a sparse cycle");
+
+    graph := 0 times 0 times 0;
+    order := kahnsSort(graph, isDag);
+    check(length(order) = 0 and isDag, "empty graph is a valid DAG");
+    finishTests("kahns_topological_sort");
+  end func;

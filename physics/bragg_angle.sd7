@@ -1,0 +1,52 @@
+(********************************************************************)
+(*  Bragg diffraction angle                                         *)
+(*  Ported from TheAlgorithms/Python: physics/bragg_angle.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func boolean: validBraggInput (in float: distance, in integer: order,
+    in float: wavelength) is
+  return distance > 0.0 and order > 0 and wavelength > 0.0 and
+      flt(order) * wavelength / (2.0 * distance) <= 1.0;
+
+(**
+ *  Bragg angle in degrees (rounded to one decimal) for radiation of
+ *  ``wavelength`` reflected by crystal planes ``distance`` apart:
+ *  sin(theta) = n * lambda / (2 * d).
+ *)
+const func float: braggAngle (in float: distance, in integer: order,
+    in float: wavelength) is func
+  result
+    var float: angle is 0.0;
+  local
+    var float: sineTheta is 0.0;
+  begin
+    if not validBraggInput(distance, order, wavelength) then
+      raise RANGE_ERROR;
+    end if;
+    sineTheta := flt(order) * wavelength / (2.0 * distance);
+    if sineTheta > 1.0 or sineTheta < -1.0 then
+      raise RANGE_ERROR;
+    end if;
+    angle := round10(asin(sineTheta) * 180.0 / PI, 1);
+  end func;
+
+const proc: main is func
+  begin
+    check(braggAngle(2.2e-10, 1, 2.2e-10) = 30.0,
+        "first order at matched spacing gives 30 degrees");
+    check(braggAngle(5.0e-10, 2, 1.0e-10) = 11.5,
+        "second order at 5.0e-10 spacing");
+    check(braggAngle(4.0e-10, 1, 4.0e-10) = 30.0,
+        "first order at 4.0e-10 spacing");
+    check(braggAngle(1.0e-10, 1, 1.0e-10) = 30.0,
+        "first order at 1.0e-10 spacing");
+    check(not validBraggInput(1.0e-10, 2, 3.0e-10),
+        "sine above one is rejected");
+    check(not validBraggInput(0.0, 1, 1.0e-10), "zero spacing is rejected");
+    finishTests("bragg_angle");
+  end func;

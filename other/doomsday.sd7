@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  Doomsday algorithm                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/doomsday.py                                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: doomsdayLeap is [] (4, 1, 7, 4, 2, 6, 4, 1, 5, 3, 7, 5);
+const array integer: doomsdayNotLeap is [] (3, 7, 7, 4, 2, 6, 4, 1, 5, 3, 7, 5);
+const array string: weekDayNames is [] ("Sunday", "Monday", "Tuesday", "Wednesday",
+                                        "Thursday", "Friday", "Saturday");
+
+(**
+ *  Return the week-day name for a date using the Doomsday algorithm.
+ *)
+const func string: getWeekDay (in integer: year, in integer: month,
+                               in integer: day) is func
+  result
+    var string: weekDay is "";
+  local
+    var integer: century is 0;
+    var integer: centuryAnchor is 0;
+    var integer: centurian is 0;
+    var integer: centurianM is 0;
+    var integer: doomsDay is 0;
+    var integer: dayAnchor is 0;
+    var integer: index is 0;
+  begin
+    century := year div 100;
+    centuryAnchor := (5 * (century rem 4) + 2) rem 7;
+    centurian := year rem 100;
+    centurianM := centurian rem 12;
+    doomsDay := (centurian div 12 + centurianM + centurianM div 4 +
+                 centuryAnchor) rem 7;
+    if year rem 4 <> 0 or (centurian = 0 and year rem 400 <> 0) then
+      dayAnchor := doomsdayNotLeap[month];
+    else
+      dayAnchor := doomsdayLeap[month];
+    end if;
+    index := (doomsDay + day - dayAnchor) rem 7;
+    if index < 0 then
+      index +:= 7;
+    end if;
+    weekDay := weekDayNames[index + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(getWeekDay(2000, 1, 1) = "Saturday", "2000-01-01");
+    check(getWeekDay(2024, 1, 1) = "Monday", "2024-01-01");
+    check(getWeekDay(2021, 4, 4) = "Sunday", "2021-04-04");
+    check(getWeekDay(1970, 1, 1) = "Thursday", "1970-01-01");
+    check(getWeekDay(2007, 4, 8) = "Sunday", "2007 Easter Sunday");
+    check(getWeekDay(2038, 1, 19) = "Tuesday", "2038-01-19");
+    finishTests("doomsday");
+  end func;

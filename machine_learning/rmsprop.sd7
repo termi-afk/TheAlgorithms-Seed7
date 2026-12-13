@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  RMSprop optimizer                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/rmsprop.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func array float: rmsprop (in array float: params,
+                                 in array float: gradients,
+                                 in float: learningRate,
+                                 in float: rho,
+                                 in float: epsilon,
+                                 inout array float: movingAverage) is func
+  result
+    var array float: updated is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if length(movingAverage) <> length(params) then
+      movingAverage := length(params) times 0.0;
+    end if;
+    updated := length(params) times 0.0;
+    for index range 1 to length(params) do
+      movingAverage[index] := rho * movingAverage[index] +
+                              (1.0 - rho) * gradients[index] ** 2;
+      updated[index] := params[index] -
+          learningRate / sqrt(movingAverage[index] + epsilon) * gradients[index];
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: moving is 0 times 0.0;
+    var array float: updated is 0 times 0.0;
+    var array float: params is [] (5.0);
+    var float: gradient is 0.0;
+    var integer: iteration is 1;
+  begin
+    updated := rmsprop([] (0.0), [] (0.1), 0.01, 0.9, 0.00000001, moving);
+    check(updated[1] < -0.031 and updated[1] > -0.032, "documented first step");
+    moving := 0 times 0.0;
+    updated := rmsprop([] (1.0, -1.0), [] (0.5, -0.5), 0.01, 0.9, 0.00000001,
+                       moving);
+    check(updated[1] > 0.968 and updated[1] < 0.969, "first coordinate");
+    check(updated[2] < -0.968 and updated[2] > -0.969, "second coordinate");
+    check(near(updated[1], -updated[2]), "symmetric update");
+    moving := 0 times 0.0;
+    check(rmsprop([] (0.0), [] (0.0), 0.01, 0.9, 0.00000001, moving) = [] (0.0),
+          "zero gradient leaves parameter");
+    check(rmsprop([] (1.0), [] (0.0), 0.01, 0.9, 0.00000001, moving) = [] (1.0),
+          "zero gradient keeps value");
+    check(near(moving[1], 0.0), "moving average remains zero");
+    moving := 0 times 0.0;
+    for iteration range 1 to 100 do
+      gradient := 2.0 * params[1];
+      params[1] := rmsprop(params, [] (gradient), 0.1, 0.9, 0.00000001, moving)[1];
+    end for;
+    check(abs(params[1]) < 0.5, "minimizes x squared");
+    finishTests("rmsprop");
+  end func;

@@ -1,0 +1,182 @@
+(********************************************************************)
+(*  Linear discriminant analysis                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/linear_discriminant_analysis.py            *)
+(*                                                                  *)
+(*  Gaussian data generation uses a deterministic Box-Muller        *)
+(*  generator, so values differ from Python's seeded RNG but the    *)
+(*  statistical model and discriminant are identical.               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+var float: rngState is 0.5;
+
+const func float: uniformRandom is func
+  result
+    var float: value is 0.0;
+  begin
+    rngState := (rngState * 9301.0 + 49297.0) mod 233280.0;
+    value := rngState / 233280.0;
+  end func;
+
+const func array float: gaussianDistribution (in float: meanValue,
+                                              in float: stdDev,
+                                              in integer: instanceCount) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var float: u1 is 0.0;
+    var float: u2 is 0.0;
+    var float: gaussian is 0.0;
+  begin
+    values := instanceCount times 0.0;
+    for index range 1 to instanceCount do
+      u1 := uniformRandom();
+      u2 := uniformRandom();
+      if u1 < 0.0000001 then
+        u1 := 0.0000001;
+      end if;
+      gaussian := sqrt(-2.0 * log(u1)) * cos(2.0 * PI * u2);
+      values[index] := meanValue + stdDev * gaussian;
+    end for;
+  end func;
+
+const func array integer: yGenerator (in integer: classCount,
+                                      in array integer: instanceCount) is func
+  result
+    var array integer: labels is 0 times 0;
+  local
+    var integer: classIndex is 0;
+    var integer: index is 1;
+  begin
+    for classIndex range 0 to classCount - 1 do
+      for index range 1 to instanceCount[classIndex + 1] do
+        labels &:= [] (classIndex);
+      end for;
+    end for;
+  end func;
+
+const func float: calculateMean (in integer: instanceCount,
+                                 in array float: items) is func
+  result
+    var float: meanValue is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(items) do
+      meanValue +:= items[index];
+    end for;
+    meanValue /:= flt(instanceCount);
+  end func;
+
+const func float: calculateProbabilities (in integer: instanceCount,
+                                          in integer: totalCount) is
+  return flt(instanceCount) / flt(totalCount);
+
+const func float: calculateVariance (in array array float: items,
+                                     in array float: means,
+                                     in integer: totalCount) is func
+  result
+    var float: variance is 0.0;
+  local
+    var integer: classIndex is 1;
+    var integer: index is 1;
+  begin
+    for classIndex range 1 to length(items) do
+      for index range 1 to length(items[classIndex]) do
+        variance +:= (items[classIndex][index] - means[classIndex]) ** 2;
+      end for;
+    end for;
+    variance /:= flt(totalCount - length(means));
+  end func;
+
+const func array integer: predictYValues (in array array float: xItems,
+                                          in array float: means,
+                                          in float: variance,
+                                          in array float: probabilities) is func
+  result
+    var array integer: predictions is 0 times 0;
+  local
+    var integer: classIndex is 1;
+    var integer: item is 1;
+    var integer: bestClass is 1;
+    var integer: candidate is 1;
+    var float: discriminant is 0.0;
+    var float: bestValue is 0.0;
+  begin
+    for classIndex range 1 to length(xItems) do
+      for item range 1 to length(xItems[classIndex]) do
+        bestClass := 1;
+        bestValue := xItems[classIndex][item] * (means[1] / variance) -
+                     (means[1] ** 2 / (2.0 * variance)) + log(probabilities[1]);
+        for candidate range 2 to length(means) do
+          discriminant := xItems[classIndex][item] * (means[candidate] / variance) -
+                          (means[candidate] ** 2 / (2.0 * variance)) +
+                          log(probabilities[candidate]);
+          if discriminant > bestValue then
+            bestValue := discriminant;
+            bestClass := candidate;
+          end if;
+        end for;
+        predictions &:= [] (bestClass - 1);
+      end for;
+    end for;
+  end func;
+
+const func float: accuracy (in array integer: actual,
+                            in array integer: predicted) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+    var integer: correct is 0;
+  begin
+    for index range 1 to length(actual) do
+      if actual[index] = predicted[index] then
+        incr(correct);
+      end if;
+    end for;
+    score := flt(correct) / flt(length(actual));
+  end func;
+
+const proc: main is func
+  local
+    var array float: class0 is 0 times 0.0;
+    var array float: class1 is 0 times 0.0;
+    var array float: class2 is 0 times 0.0;
+    var array float: means is 0 times 0.0;
+    var array integer: labels is 0 times 0;
+    var array array float: items is 0 times 0 times 0.0;
+    var array float: probabilities is 0 times 0.0;
+    var array integer: predictions is 0 times 0;
+    var float: variance is 0.0;
+  begin
+    class0 := gaussianDistribution(5.0, 1.0, 20);
+    class1 := gaussianDistribution(10.0, 1.0, 20);
+    class2 := gaussianDistribution(15.0, 1.0, 20);
+    check(length(class0) = 20, "gaussian instance count");
+    check(abs(calculateMean(20, class0) - 5.0) < 0.5, "gaussian mean near five");
+    check(yGenerator(1, [] (10)) = [] (0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
+          "single class labels");
+    check(length(yGenerator(2, [] (5, 10))) = 15, "two class label count");
+    check(yGenerator(2, [] (5, 10))[5] = 0, "last of first class");
+    check(yGenerator(2, [] (5, 10))[6] = 1, "first of second class");
+    check(calculateProbabilities(20, 60) = 0.3333333333333333, "probability");
+    items := [] (class0, class1, class2);
+    means := [] (calculateMean(20, class0), calculateMean(20, class1),
+                 calculateMean(20, class2));
+    variance := calculateVariance(items, means, 60);
+    check(variance > 0.5 and variance < 2.0, "pooled variance near one");
+    probabilities := [] (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0);
+    predictions := predictYValues(items, means, variance, probabilities);
+    labels := yGenerator(3, [] (20, 20, 20));
+    check(accuracy(labels, predictions) >= 0.95, "well separated classes");
+    check(labels[1] = 0 and labels[60] = 2, "label endpoints");
+    finishTests("linear_discriminant_analysis");
+  end func;

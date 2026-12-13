@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Mono alphabetic cipher                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/mono_alphabetic_ciphers.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LETTERS is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Translate a message with a 26 letter substitution key. Uppercase
+ *  and lowercase letters keep their case.
+ *)
+const func string: translateMessage (in string: keyword, in string: message,
+                                     in boolean: encrypting) is func
+  result
+    var string: translated is "";
+  local
+    var string: charsA is "";
+    var string: charsB is "";
+    var integer: index is 1;
+    var char: symbol is ' ';
+    var integer: position is 0;
+    var char: mapped is ' ';
+  begin
+    if length(keyword) <> 26 then
+      raise RANGE_ERROR;
+    end if;
+    if encrypting then
+      charsA := keyword;
+      charsB := LETTERS;
+    else
+      charsA := LETTERS;
+      charsB := keyword;
+    end if;
+    for index range 1 to length(message) do
+      symbol := message[index];
+      position := pos(charsA, str(upper(symbol)));
+      if position = 0 then
+        translated &:= symbol;
+      else
+        mapped := charsB[position];
+        if symbol >= 'a' and symbol <= 'z' then
+          translated &:= lower(str(mapped));
+        else
+          translated &:= upper(str(mapped));
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func string: encryptMessage (in string: keyword,
+                                   in string: message) is
+  return translateMessage(keyword, message, TRUE);
+
+const func string: decryptMessage (in string: keyword,
+                                   in string: message) is
+  return translateMessage(keyword, message, FALSE);
+
+const proc: main is func
+  local
+    var string: keyword is "QWERTYUIOPASDFGHJKLZXCVBNM";
+  begin
+    check(encryptMessage(keyword, "Hello World") = "Pcssi Bidsm",
+          "encrypt Hello World");
+    check(decryptMessage(keyword, "Hello World") = "Itssg Vgksr",
+          "decrypt Hello World");
+    check(encryptMessage(keyword, "ABC xyz!") = "KXV uft!",
+          "keeps case and punctuation");
+    check(decryptMessage(keyword, "Pcssi Bidsm") = "Hello World",
+          "decrypts the encryption");
+    check(encryptMessage(LETTERS, "Hello World") = "Hello World",
+          "identity key");
+    check(decryptMessage(LETTERS, "Hello World") = "Hello World",
+          "identity key decrypt");
+    finishTests("mono_alphabetic_ciphers");
+  end func;

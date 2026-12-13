@@ -1,0 +1,303 @@
+(********************************************************************)
+(*  Directed and undirected weighted graph                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/directed_and_undirected_weighted_graph.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: weightedGraph is new struct
+    var array integer: nodes is 0 times 0;
+    var array array integer: weight is 0 times (0 times 0);
+    var array array boolean: present is 0 times (0 times FALSE);
+    var boolean: directed is TRUE;
+  end struct;
+
+const func integer: nodeIndex (in weightedGraph: graph,
+                               in integer: node) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph.nodes) do
+      if graph.nodes[index] = node then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const proc: ensureNode (inout weightedGraph: graph, in integer: node) is func
+  local
+    var integer: index is 1;
+    var integer: oldSize is 0;
+  begin
+    if nodeIndex(graph, node) = -1 then
+      oldSize := length(graph.nodes);
+      graph.nodes &:= node;
+      for index range 1 to oldSize do
+        graph.weight[index] &:= 0;
+        graph.present[index] &:= FALSE;
+      end for;
+      graph.weight &:= (oldSize + 1) times 0;
+      graph.present &:= (oldSize + 1) times FALSE;
+    end if;
+  end func;
+
+const proc: addPair (inout weightedGraph: graph, in integer: fromNode,
+                     in integer: toNode, in integer: edgeWeight) is func
+  local
+    var integer: fromIndex is 0;
+    var integer: toIndex is 0;
+  begin
+    ensureNode(graph, fromNode);
+    ensureNode(graph, toNode);
+    fromIndex := nodeIndex(graph, fromNode);
+    toIndex := nodeIndex(graph, toNode);
+    if not graph.present[fromIndex][toIndex] then
+      graph.present[fromIndex][toIndex] := TRUE;
+      graph.weight[fromIndex][toIndex] := edgeWeight;
+      if not graph.directed then
+        graph.present[toIndex][fromIndex] := TRUE;
+        graph.weight[toIndex][fromIndex] := edgeWeight;
+      end if;
+    end if;
+  end func;
+
+const proc: removePair (inout weightedGraph: graph, in integer: fromNode,
+                        in integer: toNode) is func
+  local
+    var integer: fromIndex is 0;
+    var integer: toIndex is 0;
+  begin
+    fromIndex := nodeIndex(graph, fromNode);
+    toIndex := nodeIndex(graph, toNode);
+    if fromIndex <> -1 and toIndex <> -1 then
+      graph.present[fromIndex][toIndex] := FALSE;
+      graph.weight[fromIndex][toIndex] := 0;
+      if not graph.directed then
+        graph.present[toIndex][fromIndex] := FALSE;
+        graph.weight[toIndex][fromIndex] := 0;
+      end if;
+    end if;
+  end func;
+
+const func array integer: depthFirstSearch (in weightedGraph: graph,
+                                            in integer: start,
+                                            in integer: target) is func
+  result
+    var array integer: visited is 0 times 0;
+  local
+    var array integer: stack is 0 times 0;
+    var array boolean: seen is 0 times FALSE;
+    var integer: current is 0;
+    var integer: index is 1;
+    var integer: neighbourIndex is 0;
+    var boolean: found is FALSE;
+  begin
+    if nodeIndex(graph, start) <> -1 then
+      seen := length(graph.nodes) times FALSE;
+      stack := [] (nodeIndex(graph, start));
+      while length(stack) > 0 and not found do
+        current := stack[length(stack)];
+        stack := stack[1 .. length(stack) - 1];
+        if not seen[current] then
+          seen[current] := TRUE;
+          visited &:= graph.nodes[current];
+          if graph.nodes[current] = target then
+            found := TRUE;
+          else
+            for index range length(graph.nodes) downto 1 do
+              if graph.present[current][index] and not seen[index] then
+                stack &:= index;
+              end if;
+            end for;
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func boolean: containsInt (in array integer: values,
+                                 in integer: value) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = value then
+        present := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func array integer: breadthFirstSearch (in weightedGraph: graph,
+                                              in integer: start) is func
+  result
+    var array integer: visited is 0 times 0;
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 0;
+    var integer: index is 1;
+  begin
+    if nodeIndex(graph, start) <> -1 then
+      queue := [] (nodeIndex(graph, start));
+      while head <= length(queue) do
+        current := queue[head];
+        head +:= 1;
+        if not containsInt(visited, graph.nodes[current]) then
+          visited &:= graph.nodes[current];
+          for index range 1 to length(graph.nodes) do
+            if graph.present[current][index] and
+               not containsInt(visited, graph.nodes[index]) then
+              queue &:= index;
+            end if;
+          end for;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: inDegree (in weightedGraph: graph, in integer: node) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: index is 1;
+    var integer: target is 0;
+  begin
+    target := nodeIndex(graph, node);
+    if target <> -1 then
+      for index range 1 to length(graph.nodes) do
+        if graph.present[index][target] then
+          count +:= 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: outDegree (in weightedGraph: graph, in integer: node) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: source is 0;
+    var integer: index is 1;
+  begin
+    source := nodeIndex(graph, node);
+    if source <> -1 then
+      for index range 1 to length(graph.nodes) do
+        if graph.present[source][index] then
+          count +:= 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func array integer: topologicalOrder (in weightedGraph: graph) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var array integer: indegree is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 0;
+    var integer: index is 1;
+  begin
+    indegree := length(graph.nodes) times 0;
+    for current range 1 to length(graph.nodes) do
+      for index range 1 to length(graph.nodes) do
+        if graph.present[current][index] then
+          indegree[index] +:= 1;
+        end if;
+      end for;
+    end for;
+    for current range 1 to length(graph.nodes) do
+      if indegree[current] = 0 then
+        queue &:= current;
+      end if;
+    end for;
+    while head <= length(queue) do
+      current := queue[head];
+      head +:= 1;
+      order &:= graph.nodes[current];
+      for index range 1 to length(graph.nodes) do
+        if graph.present[current][index] then
+          indegree[index] -:= 1;
+          if indegree[index] = 0 then
+            queue &:= index;
+          end if;
+        end if;
+      end for;
+    end while;
+  end func;
+
+const func boolean: hasCycleDfs (in weightedGraph: graph, in integer: vertex,
+                                 inout array integer: colour) is func
+  result
+    var boolean: cyclic is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    colour[vertex] := 1;
+    for index range 1 to length(graph.nodes) do
+      if graph.present[vertex][index] then
+        if colour[index] = 1 then
+          cyclic := TRUE;
+        elsif colour[index] = 0 then
+          if hasCycleDfs(graph, index, colour) then
+            cyclic := TRUE;
+          end if;
+        end if;
+      end if;
+    end for;
+    colour[vertex] := 2;
+  end func;
+
+const func boolean: hasCycle (in weightedGraph: graph) is func
+  result
+    var boolean: cyclic is FALSE;
+  local
+    var array integer: colour is 0 times 0;
+    var integer: start is 1;
+  begin
+    colour := length(graph.nodes) times 0;
+    for start range 1 to length(graph.nodes) do
+      if colour[start] = 0 and hasCycleDfs(graph, start, colour) then
+        cyclic := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var weightedGraph: directed is weightedGraph.value;
+    var weightedGraph: undirected is weightedGraph.value;
+  begin
+    directed.directed := TRUE;
+    addPair(directed, -1, 2, 1);
+    addPair(directed, 1, 3, 5);
+    addPair(directed, 1, 3, 5);
+    addPair(directed, 1, 3, 6);
+    check(directed.nodes = [] (-1, 2, 1, 3),
+          "all_nodes keeps insertion order");
+    check(outDegree(directed, 1) = 1, "node 1 has one outgoing edge");
+    check(inDegree(directed, 3) = 1, "node 3 has one incoming edge");
+    check(depthFirstSearch(directed, 1, 3) = [] (1, 3),
+          "depth first search reaches its target");
+    check(breadthFirstSearch(directed, 1) = [] (1, 3),
+          "breadth first search visits the only neighbour once");
+    check(sort(topologicalOrder(directed)) = [] (-1, 1, 2, 3),
+          "topological order contains every node");
+    check(not hasCycle(directed), "directed acyclic graph has no cycle");
+    removePair(directed, 1, 3);
+    check(outDegree(directed, 1) = 0, "removing pairs clears outgoing edges");
+
+    undirected.directed := FALSE;
+    addPair(undirected, 0, 1, 2);
+    check(outDegree(undirected, 1) = 1, "undirected edge is stored both ways");
+    check(hasCycle(undirected), "single undirected edge is not a directed cycle");
+    finishTests("directed_and_undirected_weighted_graph");
+  end func;

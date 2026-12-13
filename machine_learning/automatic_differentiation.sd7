@@ -1,0 +1,189 @@
+(********************************************************************)
+(*  Reverse-mode automatic differentiation                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/automatic_differentiation.py               *)
+(*                                                                  *)
+(*  Scalars are used instead of n-dimensional arrays; the reverse   *)
+(*  mode chain rule is the same.  Matrix multiplication is omitted  *)
+(*  because the scalar core demonstrates the same propagation.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: CONST is 0;
+const integer: ADD is 1;
+const integer: SUB is 2;
+const integer: MUL is 3;
+const integer: DIV is 4;
+const integer: POWER is 5;
+
+const type: graph is new struct
+    var array float: values is 0 times 0.0;
+    var array float: grads is 0 times 0.0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var array integer: operation is 0 times 0;
+    var array float: exponent is 0 times 0.0;
+  end struct;
+
+const func integer: constantNode (inout graph: g, in float: value) is func
+  result
+    var integer: node is 1;
+  begin
+    g.values &:= [] (value);
+    g.grads &:= [] (0.0);
+    g.left &:= [] (0);
+    g.right &:= [] (0);
+    g.operation &:= [] (CONST);
+    g.exponent &:= [] (0.0);
+    node := length(g.values);
+  end func;
+
+const func integer: binaryNode (inout graph: g, in integer: op,
+                                in integer: lhs, in integer: rhs) is func
+  result
+    var integer: node is 1;
+  local
+    var float: value is 0.0;
+  begin
+    case op of
+      when {ADD}: value := g.values[lhs] + g.values[rhs];
+      when {SUB}: value := g.values[lhs] - g.values[rhs];
+      when {MUL}: value := g.values[lhs] * g.values[rhs];
+      when {DIV}: value := g.values[lhs] / g.values[rhs];
+    end case;
+    g.values &:= [] (value);
+    g.grads &:= [] (0.0);
+    g.left &:= [] (lhs);
+    g.right &:= [] (rhs);
+    g.operation &:= [] (op);
+    g.exponent &:= [] (0.0);
+    node := length(g.values);
+  end func;
+
+const func integer: powerNode (inout graph: g, in integer: base,
+                               in float: power) is func
+  result
+    var integer: node is 1;
+  begin
+    g.values &:= [] (g.values[base] ** power);
+    g.grads &:= [] (0.0);
+    g.left &:= [] (base);
+    g.right &:= [] (0);
+    g.operation &:= [] (POWER);
+    g.exponent &:= [] (power);
+    node := length(g.values);
+  end func;
+
+(**
+ *  Back-propagate the derivative of ``node`` to its inputs.
+ *)
+const proc: backward (inout graph: g, in integer: node) is func
+  local
+    var float: upstream is 0.0;
+    var integer: lhs is 1;
+    var integer: rhs is 1;
+  begin
+    upstream := g.grads[node];
+    lhs := g.left[node];
+    rhs := g.right[node];
+    case g.operation[node] of
+      when {ADD}:
+        g.grads[lhs] +:= upstream;
+        g.grads[rhs] +:= upstream;
+        backward(g, lhs);
+        backward(g, rhs);
+      when {SUB}:
+        g.grads[lhs] +:= upstream;
+        g.grads[rhs] -:= upstream;
+        backward(g, lhs);
+        backward(g, rhs);
+      when {MUL}:
+        g.grads[lhs] +:= upstream * g.values[rhs];
+        g.grads[rhs] +:= upstream * g.values[lhs];
+        backward(g, lhs);
+        backward(g, rhs);
+      when {DIV}:
+        g.grads[lhs] +:= upstream / g.values[rhs];
+        g.grads[rhs] -:= upstream * g.values[lhs] /
+                         (g.values[rhs] * g.values[rhs]);
+        backward(g, lhs);
+        backward(g, rhs);
+      when {POWER}:
+        g.grads[lhs] +:= upstream * g.exponent[node] *
+                         g.values[lhs] ** (g.exponent[node] - 1.0);
+        backward(g, lhs);
+    end case;
+  end func;
+
+(**
+ *  Gradient of ``output`` with respect to ``input``.
+ *)
+const func float: gradient (inout graph: g, in integer: output,
+                            in integer: input) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(g.grads) do
+      g.grads[index] := 0.0;
+    end for;
+    g.grads[output] := 1.0;
+    backward(g, output);
+    value := g.grads[input];
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var graph: g is graph.value;
+    var integer: a is 1;
+    var integer: b is 1;
+    var integer: unused is 1;
+    var integer: sum is 1;
+    var integer: product is 1;
+    var integer: ratio is 1;
+    var integer: powered is 1;
+    var integer: difference is 1;
+    var integer: twice is 1;
+  begin
+    a := constantNode(g, 2.0);
+    b := constantNode(g, 1.0);
+    unused := constantNode(g, 99.0);
+    sum := binaryNode(g, ADD, a, b);
+    product := binaryNode(g, MUL, a, b);
+    ratio := binaryNode(g, DIV, sum, product);
+    check(near(g.values[ratio], 1.5), "value of (a+b)/(a*b)");
+    check(near(gradient(g, ratio, a), -0.25), "gradient with respect to a");
+    check(near(gradient(g, ratio, b), -1.0), "gradient with respect to b");
+    check(gradient(g, ratio, unused) = 0.0, "unused input has zero gradient");
+    g := graph.value;
+    a := constantNode(g, 5.0);
+    b := constantNode(g, 2.0);
+    sum := binaryNode(g, ADD, a, b);
+    product := binaryNode(g, MUL, a, b);
+    ratio := binaryNode(g, DIV, sum, product);
+    check(near(gradient(g, ratio, a), -0.04), "second point gradient for a");
+    check(near(gradient(g, ratio, b), -0.25), "second point gradient for b");
+    g := graph.value;
+    a := constantNode(g, 2.0);
+    powered := powerNode(g, a, 3.0);
+    check(near(g.values[powered], 8.0), "power value");
+    check(near(gradient(g, powered, a), 12.0), "power gradient");
+    g := graph.value;
+    a := constantNode(g, 5.0);
+    powered := powerNode(g, a, 2.0);
+    check(near(g.values[powered], 25.0), "square value");
+    check(near(gradient(g, powered, a), 10.0), "square gradient");
+    difference := binaryNode(g, SUB, powered, a);
+    check(near(g.values[difference], 20.0), "subtraction value");
+    check(near(gradient(g, difference, a), 9.0), "subtraction gradient");
+    finishTests("automatic_differentiation");
+  end func;

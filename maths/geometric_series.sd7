@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Geometric series generator                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/series/geometric_series.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Generate the first nthTerm terms a, ar, ar^2, ... of a geometric series.
+ *  Any zero parameter yields an empty series.
+ *)
+const func array float: geometricSeries (in float: nthTerm,
+    in float: startTermA, in float: commonRatioR) is func
+  result
+    var array float: series is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: power is 1;
+    var float: multiple is 0.0;
+  begin
+    if nthTerm <> 0.0 and startTermA <> 0.0 and commonRatioR <> 0.0 then
+      power := 1;
+      multiple := commonRatioR;
+      for index range 1 to trunc(nthTerm) do
+        if length(series) = 0 then
+          series &:= startTermA;
+        else
+          power +:= 1;
+          series &:= startTermA * multiple;
+          multiple := commonRatioR ** power;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: seriesClose (in array float: actual,
+    in array float: expected, in float: tolerance) is func
+  result
+    var boolean: close is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(actual) <> length(expected) then
+      close := FALSE;
+    else
+      for index range 1 to length(expected) do
+        if abs(actual[index] - expected[index]) > tolerance then
+          close := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(seriesClose(geometricSeries(4.0, 2.0, 2.0),
+        [] (2.0, 4.0, 8.0, 16.0), 1.0e-12), "series 2, 4, 8, 16");
+    check(seriesClose(geometricSeries(4.0, 2.0, -2.0),
+        [] (2.0, -4.0, 8.0, -16.0), 1.0e-12), "alternating series");
+    check(seriesClose(geometricSeries(4.0, -2.0, 2.0),
+        [] (-2.0, -4.0, -8.0, -16.0), 1.0e-12), "negative start term");
+    check(seriesClose(geometricSeries(4.1, 2.1, 2.1),
+        [] (2.1, 4.41, 9.261000000000001, 19.448100000000004), 1.0e-12),
+        "non-integral parameters from doctest");
+    check(seriesClose(geometricSeries(1.0, 1.0, 1.0), [] (1.0), 1.0e-12),
+        "single-term series");
+    check(length(geometricSeries(-4.0, 2.0, 2.0)) = 0,
+        "negative length yields no terms");
+    check(length(geometricSeries(4.0, 0.0, 2.0)) = 0,
+        "zero start term yields no terms");
+    finishTests("geometric_series");
+  end func;

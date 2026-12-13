@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Segmented sieve                                                 *)
+(*  Ported from TheAlgorithms/Python: maths/segmented_sieve.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Return all primes up to n with a segmented sieve.
+ *)
+const func array integer: segmentedSieve (in integer: n) is func
+  result
+    var array integer: prime is 0 times 0;
+  local
+    var array integer: inPrime is 0 times 0;
+    var array boolean: temp is 0 times FALSE;
+    var integer: start is 2;
+    var integer: segmentEnd is 0;
+    var integer: each is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: t is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+  begin
+    if n > 0 then
+      segmentEnd := trunc(sqrt(float(n)));
+      temp := (segmentEnd + 1) times TRUE;
+      start := 2;
+      while start <= segmentEnd do
+        if temp[start] then
+          inPrime &:= [] (start);
+          j := start * start;
+          while j <= segmentEnd do
+            temp[j] := FALSE;
+            j +:= start;
+          end while;
+        end if;
+        start +:= 1;
+      end while;
+      prime := inPrime;
+      low := segmentEnd + 1;
+      if 2 * segmentEnd < n then
+        high := 2 * segmentEnd;
+      else
+        high := n;
+      end if;
+      while low <= n do
+        temp := (high - low + 1) times TRUE;
+        for each range 1 to length(inPrime) do
+          t := (low div inPrime[each]) * inPrime[each];
+          if t < low then
+            t +:= inPrime[each];
+          end if;
+          j := t;
+          while j <= high do
+            temp[j - low + 1] := FALSE;
+            j +:= inPrime[each];
+          end while;
+        end for;
+        for k range 1 to length(temp) do
+          if temp[k] then
+            prime &:= [] (k + low - 1);
+          end if;
+        end for;
+        low := high + 1;
+        if high + segmentEnd < n then
+          high := high + segmentEnd;
+        else
+          high := n;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(segmentedSieve(8) = [] (2, 3, 5, 7), "primes up to 8");
+    check(segmentedSieve(27) =
+          [] (2, 3, 5, 7, 11, 13, 17, 19, 23), "primes up to 27");
+    check(segmentedSieve(0) = (0 times 0), "zero yields no primes");
+    check(segmentedSieve(-1) = (0 times 0), "negative yields no primes");
+    check(segmentedSieve(2) = [] (2), "primes up to 2");
+    check(segmentedSieve(10) = [] (2, 3, 5, 7), "primes up to 10");
+    check(length(segmentedSieve(100)) = 25, "25 primes up to 100");
+    check(segmentedSieve(30) = [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29),
+          "primes up to 30");
+    finishTests("segmented_sieve");
+  end func;

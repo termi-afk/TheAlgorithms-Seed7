@@ -1,0 +1,136 @@
+(********************************************************************)
+(*  Barnsley fern (iterated function system)                        *)
+(*  Ported from TheAlgorithms/Python: fractals/barnsley_fern.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatPoints is array array float;
+
+(**
+ *  Round to twelve decimal places, as the Python implementation does.
+ *)
+const func float: round12 (in float: value) is
+  return float(round(value * 1.0E12)) / 1.0E12;
+
+(**
+ *  Apply affine transformation ``index`` to the point (x, y).
+ *)
+const func array float: transform (in array float: point,
+                                   in integer: index) is func
+  result
+    var array float: image is 0 times 0.0;
+  local
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: c is 0.0;
+    var float: d is 0.0;
+    var float: e is 0.0;
+    var float: f is 0.0;
+  begin
+    case index of
+      when {0}: a := 0.00; b := 0.00; c := 0.00; d := 0.16; e := 0.00; f := 0.00;
+      when {1}: a := 0.85; b := 0.04; c := -0.04; d := 0.85; e := 0.00;
+                f := 1.60;
+      when {2}: a := 0.20; b := -0.26; c := 0.23; d := 0.22; e := 0.00;
+                f := 1.60;
+      when {3}: a := -0.15; b := 0.28; c := 0.26; d := 0.24; e := 0.00;
+                f := 0.44;
+      otherwise: raise INDEX_ERROR;
+    end case;
+    image := [] (round12(a * point[1] + b * point[2] + e),
+                 round12(c * point[1] + d * point[2] + f));
+  end func;
+
+(**
+ *  Map a sample in [0, 1) to a transformation index.
+ *)
+const func integer: chooseTransformation (in float: sample) is func
+  result
+    var integer: index is 3;
+  begin
+    if sample < 0.01 then
+      index := 0;
+    elsif sample < 0.86 then
+      index := 1;
+    elsif sample < 0.93 then
+      index := 2;
+    else
+      index := 3;
+    end if;
+  end func;
+
+(**
+ *  Deterministic 32-bit linear congruential generator used in place of
+ *  Python's seeded Mersenne Twister.
+ *)
+const func float: randomSample (inout integer: state) is func
+  result
+    var float: sample is 0.0;
+  begin
+    state := (1664525 * state + 1013904223) mod 4294967296;
+    sample := float(state) / 4294967296.0;
+  end func;
+
+(**
+ *  Generate ``iterations`` fern points starting at (0, 0).
+ *)
+const func floatPoints: generateFern (in integer: iterations,
+                                      in integer: seed) is func
+  result
+    var floatPoints: points is 0 times (0 times 0.0);
+  local
+    var array float: point is 0 times 0.0;
+    var integer: state is 0;
+    var integer: index is 1;
+  begin
+    if iterations <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    state := seed mod 4294967296;
+    point := [] (0.0, 0.0);
+    points &:= point;
+    for index range 2 to iterations do
+      point := transform(point, chooseTransformation(randomSample(state)));
+      points &:= point;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatPoints: points is 0 times (0 times 0.0);
+    var array float: image is 0 times 0.0;
+    var boolean: inside is TRUE;
+    var integer: index is 1;
+  begin
+    image := transform([] (0.0, 0.0), 0);
+    check(image = [] (0.0, 0.0), "the stem maps the origin to itself");
+    image := transform([] (1.0, 1.0), 1);
+    check(image = [] (0.89, 2.41), "successive leaflet transformation");
+    image := transform([] (2.0, 3.0), 3);
+    check(image = [] (0.54, 1.68), "right-hand leaflet transformation");
+    check(chooseTransformation(0.0) = 0 and
+          chooseTransformation(0.5) = 1 and
+          chooseTransformation(0.9) = 2 and
+          chooseTransformation(0.97) = 3,
+          "cumulative probabilities map to transformations");
+    points := generateFern(5, 0);
+    check(length(points) = 5, "five generated points");
+    check(points[1] = [] (0.0, 0.0), "the fern starts at the origin");
+    points := generateFern(2000, 42);
+    for index range 1 to length(points) do
+      if points[index][1] < -2.182 or points[index][1] > 2.6558 or
+         points[index][2] < 0.0 or points[index][2] > 9.9984 then
+        inside := FALSE;
+      end if;
+    end for;
+    check(inside, "all 2000 points stay inside the fern bounding box");
+    points := generateFern(2, 0);
+    check(points[2][2] = 1.6 or points[2][2] = 0.0 or
+          points[2][2] = 1.6 or points[2][2] = 0.44,
+          "the second point is a transformed origin");
+    finishTests("barnsley_fern");
+  end func;

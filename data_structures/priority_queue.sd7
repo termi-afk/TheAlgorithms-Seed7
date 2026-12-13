@@ -1,0 +1,224 @@
+(********************************************************************)
+(*  Generic priority queue (heap that can act as min or max heap)   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/heap_generic.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  ``minMode`` mirrors the upstream ``key=lambda x: -x`` trick: the
+ *  stored score is negated so that the same max-heap code becomes a
+ *  min heap.  ``posMap`` maps an item to its heap position.
+ *)
+const type: GenericHeap is new struct
+    var array integer: items is 0 times 0;
+    var array integer: scores is 0 times 0;
+    var hash [integer] integer: posMap is (hash [integer] integer).value;
+    var integer: count is 0;
+    var boolean: minMode is FALSE;
+  end struct;
+
+const func GenericHeap: createGenericHeap (in boolean: minMode) is func
+  result
+    var GenericHeap: heap is GenericHeap.value;
+  begin
+    heap.minMode := minMode;
+  end func;
+
+const func integer: scoreOf (in GenericHeap: heap, in integer: value) is func
+  result
+    var integer: score is 0;
+  begin
+    if heap.minMode then
+      score := -value;
+    else
+      score := value;
+    end if;
+  end func;
+
+const func boolean: lessThan (in GenericHeap: heap, in integer: first,
+                              in integer: second) is
+  return heap.scores[first] < heap.scores[second];
+
+(**
+ *  Swap two heap positions and keep the position map in sync.
+ *)
+const proc: swapItems (inout GenericHeap: heap, in integer: first,
+                       in integer: second) is func
+  local
+    var integer: tempItem is 0;
+    var integer: tempScore is 0;
+  begin
+    tempItem := heap.items[first];
+    tempScore := heap.scores[first];
+    heap.items[first] := heap.items[second];
+    heap.scores[first] := heap.scores[second];
+    heap.items[second] := tempItem;
+    heap.scores[second] := tempScore;
+    heap.posMap[heap.items[first]] := first;
+    heap.posMap[heap.items[second]] := second;
+  end func;
+
+(**
+ *  Index of the largest of a node and its existing children.
+ *)
+const func integer: validParent (in GenericHeap: heap, in integer: index) is func
+  result
+    var integer: valid is 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    valid := index;
+    left := 2 * index;
+    right := 2 * index + 1;
+    if left <= heap.count and not lessThan(heap, left, valid) then
+      valid := left;
+    end if;
+    if right <= heap.count and not lessThan(heap, right, valid) then
+      valid := right;
+    end if;
+  end func;
+
+const proc: heapifyUp (inout GenericHeap: heap, in integer: index) is func
+  local
+    var integer: current is 0;
+    var integer: parent is 0;
+  begin
+    current := index;
+    parent := current div 2;
+    while parent >= 1 and not lessThan(heap, current, parent) do
+      swapItems(heap, current, parent);
+      current := parent;
+      parent := current div 2;
+    end while;
+  end func;
+
+const proc: heapifyDown (inout GenericHeap: heap, in integer: index) is func
+  local
+    var integer: current is 0;
+    var integer: valid is 0;
+  begin
+    current := index;
+    valid := validParent(heap, current);
+    while valid <> current do
+      swapItems(heap, current, valid);
+      current := valid;
+      valid := validParent(heap, current);
+    end while;
+  end func;
+
+const proc: insertItem (inout GenericHeap: heap, in integer: item,
+                        in integer: value) is func
+  local
+    var integer: position is 0;
+  begin
+    position := heap.count + 1;
+    if position <= length(heap.items) then
+      heap.items[position] := item;
+      heap.scores[position] := scoreOf(heap, value);
+    else
+      heap.items &:= [] (item);
+      heap.scores &:= [] (scoreOf(heap, value));
+    end if;
+    heap.posMap @:= [item] position;
+    heap.count := position;
+    heapifyUp(heap, heap.count);
+  end func;
+
+const proc: updateItem (inout GenericHeap: heap, in integer: item,
+                        in integer: value) is func
+  local
+    var integer: index is 0;
+  begin
+    if item in heap.posMap then
+      index := heap.posMap[item];
+      heap.scores[index] := scoreOf(heap, value);
+      heapifyUp(heap, index);
+      heapifyDown(heap, index);
+    end if;
+  end func;
+
+(**
+ *  Delete an item when it is present.
+ *)
+const proc: deleteItem (inout GenericHeap: heap, in integer: item) is func
+  local
+    var integer: index is 0;
+  begin
+    if item in heap.posMap then
+      index := heap.posMap[item];
+      excl(heap.posMap, item);
+      if index <> heap.count then
+        heap.items[index] := heap.items[heap.count];
+        heap.scores[index] := heap.scores[heap.count];
+        heap.posMap[heap.items[heap.count]] := index;
+      end if;
+      decr(heap.count);
+      if heap.count >= index then
+        heapifyUp(heap, index);
+        heapifyDown(heap, index);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return ``[item, score]`` or an empty array when the heap is empty.
+ *)
+const func array integer: getTop (in GenericHeap: heap) is func
+  result
+    var array integer: top is 0 times 0;
+  begin
+    if heap.count > 0 then
+      top := [] (heap.items[1], heap.scores[1]);
+    end if;
+  end func;
+
+const func array integer: extractTop (inout GenericHeap: heap) is func
+  result
+    var array integer: top is 0 times 0;
+  begin
+    top := getTop(heap);
+    if length(top) = 2 then
+      deleteItem(heap, top[1]);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var GenericHeap: heap is GenericHeap.value;
+  begin
+    heap := createGenericHeap(FALSE);
+    insertItem(heap, 5, 34);
+    insertItem(heap, 6, 31);
+    insertItem(heap, 7, 37);
+    check(getTop(heap) = [] (7, 37), "max heap top is [7, 37]");
+    check(extractTop(heap) = [] (7, 37) and
+          extractTop(heap) = [] (5, 34) and
+          extractTop(heap) = [] (6, 31),
+          "max heap extracts in descending order");
+
+    heap := createGenericHeap(TRUE);
+    insertItem(heap, 5, 34);
+    insertItem(heap, 6, 31);
+    insertItem(heap, 7, 37);
+    check(getTop(heap) = [] (6, -31), "min heap top is [6, -31]");
+    check(extractTop(heap) = [] (6, -31) and
+          extractTop(heap) = [] (5, -34) and
+          extractTop(heap) = [] (7, -37),
+          "min heap extracts in ascending order");
+
+    insertItem(heap, 8, 45);
+    insertItem(heap, 9, 40);
+    insertItem(heap, 10, 50);
+    check(getTop(heap) = [] (9, -40), "top after three more insertions");
+    updateItem(heap, 10, 30);
+    check(getTop(heap) = [] (10, -30), "update item changes the top");
+    deleteItem(heap, 10);
+    check(getTop(heap) = [] (9, -40), "delete item restores the previous top");
+    deleteItem(heap, 12345);
+    check(getTop(heap) = [] (9, -40), "deleting a missing item is harmless");
+    finishTests("priority_queue");
+  end func;

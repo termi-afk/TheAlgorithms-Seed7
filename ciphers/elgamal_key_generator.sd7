@@ -1,0 +1,186 @@
+(********************************************************************)
+(*  ElGamal key generation                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/elgamal_key_generator.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Modular exponentiation for non-negative integers.
+ *)
+const func integer: elgamalPowMod (in integer: base, in integer: exponent,
+                                   in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        power := (power * b) mod modulus;
+      end if;
+      e := e div 2;
+      b := (b * b) mod modulus;
+    end while;
+  end func;
+
+(**
+ *  Extended Euclid modular inverse; raises RANGE_ERROR when absent.
+ *)
+const func integer: elgamalModInverse (in integer: a,
+                                       in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: u1 is 1;
+    var integer: u2 is 0;
+    var integer: u3 is 0;
+    var integer: v1 is 0;
+    var integer: v2 is 1;
+    var integer: v3 is 0;
+    var integer: q is 0;
+    var integer: nv1 is 0;
+    var integer: nv2 is 0;
+    var integer: nv3 is 0;
+    var integer: g is 0;
+    var integer: tmp is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    left := abs(a);
+    right := modulus;
+    while right <> 0 do
+      tmp := right;
+      right := left mod right;
+      left := tmp;
+    end while;
+    g := left;
+    if g <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    u3 := a;
+    v3 := modulus;
+    while v3 <> 0 do
+      q := u3 div v3;
+      nv1 := u1 - q * v1;
+      nv2 := u2 - q * v2;
+      nv3 := u3 - q * v3;
+      u1 := v1;
+      u2 := v2;
+      u3 := v3;
+      v1 := nv1;
+      v2 := nv2;
+      v3 := nv3;
+    end while;
+    inverse := u1 mod modulus;
+    if inverse < 0 then
+      inverse +:= modulus;
+    end if;
+  end func;
+
+(**
+ *  Trial division primality test.
+ *)
+const func boolean: elgamalIsPrime (in integer: num) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: candidate is 2;
+  begin
+    if num < 2 then
+      prime := FALSE;
+    else
+      while candidate * candidate <= num and prime do
+        if num mod candidate = 0 then
+          prime := FALSE;
+        end if;
+        incr(candidate);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Find a prime with exactly keySize bits (small keys only).
+ *)
+const func integer: elgamalLargePrime (in integer: keySize) is func
+  result
+    var integer: prime is 0;
+  local
+    var integer: candidate is 0;
+  begin
+    if keySize < 2 or keySize > 30 then
+      raise RANGE_ERROR;
+    end if;
+    candidate := (1 << (keySize - 1)) + 1;
+    while not elgamalIsPrime(candidate) do
+      candidate +:= 2;
+    end while;
+    prime := candidate;
+  end func;
+
+(**
+ *  Smallest generator greater than 2 that is not of order 2.
+ *)
+const func integer: primitiveRoot (in integer: pValue) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: candidate is 3;
+  begin
+    while candidate < pValue do
+      if elgamalPowMod(candidate, 2, pValue) <> 1 and
+         elgamalPowMod(candidate, pValue, pValue) <> 1 then
+        root := candidate;
+        candidate := pValue;
+      end if;
+      incr(candidate);
+    end while;
+  end func;
+
+const type: elgamalKeyPair is new struct
+    var integer: keySize is 0;
+    var integer: p is 0;
+    var integer: e1 is 0;
+    var integer: e2 is 0;
+    var integer: d is 0;
+  end struct;
+
+(**
+ *  Generate an ElGamal key pair (deterministic variant).
+ *)
+const func elgamalKeyPair: generateKey (in integer: keySize) is func
+  result
+    var elgamalKeyPair: pair is elgamalKeyPair.value;
+  begin
+    pair.keySize := keySize;
+    pair.p := elgamalLargePrime(keySize);
+    pair.e1 := primitiveRoot(pair.p);
+    pair.d := pair.p div 2 + 1;
+    pair.e2 := elgamalModInverse(
+        elgamalPowMod(pair.e1, pair.d, pair.p), pair.p);
+  end func;
+
+const proc: main is func
+  local
+    var elgamalKeyPair: pair is elgamalKeyPair.value;
+  begin
+    check(primitiveRoot(7) = 3, "primitive root of 7");
+    check(primitiveRoot(11) = 3, "primitive root of 11");
+    check(elgamalIsPrime(65537), "65537 is prime");
+    check(not elgamalIsPrime(65535), "65535 is composite");
+    check(elgamalModInverse(3, 7) = 5, "modular inverse");
+    pair := generateKey(16);
+    check(pair.p >= 32768 and pair.p < 65536, "16 bit prime");
+    check(elgamalIsPrime(pair.p), "generated p is prime");
+    check(pair.d > 2 and pair.d < pair.p, "private key is in range");
+    check((pair.e2 * elgamalPowMod(pair.e1, pair.d, pair.p)) mod pair.p = 1,
+          "e2 is the inverse of e1^d");
+    pair := generateKey(8);
+    check(pair.p >= 128 and pair.p < 256, "8 bit prime");
+    finishTests("elgamal_key_generator");
+  end func;

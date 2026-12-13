@@ -1,0 +1,95 @@
+(********************************************************************)
+(*  Rod cutting                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/rod_cutting.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: NEG_INFINITY is -1000000000;
+
+(**
+ *  Top-down memoized rod cutting.  ``maxRev[length + 1]`` holds the
+ *  best revenue for a rod of ``length``.
+ *)
+const func integer: topDownCutRodRec (in integer: length,
+                                      in array integer: prices,
+                                      inout array integer: maxRev) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: piece is 1;
+    var integer: candidate is 0;
+  begin
+    if length = 0 then
+      best := 0;
+    elsif maxRev[length + 1] >= 0 then
+      best := maxRev[length + 1];
+    else
+      best := NEG_INFINITY;
+      for piece range 1 to length do
+        candidate := prices[piece] + topDownCutRodRec(length - piece, prices, maxRev);
+        if candidate > best then
+          best := candidate;
+        end if;
+      end for;
+      maxRev[length + 1] := best;
+    end if;
+  end func;
+
+const func integer: topDownCutRod (in integer: length,
+                                   in array integer: prices) is func
+  result
+    var integer: best is 0;
+  local
+    var array integer: maxRev is 0 times 0;
+  begin
+    maxRev := (length + 1) times -1;
+    best := topDownCutRodRec(length, prices, maxRev);
+  end func;
+
+(**
+ *  Bottom-up dynamic programming solution for rod cutting.
+ *  Time complexity: O(n^2), space complexity: O(n).
+ *)
+const func integer: bottomUpCutRod (in integer: length,
+                                    in array integer: prices) is func
+  result
+    var integer: best is 0;
+  local
+    var array integer: maxRev is 0 times 0;
+    var integer: size is 1;
+    var integer: piece is 1;
+    var integer: candidate is 0;
+  begin
+    maxRev := (length + 1) times NEG_INFINITY;
+    maxRev[1] := 0;
+    for size range 1 to length do
+      for piece range 1 to size do
+        candidate := prices[piece] + maxRev[size - piece + 1];
+        if candidate > maxRev[size + 1] then
+          maxRev[size + 1] := candidate;
+        end if;
+      end for;
+    end for;
+    best := maxRev[length + 1];
+  end func;
+
+const proc: main is func
+  local
+    var array integer: prices is [] (1, 5, 8, 9, 10, 17, 17, 20, 24, 30);
+  begin
+    check(topDownCutRod(4, [] (1, 5, 8, 9)) = 10, "top-down first doctest");
+    check(topDownCutRod(10, prices) = 30, "top-down second doctest");
+    check(bottomUpCutRod(4, [] (1, 5, 8, 9)) = 10, "bottom-up first doctest");
+    check(bottomUpCutRod(10, prices) = 30, "bottom-up second doctest");
+    check(bottomUpCutRod(0, [] (1, 5, 8, 9)) = 0, "zero length rod");
+    check(topDownCutRod(0, [] (1, 5, 8, 9)) = 0, "top-down zero length rod");
+    check(bottomUpCutRod(6, [] (6, 10, 12, 15, 20, 23)) = 36,
+          "upstream main example");
+    check(topDownCutRod(6, [] (6, 10, 12, 15, 20, 23)) = 36,
+          "upstream main example top-down");
+    finishTests("rod_cutting");
+  end func;

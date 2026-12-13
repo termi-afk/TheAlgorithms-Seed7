@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Nim                                                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_301/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Count n in [1, 2^exponent] for which (n, 2n, 3n) is a losing Nim
+ *  position.  This happens exactly when n + 2n has no carries, that
+ *  is when the binary expansion of n has no adjacent set bits.  The
+ *  count is F(exponent + 2).
+ *)
+const func integer: fibonacci (in integer: index) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: previous is 0;
+    var integer: current is 1;
+    var integer: next is 0;
+    var integer: i is 1;
+  begin
+    for i range 1 to index do
+      next := previous + current;
+      previous := current;
+      current := next;
+    end for;
+    value := previous;
+  end func;
+
+const func integer: solution (in integer: exponent) is func
+  result
+    var integer: count is 0;
+  begin
+    count := fibonacci(exponent + 2);
+  end func;
+
+(**
+ *  Direct check of the losing condition for small exponents.
+ *)
+const func integer: bruteCount (in integer: exponent) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: n is 1;
+    var integer: bits is 0;
+    var boolean: valid is TRUE;
+  begin
+    for n range 1 to 2 ** exponent do
+      bits := n;
+      valid := TRUE;
+      while bits > 0 and valid do
+        if bits mod 4 = 3 then
+          valid := FALSE;
+        end if;
+        bits := bits div 2;
+      end while;
+      if valid then
+        count +:= 1;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(0) = 1, "no positive n up to 1");
+    check(solution(2) = 3, "three losing games up to 4");
+    check(solution(10) = 144, "losing games up to 1024");
+    check(bruteCount(2) = 3, "brute force up to 4");
+    check(bruteCount(10) = 144, "brute force up to 1024");
+    check(solution(30) = 2178309, "problem 301");
+    finishTests("problem_301");
+  end func;

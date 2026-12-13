@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Egg dropping                                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/egg_dropping.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Minimum number of attempts in the worst case to find the critical
+ *  floor with ``eggs`` eggs in a building of ``floors`` floors.
+ *)
+const func integer: eggDropping (in integer: eggs, in integer: floors) is func
+  result
+    var integer: attempts is 0;
+  local
+    var array array integer: dp is 0 times [] (0);
+    var integer: e is 2;
+    var integer: f is 1;
+    var integer: x is 1;
+    var integer: worst is 0;
+  begin
+    if floors = 0 or floors = 1 then
+      attempts := floors;
+    elsif eggs = 1 then
+      attempts := floors;
+    else
+      dp := (eggs + 1) times ((floors + 1) times 0);
+      for f range 1 to floors do
+        dp[2][f + 1] := f;
+      end for;
+      for e range 2 to eggs do
+        for f range 1 to floors do
+          dp[e + 1][f + 1] := 1000000000;
+          for x range 1 to f do
+            if dp[e][x] > dp[e + 1][f - x + 1] then
+              worst := dp[e][x];
+            else
+              worst := dp[e + 1][f - x + 1];
+            end if;
+            if 1 + worst < dp[e + 1][f + 1] then
+              dp[e + 1][f + 1] := 1 + worst;
+            end if;
+          end for;
+        end for;
+      end for;
+      attempts := dp[eggs + 1][floors + 1];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(eggDropping(1, 5) = 5, "one egg needs linear search");
+    check(eggDropping(2, 6) = 3, "two eggs six floors");
+    check(eggDropping(2, 10) = 4, "two eggs ten floors");
+    check(eggDropping(1, 0) = 0, "no floors");
+    check(eggDropping(1, 1) = 1, "one floor");
+    check(eggDropping(3, 14) = 4, "three eggs fourteen floors");
+    check(eggDropping(2, 100) = 14, "two eggs hundred floors");
+    finishTests("egg_dropping");
+  end func;

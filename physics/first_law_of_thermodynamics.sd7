@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  First law of thermodynamics                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  physics/first_law_of_thermodynamics.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Describe a system from one of its energy terms.  ``name`` must be
+ *  "work", "heat" or "internal_energy_variation".
+ *)
+const func string: categorizeSystem (in float: value, in string: name) is func
+  result
+    var string: category is "";
+  begin
+    if name = "work" then
+      if value = 0.0 then
+        category := "isochoric (constant volume)";
+      elsif value > 0.0 then
+        category := "expanding";
+      else
+        category := "compressing";
+      end if;
+    elsif name = "heat" then
+      if value = 0.0 then
+        category := "adiabatic (no heat exchange)";
+      elsif value > 0.0 then
+        category := "endothermic (absorbing heat)";
+      else
+        category := "exothermic (releasing heat)";
+      end if;
+    elsif name = "internal_energy_variation" then
+      if value = 0.0 then
+        category := "isothermic (constant internal energy)";
+      elsif value > 0.0 then
+        category := "internal energy increasing (heating up)";
+      else
+        category := "internal energy decreasing (cooling down)";
+      end if;
+    else
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(*  Q = dU + W  =>  W = Q - dU.  *)
+const func float: work (in float: heat, in float: internalEnergyChange) is
+  return round10(heat - internalEnergyChange, 1);
+
+(*  Q = dU + W.  *)
+const func float: heat (in float: internalEnergyChange, in float: workDone) is
+  return round10(internalEnergyChange + workDone, 1);
+
+(*  dU = Q - W.  *)
+const func float: internalEnergyVariation (in float: heatAdded,
+    in float: workDone) is
+  return round10(heatAdded - workDone, 1);
+
+const proc: main is func
+  begin
+    check(work(50.0, -20.0) = 70.0, "heat 50 J, internal energy -20 J");
+    check(work(50.0, 50.0) = 0.0, "equal heat and internal energy change");
+    check(work(-50.0, 20.0) = -70.0, "exothermic system does negative work");
+    check(heat(-20.0, 30.0) = 10.0, "internal energy -20 J, work 30 J");
+    check(heat(50.0, 0.0) = 50.0, "isochoric heating");
+    check(internalEnergyVariation(50.0, 30.0) = 20.0, "heat 50 J, work 30 J");
+    check(internalEnergyVariation(-50.0, -70.0) = 20.0,
+        "negative heat and negative work");
+    check(categorizeSystem(0.0, "work") = "isochoric (constant volume)",
+        "zero work is isochoric");
+    check(categorizeSystem(50.0, "heat") = "endothermic (absorbing heat)",
+        "positive heat is endothermic");
+    check(categorizeSystem(-20.0, "internal_energy_variation") =
+        "internal energy decreasing (cooling down)",
+        "negative variation cools the system");
+    finishTests("first_law_of_thermodynamics");
+  end func;

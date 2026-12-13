@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Transitive closure                                              *)
+(*  Ported from TheAlgorithms/Python: matrix/transitive_closure.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+(**
+ *  Compute the transitive closure of a directed graph given as an
+ *  adjacency matrix (Floyd-Warshall).
+ *)
+const func IntMatrix: transitiveClosure (in IntMatrix: graph) is func
+  result
+    var IntMatrix: closure is 0 times 0 times 0;
+  local
+    var integer: width is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: middle is 1;
+  begin
+    width := length(graph);
+    closure := width times (width times 0);
+    for row range 1 to width do
+      for column range 1 to width do
+        closure[row][column] := graph[row][column];
+      end for;
+      closure[row][row] := 1;
+    end for;
+    for middle range 1 to width do
+      for row range 1 to width do
+        for column range 1 to width do
+          if closure[row][middle] = 1 and closure[middle][column] = 1 then
+            closure[row][column] := 1;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(transitiveClosure([] ([] (0, 1, 1, 0),
+                                [] (0, 0, 1, 0),
+                                [] (1, 0, 0, 1),
+                                [] (0, 0, 0, 0))) =
+          [] ([] (1, 1, 1, 1), [] (1, 1, 1, 1),
+              [] (1, 1, 1, 1), [] (0, 0, 0, 1)),
+          "closure of example graph");
+    check(transitiveClosure([] ([] (0))) = [] ([] (1)),
+          "single node closure includes itself");
+    check(transitiveClosure([] ([] (0, 0), [] (0, 0))) =
+          [] ([] (1, 0), [] (0, 1)),
+          "empty graph closure is identity");
+    check(transitiveClosure([] ([] (0, 1), [] (0, 0))) =
+          [] ([] (1, 1), [] (0, 1)),
+          "single edge closure");
+    check(transitiveClosure([] ([] (0, 0, 1), [] (1, 0, 0), [] (0, 1, 0))) =
+          [] ([] (1, 1, 1), [] (1, 1, 1), [] (1, 1, 1)),
+          "cycle closure is complete");
+    finishTests("transitive_closure");
+  end func;

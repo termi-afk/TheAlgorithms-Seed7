@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Matrix equalization                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/matrix_equalization.py                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: contains (in array integer: values, in integer: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    while not found and index <= length(values) do
+      if values[index] = value then
+        found := TRUE;
+      end if;
+      index := index + 1;
+    end while;
+  end func;
+
+(**
+ *  Equalize ``vector`` with the minimal number of updates when an
+ *  update may cover ``stepSize`` consecutive positions.
+ *)
+const func integer: arrayEqualization (in array integer: vector,
+                                       in integer: stepSize) is func
+  result
+    var integer: minUpdates is integer.last;
+  local
+    var array integer: uniqueElements is 0 times 0;
+    var integer: index is 1;
+    var integer: candidate is 0;
+    var integer: updates is 0;
+    var integer: scan is 1;
+  begin
+    if stepSize <= 0 then
+      minUpdates := 0;
+    else
+      for index range 1 to length(vector) do
+        if not contains(uniqueElements, vector[index]) then
+          uniqueElements &:= vector[index];
+        end if;
+      end for;
+      minUpdates := length(vector);
+      for index range 1 to length(uniqueElements) do
+        candidate := uniqueElements[index];
+        updates := 0;
+        scan := 1;
+        while scan <= length(vector) do
+          if vector[scan] <> candidate then
+            updates := updates + 1;
+            if scan > length(vector) - stepSize then
+              scan := length(vector) + 1;
+            else
+              scan := scan + stepSize;
+            end if;
+          else
+            scan := scan + 1;
+          end if;
+        end while;
+        if updates < minUpdates then
+          minUpdates := updates;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(arrayEqualization([] (1, 1, 6, 2, 4, 6, 5, 1, 7, 2, 2, 1, 7, 2, 2), 4) = 4,
+          "equalize long vector with step 4");
+    check(arrayEqualization([] (22, 81, 88, 71, 22, 81, 632, 81, 81, 22, 92), 2) = 5,
+          "equalize vector with step 2");
+    check(arrayEqualization([] (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0), 5) = 0,
+          "all equal vector needs no update");
+    check(arrayEqualization([] (22, 22, 22, 33, 33, 33), 2) = 2,
+          "two groups with step 2");
+    check(arrayEqualization([] (1, 2, 3), integer.last) = 1,
+          "huge step size updates once");
+    check(arrayEqualization([] (5), 3) = 0, "single element needs no update");
+    finishTests("matrix_equalization");
+  end func;

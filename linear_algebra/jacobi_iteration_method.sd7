@@ -1,0 +1,204 @@
+(********************************************************************)
+(*  Jacobi iteration method                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/jacobi_iteration_method.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Check strict diagonal dominance of the augmented coefficient matrix.
+ *)
+const func boolean: strictlyDiagonallyDominant (
+    in array array float: table) is func
+  result
+    var boolean: dominant is TRUE;
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: total is 0.0;
+  begin
+    rows := length(table);
+    if rows > 0 then
+      columns := length(table[1]);
+      for i range 1 to rows do
+        total := 0.0;
+        for j range 1 to columns - 1 do
+          if i <> j then
+            total +:= table[i][j];
+          end if;
+        end for;
+        if table[i][i] <= total then
+          dominant := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Validate the inputs of the Jacobi iteration and return a message
+ *  describing the first problem, or an empty string when valid.
+ *)
+const proc: jacobiValidation (in array array float: coefficientMatrix,
+    in array array float: constantMatrix, in array float: initialValues,
+    in integer: iterations, inout string: errorMessage) is func
+  local
+    var integer: rows1 is 0;
+    var integer: columns1 is 0;
+    var integer: rows2 is 0;
+    var integer: columns2 is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: total is 0.0;
+    var boolean: dominant is TRUE;
+  begin
+    errorMessage := "";
+    rows1 := length(coefficientMatrix);
+    if rows1 > 0 then
+      columns1 := length(coefficientMatrix[1]);
+    end if;
+    rows2 := length(constantMatrix);
+    if rows2 > 0 then
+      columns2 := length(constantMatrix[1]);
+    end if;
+
+    if rows1 <> columns1 then
+      errorMessage := "Coefficient matrix dimensions must be nxn but received " &
+          str(rows1) & "x" & str(columns1);
+    elsif columns2 <> 1 then
+      errorMessage := "Constant matrix must be nx1 but received " &
+          str(rows2) & "x" & str(columns2);
+    elsif rows1 <> rows2 then
+      errorMessage := "Coefficient and constant matrices dimensions must be " &
+          "nxn and nx1 but received " & str(rows1) & "x" & str(columns1) &
+          " and " & str(rows2) & "x" & str(columns2);
+    elsif length(initialValues) <> rows1 then
+      errorMessage := "Number of initial values must be equal to number of " &
+          "rows in coefficient matrix but received " &
+          str(length(initialValues)) & " and " & str(rows1);
+    elsif iterations <= 0 then
+      errorMessage := "Iterations must be at least 1";
+    else
+      for i range 1 to rows1 do
+        total := 0.0;
+        for j range 1 to columns1 do
+          if i <> j then
+            total +:= coefficientMatrix[i][j];
+          end if;
+        end for;
+        if coefficientMatrix[i][i] <= total then
+          dominant := FALSE;
+        end if;
+      end for;
+      if not dominant then
+        errorMessage := "Coefficient matrix is not strictly diagonally dominant";
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Perform a fixed number of Jacobi iterations.
+ *)
+const func array float: jacobiIteration (
+    in array array float: coefficientMatrix,
+    in array array float: constantMatrix, in array float: initialValues,
+    in integer: iterations) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: rows is 0;
+    var integer: iteration is 1;
+    var integer: row is 1;
+    var integer: column is 1;
+    var float: total is 0.0;
+    var float: diagonal is 0.0;
+    var array float: nextValues is 0 times 0.0;
+  begin
+    rows := length(coefficientMatrix);
+    values := initialValues;
+    for iteration range 1 to iterations do
+      nextValues := rows times 0.0;
+      for row range 1 to rows do
+        total := 0.0;
+        diagonal := 0.0;
+        for column range 1 to rows do
+          if column = row then
+            diagonal := coefficientMatrix[row][column];
+          else
+            total +:= coefficientMatrix[row][column] * values[column];
+          end if;
+        end for;
+        nextValues[row] := (constantMatrix[row][1] - total) / diagonal;
+      end for;
+      values := nextValues;
+    end for;
+  end func;
+
+const func boolean: nearVector (in array float: a, in array float: b) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) = length(b) then
+      same := TRUE;
+      for index range 1 to length(a) do
+        if abs(a[index] - b[index]) >= 1.0e-9 then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: coefficient is [] ([] (4.0, 1.0, 1.0),
+        [] (1.0, 5.0, 2.0), [] (1.0, 2.0, 4.0));
+    var array array float: constant is [] ([] (2.0), [] (-6.0), [] (-4.0));
+    var array float: initial is [] (0.5, -0.5, -0.5);
+    var array float: result is 0 times 0.0;
+    var string: errorMessage is "";
+  begin
+    result := jacobiIteration(coefficient, constant, initial, 3);
+    check(nearVector(result, [] (0.909375, -1.14375, -0.7484375)),
+        "three iterations match the doctest");
+
+    check(strictlyDiagonallyDominant([] ([] (4.0, 1.0, 1.0, 2.0),
+        [] (1.0, 5.0, 2.0, -6.0), [] (1.0, 2.0, 4.0, -4.0))),
+        "dominant augmented matrix is accepted");
+    check(not strictlyDiagonallyDominant([] ([] (4.0, 1.0, 1.0, 2.0),
+        [] (1.0, 5.0, 2.0, -6.0), [] (1.0, 2.0, 3.0, -4.0))),
+        "non-dominant augmented matrix is rejected");
+
+    jacobiValidation([] ([] (4.0, 1.0, 1.0), [] (1.0, 5.0, 2.0)),
+        constant, initial, 3, errorMessage);
+    check(errorMessage = "Coefficient matrix dimensions must be nxn but " &
+        "received 2x3", "non-square coefficient matrix is reported");
+
+    jacobiValidation(coefficient, [] ([] (2.0), [] (-6.0)),
+        initial, 3, errorMessage);
+    check(errorMessage = "Coefficient and constant matrices dimensions must " &
+        "be nxn and nx1 but received 3x3 and 2x1",
+        "mismatched right-hand side is reported");
+
+    jacobiValidation(coefficient, constant, [] (0.5, -0.5),
+        3, errorMessage);
+    check(errorMessage = "Number of initial values must be equal to number " &
+        "of rows in coefficient matrix but received 2 and 3",
+        "mismatched initial values are reported");
+
+    jacobiValidation(coefficient, constant, initial, 0, errorMessage);
+    check(errorMessage = "Iterations must be at least 1",
+        "non-positive iteration count is reported");
+
+    jacobiValidation([] ([] (4.0, 1.0, 1.0), [] (1.0, 5.0, 2.0),
+        [] (1.0, 2.0, 3.0)), constant, initial, 3, errorMessage);
+    check(errorMessage = "Coefficient matrix is not strictly diagonally " &
+        "dominant", "non-dominant coefficient matrix is reported");
+    finishTests("jacobi_iteration_method");
+  end func;

@@ -1,0 +1,105 @@
+(********************************************************************)
+(*  Rayleigh quotient                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/rayleigh_quotient.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+(**
+ *  Check whether a square matrix equals its conjugate transpose.
+ *)
+const func boolean: isHermitian (in array array complex: matrix) is func
+  result
+    var boolean: hermitian is TRUE;
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    size := length(matrix);
+    for row range 1 to size do
+      for column range 1 to size do
+        if matrix[row][column] <> conj(matrix[column][row]) then
+          hermitian := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Rayleigh quotient v* A v / (v* v) of a Hermitian matrix.
+ *)
+const func complex: rayleighQuotient (in array array complex: matrix,
+    in array complex: vector) is func
+  result
+    var complex: quotient is complex(0.0, 0.0);
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var complex: numerator is complex(0.0, 0.0);
+    var complex: denominator is complex(0.0, 0.0);
+    var complex: rowProduct is complex(0.0, 0.0);
+    var array complex: product is 0 times complex(0.0, 0.0);
+  begin
+    size := length(vector);
+    product := size times complex(0.0, 0.0);
+    for row range 1 to size do
+      rowProduct := complex(0.0, 0.0);
+      for column range 1 to size do
+        rowProduct +:= matrix[row][column] * vector[column];
+      end for;
+      product[row] := rowProduct;
+    end for;
+    numerator := complex(0.0, 0.0);
+    denominator := complex(0.0, 0.0);
+    for row range 1 to size do
+      numerator +:= conj(vector[row]) * product[row];
+      denominator +:= conj(vector[row]) * vector[row];
+    end for;
+    quotient := numerator / denominator;
+  end func;
+
+const func boolean: nearComplex (in complex: a, in complex: b,
+    in float: tolerance) is func
+  result
+    var boolean: same is FALSE;
+  begin
+    same := abs(a.re - b.re) < tolerance and abs(a.im - b.im) < tolerance;
+  end func;
+
+const proc: main is func
+  local
+    var array array complex: hermitianMatrix is [] (
+        [] (complex(2.0, 0.0), complex(2.0, 1.0), complex(4.0, 0.0)),
+        [] (complex(2.0, -1.0), complex(3.0, 0.0), complex(0.0, 1.0)),
+        [] (complex(4.0, 0.0), complex(0.0, -1.0), complex(1.0, 0.0)));
+    var array complex: vector is [] (complex(1.0, 0.0), complex(2.0, 0.0),
+        complex(3.0, 0.0));
+    var array array complex: modified is [] (
+        [] (complex(2.0, 0.0), complex(2.0, 1.0), complex(4.0, 1.0)),
+        [] (complex(2.0, -1.0), complex(3.0, 0.0), complex(0.0, 1.0)),
+        [] (complex(4.0, 0.0), complex(0.0, -1.0), complex(1.0, 0.0)));
+    var array array complex: realMatrix is [] (
+        [] (complex(1.0, 0.0), complex(2.0, 0.0), complex(4.0, 0.0)),
+        [] (complex(2.0, 0.0), complex(3.0, 0.0), complex(-1.0, 0.0)),
+        [] (complex(4.0, 0.0), complex(-1.0, 0.0), complex(1.0, 0.0)));
+  begin
+    check(isHermitian(hermitianMatrix), "Hermitian matrix is recognized");
+    check(not isHermitian(modified),
+        "matrix differing in one conjugate entry is rejected");
+    check(nearComplex(rayleighQuotient(realMatrix, vector),
+        complex(3.0, 0.0), 1.0e-9),
+        "real symmetric quotient matches the doctest");
+    check(nearComplex(rayleighQuotient(hermitianMatrix, vector),
+        complex(55.0 / 14.0, 0.0), 1.0e-9),
+        "complex Hermitian quotient equals its real value");
+    check(nearComplex(rayleighQuotient(hermitianMatrix,
+        [] (complex(2.0, 0.0), complex(4.0, 0.0), complex(6.0, 0.0))),
+        rayleighQuotient(hermitianMatrix, vector), 1.0e-9),
+        "quotient is invariant under vector scaling");
+    finishTests("rayleigh_quotient");
+  end func;

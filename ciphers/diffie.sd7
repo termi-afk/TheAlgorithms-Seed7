@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Primitive root search                                            *)
+(*  Ported from TheAlgorithms/Python: ciphers/diffie.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Modular exponentiation for non-negative integers.
+ *)
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        power := (power * b) mod modulus;
+      end if;
+      e := e div 2;
+      b := (b * b) mod modulus;
+    end while;
+  end func;
+
+(**
+ *  Find the smallest primitive root modulo modulus, or 0 when none
+ *  exists.
+ *)
+const func integer: findPrimitive (in integer: modulus) is func
+  result
+    var integer: primitive is 0;
+  local
+    var integer: candidate is 1;
+    var integer: exponent is 0;
+    var array integer: seen is 0 times 0;
+    var integer: value is 0;
+    var integer: other is 0;
+    var boolean: isPrimitive is TRUE;
+    var boolean: duplicate is FALSE;
+  begin
+    candidate := 1;
+    while candidate < modulus and primitive = 0 do
+      seen := 0 times 0;
+      isPrimitive := TRUE;
+      exponent := 0;
+      while exponent <= modulus - 2 and isPrimitive do
+        value := powMod(candidate, exponent, modulus);
+        duplicate := FALSE;
+        for other range seen do
+          if other = value then
+            duplicate := TRUE;
+          end if;
+        end for;
+        if duplicate then
+          isPrimitive := FALSE;
+        end if;
+        seen &:= value;
+        incr(exponent);
+      end while;
+      if isPrimitive and length(seen) = modulus - 1 then
+        primitive := candidate;
+      end if;
+      incr(candidate);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: root is 0;
+    var integer: index is 0;
+    var array integer: powers is 0 times 0;
+  begin
+    check(findPrimitive(7) = 3, "primitive root of 7 is 3");
+    check(findPrimitive(11) = 2, "primitive root of 11 is 2");
+    check(findPrimitive(8) = 0, "8 has no primitive root");
+    check(findPrimitive(5) = 2, "primitive root of 5 is 2");
+    root := findPrimitive(7);
+    for index range 0 to 5 do
+      powers &:= powMod(root, index, 7);
+    end for;
+    check(powers = [] (1, 3, 2, 6, 4, 5), "powers of 3 cover 1..6 mod 7");
+    check(powMod(3, 100, 7) = 4, "3^100 mod 7");
+    finishTests("diffie");
+  end func;

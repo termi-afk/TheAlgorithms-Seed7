@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  Equated monthly installments (loan amortisation)                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/equated_monthly_installments.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Monthly payment A = p*r*(1+r)^n / ((1+r)^n - 1), where r is the
+ *  monthly interest rate and n the number of monthly payments.
+ *)
+const func float: equatedMonthlyInstallments (in float: principal,
+                                              in float: ratePerAnnum,
+                                              in integer: yearsToRepay) is func
+  result
+    var float: payment is 0.0;
+  local
+    var float: ratePerMonth is 0.0;
+    var integer: numberOfPayments is 0;
+    var float: growth is 0.0;
+  begin
+    if principal <= 0.0 or ratePerAnnum < 0.0 or yearsToRepay <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    ratePerMonth := ratePerAnnum / 12.0;
+    numberOfPayments := yearsToRepay * 12;
+    if ratePerMonth = 0.0 then
+      payment := principal / float(numberOfPayments);
+    else
+      growth := (1.0 + ratePerMonth) ** numberOfPayments;
+      payment := principal * ratePerMonth * growth / (growth - 1.0);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(equatedMonthlyInstallments(25000.0, 0.12, 3) -
+              830.3577453212793) < 1.0E-9,
+          "25,000 over 3 years at 12 percent");
+    check(abs(equatedMonthlyInstallments(25000.0, 0.12, 10) -
+              358.67737100646826) < 1.0E-9,
+          "25,000 over 10 years at 12 percent");
+    check(equatedMonthlyInstallments(25000.0, 0.12, 10) <
+          equatedMonthlyInstallments(25000.0, 0.12, 3),
+          "a longer term lowers the monthly payment");
+    check(equatedMonthlyInstallments(25000.0, 0.06, 3) <
+          equatedMonthlyInstallments(25000.0, 0.12, 3),
+          "a lower rate lowers the monthly payment");
+    check(abs(equatedMonthlyInstallments(1200.0, 0.0, 1) - 100.0) < 1.0E-12,
+          "zero interest splits the principal evenly");
+    check(abs(equatedMonthlyInstallments(1000.0, 0.0, 2) - (1000.0 / 24.0)) <
+          1.0E-12, "zero interest over two years");
+    finishTests("equated_monthly_installments");
+  end func;

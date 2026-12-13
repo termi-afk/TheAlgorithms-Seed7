@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Minimum cost path                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/minimum_cost_path.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Minimum cost of a path from the top left to the bottom right cell,
+ *  moving only right and down.  The matrix is updated in place.
+ *  Time complexity: O(rows * columns), space complexity: O(1) extra.
+ *)
+const func integer: minimumCostPath (inout array array integer: matrix) is func
+  result
+    var integer: cost is 0;
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: above is 0;
+    var integer: left is 0;
+    var integer: best is 0;
+  begin
+    rows := length(matrix);
+    columns := length(matrix[1]);
+    for column range 2 to columns do
+      matrix[1][column] +:= matrix[1][column - 1];
+    end for;
+    for row range 2 to rows do
+      matrix[row][1] +:= matrix[row - 1][1];
+    end for;
+    for row range 2 to rows do
+      for column range 2 to columns do
+        above := matrix[row - 1][column];
+        left := matrix[row][column - 1];
+        if above < left then
+          best := above;
+        else
+          best := left;
+        end if;
+        matrix[row][column] := matrix[row][column] + best;
+      end for;
+    end for;
+    cost := matrix[rows][columns];
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: firstMatrix is 0 times [] (0);
+    var array array integer: secondMatrix is 0 times [] (0);
+  begin
+    firstMatrix := [] ([] (2, 1), [] (3, 1), [] (4, 2));
+    check(minimumCostPath(firstMatrix) = 6, "first doctest");
+
+    secondMatrix := [] ([] (2, 1, 4), [] (2, 1, 3), [] (3, 2, 1));
+    check(minimumCostPath(secondMatrix) = 7, "second doctest");
+
+    firstMatrix := [] ([] (5));
+    check(minimumCostPath(firstMatrix) = 5, "single cell matrix");
+
+    firstMatrix := [] ([] (1, 2, 3));
+    check(minimumCostPath(firstMatrix) = 6, "single row matrix");
+
+    firstMatrix := [] ([] (1), [] (2), [] (3));
+    check(minimumCostPath(firstMatrix) = 6, "single column matrix");
+    finishTests("minimum_cost_path");
+  end func;

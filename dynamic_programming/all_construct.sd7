@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  All construct                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/all_construct.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: WordList is array string;
+const type: WordTable is array WordList;
+const type: WordGrid is array WordTable;
+
+(**
+ *  Reverse a list of words.
+ *)
+const func WordList: reverseWords (in WordList: values) is func
+  result
+    var WordList: reversed is WordList.value;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      reversed &:= [] (values[length(values) - index + 1]);
+    end for;
+  end func;
+
+(**
+ *  Every way ``target`` can be built from words of ``wordBank``.
+ *  Words may be reused; the words of each combination are returned in
+ *  reverse order, matching the upstream presentation.
+ *)
+const func WordTable: allConstruct (in string: target,
+                                    in WordList: wordBank) is func
+  result
+    var WordTable: combinations is WordTable.value;
+  local
+    var WordGrid: table is WordGrid.value;
+    var integer: i is 1;
+    var integer: w is 1;
+    var integer: k is 1;
+    var integer: wordLength is 0;
+    var WordList: way is WordList.value;
+  begin
+    table := (length(target) + 1) times WordTable.value;
+    table[1] := [] (WordList.value);
+    for i range 1 to length(target) + 1 do
+      for w range 1 to length(wordBank) do
+        wordLength := length(wordBank[w]);
+        if i + wordLength - 1 <= length(target) and
+           target[i .. i + wordLength - 1] = wordBank[w] then
+          for k range 1 to length(table[i]) do
+            way := [] (wordBank[w]) & table[i][k];
+            table[i + wordLength] &:= [] (way);
+          end for;
+        end if;
+      end for;
+    end for;
+    combinations := table[length(target) + 1];
+    for k range 1 to length(combinations) do
+      combinations[k] := reverseWords(combinations[k]);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(allConstruct("hello", [] ("he", "l", "o")) =
+          [] ([] ("he", "l", "l", "o")), "hello example");
+    check(allConstruct("purple", [] ("purp", "p", "ur", "le", "purpl")) =
+          [] ([] ("purp", "le"), [] ("p", "ur", "p", "le")),
+          "purple example");
+    check(allConstruct("abc", WordList.value) = WordTable.value,
+          "no words available");
+    check(allConstruct("", [] ("a")) = [] (WordList.value), "empty target");
+    check(allConstruct("ab", [] ("a", "b", "ab")) =
+          [] ([] ("ab"), [] ("a", "b")), "two ways");
+    check(length(allConstruct("aaaa", [] ("a", "aa"))) = 5, "five ways");
+    finishTests("all_construct");
+  end func;

@@ -1,0 +1,101 @@
+(********************************************************************)
+(*  Power factor correction with a shunt capacitor or inductor      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/power_factor_correction.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Reactive power difference dQ between the current and expected
+ *  power factor:  Q = P/pf * sin(acos(pf)).
+ *)
+const func float: reactivePowerDifference (in float: frequency,
+                                           in float: voltage,
+                                           in float: realPower,
+                                           in float: currentPowerFactor,
+                                           in float: expectedPowerFactor) is func
+  result
+    var float: difference is 0.0;
+  local
+    var float: currentReactive is 0.0;
+    var float: expectedReactive is 0.0;
+  begin
+    if currentPowerFactor < -1.0 or currentPowerFactor > 1.0 or
+       expectedPowerFactor < -1.0 or expectedPowerFactor > 1.0 then
+      raise RANGE_ERROR;
+    end if;
+    if frequency = 0.0 or voltage = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    currentReactive := realPower / currentPowerFactor *
+                       sin(acos(currentPowerFactor));
+    expectedReactive := realPower / expectedPowerFactor *
+                        sin(acos(expectedPowerFactor));
+    difference := currentReactive - expectedReactive;
+  end func;
+
+(**
+ *  Shunt capacitance in farads for the requested correction.
+ *)
+const func float: shuntCapacitorPowerFactorCorrection (
+    in float: voltage, in float: frequency, in float: realPower,
+    in float: currentPowerFactor, in float: expectedPowerFactor) is func
+  result
+    var float: capacitance is 0.0;
+  local
+    var float: difference is 0.0;
+  begin
+    difference := reactivePowerDifference(frequency, voltage, realPower,
+                                          currentPowerFactor,
+                                          expectedPowerFactor);
+    capacitance := difference / (2.0 * PI * frequency * voltage ** 2);
+  end func;
+
+(**
+ *  Shunt inductance in henries for the requested correction.
+ *)
+const func float: shuntInductorPowerFactorCorrection (
+    in float: voltage, in float: frequency, in float: realPower,
+    in float: currentPowerFactor, in float: expectedPowerFactor) is func
+  result
+    var float: inductance is 0.0;
+  local
+    var float: difference is 0.0;
+  begin
+    difference := reactivePowerDifference(frequency, voltage, realPower,
+                                          currentPowerFactor,
+                                          expectedPowerFactor);
+    if difference = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    inductance := voltage ** 2 / (2.0 * PI * frequency * difference);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(reactivePowerDifference(60.0, 120.0, 4000.0, 0.8, 0.95) -
+              1685.263579) < 1.0E-6,
+          "reactive power difference at 60 Hz");
+    check(abs(shuntCapacitorPowerFactorCorrection(120.0, 60.0, 4000.0, 0.8,
+              0.95) - 0.00031043753362948597) < 1.0E-18,
+          "capacitor for 0.8 to 0.95 at 120 V");
+    check(abs(shuntCapacitorPowerFactorCorrection(150.0, 50.0, 2000.0, 0.6,
+              0.87) - 0.00021690547192207782) < 1.0E-18,
+          "capacitor for 0.6 to 0.87 at 150 V");
+    check(abs(shuntInductorPowerFactorCorrection(120.0, 60.0, 4000.0, 0.8,
+              0.95) - 0.02266540783980564) < 1.0E-14,
+          "inductor for 0.8 to 0.95 at 120 V");
+    check(abs(shuntInductorPowerFactorCorrection(120.0, 60.0, 4000.0, -0.8,
+              -0.4) - 0.006195660726930193) < 1.0E-15,
+          "inductor for negative power factors");
+    check(shuntCapacitorPowerFactorCorrection(240.0, 50.0, 1000.0, 0.7,
+          0.95) < shuntCapacitorPowerFactorCorrection(120.0, 50.0, 1000.0, 0.7,
+          0.95),
+          "doubling the voltage quarters the capacitance");
+    finishTests("power_factor_correction");
+  end func;

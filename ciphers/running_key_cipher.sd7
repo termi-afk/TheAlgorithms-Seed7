@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Running key cipher                                               *)
+(*  Ported from TheAlgorithms/Python: ciphers/running_key_cipher.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Remove spaces and uppercase a text.
+ *)
+const func string: runningKeyPrepare (in string: text) is func
+  result
+    var string: prepared is "";
+  local
+    var char: symbol is ' ';
+  begin
+    for symbol range upper(text) do
+      if symbol <> ' ' then
+        prepared &:= symbol;
+      end if;
+    end for;
+  end func;
+
+const func string: runningKeyEncrypt (in string: keyword,
+                                      in string: plaintext) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: keyText is "";
+    var string: text is "";
+    var integer: index is 1;
+    var integer: p is 0;
+    var integer: k is 0;
+  begin
+    text := runningKeyPrepare(plaintext);
+    keyText := runningKeyPrepare(keyword);
+    if length(keyText) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(text) do
+      p := pos(ALPHABET, str(text[index])) - 1;
+      k := pos(ALPHABET, str(keyText[(index - 1) mod length(keyText) + 1])) - 1;
+      ciphertext &:= ALPHABET[(p + k) mod 26 + 1];
+    end for;
+  end func;
+
+const func string: runningKeyDecrypt (in string: keyword,
+                                      in string: ciphertext) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: keyText is "";
+    var string: text is "";
+    var integer: index is 1;
+    var integer: c is 0;
+    var integer: k is 0;
+  begin
+    text := runningKeyPrepare(ciphertext);
+    keyText := runningKeyPrepare(keyword);
+    if length(keyText) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(text) do
+      c := pos(ALPHABET, str(text[index])) - 1;
+      k := pos(ALPHABET, str(keyText[(index - 1) mod length(keyText) + 1])) - 1;
+      plaintext &:= ALPHABET[(c - k + 26) mod 26 + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: runningKey is "How does the duck know that? said Victor";
+    var string: ciphertext is "";
+  begin
+    ciphertext := runningKeyEncrypt(runningKey, "DEFEND THIS");
+    check(ciphertext = "KSBHBHLAPW", "encrypt DEFEND THIS");
+    check(runningKeyDecrypt(runningKey, ciphertext) = "DEFENDTHIS",
+          "decrypt round trip");
+    check(runningKeyEncrypt("KEY", "hello world") =
+          runningKeyEncrypt("KEY", "HELLOWORLD"),
+          "spaces and case are ignored");
+    check(runningKeyDecrypt("KEY", runningKeyEncrypt("KEY", "hello world")) =
+          "HELLOWORLD", "decrypt ignores spaces");
+    check(runningKeyEncrypt("ABC", "AAAA") = "ABCA",
+          "key repeats cyclically");
+    finishTests("running_key_cipher");
+  end func;

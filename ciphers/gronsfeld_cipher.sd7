@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Gronsfeld cipher                                                 *)
+(*  Ported from TheAlgorithms/Python: ciphers/gronsfeld_cipher.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Encrypt text by shifting each letter by the cyclic digit key.
+ *  Non-letters are copied unchanged. Raises RANGE_ERROR for an empty
+ *  or non-digit key.
+ *)
+const func string: gronsfeld (in string: text, in string: keyword) is func
+  result
+    var string: encrypted is "";
+  local
+    var string: upperText is "";
+    var integer: index is 1;
+    var integer: keyIndex is 1;
+    var integer: position is 0;
+    var integer: shift is 0;
+    var char: digit is ' ';
+  begin
+    if length(keyword) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for digit range keyword do
+      if digit < '0' or digit > '9' then
+        raise RANGE_ERROR;
+      end if;
+    end for;
+    upperText := upper(text);
+    for index range 1 to length(upperText) do
+      position := pos(ALPHABET, str(upperText[index]));
+      shift := ord(keyword[keyIndex]) - ord('0');
+      if position = 0 then
+        encrypted &:= upperText[index];
+      else
+        encrypted &:= ALPHABET[(position - 1 + shift) mod 26 + 1];
+      end if;
+      keyIndex := keyIndex mod length(keyword) + 1;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(gronsfeld("hello", "412") = "LFNPP", "encrypt hello with 412");
+    check(gronsfeld("hello", "123") = "IGOMQ", "encrypt hello with 123");
+    check(gronsfeld("", "123") = "", "empty text");
+    check(gronsfeld("yes, YEN - _!@#%?", "0") = "YES, YEN - _!@#%?",
+          "zero key changes nothing");
+    check(gronsfeld("yes, YEN - _!@#%?", "01") = "YFS, ZEO - _!@#%?",
+          "two digit key");
+    check(gronsfeld("yes, YEN - _!@#%?", "012") = "YFU, AEO - _!@#%?",
+          "three digit key");
+    block
+      ignore(gronsfeld("yes", ""));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects empty key");
+    finishTests("gronsfeld_cipher");
+  end func;

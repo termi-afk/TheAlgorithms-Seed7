@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Semidivisible numbers                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_234/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func array integer: primesBelow (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: number is 0;
+    var integer: multiple is 0;
+  begin
+    if limit > 2 then
+      isPrime := limit times TRUE;
+      isPrime[1] := FALSE;
+      isPrime[2] := FALSE;
+      number := 2;
+      while number * number < limit do
+        if isPrime[number + 1] then
+          multiple := number * number;
+          while multiple < limit do
+            isPrime[multiple + 1] := FALSE;
+            multiple +:= number;
+          end while;
+        end if;
+        number +:= 1;
+      end while;
+      for number range 2 to limit - 1 do
+        if isPrime[number + 1] then
+          primes &:= number;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Sum of semidivisible numbers not exceeding ``limit``.
+ *)
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: index is 1;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: lower is 0;
+    var integer: upper is 0;
+    var integer: up is 0;
+    var integer: current is 0;
+  begin
+    primes := primesBelow(trunc(sqrt(float(limit))) + 100);
+    index := 1;
+    while index < length(primes) and
+          primes[index] * primes[index] <= limit do
+      p := primes[index];
+      q := primes[index + 1];
+      lower := p * p;
+      upper := q * q;
+
+      current := lower + p;
+      while current < upper and current <= limit do
+        total +:= current;
+        current +:= p;
+      end while;
+
+      up := upper;
+      while up - q > limit do
+        up -:= q;
+      end while;
+      current := up - q;
+      while current > lower do
+        total +:= current;
+        current -:= q;
+      end while;
+
+      current := 0;
+      while current < upper and current <= limit do
+        if current <= lower then
+          current +:= p * q;
+        else
+          total -:= current * 2;
+          current +:= p * q;
+        end if;
+      end while;
+
+      index +:= 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(15) = 30, "semidivisible numbers up to 15");
+    check(solution(1000) = 34825, "92 numbers up to 1000");
+    check(solution(10000) = 1134942, "up to 10000");
+    check(solution(100000) = 36393008, "up to 100000");
+    check(solution(999966663333) = 1259187438574927161, "problem 234");
+    finishTests("problem_234");
+  end func;

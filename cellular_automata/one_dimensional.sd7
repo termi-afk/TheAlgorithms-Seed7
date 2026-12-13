@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  One-dimensional cellular automaton from a ruleset number        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  cellular_automata/one_dimensional.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: cellGrid is array array integer;
+
+(**
+ *  Interpret the decimal digits of ``ruleset`` as an 8-cell rule table,
+ *  padding with leading zeros exactly as upstream does.
+ *)
+const func array integer: formatRuleset (in integer: ruleset) is func
+  result
+    var array integer: rule is 0 times 0;
+  local
+    var string: digits is "";
+    var integer: index is 1;
+  begin
+    digits := str(ruleset);
+    while length(digits) < 8 do
+      digits := "0" & digits;
+    end while;
+    for index range 1 to 8 do
+      rule &:= ord(digits[index]) - ord('0');
+    end for;
+  end func;
+
+(**
+ *  Compute the next row using ``cells[time]`` as the current generation.
+ *)
+const func array integer: newGeneration (in cellGrid: cells,
+                                         in array integer: rule,
+                                         in integer: time) is func
+  result
+    var array integer: nextGeneration is 0 times 0;
+  local
+    var integer: population is 0;
+    var integer: index is 1;
+    var integer: leftNeighbour is 0;
+    var integer: rightNeighbour is 0;
+    var integer: situation is 0;
+  begin
+    population := length(cells[time]);
+    for index range 1 to population do
+      if index = 1 then
+        leftNeighbour := 0;
+      else
+        leftNeighbour := cells[time][index - 1];
+      end if;
+      if index = population then
+        rightNeighbour := 0;
+      else
+        rightNeighbour := cells[time][index + 1];
+      end if;
+      situation := 7 - (leftNeighbour * 4 + cells[time][index] * 2 +
+                        rightNeighbour);
+      nextGeneration &:= rule[situation + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: rule is 0 times 0;
+    var cellGrid: cells is 0 times 0 times 0;
+    var array integer: row is 0 times 0;
+    var integer: index is 1;
+    var integer: total is 0;
+  begin
+    check(formatRuleset(11100) = [] (0, 0, 0, 1, 1, 1, 0, 0),
+          "ruleset 11100 formats to eight cells");
+    check(formatRuleset(0) = [] (0, 0, 0, 0, 0, 0, 0, 0),
+          "ruleset 0 is empty");
+    check(formatRuleset(11111111) = [] (1, 1, 1, 1, 1, 1, 1, 1),
+          "ruleset 11111111 is full");
+    check(formatRuleset(11110) = [] (0, 0, 0, 1, 1, 1, 1, 0),
+          "ruleset 11110 is Rule 30");
+
+    row := 0 times 0;
+    for index range 1 to 31 do
+      row &:= 0;
+    end for;
+    row[16] := 1;
+    cells := [] (row);
+    rule := formatRuleset(11110);
+    cells &:= newGeneration(cells, rule, 1);
+    total := 0;
+    for index range 1 to 31 do
+      total +:= cells[2][index];
+    end for;
+    check(total = 3 and cells[2][15] = 1 and cells[2][16] = 1 and
+          cells[2][17] = 1, "one live cell becomes three");
+
+    rule := formatRuleset(0);
+    cells := [] (row);
+    cells &:= newGeneration(cells, rule, 1);
+    total := 0;
+    for index range 1 to 31 do
+      total +:= cells[2][index];
+    end for;
+    check(total = 0, "rule zero clears the row");
+    finishTests("one_dimensional");
+  end func;

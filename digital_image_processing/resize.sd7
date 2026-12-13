@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Nearest neighbour image resizing                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/resize/resize.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Parent x coordinate for a destination x coordinate. Both are
+ *  1-based; the ratio is sourceWidth / destinationWidth.
+ *)
+const func integer: getX (in float: ratioX, in integer: destinationX) is
+  return trunc(ratioX * float(destinationX - 1)) + 1;
+
+(**
+ *  Parent y coordinate for a destination y coordinate.
+ *)
+const func integer: getY (in float: ratioY, in integer: destinationY) is
+  return trunc(ratioY * float(destinationY - 1)) + 1;
+
+(**
+ *  Resize an image by nearest neighbour sampling.
+ *)
+const func intMatrix: resizeNearest (in intMatrix: image,
+                                     in integer: destinationWidth,
+                                     in integer: destinationHeight) is func
+  result
+    var intMatrix: resized is 0 times (0 times 0);
+  local
+    var float: ratioX is 1.0;
+    var float: ratioY is 1.0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    if destinationWidth <= 0 or destinationHeight <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    ratioX := float(length(image[1])) / float(destinationWidth);
+    ratioY := float(length(image)) / float(destinationHeight);
+    for row range 1 to destinationHeight do
+      resized &:= 0 times 0;
+      for col range 1 to destinationWidth do
+        resized[row] &:= image[getY(ratioY, row)][getX(ratioX, col)];
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    check(getX(0.5, 5) = 3, "a ratio of 0.5 maps 5 to 3");
+    check(getY(0.5, 5) = 3, "the y mapping matches the x mapping");
+    check(getX(1.0, 4) = 4, "a unit ratio keeps the coordinate");
+    image := [] ([] (1, 2), [] (3, 4));
+    check(resizeNearest(image, 4, 4) =
+          [] ([] (1, 1, 2, 2), [] (1, 1, 2, 2),
+              [] (3, 3, 4, 4), [] (3, 3, 4, 4)),
+          "upscaling by two duplicates every pixel");
+    check(resizeNearest(image, 2, 2) = image,
+          "a same-size resize returns the image");
+    check(resizeNearest(image, 1, 1) = [] ([] (1)),
+          "downscaling to one pixel keeps the top-left");
+    check(resizeNearest([] ([] (5, 6, 7, 8)), 2, 1) = [] ([] (5, 7)),
+          "horizontal downscaling samples the ends");
+    check(resizeNearest([] ([] (1), [] (2)), 1, 4) =
+          [] ([] (1), [] (1), [] (2), [] (2)),
+          "vertical upscaling duplicates rows");
+    finishTests("resize");
+  end func;

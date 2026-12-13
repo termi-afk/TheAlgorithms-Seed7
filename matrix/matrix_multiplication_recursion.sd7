@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Matrix multiplication (also recursively)                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/matrix_multiplication_recursion.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+const func boolean: isSquare (in IntMatrix: matrix) is func
+  result
+    var boolean: square is TRUE;
+  local
+    var integer: row is 1;
+  begin
+    for row range 1 to length(matrix) do
+      if length(matrix[row]) <> length(matrix) then
+        square := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func IntMatrix: matrixMultiply (in IntMatrix: matrixA,
+                                      in IntMatrix: matrixB) is func
+  result
+    var IntMatrix: product is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: inner is 1;
+  begin
+    product := length(matrixA) times (length(matrixB[1]) times 0);
+    for row range 1 to length(matrixA) do
+      for column range 1 to length(matrixB[1]) do
+        for inner range 1 to length(matrixB) do
+          product[row][column] := product[row][column] +
+                                  matrixA[row][inner] * matrixB[inner][column];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: multiplyRecursive (in IntMatrix: matrixA, in IntMatrix: matrixB,
+                               inout IntMatrix: result,
+                               in integer: iLoop, in integer: jLoop,
+                               in integer: kLoop) is func
+  begin
+    if iLoop <= length(matrixA) then
+      if jLoop <= length(matrixB[1]) then
+        if kLoop <= length(matrixB) then
+          result[iLoop][jLoop] := result[iLoop][jLoop] +
+                                  matrixA[iLoop][kLoop] * matrixB[kLoop][jLoop];
+          multiplyRecursive(matrixA, matrixB, result, iLoop, jLoop, kLoop + 1);
+        else
+          multiplyRecursive(matrixA, matrixB, result, iLoop, jLoop + 1, 1);
+        end if;
+      else
+        multiplyRecursive(matrixA, matrixB, result, iLoop + 1, 1, 1);
+      end if;
+    end if;
+  end func;
+
+const func IntMatrix: matrixMultiplyRecursive (in IntMatrix: matrixA,
+                                               in IntMatrix: matrixB) is func
+  result
+    var IntMatrix: product is 0 times 0 times 0;
+  begin
+    if length(matrixA) = 0 or length(matrixB) = 0 then
+      product := 0 times 0 times 0;
+    else
+      product := length(matrixA) times (length(matrixB[1]) times 0);
+      multiplyRecursive(matrixA, matrixB, product, 1, 1, 1);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const IntMatrix: A is [] ([] (1, 2), [] (3, 4));
+    const IntMatrix: B is [] ([] (5, 6), [] (7, 8));
+    const IntMatrix: COUNT_UP is [] ([] (1, 2, 3, 4), [] (5, 6, 7, 8),
+                                    [] (9, 10, 11, 12), [] (13, 14, 15, 16));
+    const IntMatrix: UNORDERED is [] ([] (5, 8, 1, 2), [] (6, 7, 3, 0),
+                                     [] (4, 5, 9, 1), [] (2, 6, 10, 14));
+  begin
+    check(isSquare(A), "2x2 matrix is square");
+    check(matrixMultiply(A, B) = [] ([] (19, 22), [] (43, 50)),
+          "iterative multiplication");
+    check(matrixMultiplyRecursive(A, B) = [] ([] (19, 22), [] (43, 50)),
+          "recursive multiplication");
+    check(matrixMultiplyRecursive(COUNT_UP, UNORDERED) =
+          [] ([] (37, 61, 74, 61), [] (105, 165, 166, 129),
+              [] (173, 269, 258, 197), [] (241, 373, 350, 265)),
+          "recursive 4x4 multiplication");
+    check(length(matrixMultiplyRecursive(0 times [] (0), 0 times [] (0))) = 0,
+          "empty matrices give an empty product");
+    check(matrixMultiply(A, [] ([] (1, 0), [] (0, 1))) = A,
+          "multiplying by identity keeps the matrix");
+    check(not isSquare([] ([] (5, 6), [] (7, 8), [] (9))),
+          "ragged matrix is not square");
+    finishTests("matrix_multiplication_recursion");
+  end func;

@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Astronomical length scale conversion                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/astronomical_length_scale_conversion.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Map a spelled out unit name to its symbol.
+ *)
+const func string: unitSymbol (in string: name) is func
+  result
+    var string: symbol is "";
+  begin
+    if name = "meter" then symbol := "m";
+    elsif name = "kilometer" then symbol := "km";
+    elsif name = "megametre" then symbol := "Mm";
+    elsif name = "gigametre" then symbol := "Gm";
+    elsif name = "terametre" then symbol := "Tm";
+    elsif name = "petametre" then symbol := "Pm";
+    elsif name = "exametre" then symbol := "Em";
+    elsif name = "zettametre" then symbol := "Zm";
+    elsif name = "yottametre" then symbol := "Ym";
+    else symbol := name;
+    end if;
+  end func;
+
+(**
+ *  Return the base ten exponent for an astronomical length symbol.
+ *)
+const func integer: unitExponent (in string: symbol) is func
+  result
+    var integer: exponent is -999;
+  begin
+    if symbol = "m" then exponent := 0;
+    elsif symbol = "km" then exponent := 3;
+    elsif symbol = "Mm" then exponent := 6;
+    elsif symbol = "Gm" then exponent := 9;
+    elsif symbol = "Tm" then exponent := 12;
+    elsif symbol = "Pm" then exponent := 15;
+    elsif symbol = "Em" then exponent := 18;
+    elsif symbol = "Zm" then exponent := 21;
+    elsif symbol = "Ym" then exponent := 24;
+    end if;
+  end func;
+
+(**
+ *  Normalize a unit name: lower case, strip a trailing plural "s" and
+ *  map spelled out names to symbols.
+ *)
+const func string: normalizeUnit (in string: unitName) is func
+  result
+    var string: unit is "";
+  local
+    var string: name is "";
+  begin
+    name := lower(unitName);
+    if length(name) > 0 and name[length(name)] = 's' then
+      name := name[1 .. length(name) - 1];
+    end if;
+    unit := unitSymbol(name);
+  end func;
+
+(**
+ *  Convert a value between astronomical length units.
+ *)
+const func float: lengthConversion (in float: value, in string: fromType,
+                                    in string: toType) is func
+  result
+    var float: converted is 1.0;
+  local
+    var string: fromUnit is "";
+    var string: toUnit is "";
+    var integer: exponent is 0;
+    var integer: iteration is 1;
+  begin
+    fromUnit := normalizeUnit(fromType);
+    toUnit := normalizeUnit(toType);
+    exponent := unitExponent(fromUnit) - unitExponent(toUnit);
+    if exponent > 0 then
+      for iteration range 1 to exponent do
+        converted *:= 10.0;
+      end for;
+    elsif exponent < 0 then
+      for iteration range 1 to (-exponent) do
+        converted /:= 10.0;
+      end for;
+    end if;
+    converted := converted * value;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(lengthConversion(1.0, "meter", "kilometer"), 0.001), "m to km");
+    check(near(lengthConversion(1.0, "meter", "megametre"), 1.0E-06), "m to Mm");
+    check(near(lengthConversion(1.0, "gigametre", "meter"), 1000000000.0), "Gm to m");
+    check(near(lengthConversion(1.0, "gigametre", "terametre"), 0.001), "Gm to Tm");
+    check(near(lengthConversion(1.0, "petametre", "terametre"), 1000.0), "Pm to Tm");
+    check(near(lengthConversion(1.0, "terametre", "zettametre"), 1.0E-09), "Tm to Zm");
+    check(near(lengthConversion(1.0, "yottametre", "zettametre"), 1000.0), "Ym to Zm");
+    finishTests("astronomical_length_scale_conversion");
+  end func;

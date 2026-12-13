@@ -1,0 +1,347 @@
+(********************************************************************)
+(*  Schur complement                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/schur_complement.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+const func floatMatrix: transpose (in array array float: matrix) is func
+  result
+    var floatMatrix: transposed is 0 times (0 times 0.0);
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    rows := length(matrix);
+    columns := length(matrix[1]);
+    transposed := columns times (rows times 0.0);
+    for row range 1 to rows do
+      for column range 1 to columns do
+        transposed[column][row] := matrix[row][column];
+      end for;
+    end for;
+  end func;
+
+const func floatMatrix: matrixProduct (in array array float: a,
+    in array array float: b) is func
+  result
+    var floatMatrix: product is 0 times (0 times 0.0);
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: inner is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: index is 1;
+    var float: total is 0.0;
+  begin
+    rows := length(a);
+    columns := length(b[1]);
+    inner := length(b);
+    product := rows times (columns times 0.0);
+    for row range 1 to rows do
+      for column range 1 to columns do
+        total := 0.0;
+        for index range 1 to inner do
+          total +:= a[row][index] * b[index][column];
+        end for;
+        product[row][column] := total;
+      end for;
+    end for;
+  end func;
+
+const func floatMatrix: matrixDifference (in array array float: a,
+    in array array float: b) is func
+  result
+    var floatMatrix: difference is 0 times (0 times 0.0);
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    rows := length(a);
+    columns := length(a[1]);
+    difference := rows times (columns times 0.0);
+    for row range 1 to rows do
+      for column range 1 to columns do
+        difference[row][column] := a[row][column] - b[row][column];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Invert a square matrix with Gauss-Jordan elimination.  ``invertible``
+ *  is set to FALSE when a pivot vanishes.
+ *)
+const func floatMatrix: inverseMatrix (in array array float: matrix,
+    inout boolean: invertible) is func
+  result
+    var floatMatrix: inverse is 0 times (0 times 0.0);
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: index is 1;
+    var integer: pivotRow is 0;
+    var float: pivotValue is 0.0;
+    var float: factor is 0.0;
+    var array float: tempRow is 0 times 0.0;
+    var array array float: augmented is 0 times (0 times 0.0);
+  begin
+    size := length(matrix);
+    invertible := size > 0 and length(matrix[1]) = size;
+    if invertible then
+      augmented := size times (2 * size times 0.0);
+      for row range 1 to size do
+        for column range 1 to size do
+          augmented[row][column] := matrix[row][column];
+        end for;
+        augmented[row][size + row] := 1.0;
+      end for;
+      for column range 1 to size do
+        pivotRow := column;
+        for row range column + 1 to size do
+          if abs(augmented[row][column]) >
+              abs(augmented[pivotRow][column]) then
+            pivotRow := row;
+          end if;
+        end for;
+        if abs(augmented[pivotRow][column]) < 1.0e-12 then
+          invertible := FALSE;
+        else
+          if pivotRow <> column then
+            tempRow := augmented[column];
+            augmented[column] := augmented[pivotRow];
+            augmented[pivotRow] := tempRow;
+          end if;
+          pivotValue := augmented[column][column];
+          for index range 1 to 2 * size do
+            augmented[column][index] :=
+                augmented[column][index] / pivotValue;
+          end for;
+          for row range 1 to size do
+            if row <> column then
+              factor := augmented[row][column];
+              for index range 1 to 2 * size do
+                augmented[row][index] := augmented[row][index] -
+                    factor * augmented[column][index];
+              end for;
+            end if;
+          end for;
+        end if;
+      end for;
+      inverse := size times (size times 0.0);
+      if invertible then
+        for row range 1 to size do
+          for column range 1 to size do
+            inverse[row][column] := augmented[row][size + column];
+          end for;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func float: determinant (in array array float: matrix) is func
+  result
+    var float: det is 0.0;
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: skipped is 1;
+    var array array float: minor is 0 times (0 times 0.0);
+  begin
+    size := length(matrix);
+    if size = 1 then
+      det := matrix[1][1];
+    elsif size = 2 then
+      det := matrix[1][1] * matrix[2][2] -
+          matrix[1][2] * matrix[2][1];
+    else
+      det := 0.0;
+      for skipped range 1 to size do
+        minor := (size - 1) times ((size - 1) times 0.0);
+        for row range 2 to size do
+          for column range 1 to size do
+            if column < skipped then
+              minor[row - 1][column] := matrix[row][column];
+            elsif column > skipped then
+              minor[row - 1][column - 1] := matrix[row][column];
+            end if;
+          end for;
+        end for;
+        if skipped mod 2 = 1 then
+          det +:= matrix[1][skipped] * determinant(minor);
+        else
+          det -:= matrix[1][skipped] * determinant(minor);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Schur complement C - B^T A^-1 B of the block matrix [[A, B], [B^T, C]].
+ *)
+const proc: schurComplement (in array array float: matA,
+    in array array float: matB, in array array float: matC,
+    inout array array float: result, inout boolean: valid,
+    inout string: errorMessage) is func
+  local
+    var integer: rowsA is 0;
+    var integer: columnsA is 0;
+    var integer: rowsB is 0;
+    var integer: columnsB is 0;
+    var integer: rowsC is 0;
+    var integer: columnsC is 0;
+    var boolean: invertible is FALSE;
+    var array array float: aInverse is 0 times (0 times 0.0);
+    var array array float: bTranspose is 0 times (0 times 0.0);
+    var floatMatrix: product is 0 times (0 times 0.0);
+  begin
+    result := 0 times (0 times 0.0);
+    valid := FALSE;
+    errorMessage := "";
+    rowsA := length(matA);
+    if rowsA > 0 then
+      columnsA := length(matA[1]);
+    end if;
+    rowsB := length(matB);
+    if rowsB > 0 then
+      columnsB := length(matB[1]);
+    end if;
+    rowsC := length(matC);
+    if rowsC > 0 then
+      columnsC := length(matC[1]);
+    end if;
+
+    if rowsA <> rowsB then
+      errorMessage := "Expected the same number of rows for A and B. " &
+          "Instead found A of size " & str(rowsA) & "x" & str(columnsA) &
+          " and B of size " & str(rowsB) & "x" & str(columnsB);
+    elsif columnsB <> columnsC then
+      errorMessage := "Expected the same number of columns for B and C. " &
+          "Instead found B of size " & str(rowsB) & "x" & str(columnsB) &
+          " and C of size " & str(rowsC) & "x" & str(columnsC);
+    else
+      aInverse := inverseMatrix(matA, invertible);
+      if not invertible then
+        errorMessage := "Input matrix A is not invertible. Cannot compute " &
+            "Schur complement.";
+      else
+        bTranspose := transpose(matB);
+        product := matrixProduct(matrixProduct(bTranspose, aInverse), matB);
+        result := matrixDifference(matC, product);
+        valid := TRUE;
+      end if;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is func
+  result
+    var boolean: same is FALSE;
+  begin
+    same := abs(a - b) < 1.0e-6;
+  end func;
+
+const func boolean: isMatrix (in array array float: matrix,
+    in array array float: expected) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    same := length(matrix) = length(expected);
+    if same then
+      for row range 1 to length(matrix) do
+        if length(matrix[row]) <> length(expected[row]) then
+          same := FALSE;
+        else
+          for column range 1 to length(matrix[row]) do
+            if abs(matrix[row][column] - expected[row][column]) >= 1.0e-6 then
+              same := FALSE;
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: result is 0 times (0 times 0.0);
+    var array array float: a is 0 times (0 times 0.0);
+    var array array float: b is 0 times (0 times 0.0);
+    var array array float: c is 0 times (0 times 0.0);
+    var floatMatrix: blockMatrix is 0 times (0 times 0.0);
+    var boolean: valid is FALSE;
+    var string: errorMessage is "";
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    schurComplement([] ([] (1.0, 2.0), [] (2.0, 1.0)),
+        [] ([] (0.0, 3.0), [] (3.0, 0.0)),
+        [] ([] (2.0, 1.0), [] (6.0, 3.0)), result, valid, errorMessage);
+    check(valid and isMatrix(result,
+        [] ([] (5.0, -5.0), [] (0.0, 6.0))),
+        "2x2 doctest Schur complement matches");
+
+    a := [] ([] (1.0, 2.0, 1.0), [] (2.0, 1.0, 2.0),
+        [] (3.0, 2.0, 4.0));
+    b := [] ([] (0.0, 3.0), [] (3.0, 0.0), [] (2.0, 3.0));
+    c := [] ([] (2.0, 1.0), [] (6.0, 3.0));
+    schurComplement(a, b, c, result, valid, errorMessage);
+    check(valid and isMatrix(result,
+        [] ([] (9.0, -9.0), [] (0.0, 6.0))),
+        "3x3 block Schur complement matches the reference value");
+
+    blockMatrix := 5 times (5 times 0.0);
+    for row range 1 to 3 do
+      for column range 1 to 3 do
+        blockMatrix[row][column] := a[row][column];
+      end for;
+      for column range 1 to 2 do
+        blockMatrix[row][column + 3] := b[row][column];
+      end for;
+    end for;
+    for row range 1 to 2 do
+      for column range 1 to 3 do
+        blockMatrix[row + 3][column] := b[column][row];
+      end for;
+      for column range 1 to 2 do
+        blockMatrix[row + 3][column + 3] := c[row][column];
+      end for;
+    end for;
+    check(near(determinant(blockMatrix),
+        determinant(a) * determinant(result)),
+        "determinant identity det(X) = det(A) * det(S) holds");
+
+    schurComplement([] ([] (1.0, 2.0, 1.0), [] (2.0, 1.0, 2.0),
+        [] (3.0, 2.0, 4.0)), [] ([] (1.0, 0.0), [] (0.0, 1.0)),
+        [] ([] (2.0, 1.0), [] (6.0, 3.0)), result, valid, errorMessage);
+    check(not valid and errorMessage <> "",
+        "mismatched A and B row counts are rejected");
+
+    schurComplement([] ([] (1.0, 2.0), [] (2.0, 1.0)),
+        [] ([] (0.0, 3.0), [] (3.0, 0.0)),
+        [] ([] (2.0, 1.0, 0.0), [] (6.0, 3.0, 0.0)),
+        result, valid, errorMessage);
+    check(not valid and errorMessage <> "",
+        "mismatched B and C column counts are rejected");
+
+    schurComplement([] ([] (1.0, 2.0), [] (2.0, 4.0)),
+        [] ([] (0.0, 3.0), [] (3.0, 0.0)),
+        [] ([] (2.0, 1.0), [] (6.0, 3.0)), result, valid, errorMessage);
+    check(not valid and errorMessage <> "",
+        "singular A is rejected");
+    finishTests("schur_complement");
+  end func;

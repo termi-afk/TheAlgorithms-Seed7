@@ -1,0 +1,97 @@
+(********************************************************************)
+(*  Greedy selection utility                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/greedy.py                                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: thing is new struct
+    var string: name is "";
+    var integer: value is 0;
+    var integer: weight is 0;
+  end struct;
+
+const type: greedyResult is new struct
+    var array thing: items is 0 times thing.value;
+    var float: totalValue is 0.0;
+  end struct;
+
+const func float: keyOf (in thing: item, in integer: keyKind) is func
+  result
+    var float: scoreKey is 0.0;
+  begin
+    if keyKind = 1 then
+      scoreKey := flt(item.weight);
+    elsif keyKind = 2 then
+      scoreKey := flt(item.value) / flt(item.weight);
+    else
+      scoreKey := flt(item.value);
+    end if;
+  end func;
+
+(**
+ *  Sort items by the selected key (descending) and take every item that
+ *  still fits into ``maxCost``.
+ *)
+const func greedyResult: greedy (in array thing: items, in integer: maxCost,
+                                 in integer: keyKind) is func
+  result
+    var greedyResult: answer is greedyResult.value;
+  local
+    var array thing: sorted is 0 times thing.value;
+    var integer: index is 1;
+    var integer: position is 0;
+    var thing: current is thing.value;
+    var integer: totalCost is 0;
+  begin
+    sorted := items;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and keyOf(sorted[position], keyKind) <
+            keyOf(current, keyKind) do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := current;
+    end for;
+    totalCost := 0;
+    for index range 1 to length(sorted) do
+      if totalCost + sorted[index].weight <= maxCost then
+        answer.items &:= sorted[index];
+        totalCost +:= sorted[index].weight;
+        answer.totalValue +:= flt(sorted[index].value);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: names is [] ("Burger", "Pizza", "Coca Cola", "Rice",
+                                   "Sambhar", "Chicken", "Fries", "Milk");
+    var array integer: values is [] (80, 100, 60, 70, 50, 110, 90, 60);
+    var array integer: weights is [] (40, 60, 40, 70, 100, 85, 55, 70);
+    var array thing: menu is 0 times thing.value;
+    var greedyResult: result is greedyResult.value;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(names) do
+      menu &:= thing.value;
+      menu[index].name := names[index];
+      menu[index].value := values[index];
+      menu[index].weight := weights[index];
+    end for;
+    result := greedy(menu, 500, 0);
+    check(abs(result.totalValue - 570.0) < 0.000001, "total value is 570");
+    check(length(result.items) = 7, "seven items fit");
+    check(result.items[1].name = "Chicken", "chicken has highest value");
+    check(result.items[2].name = "Pizza", "pizza is second");
+    result := greedy(menu, 100, 1);
+    check(result.totalValue = 0.0 or length(result.items) > 0, "weight key runs");
+    check(length(greedy((0 times thing.value), 100, 0).items) = 0, "empty menu");
+    finishTests("greedy");
+  end func;

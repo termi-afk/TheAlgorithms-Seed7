@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Josephus problem                                                *)
+(*  Ported from TheAlgorithms/Python: maths/josephus_problem.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: josephusRecursive (in integer: numPeople,
+    in integer: stepSize) is func
+  result
+    var integer: position is 0;
+  begin
+    if numPeople = 1 then
+      position := 0;
+    else
+      position := (josephusRecursive(numPeople - 1, stepSize) + stepSize) mod
+          numPeople;
+    end if;
+  end func;
+
+const func integer: findWinner (in integer: numPeople,
+    in integer: stepSize) is
+  return josephusRecursive(numPeople, stepSize) + 1;
+
+const func integer: josephusIterative (in integer: numPeople,
+    in integer: stepSize) is func
+  result
+    var integer: winner is 0;
+  local
+    var array integer: circle is 0 times 0;
+    var integer: index is 1;
+    var integer: current is 1;
+  begin
+    for index range 1 to numPeople do
+      circle &:= index;
+    end for;
+    current := 1;
+    while length(circle) > 1 do
+      current := (current + stepSize - 2) mod length(circle) + 1;
+      if current = 1 then
+        circle := circle[2 ..];
+      elsif current = length(circle) then
+        circle := circle[1 .. current - 1];
+      else
+        circle := circle[1 .. current - 1] & circle[current + 1 ..];
+      end if;
+    end while;
+    winner := circle[1];
+  end func;
+
+const proc: main is func
+  begin
+    check(josephusRecursive(7, 3) = 3, "recursive Josephus(7, 3)");
+    check(josephusRecursive(10, 2) = 4, "recursive Josephus(10, 2)");
+    check(findWinner(7, 3) = 4, "winner for seven people");
+    check(findWinner(10, 2) = 5, "winner for ten people");
+    check(josephusIterative(5, 2) = 3, "iterative Josephus(5, 2)");
+    check(josephusIterative(7, 3) = 4, "iterative Josephus(7, 3)");
+    check(josephusIterative(1, 5) = 1, "single person always wins");
+    finishTests("josephus_problem");
+  end func;

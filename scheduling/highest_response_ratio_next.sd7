@@ -1,0 +1,135 @@
+(********************************************************************)
+(*  Highest response ratio next scheduling                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/highest_response_ratio_next.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort process indices by arrival time, stably.
+ *)
+const func array integer: orderByArrival (in array integer: arrivalTime) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: current is 0;
+  begin
+    order := length(arrivalTime) times 0;
+    for i range 1 to length(arrivalTime) do
+      order[i] := i;
+    end for;
+    for i range 2 to length(order) do
+      current := order[i];
+      j := i - 1;
+      while j >= 1 and arrivalTime[order[j]] > arrivalTime[current] do
+        order[j + 1] := order[j];
+        decr(j);
+      end while;
+      order[j + 1] := current;
+    end for;
+  end func;
+
+(**
+ *  Turnaround time of every process, in arrival order.
+ *)
+const func array integer: calculateTurnAroundTime (in array string: processName,
+                                                   in array integer: arrivalTime,
+                                                   in array integer: burstTime,
+                                                   in integer: noOfProcess) is func
+  result
+    var array integer: turnAroundTime is 0 times 0;
+  local
+    var integer: currentTime is 0;
+    var integer: finishedProcessCount is 0;
+    var array boolean: finishedProcess is 0 times FALSE;
+    var array integer: order is 0 times 0;
+    var array integer: sortedBurst is 0 times 0;
+    var array integer: sortedArrival is 0 times 0;
+    var array string: sortedNames is 0 times "";
+    var integer: i is 1;
+    var float: responseRatio is 0.0;
+    var float: temp is 0.0;
+    var integer: loc is 1;
+  begin
+    order := orderByArrival(arrivalTime);
+    sortedBurst := length(arrivalTime) times 0;
+    sortedArrival := length(arrivalTime) times 0;
+    sortedNames := length(arrivalTime) times "";
+    for i range 1 to length(arrivalTime) do
+      sortedBurst[i] := burstTime[order[i]];
+      sortedArrival[i] := arrivalTime[order[i]];
+      sortedNames[i] := processName[order[i]];
+    end for;
+    finishedProcess := noOfProcess times FALSE;
+    turnAroundTime := noOfProcess times 0;
+    while finishedProcessCount < noOfProcess do
+      i := 1;
+      while finishedProcess[i] do
+        incr(i);
+      end while;
+      currentTime := max(currentTime, sortedArrival[i]);
+      responseRatio := 0.0;
+      loc := 1;
+      temp := 0.0;
+      for i range 1 to noOfProcess do
+        if not finishedProcess[i] and sortedArrival[i] <= currentTime then
+          temp := flt(sortedBurst[i] + (currentTime - sortedArrival[i])) /
+                  flt(sortedBurst[i]);
+        end if;
+        if responseRatio < temp then
+          responseRatio := temp;
+          loc := i;
+        end if;
+      end for;
+      turnAroundTime[loc] := currentTime + sortedBurst[loc] -
+                             sortedArrival[loc];
+      currentTime +:= sortedBurst[loc];
+      finishedProcess[loc] := TRUE;
+      incr(finishedProcessCount);
+    end while;
+  end func;
+
+const func array integer: calculateWaitingTime (in array integer: turnAroundTime,
+                                                in array integer: burstTime,
+                                                in integer: noOfProcess) is func
+  result
+    var array integer: waitingTime is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    waitingTime := noOfProcess times 0;
+    for i range 1 to noOfProcess do
+      waitingTime[i] := turnAroundTime[i] - burstTime[i];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: turnAroundTime is 0 times 0;
+    var array integer: waitingTime is 0 times 0;
+  begin
+    turnAroundTime := calculateTurnAroundTime([] ("A", "B", "C"),
+                                              [] (3, 5, 8), [] (2, 4, 6), 3);
+    check(turnAroundTime = [] (2, 4, 7), "turnaround time of first sample");
+    turnAroundTime := calculateTurnAroundTime([] ("A", "B", "C"),
+                                              [] (0, 2, 4), [] (3, 5, 7), 3);
+    check(turnAroundTime = [] (3, 6, 11), "turnaround time of second sample");
+    waitingTime := calculateWaitingTime(turnAroundTime, [] (3, 5, 7), 3);
+    check(waitingTime = [] (0, 1, 4), "waiting time of second sample");
+    turnAroundTime := calculateTurnAroundTime([] ("A", "B", "C"),
+                                              [] (3, 5, 8), [] (2, 4, 6), 3);
+    waitingTime := calculateWaitingTime(turnAroundTime, [] (2, 4, 6), 3);
+    check(waitingTime = [] (0, 0, 1), "waiting time of first sample");
+    turnAroundTime := calculateTurnAroundTime([] ("A", "B", "C", "D", "E"),
+                                              [] (1, 2, 3, 4, 5),
+                                              [] (1, 2, 3, 4, 5), 5);
+    check(length(turnAroundTime) = 5 and turnAroundTime[5] = 11,
+          "five process sample stays consistent");
+    finishTests("highest_response_ratio_next");
+  end func;

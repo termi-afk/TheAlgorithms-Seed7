@@ -1,0 +1,94 @@
+(********************************************************************)
+(*  Fractional knapsack (fractional variant)                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  greedy_methods/fractional_knapsack_2.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: knapsackResult is new struct
+    var float: value is 0.0;
+    var array float: fractions is 0 times 0.0;
+  end struct;
+
+(**
+ *  Return the maximum value and the fraction taken of every item.
+ *)
+const func knapsackResult: fractionalKnapsack (in array integer: value,
+                                               in array float: weight,
+                                               in float: capacity) is func
+  result
+    var knapsackResult: answer is knapsackResult.value;
+  local
+    var array integer: index is 0 times 0;
+    var array float: ratio is 0 times 0.0;
+    var integer: count is 0;
+    var integer: position is 0;
+    var integer: current is 0;
+    var integer: stride is 1;
+    var float: remaining is 0.0;
+  begin
+    count := length(value);
+    for stride range 1 to count do
+      index &:= stride;
+      ratio &:= flt(value[stride]) / weight[stride];
+    end for;
+    for stride range 2 to count do
+      current := index[stride];
+      position := stride - 1;
+      while position >= 1 and ratio[index[position]] < ratio[current] do
+        index[position + 1] := index[position];
+        position -:= 1;
+      end while;
+      index[position + 1] := current;
+    end for;
+    answer.fractions := count times 0.0;
+    remaining := capacity;
+    stride := 1;
+    while stride <= count and remaining > 0.0 do
+      if weight[index[stride]] <= remaining then
+        answer.fractions[index[stride]] := 1.0;
+        answer.value +:= flt(value[index[stride]]);
+        remaining -:= weight[index[stride]];
+      else
+        if weight[index[stride]] <> 0.0 then
+          answer.fractions[index[stride]] := remaining / weight[index[stride]];
+          answer.value +:= flt(value[index[stride]]) * remaining / weight[index[stride]];
+        end if;
+        remaining := 0.0;
+      end if;
+      incr(stride);
+    end while;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const func array float: fractionsOf (in knapsackResult: answer) is
+  return answer.fractions;
+
+const proc: main is func
+  local
+    var array integer: value is [] (1, 3, 5, 7, 9);
+    var array float: weight is [] (0.9, 0.7, 0.5, 0.3, 0.1);
+    var knapsackResult: answer is knapsackResult.value;
+  begin
+    answer := fractionalKnapsack(value, weight, 5.0);
+    check(near(answer.value, 25.0) and
+          answer.fractions = [] (1.0, 1.0, 1.0, 1.0, 1.0), "capacity 5");
+    answer := fractionalKnapsack(value, weight, 15.0);
+    check(near(answer.value, 25.0), "capacity 15");
+    answer := fractionalKnapsack(value, weight, 25.0);
+    check(near(answer.value, 25.0), "capacity 25");
+    answer := fractionalKnapsack([] (1, 3, 5, 7), weight, 30.0);
+    check(near(answer.value, 16.0), "shorter value list");
+    answer := fractionalKnapsack((0 times 0), (0 times 0.0), 30.0);
+    check(near(answer.value, 0.0) and length(answer.fractions) = 0, "empty input");
+    answer := fractionalKnapsack([] (10, 40, 30, 50),
+                                 [] (5.0, 4.0, 6.0, 3.0), 8.0);
+    check(near(answer.value, 95.0), "partial item");
+    finishTests("fractional_knapsack_2");
+  end func;

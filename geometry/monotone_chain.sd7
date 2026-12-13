@@ -1,0 +1,148 @@
+(********************************************************************)
+(*  Andrew's monotone chain convex hull                             *)
+(*  Ported from TheAlgorithms/Python: geometry/monotone_chain.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: Points is array array float;
+
+const func boolean: samePoint (in array float: a, in array float: b) is
+  return a[1] = b[1] and a[2] = b[2];
+
+const func boolean: pointLess (in array float: a, in array float: b) is
+  return a[1] < b[1] or (a[1] = b[1] and a[2] < b[2]);
+
+(**
+ *  Cross product of vectors (origin -> pointA) and (origin -> pointB).
+ *)
+const func float: crossProductDirection (in array float: origin,
+                                         in array float: pointA,
+                                         in array float: pointB) is
+  return (pointA[1] - origin[1]) * (pointB[2] - origin[2]) -
+         (pointA[2] - origin[2]) * (pointB[1] - origin[1]);
+
+const proc: sortPoints (inout Points: points) is func
+  local
+    var integer: i is 2;
+    var integer: j is 0;
+    var array float: current is [] (0.0, 0.0);
+  begin
+    for i range 2 to length(points) do
+      current := points[i];
+      j := i - 1;
+      while j >= 1 and pointLess(current, points[j]) do
+        points[j + 1] := points[j];
+        j := j - 1;
+      end while;
+      points[j + 1] := current;
+    end for;
+  end func;
+
+const func boolean: containsPoint (in Points: points,
+                                   in array float: point) is forward;
+
+(**
+ *  Compute the convex hull in counter-clockwise order using Andrew's
+ *  monotone chain algorithm.
+ *)
+const func Points: monotoneChain (in Points: points) is func
+  result
+    var Points: hull is 0 times [] (0.0);
+  local
+    var Points: uniqueSorted is 0 times [] (0.0);
+    var Points: lowerHull is 0 times [] (0.0);
+    var Points: upperHull is 0 times [] (0.0);
+    var integer: index is 1;
+  begin
+    hull := 0 times [] (0.0);
+    for index range 1 to length(points) do
+      if not containsPoint(uniqueSorted, points[index]) then
+        uniqueSorted &:= points[index];
+      end if;
+    end for;
+    sortPoints(uniqueSorted);
+    if length(uniqueSorted) <= 1 then
+      hull := uniqueSorted;
+    else
+      for index range 1 to length(uniqueSorted) do
+        while length(lowerHull) >= 2 and
+              crossProductDirection(lowerHull[length(lowerHull) - 1],
+                                    lowerHull[length(lowerHull)],
+                                    uniqueSorted[index]) <= 0.0 do
+          lowerHull := lowerHull[1 .. length(lowerHull) - 1];
+        end while;
+        lowerHull &:= uniqueSorted[index];
+      end for;
+      for index range length(uniqueSorted) downto 1 do
+        while length(upperHull) >= 2 and
+              crossProductDirection(upperHull[length(upperHull) - 1],
+                                    upperHull[length(upperHull)],
+                                    uniqueSorted[index]) <= 0.0 do
+          upperHull := upperHull[1 .. length(upperHull) - 1];
+        end while;
+        upperHull &:= uniqueSorted[index];
+      end for;
+      hull := lowerHull[1 .. length(lowerHull) - 1] &
+              upperHull[1 .. length(upperHull) - 1];
+    end if;
+  end func;
+
+const func boolean: containsPoint (in Points: points,
+                                   in array float: point) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(points) do
+      if samePoint(points[index], point) then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: hullEquals (in Points: actual, in Points: expected) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(actual) <> length(expected) then
+      equal := FALSE;
+    else
+      for index range 1 to length(actual) do
+        if not samePoint(actual[index], expected[index]) then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Points: hull is 0 times [] (0.0);
+  begin
+    check(length(monotoneChain(0 times [] (0.0))) = 0, "empty point set");
+    check(monotoneChain([] ([] (1.0, 1.0))) = [] ([] (1.0, 1.0)),
+          "single point is its own hull");
+    check(monotoneChain([] ([] (0.0, 0.0), [] (1.0, 1.0))) =
+          [] ([] (0.0, 0.0), [] (1.0, 1.0)), "two points hull");
+    hull := monotoneChain([] ([] (0.0, 0.0), [] (2.0, 0.0), [] (2.0, 2.0),
+                              [] (0.0, 2.0), [] (1.0, 1.0), [] (1.0, 0.5)));
+    check(hullEquals(hull, [] ([] (0.0, 0.0), [] (2.0, 0.0),
+                               [] (2.0, 2.0), [] (0.0, 2.0))),
+          "square with interior points");
+    check(hullEquals(monotoneChain([] ([] (0.0, 0.0), [] (4.0, 0.0),
+                                       [] (2.0, 3.0), [] (0.0, 0.0),
+                                       [] (4.0, 0.0), [] (2.0, 1.0))),
+                     [] ([] (0.0, 0.0), [] (4.0, 0.0), [] (2.0, 3.0))),
+          "triangle with duplicates");
+    check(hullEquals(monotoneChain([] ([] (0.0, 0.0), [] (1.0, 1.0),
+                                       [] (2.0, 2.0), [] (3.0, 3.0))),
+                     [] ([] (0.0, 0.0), [] (3.0, 3.0))),
+          "collinear points reduce to endpoints");
+    finishTests("monotone_chain");
+  end func;

@@ -1,0 +1,112 @@
+(********************************************************************)
+(*  LRU cache                                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/lru_cache.py                                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: missValue is -1000000000;
+
+const type: lruCache is new struct
+    var integer: capacity is 0;
+    var integer: numKeys is 0;
+    var integer: hits is 0;
+    var integer: misses is 0;
+    var array integer: keys is 0 times 0;
+    var array integer: values is 0 times 0;
+  end struct;
+
+const func integer: indexOfKey (in lruCache: cache, in integer: searchKey) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(cache.keys) do
+      if cache.keys[index] = searchKey then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Look up a searchKey and mark it as most recently used.
+ *)
+const func integer: lruGet (inout lruCache: cache, in integer: searchKey) is func
+  result
+    var integer: value is missValue;
+  local
+    var integer: position is 0;
+    var integer: index is 1;
+    var integer: stored is 0;
+  begin
+    position := indexOfKey(cache, searchKey);
+    if position = 0 then
+      incr(cache.misses);
+    else
+      incr(cache.hits);
+      value := cache.values[position];
+      stored := cache.values[position];
+      for index range position downto 2 do
+        cache.keys[index] := cache.keys[index - 1];
+        cache.values[index] := cache.values[index - 1];
+      end for;
+      cache.keys[1] := searchKey;
+      cache.values[1] := stored;
+    end if;
+  end func;
+
+(**
+ *  Insert or update a searchKey, evicting the least recently used entry.
+ *)
+const proc: lruPut (inout lruCache: cache, in integer: searchKey,
+                    in integer: value) is func
+  local
+    var integer: position is 0;
+    var integer: index is 1;
+  begin
+    position := indexOfKey(cache, searchKey);
+    if position > 0 then
+      for index range position downto 2 do
+        cache.keys[index] := cache.keys[index - 1];
+        cache.values[index] := cache.values[index - 1];
+      end for;
+      cache.keys[1] := searchKey;
+      cache.values[1] := value;
+    else
+      if cache.numKeys >= cache.capacity and cache.numKeys > 0 then
+        cache.keys := cache.keys[1 .. cache.numKeys - 1];
+        cache.values := cache.values[1 .. cache.numKeys - 1];
+        decr(cache.numKeys);
+      end if;
+      cache.keys := [] (searchKey) & cache.keys;
+      cache.values := [] (value) & cache.values;
+      incr(cache.numKeys);
+    end if;
+  end func;
+
+const func array integer: cacheKeys (in lruCache: cache) is
+  return cache.keys;
+
+const proc: main is func
+  local
+    var lruCache: cache is lruCache.value;
+  begin
+    cache.capacity := 2;
+    lruPut(cache, 1, 1);
+    lruPut(cache, 2, 2);
+    check(lruGet(cache, 1) = 1, "hit on 1");
+    lruPut(cache, 3, 3);
+    check(lruGet(cache, 2) = missValue, "2 was evicted");
+    check(lruGet(cache, 3) = 3, "hit on 3");
+    check(cache.hits = 2 and cache.misses = 1, "hit and miss counters");
+    check(cacheKeys(cache) = [] (3, 1), "keys ordered by recency");
+    lruPut(cache, 4, 4);
+    check(lruGet(cache, 1) = missValue, "1 was evicted");
+    check(lruGet(cache, 4) = 4, "hit on 4");
+    check(lruGet(cache, 3) = 3, "hit on 3 again");
+    finishTests("lru_cache");
+  end func;

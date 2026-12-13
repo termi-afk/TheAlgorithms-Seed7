@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Carrier concentration in a semiconductor                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/carrier_concentration.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: concentrationResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Return the name and value of the missing quantity in n * p = ni^2.
+ *  Exactly one of the three arguments must be zero.
+ *)
+const func concentrationResult: carrierConcentration (in float: electronConc,
+                                                      in float: holeConc,
+                                                      in float: intrinsicConc) is func
+  result
+    var concentrationResult: answer is concentrationResult.value;
+  local
+    var integer: zeros is 0;
+  begin
+    if electronConc = 0.0 then
+      incr(zeros);
+    end if;
+    if holeConc = 0.0 then
+      incr(zeros);
+    end if;
+    if intrinsicConc = 0.0 then
+      incr(zeros);
+    end if;
+    if zeros <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    if electronConc < 0.0 or holeConc < 0.0 or intrinsicConc < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if electronConc = 0.0 then
+      answer.label := "electron_conc";
+      answer.value := intrinsicConc ** 2 / holeConc;
+    elsif holeConc = 0.0 then
+      answer.label := "hole_conc";
+      answer.value := intrinsicConc ** 2 / electronConc;
+    else
+      answer.label := "intrinsic_conc";
+      answer.value := sqrt(electronConc * holeConc);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var concentrationResult: answer is concentrationResult.value;
+  begin
+    answer := carrierConcentration(25.0, 100.0, 0.0);
+    check(answer.label = "intrinsic_conc" and abs(answer.value - 50.0) < 1.0E-12,
+          "intrinsic concentration is sqrt(25*100)");
+    answer := carrierConcentration(0.0, 1600.0, 200.0);
+    check(answer.label = "electron_conc" and abs(answer.value - 25.0) < 1.0E-12,
+          "electron concentration from holes and ni");
+    answer := carrierConcentration(1000.0, 0.0, 1200.0);
+    check(answer.label = "hole_conc" and abs(answer.value - 1440.0) < 1.0E-9,
+          "hole concentration from electrons and ni");
+    check(abs(carrierConcentration(2.0, 8.0, 0.0).value - 4.0) < 1.0E-12,
+          "geometric mean of 2 and 8 is 4");
+    check(abs(carrierConcentration(0.0, 2.0, 4.0).value - 8.0) < 1.0E-12,
+          "ni^2 / p = 16/2 = 8");
+    check(carrierConcentration(3.0, 0.0, 6.0).label = "hole_conc",
+          "the returned label names the missing quantity");
+    finishTests("carrier_concentration");
+  end func;

@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Astable 555 timer                                               *)
+(*  Ported from TheAlgorithms/Python: electronics/ic_555_timer.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Astable frequency in Hz:
+ *  f = 1.44 / ((R1 + 2*R2) * C) with C given in microfarads.
+ *)
+const func float: astableFrequency (in float: resistance1,
+                                    in float: resistance2,
+                                    in float: capacitance) is func
+  result
+    var float: frequency is 0.0;
+  begin
+    if resistance1 <= 0.0 or resistance2 <= 0.0 or capacitance <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    frequency := (1.44 / ((resistance1 + 2.0 * resistance2) * capacitance)) *
+                 10.0 ** 6;
+  end func;
+
+(**
+ *  Duty cycle in percent: (R1 + R2) / (R1 + 2*R2) * 100.
+ *)
+const func float: astableDutyCycle (in float: resistance1,
+                                    in float: resistance2) is func
+  result
+    var float: dutyCycle is 0.0;
+  begin
+    if resistance1 <= 0.0 or resistance2 <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    dutyCycle := (resistance1 + resistance2) /
+                 (resistance1 + 2.0 * resistance2) * 100.0;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(astableFrequency(45.0, 45.0, 7.0) - 1523.8095238095239) < 1.0E-9,
+          "45 ohm, 45 ohm and 7 uF give 1523.8 Hz");
+    check(abs(astableFrequency(356.0, 234.0, 976.0) - 1.7905459175553078) < 1.0E-12,
+          "large resistors and capacitor give 1.79 Hz");
+    check(abs(astableDutyCycle(45.0, 45.0) - 66.66666666666666) < 1.0E-12,
+          "equal resistors give a 2/3 duty cycle");
+    check(abs(astableDutyCycle(356.0, 234.0) - 71.60194174757282) < 1.0E-12,
+          "asymmetric resistors give 71.6 percent");
+    check(abs(astableDutyCycle(1.0, 1.0) - astableDutyCycle(100.0, 100.0)) < 1.0E-9,
+          "the duty cycle scales with the resistor ratio");
+    check(astableFrequency(10.0, 10.0, 1.0) >
+          astableFrequency(10.0, 10.0, 2.0),
+          "a larger capacitor lowers the frequency");
+    check(abs(astableDutyCycle(1.0, 1000.0) - 50.0) < 0.1,
+          "a large second resistor approaches 50 percent");
+    finishTests("ic_555_timer");
+  end func;

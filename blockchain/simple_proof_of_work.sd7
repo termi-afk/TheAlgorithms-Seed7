@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Simple proof of work                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  blockchain/simple_proof_of_work.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "msgdigest.s7i";
+  include "test.s7i";
+
+const type: miningResult is new struct
+    var integer: nonce is 0;
+    var string: digest is "";
+  end struct;
+
+(**
+ *  Find a nonce such that SHA-256(blockNumber & transactions &
+ *  previousHash & nonce) starts with ``difficulty`` zeros.
+ *)
+const func miningResult: proofOfWork (in integer: blockNumber,
+                                      in string: transactions,
+                                      in string: previousHash,
+                                      in integer: difficulty) is func
+  result
+    var miningResult: result is miningResult.value;
+  local
+    var string: prefix is "";
+    var string: text is "";
+    var boolean: found is FALSE;
+  begin
+    if difficulty < 0 then
+      raise RANGE_ERROR;
+    end if;
+    prefix := "0" mult difficulty;
+    if difficulty = 0 then
+      result.digest := sha256(str(blockNumber) & transactions & previousHash &
+                              "0");
+    else
+      while not found do
+        text := str(blockNumber) & transactions & previousHash &
+                str(result.nonce);
+        result.digest := sha256(text);
+        if result.digest[1 .. difficulty] = prefix then
+          found := TRUE;
+        else
+          incr(result.nonce);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var miningResult: first is miningResult.value;
+    var miningResult: second is miningResult.value;
+  begin
+    first := proofOfWork(1, "test", "abc", 1);
+    check(first.digest[1 .. 1] = "0", "difficulty one finds a leading zero");
+    check(first.digest = sha256("1" & "test" & "abc" & str(first.nonce)),
+          "the returned hash matches the block data");
+    check(proofOfWork(1, "data", "hash", 2).nonce =
+          proofOfWork(1, "data", "hash", 2).nonce and
+          proofOfWork(1, "data", "hash", 2).digest =
+          proofOfWork(1, "data", "hash", 2).digest,
+          "mining is deterministic");
+    check(proofOfWork(1, "data", "hash", 0).nonce = 0,
+          "difficulty zero returns nonce zero");
+    check(proofOfWork(1, "data", "hash", 0).digest = sha256("1datahash0"),
+          "difficulty zero hashes nonce zero");
+    second := proofOfWork(7, "Alice sends 1 BTC to Bob", "00000abcdef", 3);
+    check(second.digest[1 .. 3] = "000", "difficulty three is satisfied");
+    check(second.digest = sha256("7Alice sends 1 BTC to Bob00000abcdef" &
+                                 str(second.nonce)),
+          "the mined block hashes consistently");
+    check(second.nonce >= 0, "the nonce is a non-negative integer");
+    finishTests("simple_proof_of_work");
+  end func;

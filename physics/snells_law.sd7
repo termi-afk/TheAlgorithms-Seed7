@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Snell's law                                                     *)
+(*  Ported from TheAlgorithms/Python: physics/snells_law.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Refraction angle in degrees for light passing from a medium with
+ *  index ``n1`` into a medium with index ``n2``.
+ *  ``ok`` is FALSE when total internal reflection makes refraction
+ *  impossible (sine outside [-1, 1]).
+ *)
+const func float: calculateRefractionAngle (in float: n1, in float: n2,
+    in float: incidentAngleDegrees, inout boolean: ok) is func
+  result
+    var float: angle is 0.0;
+  local
+    var float: sine is 0.0;
+  begin
+    sine := (n1 / n2) * sin(incidentAngleDegrees * PI / 180.0);
+    ok := TRUE;
+    if abs(sine - 1.0) < 1.0e-9 then
+      angle := 90.0;
+    elsif abs(sine + 1.0) < 1.0e-9 then
+      angle := -90.0;
+    elsif sine < -1.0 or sine > 1.0 then
+      ok := FALSE;
+    else
+      angle := round10(asin(sine) * 180.0 / PI, 2);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: ok is FALSE;
+    var float: angle is 0.0;
+  begin
+    ok := FALSE;
+    angle := calculateRefractionAngle(1.0, 1.33, 60.0, ok);
+    check(ok and angle = 40.63, "air to water at 60 degrees");
+
+    ok := FALSE;
+    angle := calculateRefractionAngle(2.0, 1.0, 30.0, ok);
+    check(ok and angle = 90.0, "critical angle returns 90 degrees");
+
+    ok := FALSE;
+    angle := calculateRefractionAngle(1.0, 1.0, 30.0, ok);
+    check(ok and angle = 30.0, "equal indices leave the angle unchanged");
+
+    ok := FALSE;
+    angle := calculateRefractionAngle(1.0, 1.33, 0.0, ok);
+    check(ok and angle = 0.0, "normal incidence is not refracted");
+
+    ok := TRUE;
+    angle := calculateRefractionAngle(1.33, 1.0, 60.0, ok);
+    check(not ok, "total internal reflection from water to air");
+
+    ok := TRUE;
+    angle := calculateRefractionAngle(-1.33, 1.0, 60.0, ok);
+    check(not ok, "negative refraction index is rejected");
+    finishTests("snells_law");
+  end func;

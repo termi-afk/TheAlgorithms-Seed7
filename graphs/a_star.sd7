@@ -1,0 +1,247 @@
+(********************************************************************)
+(*  A* search on a grid                                             *)
+(*  Ported from TheAlgorithms/Python: graphs/a_star.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const type: point is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const type: cell is new struct
+    var integer: f is 0;
+    var integer: g is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const func point: makePoint (in integer: x, in integer: y) is func
+  result
+    var point: pt is point.value;
+  begin
+    pt.x := x;
+    pt.y := y;
+  end func;
+
+(**
+ *  Lexicographic comparison of open list cells, matching the
+ *  ``cell.sort()`` order of the reference implementation.
+ *)
+const func boolean: cellLess (in cell: left, in cell: right) is func
+  result
+    var boolean: less is FALSE;
+  begin
+    if left.f <> right.f then
+      less := left.f < right.f;
+    elsif left.g <> right.g then
+      less := left.g < right.g;
+    elsif left.x <> right.x then
+      less := left.x < right.x;
+    else
+      less := left.y < right.y;
+    end if;
+  end func;
+
+(**
+ *  Search ``grid`` for a path from ``init`` to ``goal``, avoiding
+ *  cells that contain 1.  The resulting path and action map are
+ *  returned through the inout parameters.
+ *)
+const proc: search (in intMatrix: grid, in point: startPoint, in point: goal,
+                    in integer: cost, in intMatrix: heuristic,
+                    inout array point: path, inout intMatrix: actionMap) is func
+  local
+    var intMatrix: closed is 0 times 0 times 0;
+    var array cell: open is 0 times cell.value;
+    var array point: reversePath is 0 times point.value;
+    var array integer: deltaX is [] (-1, 0, 1, 0);
+    var array integer: deltaY is [] (0, -1, 0, 1);
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: g is 0;
+    var integer: f is 0;
+    var integer: x2 is 0;
+    var integer: y2 is 0;
+    var integer: g2 is 0;
+    var integer: f2 is 0;
+    var integer: bestIndex is 1;
+    var integer: index is 1;
+    var integer: direction is 1;
+    var boolean: found is FALSE;
+    var boolean: resign is FALSE;
+    var cell: current is cell.value;
+  begin
+    rows := length(grid);
+    columns := length(grid[1]);
+    closed := rows times (columns times 0);
+    actionMap := rows times (columns times 0);
+    closed[startPoint.x + 1][startPoint.y + 1] := 1;
+
+    x := startPoint.x;
+    y := startPoint.y;
+    g := 0;
+    f := g + heuristic[x + 1][y + 1];
+    open := 0 times cell.value;
+    open &:= cell.value;
+    open[1].f := f;
+    open[1].g := g;
+    open[1].x := x;
+    open[1].y := y;
+
+    while not found and not resign do
+      if length(open) = 0 then
+        resign := TRUE;
+      else
+        bestIndex := 1;
+        for index range 2 to length(open) do
+          if cellLess(open[index], open[bestIndex]) then
+            bestIndex := index;
+          end if;
+        end for;
+        current := open[bestIndex];
+        open := open[1 .. bestIndex - 1] &
+                open[bestIndex + 1 .. length(open)];
+        x := current.x;
+        y := current.y;
+        g := current.g;
+        if x = goal.x and y = goal.y then
+          found := TRUE;
+        else
+          for direction range 1 to 4 do
+            x2 := x + deltaX[direction];
+            y2 := y + deltaY[direction];
+            if x2 >= 0 and x2 < rows and y2 >= 0 and y2 < columns and
+               closed[x2 + 1][y2 + 1] = 0 and grid[x2 + 1][y2 + 1] = 0 then
+              g2 := g + cost;
+              f2 := g2 + heuristic[x2 + 1][y2 + 1];
+              open &:= cell.value;
+              open[length(open)].f := f2;
+              open[length(open)].g := g2;
+              open[length(open)].x := x2;
+              open[length(open)].y := y2;
+              closed[x2 + 1][y2 + 1] := 1;
+              actionMap[x2 + 1][y2 + 1] := direction - 1;
+            end if;
+          end for;
+        end if;
+      end if;
+    end while;
+
+    path := 0 times point.value;
+    if found then
+      reversePath := 0 times point.value;
+      x := goal.x;
+      y := goal.y;
+      reversePath &:= makePoint(x, y);
+      while x <> startPoint.x or y <> startPoint.y do
+        direction := actionMap[x + 1][y + 1] + 1;
+        x := x - deltaX[direction];
+        y := y - deltaY[direction];
+        reversePath &:= makePoint(x, y);
+      end while;
+      for index range length(reversePath) downto 1 do
+        path &:= reversePath[index];
+      end for;
+    end if;
+  end func;
+
+const func boolean: pathsEqual (in array point: left, in array point: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index].x <> right[index].x or
+           left[index].y <> right[index].y then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func intMatrix: makeHeuristic (in intMatrix: grid, in point: goal) is func
+  result
+    var intMatrix: heuristic is 0 times 0 times 0;
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    rows := length(grid);
+    columns := length(grid[1]);
+    heuristic := rows times (columns times 0);
+    for row range 1 to rows do
+      for column range 1 to columns do
+        heuristic[row][column] :=
+            abs(row - 1 - goal.x) + abs(column - 1 - goal.y);
+        if grid[row][column] = 1 then
+          heuristic[row][column] := 99;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+    var intMatrix: heuristic is 0 times 0 times 0;
+    var intMatrix: actionMap is 0 times 0 times 0;
+    var intMatrix: expectedAction is 0 times 0 times 0;
+    var array point: path is 0 times point.value;
+    var array point: expectedPath is 0 times point.value;
+    var point: startPoint is point.value;
+    var point: goal is point.value;
+  begin
+    grid := [] ([] (0, 1, 0, 0, 0, 0),
+                [] (0, 1, 0, 0, 0, 0),
+                [] (0, 1, 0, 0, 0, 0),
+                [] (0, 1, 0, 0, 1, 0),
+                [] (0, 0, 0, 0, 1, 0));
+    startPoint := makePoint(0, 0);
+    goal := makePoint(4, 5);
+    heuristic := makeHeuristic(grid, goal);
+    search(grid, startPoint, goal, 1, heuristic, path, actionMap);
+
+    expectedPath := [] (makePoint(0, 0), makePoint(1, 0), makePoint(2, 0),
+                        makePoint(3, 0), makePoint(4, 0), makePoint(4, 1),
+                        makePoint(4, 2), makePoint(4, 3), makePoint(3, 3),
+                        makePoint(2, 3), makePoint(2, 4), makePoint(2, 5),
+                        makePoint(3, 5), makePoint(4, 5));
+    check(length(path) = 14, "path contains 14 cells");
+    check(pathsEqual(path, expectedPath), "path matches the doctest round trip");
+
+    expectedAction := [] ([] (0, 0, 0, 0, 0, 0),
+                          [] (2, 0, 0, 0, 0, 0),
+                          [] (2, 0, 0, 0, 3, 3),
+                          [] (2, 0, 0, 0, 0, 2),
+                          [] (2, 3, 3, 3, 0, 2));
+    check(actionMap = expectedAction, "action map matches the doctest");
+
+    grid := [] ([] (0, 0), [] (0, 0));
+    goal := makePoint(1, 1);
+    heuristic := makeHeuristic(grid, goal);
+    search(grid, makePoint(0, 0), goal, 1, heuristic, path, actionMap);
+    check(pathsEqual(path, [] (makePoint(0, 0), makePoint(0, 1),
+                                makePoint(1, 1))),
+          "2x2 grid path is [0,0] [0,1] [1,1]");
+
+    grid := [] ([] (0, 0, 1), [] (0, 0, 1), [] (1, 1, 0));
+    goal := makePoint(2, 2);
+    heuristic := makeHeuristic(grid, goal);
+    path := 0 times point.value;
+    search(grid, makePoint(0, 0), goal, 1, heuristic, path, actionMap);
+    check(length(path) = 0, "unreachable goal yields no path");
+    finishTests("a_star");
+  end func;

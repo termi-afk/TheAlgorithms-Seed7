@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  Initial bearing between two geographic points                   *)
+(*  Ported from TheAlgorithms/Python: maths/bearing.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: toRadians (in float: degrees) is
+  return degrees * PI / 180.0;
+
+const func float: toDegrees (in float: radians) is
+  return radians * 180.0 / PI;
+
+const func float: initialBearing (in float: lat1, in float: lon1,
+    in float: lat2, in float: lon2) is func
+  result
+    var float: bearing is 0.0;
+  local
+    var float: phi1 is 0.0;
+    var float: phi2 is 0.0;
+    var float: deltaLambda is 0.0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: theta is 0.0;
+  begin
+    phi1 := toRadians(lat1);
+    phi2 := toRadians(lat2);
+    deltaLambda := toRadians(lon2 - lon1);
+    x := sin(deltaLambda) * cos(phi2);
+    y := cos(phi1) * sin(phi2) - sin(phi1) * cos(phi2) * cos(deltaLambda);
+    theta := atan2(x, y);
+    bearing := toDegrees(theta) + 360.0;
+    while bearing >= 360.0 do
+      bearing -:= 360.0;
+    end while;
+  end func;
+
+const func boolean: close (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  begin
+    check(close(initialBearing(50.066389, -5.714722, 58.643889, -3.07),
+        9.12, 0.001), "bearing from Wales to Scotland");
+    check(close(initialBearing(0.0, 0.0, 1.0, 1.0), 44.996, 0.001),
+        "bearing from origin to (1, 1)");
+    check(close(initialBearing(0.0, 0.0, 1.0, 0.0), 0.0, 0.001),
+        "due north bearing");
+    check(close(initialBearing(0.0, 0.0, 0.0, 1.0), 90.0, 0.001),
+        "due east bearing");
+    check(close(initialBearing(0.0, 0.0, -1.0, 0.0), 180.0, 0.001),
+        "due south bearing");
+    finishTests("bearing");
+  end func;

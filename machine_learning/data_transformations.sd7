@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Data transformations                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/data_transformations.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: digits) is func
+  result
+    var float: rounded is 0.0;
+  local
+    var float: factor is 1.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to digits do
+      factor *:= 10.0;
+    end for;
+    rounded := floor(value * factor + 0.5) / factor;
+  end func;
+
+const func array float: normalization (in array float: data,
+                                       in integer: digits) is func
+  result
+    var array float: normalized is 0 times 0.0;
+  local
+    var float: minimum is 0.0;
+    var float: maximum is 0.0;
+    var integer: index is 1;
+  begin
+    minimum := data[1];
+    maximum := data[1];
+    for index range 2 to length(data) do
+      if data[index] < minimum then minimum := data[index]; end if;
+      if data[index] > maximum then maximum := data[index]; end if;
+    end for;
+    normalized := length(data) times 0.0;
+    for index range 1 to length(data) do
+      normalized[index] := roundTo((data[index] - minimum) /
+                                   (maximum - minimum), digits);
+    end for;
+  end func;
+
+const func array float: standardization (in array float: data,
+                                         in integer: digits) is func
+  result
+    var array float: standardized is 0 times 0.0;
+  local
+    var float: mu is 0.0;
+    var float: sigma is 0.0;
+    var float: squares is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(data) do
+      mu +:= data[index];
+    end for;
+    mu /:= flt(length(data));
+    for index range 1 to length(data) do
+      squares +:= (data[index] - mu) ** 2;
+    end for;
+    sigma := sqrt(squares / flt(length(data) - 1));
+    standardized := length(data) times 0.0;
+    for index range 1 to length(data) do
+      standardized[index] := roundTo((data[index] - mu) / sigma, digits);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(normalization([] (2.0, 7.0, 10.0, 20.0, 30.0, 50.0), 3) =
+          [] (0.0, 0.104, 0.167, 0.375, 0.583, 1.0), "normalization first example");
+    check(normalization([] (5.0, 10.0, 15.0, 20.0, 25.0), 3) =
+          [] (0.0, 0.25, 0.5, 0.75, 1.0), "normalization second example");
+    check(standardization([] (2.0, 7.0, 10.0, 20.0, 30.0, 50.0), 3) =
+          [] (-0.999, -0.719, -0.551, 0.009, 0.57, 1.69), "standardization first");
+    check(standardization([] (5.0, 10.0, 15.0, 20.0, 25.0), 3) =
+          [] (-1.265, -0.632, 0.0, 0.632, 1.265), "standardization second");
+    check(normalization([] (3.0, 3.0), 3) <> (0 times 0.0), "constant data handled");
+    finishTests("data_transformations");
+  end func;

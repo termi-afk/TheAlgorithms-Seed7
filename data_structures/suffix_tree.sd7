@@ -1,0 +1,136 @@
+(********************************************************************)
+(*  Suffix tree                                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/suffix_tree/  *)
+(*  suffix_tree.py                                                  *)
+(*                                                                  *)
+(*  Nodes live in a pool; each node keeps parallel arrays of child  *)
+(*  edge characters and child node indices.                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var string: treeText is "";
+var array array string: childChars is 0 times (0 times "");
+var array array integer: childNodes is 0 times (0 times 0);
+var array boolean: isEndOfString is 0 times FALSE;
+var array integer: startIndices is 0 times 0;
+var array integer: endIndices is 0 times 0;
+var integer: rootNode is 0;
+
+const func integer: createNode is func
+  result
+    var integer: node is 0;
+  begin
+    childChars &:= [] (0 times "");
+    childNodes &:= [] (0 times 0);
+    isEndOfString &:= [] (FALSE);
+    startIndices &:= [] (0);
+    endIndices &:= [] (0);
+    node := length(childChars);
+  end func;
+
+const func integer: childOf (in integer: node, in string: character) is func
+  result
+    var integer: child is 0;
+  local
+    var integer: index is 1;
+  begin
+    if node <> 0 then
+      for index range 1 to length(childChars[node]) do
+        if child = 0 and childChars[node][index] = character then
+          child := childNodes[node][index];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: addSuffix (in string: suffix, in integer: index) is func
+  local
+    var integer: node is 0;
+    var integer: position is 0;
+    var integer: child is 0;
+    var integer: newNodeIndex is 0;
+  begin
+    node := rootNode;
+    for position range 1 to length(suffix) do
+      child := childOf(node, str(suffix[position]));
+      if child = 0 then
+        newNodeIndex := createNode;
+        childChars[node] &:= [] (str(suffix[position]));
+        childNodes[node] &:= [] (newNodeIndex);
+        child := newNodeIndex;
+      end if;
+      node := child;
+    end for;
+    isEndOfString[node] := TRUE;
+    startIndices[node] := index;
+    endIndices[node] := index + length(suffix) - 1;
+  end func;
+
+const proc: buildTree (in string: text) is func
+  local
+    var integer: index is 1;
+  begin
+    treeText := text;
+    childChars := 0 times (0 times "");
+    childNodes := 0 times (0 times 0);
+    isEndOfString := 0 times FALSE;
+    startIndices := 0 times 0;
+    endIndices := 0 times 0;
+    rootNode := createNode;
+    for index range 1 to length(text) do
+      addSuffix(text[index ..], index);
+    end for;
+  end func;
+
+const func integer: findNode (in string: pattern) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: position is 0;
+    var integer: child is 0;
+  begin
+    node := rootNode;
+    for position range 1 to length(pattern) do
+      child := childOf(node, str(pattern[position]));
+      if child = 0 then
+        node := 0;
+      else
+        node := child;
+      end if;
+    end for;
+  end func;
+
+const func boolean: search (in string: pattern) is
+  return findNode(pattern) <> 0;
+
+const proc: main is func
+  local
+    var integer: node is 0;
+  begin
+    buildTree("banana");
+    check(search("ana"), "ana occurs in banana");
+    check(search("banan"), "banan occurs in banana");
+    check(search("banana"), "banana occurs as a suffix");
+    check(search("ban"), "ban is a prefix");
+    check(not search("xyz"), "xyz does not occur");
+    check(not search("bananax"), "pattern longer than the text is absent");
+    check(search(""), "empty pattern is always found");
+    check(rootNode <> 0, "tree has a root");
+    check(length(childChars[rootNode]) > 0, "root has children");
+
+    node := findNode("banana");
+    check(node <> 0 and isEndOfString[node], "full suffix is marked as an end");
+    check(startIndices[node] = 1 and endIndices[node] = 6,
+          "full suffix covers the whole text");
+    node := findNode("na");
+    check(node <> 0 and isEndOfString[node], "suffix na starts at the fifth letter");
+    check(startIndices[node] = 5 and endIndices[node] = 6, "suffix na range");
+
+    buildTree("");
+    check(search(""), "empty text has the empty pattern");
+    check(not search("a"), "empty text contains no letters");
+    finishTests("suffix_tree");
+  end func;

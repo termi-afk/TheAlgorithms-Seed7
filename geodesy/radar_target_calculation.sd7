@@ -1,0 +1,178 @@
+(********************************************************************)
+(*  Radar target coordinates                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  geodesy/radar_target_calculation.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: WGS84_A is 6378137.0;
+const float: WGS84_B is 6356752.314245;
+const float: WGS84_E_SQ is 1.0 - (WGS84_B ** 2 / WGS84_A ** 2);
+const float: WGS84_EP_SQ is (WGS84_A ** 2 - WGS84_B ** 2) / WGS84_B ** 2;
+
+const type: triple is new struct
+    var float: first is 0.0;
+    var float: second is 0.0;
+    var float: third is 0.0;
+  end struct;
+
+(**
+ *  Geodetic (latitude, longitude, altitude) to ECEF coordinates.
+ *)
+const func triple: geodeticToEcef (in float: latDeg, in float: lonDeg,
+                                   in float: altM) is func
+  result
+    var triple: ecef is triple.value;
+  local
+    var float: latRad is 0.0;
+    var float: lonRad is 0.0;
+    var float: sinLat is 0.0;
+    var float: cosLat is 0.0;
+    var float: nRadius is 0.0;
+  begin
+    latRad := latDeg * PI / 180.0;
+    lonRad := lonDeg * PI / 180.0;
+    sinLat := sin(latRad);
+    cosLat := cos(latRad);
+    nRadius := WGS84_A / sqrt(1.0 - WGS84_E_SQ * sinLat ** 2);
+    ecef.first := (nRadius + altM) * cosLat * cos(lonRad);
+    ecef.second := (nRadius + altM) * cosLat * sin(lonRad);
+    ecef.third := (nRadius * (1.0 - WGS84_E_SQ) + altM) * sinLat;
+  end func;
+
+(**
+ *  ECEF to geodetic coordinates with Bowring's method.
+ *)
+const func triple: ecefToGeodetic (in float: xEcef, in float: yEcef,
+                                   in float: zEcef) is func
+  result
+    var triple: geodetic is triple.value;
+  local
+    var float: p is 0.0;
+    var float: theta is 0.0;
+    var float: sinTheta is 0.0;
+    var float: cosTheta is 0.0;
+    var float: lonRad is 0.0;
+    var float: latRad is 0.0;
+    var float: sinLat is 0.0;
+    var float: nRadius is 0.0;
+  begin
+    p := sqrt(xEcef ** 2 + yEcef ** 2);
+    if p = 0.0 then
+      geodetic.second := 0.0;
+      if zEcef > 0.0 then
+        geodetic.first := 90.0;
+      else
+        geodetic.first := -90.0;
+      end if;
+      geodetic.third := abs(zEcef) - WGS84_B;
+    else
+      theta := atan2(zEcef * WGS84_A, p * WGS84_B);
+      sinTheta := sin(theta);
+      cosTheta := cos(theta);
+      lonRad := atan2(yEcef, xEcef);
+      latRad := atan2(zEcef + WGS84_EP_SQ * WGS84_B * sinTheta ** 3,
+                      p - WGS84_E_SQ * WGS84_A * cosTheta ** 3);
+      sinLat := sin(latRad);
+      nRadius := WGS84_A / sqrt(1.0 - WGS84_E_SQ * sinLat ** 2);
+      geodetic.third := (p / cos(latRad)) - nRadius;
+      geodetic.first := latRad * 180.0 / PI;
+      geodetic.second := lonRad * 180.0 / PI;
+    end if;
+  end func;
+
+(**
+ *  Rotate ENU offsets into ECEF offsets at the given reference point.
+ *)
+const func triple: enuToEcef (in float: east, in float: north,
+                              in float: up, in float: refLatDeg,
+                              in float: refLonDeg) is func
+  result
+    var triple: offset is triple.value;
+  local
+    var float: latRad is 0.0;
+    var float: lonRad is 0.0;
+    var float: sinLat is 0.0;
+    var float: cosLat is 0.0;
+    var float: sinLon is 0.0;
+    var float: cosLon is 0.0;
+  begin
+    latRad := refLatDeg * PI / 180.0;
+    lonRad := refLonDeg * PI / 180.0;
+    sinLat := sin(latRad);
+    cosLat := cos(latRad);
+    sinLon := sin(lonRad);
+    cosLon := cos(lonRad);
+    offset.first := -sinLon * east - sinLat * cosLon * north +
+                     cosLat * cosLon * up;
+    offset.second := cosLon * east - sinLat * sinLon * north +
+                     cosLat * sinLon * up;
+    offset.third := cosLat * north + sinLat * up;
+  end func;
+
+(**
+ *  Compute the target geodetic position from radar polar measurements.
+ *)
+const func triple: calculateTargetCoordinates (
+    in float: radarLat, in float: radarLon, in float: radarAlt,
+    in float: azimuthDeg, in float: rangeM,
+    in float: elevationDeg) is func
+  result
+    var triple: target is triple.value;
+  local
+    var float: azRad is 0.0;
+    var float: elRad is 0.0;
+    var float: east is 0.0;
+    var float: north is 0.0;
+    var float: up is 0.0;
+    var triple: radar is triple.value;
+    var triple: offset is triple.value;
+  begin
+    azRad := azimuthDeg * PI / 180.0;
+    elRad := elevationDeg * PI / 180.0;
+    east := rangeM * cos(elRad) * sin(azRad);
+    north := rangeM * cos(elRad) * cos(azRad);
+    up := rangeM * sin(elRad);
+    radar := geodeticToEcef(radarLat, radarLon, radarAlt);
+    offset := enuToEcef(east, north, up, radarLat, radarLon);
+    target := ecefToGeodetic(radar.first + offset.first,
+                             radar.second + offset.second,
+                             radar.third + offset.third);
+  end func;
+
+const proc: main is func
+  local
+    var triple: answer is triple.value;
+  begin
+    answer := geodeticToEcef(0.0, 0.0, 0.0);
+    check(abs(answer.first - 6378137.0) < 0.01 and
+          abs(answer.second) < 0.01 and abs(answer.third) < 0.01,
+          "the equator at Greenwich maps to (a, 0, 0)");
+    answer := geodeticToEcef(90.0, 0.0, 0.0);
+    check(abs(answer.first) < 0.01 and abs(answer.second) < 0.01 and
+          abs(answer.third - 6356752.31) < 0.01,
+          "the north pole maps to (0, 0, b)");
+    answer := ecefToGeodetic(6378137.0, 0.0, 0.0);
+    check(abs(answer.first) < 0.01 and abs(answer.second) < 0.01 and
+          abs(answer.third) < 0.01,
+          "ECEF (a, 0, 0) maps back to the equator");
+    answer := ecefToGeodetic(0.0, 0.0, 6356752.314245);
+    check(abs(answer.first - 90.0) < 0.01 and abs(answer.third) < 0.01,
+          "ECEF (0, 0, b) maps to the north pole");
+    answer := enuToEcef(100.0, 200.0, 50.0, 0.0, 0.0);
+    check(abs(answer.first - 50.0) < 0.01 and
+          abs(answer.second - 100.0) < 0.01 and
+          abs(answer.third - 200.0) < 0.01,
+          "ENU rotation at the equator");
+    answer := calculateTargetCoordinates(0.0, 0.0, 0.0, 90.0, 111319.5, 0.0);
+    check(abs(answer.first) < 0.1 and abs(answer.second - 1.0) < 0.01,
+          "a target due east one degree of longitude away");
+    check(abs(answer.third - 971.4) < 1.0,
+          "the target altitude accounts for the ellipsoid");
+    finishTests("radar_target_calculation");
+  end func;

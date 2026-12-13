@@ -1,0 +1,240 @@
+(********************************************************************)
+(*  Vector and matrix helpers                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/lib.py                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: dotProduct (in array float: a, in array float: b) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      total +:= a[index] * b[index];
+    end for;
+  end func;
+
+(**
+ *  Euclidean length of a vector.  ``valid`` is FALSE for an empty vector,
+ *  which mirrors the upstream exception.
+ *)
+const func float: euclideanLength (in array float: vector,
+    inout boolean: valid) is func
+  result
+    var float: length is 0.0;
+  begin
+    if length(vector) = 0 then
+      valid := FALSE;
+    else
+      valid := TRUE;
+      length := sqrt(dotProduct(vector, vector));
+    end if;
+  end func;
+
+(**
+ *  Angle between two vectors, in radians or degrees.
+ *)
+const func float: angleBetween (in array float: a, in array float: b,
+    in boolean: degrees, inout boolean: valid) is func
+  result
+    var float: angle is 0.0;
+  local
+    var float: numerator is 0.0;
+    var float: denominator is 0.0;
+    var boolean: lhsValid is FALSE;
+    var boolean: rhsValid is FALSE;
+    var float: lhsLength is 0.0;
+    var float: rhsLength is 0.0;
+  begin
+    if length(a) <> length(b) then
+      valid := FALSE;
+    else
+      numerator := dotProduct(a, b);
+      lhsLength := euclideanLength(a, lhsValid);
+      rhsLength := euclideanLength(b, rhsValid);
+      if not lhsValid or not rhsValid then
+        valid := FALSE;
+      else
+        denominator := lhsLength * rhsLength;
+        angle := acos(numerator / denominator);
+        if degrees then
+          angle := angle * 180.0 / 3.141592653589793;
+        end if;
+        valid := TRUE;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  axpy operation: scalar * x + y.
+ *)
+const func array float: axpy (in float: scalar, in array float: x,
+    in array float: y) is func
+  result
+    var array float: sum is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    sum := length(x) times 0.0;
+    for index range 1 to length(x) do
+      sum[index] := scalar * x[index] + y[index];
+    end for;
+  end func;
+
+(**
+ *  Determinant of a square matrix via Laplace expansion.
+ *)
+const func float: determinant (in array array float: matrix) is func
+  result
+    var float: det is 0.0;
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: skipped is 1;
+    var array array float: minor is 0 times (0 times 0.0);
+  begin
+    size := length(matrix);
+    if size = 1 then
+      det := matrix[1][1];
+    elsif size = 2 then
+      det := matrix[1][1] * matrix[2][2] -
+          matrix[1][2] * matrix[2][1];
+    else
+      det := 0.0;
+      for skipped range 1 to size do
+        minor := (size - 1) times ((size - 1) times 0.0);
+        for row range 2 to size do
+          for column range 1 to size do
+            if column < skipped then
+              minor[row - 1][column] := matrix[row][column];
+            elsif column > skipped then
+              minor[row - 1][column - 1] := matrix[row][column];
+            end if;
+          end for;
+        end for;
+        if skipped mod 2 = 1 then
+          det +:= matrix[1][skipped] * determinant(minor);
+        else
+          det -:= matrix[1][skipped] * determinant(minor);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Matrix-vector product.
+ *)
+const func array float: matrixVectorProduct (
+    in array array float: matrix, in array float: vector) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var float: total is 0.0;
+  begin
+    product := length(matrix) times 0.0;
+    for row range 1 to length(matrix) do
+      total := 0.0;
+      for column range 1 to length(vector) do
+        total +:= matrix[row][column] * vector[column];
+      end for;
+      product[row] := total;
+    end for;
+  end func;
+
+const func array float: zeroVector (in integer: dimension) is func
+  result
+    var array float: vector is 0 times 0.0;
+  begin
+    vector := dimension times 0.0;
+  end func;
+
+const func array float: unitBasisVector (in integer: dimension,
+    in integer: position) is func
+  result
+    var array float: vector is 0 times 0.0;
+  begin
+    vector := dimension times 0.0;
+    vector[position] := 1.0;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is func
+  result
+    var boolean: same is FALSE;
+  begin
+    same := abs(a - b) < 1.0e-9;
+  end func;
+
+const func boolean: nearVector (in array float: a, in array float: b) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    same := length(a) = length(b);
+    if same then
+      for index range 1 to length(a) do
+        if abs(a[index] - b[index]) >= 1.0e-9 then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: valid is FALSE;
+    var float: value is 0.0;
+  begin
+    value := euclideanLength([] (2.0, 3.0, 4.0), valid);
+    check(valid and near(value, 5.385164807134504),
+        "euclidean length of (2,3,4) matches the doctest");
+    value := euclideanLength([] (1.0), valid);
+    check(valid and near(value, 1.0),
+        "euclidean length of a unit vector is 1");
+    value := euclideanLength([] (0.0, -1.0, -2.0, -3.0, 4.0, 5.0, 6.0),
+        valid);
+    check(valid and near(value, 9.539392014169456),
+        "euclidean length of the seven-element vector matches");
+    value := euclideanLength(0 times 0.0, valid);
+    check(not valid, "empty vector has no euclidean length");
+
+    value := angleBetween([] (3.0, 4.0, -1.0), [] (2.0, -1.0, 1.0),
+        FALSE, valid);
+    check(valid and near(value, 1.4906464636572374),
+        "angle in radians matches the doctest");
+    value := angleBetween([] (3.0, 4.0, -1.0), [] (2.0, -1.0, 1.0),
+        TRUE, valid);
+    check(valid and near(value, 85.40775111366095),
+        "angle in degrees matches the doctest");
+    value := angleBetween([] (3.0, 4.0, -1.0), [] (2.0, -1.0), FALSE,
+        valid);
+    check(not valid, "mismatched vector sizes are rejected");
+
+    check(near(dotProduct([] (1.0, 2.0, 3.0), [] (4.0, 5.0, 6.0)), 32.0),
+        "dot product matches the hand calculation");
+    check(nearVector(axpy(2.0, [] (1.0, 2.0, 3.0), [] (4.0, 5.0, 6.0)),
+        [] (6.0, 9.0, 12.0)), "axpy scales and adds");
+
+    check(near(determinant([] ([] (1.0, 2.0), [] (3.0, 4.0))), -2.0),
+        "2x2 determinant matches the hand calculation");
+    check(near(determinant([] ([] (6.0, 1.0, 1.0), [] (4.0, -2.0, 5.0),
+        [] (2.0, 8.0, 7.0))), -306.0),
+        "3x3 determinant matches the hand calculation");
+    check(nearVector(matrixVectorProduct([] ([] (1.0, 2.0),
+        [] (3.0, 4.0)), [] (5.0, 6.0)), [] (17.0, 39.0)),
+        "matrix-vector product matches the hand calculation");
+    check(nearVector(zeroVector(3), [] (0.0, 0.0, 0.0)),
+        "zero vector has the requested dimension");
+    check(nearVector(unitBasisVector(3, 2), [] (0.0, 1.0, 0.0)),
+        "unit basis vector has a single one");
+    finishTests("lib");
+  end func;

@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Regex matching with '.' and '*'                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/regex_match.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Recursive matcher working on prefixes of length ``textLength``
+ *  and ``patternLength``.
+ *)
+const func boolean: recursiveMatchRec (in string: text, in string: pattern,
+                                       in integer: textLength,
+                                       in integer: patternLength) is func
+  result
+    var boolean: matches is FALSE;
+  begin
+    if patternLength = 0 then
+      matches := textLength = 0;
+    elsif textLength = 0 then
+      if pattern[patternLength] = '*' then
+        matches := recursiveMatchRec(text, pattern, textLength,
+                                     patternLength - 2);
+      else
+        matches := FALSE;
+      end if;
+    elsif text[textLength] = pattern[patternLength] or
+          pattern[patternLength] = '.' then
+      matches := recursiveMatchRec(text, pattern, textLength - 1,
+                                   patternLength - 1);
+    elsif pattern[patternLength] = '*' then
+      matches := recursiveMatchRec(text, pattern, textLength - 1, patternLength)
+                 or recursiveMatchRec(text, pattern, textLength,
+                                      patternLength - 2);
+    else
+      matches := FALSE;
+    end if;
+  end func;
+
+(**
+ *  Exponential-time recursive regex match.
+ *)
+const func boolean: recursiveMatch (in string: text,
+                                    in string: pattern) is func
+  result
+    var boolean: matches is FALSE;
+  begin
+    matches := recursiveMatchRec(text, pattern, length(text), length(pattern));
+  end func;
+
+(**
+ *  Dynamic programming regex match in O(text * pattern).
+ *)
+const func boolean: dpMatch (in string: text, in string: pattern) is func
+  result
+    var boolean: matches is FALSE;
+  local
+    var integer: textLength is 0;
+    var integer: patternLength is 0;
+    var array array boolean: dp is 0 times [] (FALSE);
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    textLength := length(text);
+    patternLength := length(pattern);
+    dp := (textLength + 1) times ((patternLength + 1) times FALSE);
+    dp[1][1] := TRUE;
+    for j range 1 to patternLength do
+      if pattern[j] = '*' and j >= 2 and dp[1][j - 1] then
+        dp[1][j + 1] := TRUE;
+      end if;
+    end for;
+    for i range 1 to textLength do
+      for j range 1 to patternLength do
+        if pattern[j] = '.' or pattern[j] = text[i] then
+          dp[i + 1][j + 1] := dp[i][j];
+        elsif pattern[j] = '*' then
+          dp[i + 1][j + 1] := dp[i + 1][j - 1];
+          if pattern[j - 1] = '.' or pattern[j - 1] = text[i] then
+            dp[i + 1][j + 1] := dp[i + 1][j + 1] or dp[i][j + 1];
+          end if;
+        end if;
+      end for;
+    end for;
+    matches := dp[textLength + 1][patternLength + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(recursiveMatch("abc", "a.c"), "recursive dot match");
+    check(recursiveMatch("abc", "af*.c"), "recursive star zero match");
+    check(recursiveMatch("abc", "a.c*"), "recursive trailing star");
+    check(not recursiveMatch("abc", "a.c*d"), "recursive longer pattern");
+    check(recursiveMatch("aa", ".*"), "recursive dot star");
+    check(dpMatch("abc", "a.c"), "dp dot match");
+    check(dpMatch("abc", "af*.c"), "dp star zero match");
+    check(dpMatch("abc", "a.c*"), "dp trailing star");
+    check(not dpMatch("abc", "a.c*d"), "dp longer pattern");
+    check(dpMatch("aa", ".*"), "dp dot star");
+    check(dpMatch("", ""), "both empty");
+    check(dpMatch("a", "a*"), "star allows repeats");
+    check(not dpMatch("ab", "a"), "unmatched tail");
+    finishTests("regex_match");
+  end func;

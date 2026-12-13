@@ -1,0 +1,249 @@
+(********************************************************************)
+(*  Double ended doubly linked list                                 *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  doubly_linked_list_two.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: prevs is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+var integer: tail is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    prevs := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+    tail := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    prevs &:= [] (0);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const proc: insertBefore (in integer: node, in integer: nodeToInsert) is func
+  begin
+    nexts[nodeToInsert] := node;
+    prevs[nodeToInsert] := prevs[node];
+    if prevs[node] = 0 then
+      head := nodeToInsert;
+    else
+      nexts[prevs[node]] := nodeToInsert;
+    end if;
+    prevs[node] := nodeToInsert;
+  end func;
+
+const proc: insertAfter (in integer: node, in integer: nodeToInsert) is func
+  begin
+    prevs[nodeToInsert] := node;
+    nexts[nodeToInsert] := nexts[node];
+    if nexts[node] = 0 then
+      tail := nodeToInsert;
+    else
+      prevs[nexts[node]] := nodeToInsert;
+    end if;
+    nexts[node] := nodeToInsert;
+  end func;
+
+const proc: setHead (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    if head = 0 then
+      head := node;
+      tail := node;
+    else
+      insertBefore(head, node);
+    end if;
+  end func;
+
+const proc: setTail (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    if tail = 0 then
+      head := node;
+      tail := node;
+    else
+      insertAfter(tail, node);
+    end if;
+  end func;
+
+const proc: insertValue (in integer: value) is func
+  begin
+    if head = 0 then
+      setHead(value);
+    else
+      setTail(value);
+    end if;
+  end func;
+
+const proc: insertAtPosition (in integer: position, in integer: value) is func
+  local
+    var integer: node is 0;
+    var integer: current is 0;
+    var integer: currentPosition is 1;
+    var boolean: inserted is FALSE;
+  begin
+    node := newNode(value);
+    current := head;
+    while current <> 0 and not inserted do
+      if currentPosition = position then
+        insertBefore(current, node);
+        inserted := TRUE;
+      else
+        incr(currentPosition);
+        current := nexts[current];
+      end if;
+    end while;
+    if not inserted then
+      setTail(value);
+    end if;
+  end func;
+
+const func integer: getNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: current is 0;
+  begin
+    current := head;
+    while current <> 0 and node = 0 do
+      if values[current] = value then
+        node := current;
+      else
+        current := nexts[current];
+      end if;
+    end while;
+  end func;
+
+const func boolean: contains (in integer: value) is
+  return getNode(value) <> 0;
+
+const func boolean: deleteValue (in integer: value) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: node is 0;
+  begin
+    node := getNode(value);
+    if node <> 0 then
+      if node = head then
+        head := nexts[head];
+      end if;
+      if node = tail then
+        tail := prevs[tail];
+      end if;
+      if nexts[node] <> 0 then
+        prevs[nexts[node]] := prevs[node];
+      end if;
+      if prevs[node] <> 0 then
+        nexts[prevs[node]] := nexts[node];
+      end if;
+      nexts[node] := 0;
+      prevs[node] := 0;
+      removed := TRUE;
+    end if;
+  end func;
+
+const func integer: headData is
+  return head = 0 ? 0 : values[head];
+
+const func integer: tailData is
+  return tail = 0 ? 0 : values[tail];
+
+const func boolean: isEmpty is
+  return head = 0;
+
+const func integer: size is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func string: listString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= " ";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+  begin
+    resetList;
+    check(isEmpty, "new list is empty");
+    check(headData = 0 and tailData = 0, "head and tail data are empty");
+    insertValue(10);
+    check(headData = 10 and tailData = 10, "single insert sets head and tail");
+
+    insertAtPosition(3, 20);
+    check(headData = 10, "head is unchanged by a tail insert");
+    check(tailData = 20, "position beyond the end appends");
+    setHead(1000);
+    check(headData = 1000, "set_head replaces the head");
+    check(tailData = 20, "set_head keeps the tail");
+    setTail(2000);
+    check(tailData = 2000, "set_tail replaces the tail");
+    check(listString = "1000 10 20 2000", "list order after head and tail sets");
+    check(contains(10), "contains finds 10");
+
+    check(deleteValue(10), "delete removes an inner value");
+    check(listString = "1000 20 2000", "list after inner delete");
+    check(deleteValue(2000), "delete removes the tail");
+    check(tailData = 20, "tail moves after deleting the tail");
+    check(deleteValue(1000), "delete removes the head");
+    check(headData = 20, "head moves after deleting the head");
+    check(deleteValue(20), "delete removes the last value");
+    check(isEmpty, "list is empty after deletes");
+    check(not deleteValue(20), "deleting a missing value returns false");
+
+    for i range 1 to 9 do
+      insertValue(i);
+    end for;
+    check(size = 9, "nine sequential inserts");
+    check(listString = "1 2 3 4 5 6 7 8 9", "sequential inserts keep order");
+
+    resetList;
+    insertAtPosition(1, 10);
+    insertAtPosition(2, 20);
+    check(listString = "10 20", "two positional inserts");
+    insertAtPosition(1, 30);
+    check(listString = "30 10 20", "insert at the front");
+    insertAtPosition(3, 40);
+    check(listString = "30 10 40 20", "insert in the middle");
+    insertAtPosition(5, 50);
+    check(listString = "30 10 40 20 50", "insert beyond the end appends");
+    finishTests("doubly_linked_list_two");
+  end func;

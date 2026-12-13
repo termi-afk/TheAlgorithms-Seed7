@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Maximum difference pair                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/max_difference_pair.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: minValue (in array integer: values) is func
+  result
+    var integer: minimum is 0;
+  local
+    var integer: index is 1;
+  begin
+    minimum := values[1];
+    for index range 2 to length(values) do
+      minimum := min(minimum, values[index]);
+    end for;
+  end func;
+
+const func integer: maxValue (in array integer: values) is func
+  result
+    var integer: maximum is 0;
+  local
+    var integer: index is 1;
+  begin
+    maximum := values[1];
+    for index range 2 to length(values) do
+      maximum := max(maximum, values[index]);
+    end for;
+  end func;
+
+(**
+ *  Find indices ``i <= j`` maximizing ``A[j] - A[i]``.  The result is
+ *  the array ``[small, big]``.
+ *)
+const func array integer: maxDifference (in array integer: a) is func
+  result
+    var array integer: pair is 0 times 0;
+  local
+    var array integer: first is 0 times 0;
+    var array integer: second is 0 times 0;
+    var array integer: firstPair is 0 times 0;
+    var array integer: secondPair is 0 times 0;
+    var integer: minFirst is 0;
+    var integer: maxSecond is 0;
+  begin
+    if length(a) = 1 then
+      pair := [] (a[1], a[1]);
+    else
+      first := a[1 .. length(a) div 2];
+      second := a[length(a) div 2 + 1 ..];
+      firstPair := maxDifference(first);
+      secondPair := maxDifference(second);
+      minFirst := minValue(first);
+      maxSecond := maxValue(second);
+      if secondPair[2] - secondPair[1] >
+         maxSecond - minFirst and
+         secondPair[2] - secondPair[1] >
+         firstPair[2] - firstPair[1] then
+        pair := secondPair;
+      elsif firstPair[2] - firstPair[1] > maxSecond - minFirst then
+        pair := firstPair;
+      else
+        pair := [] (minFirst, maxSecond);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(maxDifference([] (5, 11, 2, 1, 7, 9, 0, 7)) = [] (1, 9),
+          "finds pair with difference 8");
+    check(maxDifference([] (1)) = [] (1, 1), "single element");
+    check(maxDifference([] (1, 2, 3, 4)) = [] (1, 4), "increasing array");
+    check(maxDifference([] (4, 3, 2, 1)) = [] (4, 4),
+          "decreasing array has zero difference");
+    check(maxDifference([] (2, 3, 10, 6, 4, 8, 1)) = [] (2, 10),
+          "classic maximum difference pair");
+    check(maxDifference([] (7, 9, 5, 6, 3, 2)) = [] (7, 9),
+          "picks earlier minimum and later maximum");
+    finishTests("max_difference_pair");
+  end func;

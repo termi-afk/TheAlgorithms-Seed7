@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Run-length encoding                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/run_length_encoding.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Run is new struct
+    var char: letter is ' ';
+    var integer: count is 0;
+  end struct;
+
+(**
+ *  Compress ``text`` into (character, run length) pairs.
+ *)
+const func array Run: runLengthEncode (in string: text) is func
+  result
+    var array Run: encoded is 0 times Run.value;
+  local
+    var integer: index is 1;
+    var integer: runLength is 1;
+    var Run: run is Run.value;
+  begin
+    for index range 1 to length(text) do
+      if index + 1 <= length(text) and text[index] = text[index + 1] then
+        incr(runLength);
+      else
+        run := Run.value;
+        run.letter := text[index];
+        run.count := runLength;
+        encoded &:= run;
+        runLength := 1;
+      end if;
+    end for;
+  end func;
+
+const func string: runLengthDecode (in array Run: encoded) is func
+  result
+    var string: decoded is "";
+  local
+    var integer: index is 1;
+    var integer: copyIndex is 1;
+  begin
+    for index range 1 to length(encoded) do
+      for copyIndex range 1 to encoded[index].count do
+        decoded &:= str(encoded[index].letter);
+      end for;
+    end for;
+  end func;
+
+const func string: runsImage (in array Run: encoded) is func
+  result
+    var string: image is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(encoded) do
+      if index > 1 then
+        image &:= " ";
+      end if;
+      image &:= str(encoded[index].letter) & str(encoded[index].count);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array Run: encoded is 0 times Run.value;
+  begin
+    check(runsImage(runLengthEncode("AAAABBBCCDAA")) = "A4 B3 C2 D1 A2",
+          "encode AAAABBBCCDAA");
+    check(runsImage(runLengthEncode("A")) = "A1", "encode a single character");
+    check(runsImage(runLengthEncode("AA")) = "A2", "encode a pair");
+    check(runsImage(runLengthEncode("AAADDDDDDFFFCCCAAVVVV")) =
+          "A3 D6 F3 C3 A2 V4", "encode a mixed run");
+    check(length(runLengthEncode("")) = 0, "empty text has no runs");
+    encoded := runLengthEncode("AAAABBBCCDAA");
+    check(runLengthDecode(encoded) = "AAAABBBCCDAA", "round trip AAAABBBCCDAA");
+    check(runLengthDecode([] (Run.value)) = "", "decode an empty run list");
+    encoded := runLengthEncode("AAADDDDDDFFFCCCAAVVVV");
+    check(runLengthDecode(encoded) = "AAADDDDDDFFFCCCAAVVVV",
+          "round trip mixed run text");
+    finishTests("run_length_encoding");
+  end func;

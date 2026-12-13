@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  Triangle centers                                                *)
+(*  Ported from TheAlgorithms/Python: geometry/triangle.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: Point is array float;
+
+const func Point: point (in float: x, in float: y) is
+  return [] (x, y);
+
+const func float: distance (in Point: a, in Point: b) is
+  return sqrt((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
+
+(**
+ *  Circumcenter of the triangle v1, v2, v3.
+ *)
+const func Point: circumcenter (in Point: v1, in Point: v2, in Point: v3) is func
+  result
+    var Point: center is [] (0.0, 0.0);
+  local
+    var float: d is 0.0;
+    var float: v1Squared is 0.0;
+    var float: v2Squared is 0.0;
+    var float: v3Squared is 0.0;
+  begin
+    d := 2.0 * (v1[1] * (v2[2] - v3[2]) +
+                v2[1] * (v3[2] - v1[2]) +
+                v3[1] * (v1[2] - v2[2]));
+    v1Squared := v1[1] ** 2 + v1[2] ** 2;
+    v2Squared := v2[1] ** 2 + v2[2] ** 2;
+    v3Squared := v3[1] ** 2 + v3[2] ** 2;
+    center := [] (
+      (v1Squared * (v2[2] - v3[2]) +
+       v2Squared * (v3[2] - v1[2]) +
+       v3Squared * (v1[2] - v2[2])) / d,
+      (v1Squared * (v3[1] - v2[1]) +
+       v2Squared * (v1[1] - v3[1]) +
+       v3Squared * (v2[1] - v1[1])) / d);
+  end func;
+
+(**
+ *  Incenter of the triangle v1, v2, v3.
+ *)
+const func Point: incenter (in Point: v1, in Point: v2, in Point: v3) is func
+  result
+    var Point: center is [] (0.0, 0.0);
+  local
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: c is 0.0;
+    var float: perimeter is 0.0;
+  begin
+    a := distance(v2, v3);
+    b := distance(v1, v3);
+    c := distance(v1, v2);
+    perimeter := a + b + c;
+    center := [] ((a * v1[1] + b * v2[1] + c * v3[1]) / perimeter,
+                  (a * v1[2] + b * v2[2] + c * v3[2]) / perimeter);
+  end func;
+
+(**
+ *  Orthocenter of the triangle v1, v2, v3.  Euler's relation gives
+ *  H = v1 + v2 + v3 - 2 * O with O the circumcenter.
+ *)
+const func Point: orthocenter (in Point: v1, in Point: v2, in Point: v3) is func
+  result
+    var Point: center is [] (0.0, 0.0);
+  local
+    var Point: o is [] (0.0, 0.0);
+  begin
+    o := circumcenter(v1, v2, v3);
+    center := [] (v1[1] + v2[1] + v3[1] - 2.0 * o[1],
+                  v1[2] + v2[2] + v3[2] - 2.0 * o[2]);
+  end func;
+
+const func boolean: pointClose (in Point: a, in Point: b) is
+  return abs(a[1] - b[1]) < 1.0E-9 and abs(a[2] - b[2]) < 1.0E-9;
+
+const proc: main is func
+  local
+    var Point: v1 is [] (0.0, 0.0);
+    var Point: v2 is [] (0.0, 0.0);
+    var Point: v3 is [] (0.0, 0.0);
+  begin
+    v1 := point(-1.0, 0.0);
+    v2 := point(1.0, 0.0);
+    v3 := point(0.0, 1.0);
+    check(pointClose(circumcenter(v1, v2, v3), point(0.0, 0.0)),
+          "circumcenter of isosceles triangle");
+    check(pointClose(incenter(v1, v2, v3), point(0.0, 0.4142135623730951)),
+          "incenter of isosceles triangle");
+    check(pointClose(orthocenter(v1, v2, v3), point(0.0, 1.0)),
+          "orthocenter of right triangle");
+    v1 := point(0.0, 0.0);
+    v2 := point(4.0, 0.0);
+    v3 := point(0.0, 3.0);
+    check(pointClose(circumcenter(v1, v2, v3), point(2.0, 1.5)),
+          "circumcenter of 3-4-5 triangle");
+    check(pointClose(incenter(v1, v2, v3), point(1.0, 1.0)),
+          "incenter of 3-4-5 triangle");
+    check(pointClose(orthocenter(v1, v2, v3), point(0.0, 0.0)),
+          "right angle vertex is the orthocenter");
+    check(abs(distance(point(0.0, 0.0), point(3.0, 4.0)) - 5.0) < 1.0E-9,
+          "distance between two points");
+    finishTests("triangle");
+  end func;

@@ -1,0 +1,121 @@
+(********************************************************************)
+(*  Maximum sum of a subtree that is a binary search tree           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/maximum_sum_bst.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: INT_MIN is -1000000000;
+const integer: INT_MAX is 1000000000;
+
+const type: Tree is new struct
+    var array integer: nodeValue is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const type: SubtreeInfo is new struct
+    var boolean: valid is TRUE;
+    var integer: minimum is 0;
+    var integer: maximum is 0;
+    var integer: total is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: nodeValue) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.nodeValue[node] := nodeValue;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Validate the subtree and, when it is a BST, record its sum.
+ *)
+const func SubtreeInfo: solver (in Tree: tree, in integer: node,
+                                inout integer: answer) is func
+  result
+    var SubtreeInfo: info is SubtreeInfo.value;
+  local
+    var SubtreeInfo: leftInfo is SubtreeInfo.value;
+    var SubtreeInfo: rightInfo is SubtreeInfo.value;
+    var integer: total is 0;
+  begin
+    if node = 0 then
+      info.valid := TRUE;
+      info.minimum := INT_MAX;
+      info.maximum := INT_MIN;
+      info.total := 0;
+    else
+      leftInfo := solver(tree, tree.left[node], answer);
+      rightInfo := solver(tree, tree.right[node], answer);
+      if leftInfo.valid and rightInfo.valid and
+         leftInfo.maximum < tree.nodeValue[node] and
+         tree.nodeValue[node] < rightInfo.minimum then
+        total := leftInfo.total + rightInfo.total + tree.nodeValue[node];
+        if total > answer then
+          answer := total;
+        end if;
+        info.valid := TRUE;
+        info.minimum := min(leftInfo.minimum, tree.nodeValue[node]);
+        info.maximum := max(rightInfo.maximum, tree.nodeValue[node]);
+        info.total := total;
+      else
+        info.valid := FALSE;
+        info.minimum := -1;
+        info.maximum := -1;
+        info.total := -1;
+      end if;
+    end if;
+  end func;
+
+const func integer: maxSumBst (in Tree: tree, in integer: root) is func
+  result
+    var integer: answer is 0;
+  begin
+    if root <> 0 then
+      ignore(solver(tree, root, answer));
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+  begin
+    root := addNode(tree, 4);
+    tree.left[root] := addNode(tree, 3);
+    tree.left[tree.left[root]] := addNode(tree, 1);
+    tree.right[tree.left[root]] := addNode(tree, 2);
+    check(maxSumBst(tree, root) = 2, "only the right leaf forms a BST");
+
+    tree := Tree.value;
+    root := addNode(tree, -4);
+    tree.left[root] := addNode(tree, -2);
+    tree.right[root] := addNode(tree, -5);
+    check(maxSumBst(tree, root) = 0, "negative sums are not better than zero");
+
+    tree := Tree.value;
+    root := addNode(tree, 1);
+    tree.left[root] := addNode(tree, 4);
+    tree.left[tree.left[root]] := addNode(tree, 2);
+    tree.right[tree.left[root]] := addNode(tree, 4);
+    tree.right[root] := addNode(tree, 3);
+    tree.left[tree.right[root]] := addNode(tree, 2);
+    tree.right[tree.right[root]] := addNode(tree, 5);
+    tree.left[tree.right[tree.right[root]]] := addNode(tree, 4);
+    tree.right[tree.right[tree.right[root]]] := addNode(tree, 6);
+    check(maxSumBst(tree, root) = 20, "largest valid BST subtree sums to 20");
+
+    tree := Tree.value;
+    root := addNode(tree, 7);
+    check(maxSumBst(tree, root) = 7, "a single node is a valid BST");
+    check(maxSumBst(Tree.value, 0) = 0, "an empty tree has sum zero");
+    finishTests("maximum_sum_bst");
+  end func;

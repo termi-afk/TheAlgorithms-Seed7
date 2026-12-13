@@ -1,0 +1,119 @@
+(********************************************************************)
+(*  Bidirectional Dijkstra                                          *)
+(*  Ported from TheAlgorithms/Python: graphs/bi_directional_dijkstra.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 1000000000;
+
+const func array integer: dijkstraFrom (in intMatrix: graph,
+                                        in integer: source) is func
+  result
+    var array integer: distances is 0 times 0;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: iteration is 1;
+    var integer: best is 0;
+    var integer: vertex is 0;
+    var integer: neighbour is 0;
+  begin
+    distances := length(graph) times INFINITY;
+    visited := length(graph) times FALSE;
+    distances[source + 1] := 0;
+    for iteration range 1 to length(graph) do
+      best := -1;
+      for vertex range 0 to length(graph) - 1 do
+        if not visited[vertex + 1] and
+           (best = -1 or distances[vertex + 1] < distances[best + 1]) then
+          best := vertex;
+        end if;
+      end for;
+      if best <> -1 and distances[best + 1] < INFINITY then
+        visited[best + 1] := TRUE;
+        for neighbour range 0 to length(graph) - 1 do
+          if graph[best + 1][neighbour + 1] < INFINITY and
+             distances[best + 1] + graph[best + 1][neighbour + 1] <
+             distances[neighbour + 1] then
+            distances[neighbour + 1] := distances[best + 1] +
+                                        graph[best + 1][neighbour + 1];
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Shortest path distance by growing one search from the source over
+ *  the forward graph and one from the destination over the reversed
+ *  graph.  Returns -1 when no path exists.
+ *)
+const func integer: bidirectionalDij (in integer: source,
+                                       in integer: destination,
+                                       in intMatrix: forwardGraph,
+                                       in intMatrix: backwardGraph) is func
+  result
+    var integer: distance is -1;
+  local
+    var array integer: forwardDistances is 0 times 0;
+    var array integer: backwardDistances is 0 times 0;
+    var integer: meeting is 0;
+    var integer: candidate is 0;
+  begin
+    if source = destination then
+      distance := 0;
+    else
+      forwardDistances := dijkstraFrom(forwardGraph, source);
+      backwardDistances := dijkstraFrom(backwardGraph, destination);
+      distance := INFINITY;
+      for meeting range 0 to length(forwardGraph) - 1 do
+        if forwardDistances[meeting + 1] < INFINITY and
+           backwardDistances[meeting + 1] < INFINITY then
+          candidate := forwardDistances[meeting + 1] +
+                       backwardDistances[meeting + 1];
+          if candidate < distance then
+            distance := candidate;
+          end if;
+        end if;
+      end for;
+      if distance = INFINITY then
+        distance := -1;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: forwardGraph is 0 times (0 times 0);
+    var intMatrix: backwardGraph is 0 times (0 times 0);
+  begin
+    (* B=0 C=1 D=2 E=3 F=4 G=5 *)
+    forwardGraph := [] ([] (INFINITY, 1, INFINITY, INFINITY, INFINITY, INFINITY),
+                        [] (INFINITY, INFINITY, 1, INFINITY, INFINITY, INFINITY),
+                        [] (INFINITY, INFINITY, INFINITY, INFINITY, 1, INFINITY),
+                        [] (1, INFINITY, INFINITY, INFINITY, INFINITY, 2),
+                        [] (INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY),
+                        [] (INFINITY, INFINITY, INFINITY, INFINITY, 1, INFINITY));
+    backwardGraph := [] ([] (INFINITY, INFINITY, INFINITY, 1, INFINITY, INFINITY),
+                         [] (1, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY),
+                         [] (INFINITY, 1, INFINITY, INFINITY, INFINITY, INFINITY),
+                         [] (INFINITY, INFINITY, INFINITY, INFINITY, INFINITY, INFINITY),
+                         [] (INFINITY, INFINITY, 1, INFINITY, INFINITY, 1),
+                         [] (INFINITY, INFINITY, INFINITY, 2, INFINITY, INFINITY));
+    check(bidirectionalDij(3, 4, forwardGraph, backwardGraph) = 3,
+          "distance from E to F is three");
+    check(bidirectionalDij(0, 2, forwardGraph, backwardGraph) = 2,
+          "distance from B to D is two");
+    check(bidirectionalDij(3, 3, forwardGraph, backwardGraph) = 0,
+          "distance from a vertex to itself is zero");
+    check(bidirectionalDij(4, 0, forwardGraph, backwardGraph) = -1,
+          "unreachable destination returns minus one");
+    check(dijkstraFrom(forwardGraph, 3) = [] (1, 2, 3, 0, 3, 2),
+          "forward distances from E match the reference");
+    check(dijkstraFrom(backwardGraph, 4) = [] (3, 2, 1, 3, 0, 1),
+          "backward distances from F match the reference");
+    finishTests("bi_directional_dijkstra");
+  end func;

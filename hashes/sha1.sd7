@@ -1,0 +1,161 @@
+(********************************************************************)
+(*  SHA-1                                                           *)
+(*  Ported from TheAlgorithms/Python: hashes/sha1.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: MOD32 is 4294967296;
+const string: HEX_DIGITS is "0123456789abcdef";
+
+const func integer: bitAnd (in integer: a, in integer: b) is
+  return integer(bin64(a) & bin64(b));
+
+const func integer: bitOr (in integer: a, in integer: b) is
+  return integer(bin64(a) | bin64(b));
+
+const func integer: bitXor (in integer: a, in integer: b) is
+  return integer(bin64(a) >< bin64(b));
+
+const func integer: not32 (in integer: value) is
+  return 4294967295 - (value mod MOD32);
+
+const func integer: rotl32 (in integer: value, in integer: shift) is func
+  result
+    var integer: rotated is 0;
+  local
+    var integer: low is 0;
+  begin
+    low := value mod MOD32;
+    if shift = 0 then
+      rotated := low;
+    else
+      rotated := (((low << shift) mod MOD32) + (low >> (32 - shift))) mod MOD32;
+    end if;
+  end func;
+
+const func string: hex8 (in integer: value) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: shift is 28;
+  begin
+    for shift range 28 downto 0 step 4 do
+      rendered &:= HEX_DIGITS[((value >> shift) mod 16) + 1];
+    end for;
+  end func;
+
+const func array integer: preprocess (in string: message) is func
+  result
+    var array integer: data is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: bitLength is 0;
+  begin
+    for index range 1 to length(message) do
+      data &:= ord(message[index]) mod 256;
+    end for;
+    data &:= 16#80;
+    while length(data) mod 64 <> 56 do
+      data &:= 0;
+    end while;
+    bitLength := length(message) * 8;
+    for index range 7 downto 0 do
+      data &:= (bitLength >> (8 * index)) mod 256;
+    end for;
+  end func;
+
+(**
+ *  Return the 40-character SHA-1 hash of ``message``.
+ *)
+const func string: sha1Hash (in string: message) is func
+  result
+    var string: digest is "";
+  local
+    var array integer: data is 0 times 0;
+    var array integer: w is 0 times 0;
+    var integer: blockStart is 1;
+    var integer: index is 1;
+    var integer: i is 1;
+    var integer: h0 is 16#67452301;
+    var integer: h1 is 16#EFCDAB89;
+    var integer: h2 is 16#98BADCFE;
+    var integer: h3 is 16#10325476;
+    var integer: h4 is 16#C3D2E1F0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: e is 0;
+    var integer: f is 0;
+    var integer: k is 0;
+    var integer: temp is 0;
+  begin
+    data := preprocess(message);
+    for blockStart range 1 to length(data) step 64 do
+      w := 0 times 0;
+      for index range 0 to 15 do
+        w &:= data[blockStart + index * 4] * 16777216 +
+               data[blockStart + index * 4 + 1] * 65536 +
+               data[blockStart + index * 4 + 2] * 256 +
+               data[blockStart + index * 4 + 3];
+      end for;
+      for index range 17 to 80 do
+        w &:= rotl32(bitXor(bitXor(w[index - 3], w[index - 8]),
+                            bitXor(w[index - 14], w[index - 16])), 1);
+      end for;
+      a := h0;
+      b := h1;
+      c := h2;
+      d := h3;
+      e := h4;
+      for i range 1 to 80 do
+        if i <= 20 then
+          f := bitOr(bitAnd(b, c), bitAnd(not32(b), d));
+          k := 16#5A827999;
+        elsif i <= 40 then
+          f := bitXor(bitXor(b, c), d);
+          k := 16#6ED9EBA1;
+        elsif i <= 60 then
+          f := bitOr(bitOr(bitAnd(b, c), bitAnd(b, d)), bitAnd(c, d));
+          k := 16#8F1BBCDC;
+        else
+          f := bitXor(bitXor(b, c), d);
+          k := 16#CA62C1D6;
+        end if;
+        temp := (rotl32(a, 5) + f + e + k + w[i]) mod MOD32;
+        e := d;
+        d := c;
+        c := rotl32(b, 30);
+        b := a;
+        a := temp;
+      end for;
+      h0 := (h0 + a) mod MOD32;
+      h1 := (h1 + b) mod MOD32;
+      h2 := (h2 + c) mod MOD32;
+      h3 := (h3 + d) mod MOD32;
+      h4 := (h4 + e) mod MOD32;
+    end for;
+    digest := hex8(h0) & hex8(h1) & hex8(h2) & hex8(h3) & hex8(h4);
+  end func;
+
+const proc: main is func
+  begin
+    check(sha1Hash("") = "da39a3ee5e6b4b0d3255bfef95601890afd80709",
+          "sha1 of empty");
+    check(sha1Hash("abc") = "a9993e364706816aba3e25717850c26c9cd0d89d",
+          "sha1 of abc");
+    check(sha1Hash("Allan") = "872af2d8ac3d8695387e7c804bf0e02c18df9e6e",
+          "sha1 of Allan");
+    check(sha1Hash("Test String") = "a5103f9c0b7d5ff69ddc38607c74e53d4ac120f2",
+          "sha1 of Test String");
+    check(sha1Hash("The quick brown fox jumps over the lazy dog") =
+          "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12",
+          "sha1 of the quick brown fox");
+    check(sha1Hash("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq") =
+          "84983e441c3bd26ebaae4aa1f95129e5e54670f1",
+          "sha1 of the long test vector");
+    finishTests("sha1");
+  end func;

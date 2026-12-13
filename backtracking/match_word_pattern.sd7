@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Match word pattern                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/match_word_pattern.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: PatternMap is hash [char] string;
+const type: WordMap is hash [string] char;
+
+(**
+ *  Recursive matching of a pattern character to a substring.
+ *)
+const func boolean: matchBacktrack (in string: pattern, in string: inputString,
+                                    in integer: patternIndex,
+                                    in integer: stringIndex,
+                                    inout PatternMap: patternMap,
+                                    inout WordMap: wordMap) is func
+  result
+    var boolean: matches is FALSE;
+  local
+    var char: patternChar is ' ';
+    var string: mapped is "";
+    var integer: endPos is 1;
+    var string: substring is "";
+  begin
+    if patternIndex > length(pattern) and stringIndex > length(inputString) then
+      matches := TRUE;
+    elsif patternIndex > length(pattern) or stringIndex > length(inputString) then
+      matches := FALSE;
+    else
+      patternChar := pattern[patternIndex];
+      if patternChar in patternMap then
+        mapped := patternMap[patternChar];
+        if stringIndex + length(mapped) - 1 <= length(inputString) and
+           inputString[stringIndex .. stringIndex + length(mapped) - 1] = mapped then
+          matches := matchBacktrack(pattern, inputString, patternIndex + 1,
+                                    stringIndex + length(mapped), patternMap,
+                                    wordMap);
+        else
+          matches := FALSE;
+        end if;
+      else
+        for endPos range stringIndex + 1 to length(inputString) + 1 do
+          substring := inputString[stringIndex .. endPos - 1];
+          if substring not in wordMap then
+            patternMap @:= [patternChar] substring;
+            wordMap @:= [substring] patternChar;
+            if matchBacktrack(pattern, inputString, patternIndex + 1, endPos,
+                              patternMap, wordMap) then
+              matches := TRUE;
+            else
+              excl(patternMap, patternChar);
+              excl(wordMap, substring);
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  TRUE when ``pattern`` maps consistently onto ``inputString``.
+ *)
+const func boolean: matchWordPattern (in string: pattern,
+                                      in string: inputString) is func
+  result
+    var boolean: matches is FALSE;
+  local
+    var PatternMap: patternMap is PatternMap.value;
+    var WordMap: wordMap is WordMap.value;
+  begin
+    matches := matchBacktrack(pattern, inputString, 1, 1, patternMap, wordMap);
+  end func;
+
+const proc: main is func
+  begin
+    check(matchWordPattern("aba", "GraphTreesGraph"), "aba matches");
+    check(matchWordPattern("xyx", "PythonRubyPython"), "xyx matches");
+    check(not matchWordPattern("GG", "PythonJavaPython"), "GG does not match");
+    check(matchWordPattern("aa", "xyxy"), "repeated pattern letter");
+    check(not matchWordPattern("ab", "x"), "pattern longer than input");
+    check(not matchWordPattern("abc", "xy"), "pattern too long");
+    check(matchWordPattern("abc", "xyz"), "distinct letters");
+    check(not matchWordPattern("ab", "xx"), "different letters need different words");
+    finishTests("match_word_pattern");
+  end func;

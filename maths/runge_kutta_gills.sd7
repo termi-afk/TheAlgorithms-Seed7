@@ -1,0 +1,91 @@
+(********************************************************************)
+(*  Runge-Kutta-Gill method                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/runge_kutta_gills.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  1: (x - y) / 2
+ *  2: x
+ *  3: x + y
+ *)
+const func float: gillFunction (in integer: which, in float: x,
+    in float: y) is func
+  result
+    var float: value is 0.0;
+  begin
+    if which = 1 then
+      value := (x - y) / 2.0;
+    elsif which = 2 then
+      value := x;
+    else
+      value := x + y;
+    end if;
+  end func;
+
+(**
+ *  Fourth-order Runge-Kutta-Gill integration.  An empty array signals an
+ *  invalid interval or step size.
+ *)
+const func array float: rungeKuttaGills (in integer: which,
+    in float: xInitial, in float: yInitial, in float: stepSize,
+    in float: xFinal) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var float: x is 0.0;
+    var float: k1 is 0.0;
+    var float: k2 is 0.0;
+    var float: k3 is 0.0;
+    var float: k4 is 0.0;
+    var float: root2 is 0.0;
+  begin
+    if xInitial < xFinal and stepSize > 0.0 then
+      n := round((xFinal - xInitial) / stepSize);
+      y := (n + 1) times 0.0;
+      y[1] := yInitial;
+      x := xInitial;
+      root2 := sqrt(2.0);
+      for i range 1 to n do
+        k1 := stepSize * gillFunction(which, x, y[i]);
+        k2 := stepSize * gillFunction(which, x + stepSize / 2.0,
+            y[i] + k1 / 2.0);
+        k3 := stepSize * gillFunction(which, x + stepSize / 2.0,
+            y[i] + (-0.5 + 1.0 / root2) * k1 +
+            (1.0 - 1.0 / root2) * k2);
+        k4 := stepSize * gillFunction(which, x + stepSize,
+            y[i] - (1.0 / root2) * k2 + (1.0 + 1.0 / root2) * k3);
+        y[i + 1] := y[i] + (k1 + (2.0 - root2) * k2 +
+            (2.0 + root2) * k3 + k4) / 6.0;
+        x +:= stepSize;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: y is 0 times 0.0;
+  begin
+    y := rungeKuttaGills(1, 0.0, 3.0, 0.2, 5.0);
+    check(length(y) = 26, "produces 26 nodal values");
+    check(abs(y[26] - 3.4104259225717537) < 1.0e-10,
+        "final value matches doctest");
+    y := rungeKuttaGills(2, -1.0, 0.0, 0.2, 0.0);
+    check(length(y) = 6, "six points for x from -1 to 0");
+    check(abs(y[1] - 0.0) < 1.0e-15 and abs(y[2] + 0.18) < 1.0e-12 and
+          abs(y[3] + 0.32) < 1.0e-12 and abs(y[4] + 0.42) < 1.0e-12 and
+          abs(y[5] + 0.48) < 1.0e-12 and abs(y[6] + 0.5) < 1.0e-12,
+        "solution of y' = x matches doctest");
+    check(length(rungeKuttaGills(3, 0.0, 0.0, 0.2, -1.0)) = 0,
+        "final x below initial x is rejected");
+    check(length(rungeKuttaGills(2, -1.0, 0.0, -0.2, 0.0)) = 0,
+        "negative step size is rejected");
+    finishTests("runge_kutta_gills");
+  end func;

@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Least recently used page cache                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/least_recently_used.py                                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: lruPageCache is new struct
+    var integer: capacity is 10;
+    var array string: pages is 0 times "";
+  end struct;
+
+const func boolean: containsPage (in lruPageCache: cache, in string: page) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(cache.pages) do
+      if cache.pages[index] = page then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Reference a page, moving it to the front of the cache and evicting
+ *  the least recently used page when full.
+ *)
+const proc: refer (inout lruPageCache: cache, in string: page) is func
+  local
+    var array string: updated is 0 times "";
+    var integer: index is 1;
+    var integer: kept is 0;
+  begin
+    updated := [] (page);
+    for index range 1 to length(cache.pages) do
+      if cache.pages[index] <> page and kept < cache.capacity - 1 then
+        updated &:= cache.pages[index];
+        incr(kept);
+      end if;
+    end for;
+    cache.pages := updated;
+  end func;
+
+const func string: render (in lruPageCache: cache) is func
+  result
+    var string: rendered is "LRUCache(" & str(cache.capacity) & ") => [";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(cache.pages) do
+      if index > 1 then
+        rendered &:= ", ";
+      end if;
+      rendered &:= cache.pages[index];
+    end for;
+    rendered &:= "]";
+  end func;
+
+const proc: main is func
+  local
+    var lruPageCache: cache is lruPageCache.value;
+  begin
+    cache.capacity := 4;
+    refer(cache, "A");
+    refer(cache, "2");
+    refer(cache, "3");
+    check(cache.pages = [] ("3", "2", "A"), "initial order");
+    refer(cache, "A");
+    check(cache.pages = [] ("A", "3", "2"), "A becomes most recent");
+    refer(cache, "4");
+    refer(cache, "5");
+    check(cache.pages = [] ("5", "4", "A", "3"), "least recently used evicted");
+    check(render(cache) = "LRUCache(4) => [5, 4, A, 3]", "rendered cache");
+    check(containsPage(cache, "3") and not containsPage(cache, "2"), "contains");
+    finishTests("least_recently_used");
+  end func;

@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Beaufort cipher                                                  *)
+(*  Ported from TheAlgorithms/Python: ciphers/beaufort_cipher.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Repeat the key cyclically until it has the length of the message.
+ *)
+const func string: generateKey (in string: message, in string: keyword) is func
+  result
+    var string: newKey is "";
+  local
+    var integer: index is 0;
+  begin
+    newKey := keyword;
+    while length(newKey) < length(message) do
+      newKey &:= keyword[index mod length(keyword) + 1];
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Encrypt with the Beaufort cipher (uppercase letters and spaces).
+ *)
+const func string: cipherText (in string: message, in string: keyNew) is func
+  result
+    var string: encrypted is "";
+  local
+    var integer: index is 1;
+    var integer: keyIndex is 1;
+    var integer: value is 0;
+  begin
+    for index range 1 to length(message) do
+      if message[index] = ' ' then
+        encrypted &:= " ";
+      else
+        value := (pos(ALPHABET, str(message[index])) -
+                  pos(ALPHABET, str(keyNew[keyIndex]))) mod 26;
+        encrypted &:= ALPHABET[value + 1];
+        incr(keyIndex);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Decrypt with the Beaufort cipher.
+ *)
+const func string: originalText (in string: cipher, in string: keyNew) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var integer: keyIndex is 1;
+    var integer: value is 0;
+  begin
+    for index range 1 to length(cipher) do
+      if cipher[index] = ' ' then
+        plain &:= " ";
+      else
+        value := (pos(ALPHABET, str(cipher[index])) +
+                  pos(ALPHABET, str(keyNew[keyIndex])) + 24) mod 26;
+        plain &:= ALPHABET[value + 1];
+        incr(keyIndex);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: keyNew is "";
+  begin
+    check(generateKey("THE GERMAN ATTACK", "SECRET") = "SECRETSECRETSECRE",
+          "generate key");
+    keyNew := generateKey("THE GERMAN ATTACK", "SECRET");
+    check(cipherText("THE GERMAN ATTACK", keyNew) = "BDC PAYUWL JPAIYI",
+          "encrypt message");
+    check(originalText("BDC PAYUWL JPAIYI", keyNew) = "THE GERMAN ATTACK",
+          "decrypt message");
+    check(cipherText("A", generateKey("A", "Z")) = "B", "single letter");
+    check(originalText("B", generateKey("B", "Z")) = "A", "single decode");
+    check(originalText(cipherText("HELLO WORLD", generateKey("HELLO WORLD",
+          "KEY")), generateKey("HELLO WORLD", "KEY")) = "HELLO WORLD",
+          "round trip");
+    finishTests("beaufort_cipher");
+  end func;

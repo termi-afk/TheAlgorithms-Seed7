@@ -1,0 +1,83 @@
+(********************************************************************)
+(*  Weight conversions                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/weight_conversion.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: kilogramChart (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "kilogram" then factor := 1.0;
+    elsif unit = "gram" then factor := 1000.0;
+    elsif unit = "milligram" then factor := 1000000.0;
+    elsif unit = "metric-ton" then factor := 0.001;
+    elsif unit = "long-ton" then factor := 0.0009842073;
+    elsif unit = "short-ton" then factor := 0.0011023122;
+    elsif unit = "pound" then factor := 2.2046244202;
+    elsif unit = "stone" then factor := 0.1574731728;
+    elsif unit = "ounce" then factor := 35.273990723;
+    elsif unit = "carrat" then factor := 5000.0;
+    elsif unit = "atomic-mass-unit" then factor := 6.022136652e26;
+    end if;
+  end func;
+
+const func float: weightTypeChart (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "kilogram" then factor := 1.0;
+    elsif unit = "gram" then factor := 0.001;
+    elsif unit = "milligram" then factor := 0.000001;
+    elsif unit = "metric-ton" then factor := 1000.0;
+    elsif unit = "long-ton" then factor := 1016.04608;
+    elsif unit = "short-ton" then factor := 907.184;
+    elsif unit = "pound" then factor := 0.453592;
+    elsif unit = "stone" then factor := 6.35029;
+    elsif unit = "ounce" then factor := 0.0283495;
+    elsif unit = "carrat" then factor := 0.0002;
+    elsif unit = "atomic-mass-unit" then factor := 1.660540199e-27;
+    end if;
+  end func;
+
+(**
+ *  Convert a value between weight units.
+ *)
+const func float: weightConversion (in string: fromType, in string: toType,
+                                    in float: value) is func
+  result
+    var float: converted is 0.0;
+  begin
+    converted := value * kilogramChart(toType) * weightTypeChart(fromType);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(weightConversion("kilogram", "kilogram", 4.0), 4.0), "kg to kg");
+    check(near(weightConversion("kilogram", "gram", 1.0), 1000.0), "kg to gram");
+    check(near(weightConversion("kilogram", "milligram", 4.0), 4000000.0),
+          "kg to milligram");
+    check(near(weightConversion("kilogram", "metric-ton", 4.0), 0.004), "kg to tonne");
+    check(near(weightConversion("kilogram", "pound", 4.0), 8.8184976808), "kg to pound");
+    check(near(weightConversion("gram", "kilogram", 1.0), 0.001), "gram to kg");
+    check(near(weightConversion("pound", "kilogram", 4.0), 1.814368), "pound to kg");
+    check(near(weightConversion("ounce", "gram", 3.0), 85.0485), "ounce to gram");
+    finishTests("weight_conversion");
+  end func;

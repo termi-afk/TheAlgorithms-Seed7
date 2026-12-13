@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Dijkstra's two stack algorithm                                  *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  dijkstras_two_stack_algorithm.py                                *)
+(*                                                                  *)
+(*  Evaluates fully parenthesised infix expressions of whole       *)
+(*  numbers.  Digits are read one at a time, as in the original.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func boolean: isOperator (in char: symbol) is
+  return symbol = '+' or symbol = '-' or symbol = '*' or symbol = '/';
+
+const func integer: applyOperator (in char: operator, in integer: left,
+                                   in integer: right) is func
+  result
+    var integer: value is 0;
+  begin
+    case operator of
+      when {'+'}: value := left + right;
+      when {'-'}: value := left - right;
+      when {'*'}: value := left * right;
+      when {'/'}: value := left div right;
+    end case;
+  end func;
+
+const func integer: twoStackAlgorithm (in string: equation) is func
+  result
+    var integer: result is 0;
+  local
+    var array integer: operands is 0 times 0;
+    var array char: operators is 0 times ' ';
+    var integer: index is 1;
+    var char: symbol is ' ';
+    var char: operator is ' ';
+    var integer: firstOperand is 0;
+    var integer: secondOperand is 0;
+  begin
+    for index range 1 to length(equation) do
+      symbol := equation[index];
+      if symbol >= '0' and symbol <= '9' then
+        operands &:= [] (ord(symbol) - ord('0'));
+      elsif isOperator(symbol) then
+        operators &:= [] (symbol);
+      elsif symbol = ')' then
+        operator := operators[length(operators)];
+        operators := operators[1 .. length(operators) - 1];
+        firstOperand := operands[length(operands)];
+        operands := operands[1 .. length(operands) - 1];
+        secondOperand := operands[length(operands)];
+        operands := operands[1 .. length(operands) - 1];
+        operands &:= [] (applyOperator(operator, secondOperand, firstOperand));
+      end if;
+    end for;
+    result := operands[length(operands)];
+  end func;
+
+const proc: main is func
+  begin
+    check(twoStackAlgorithm("(5 + 3)") = 8, "simple addition");
+    check(twoStackAlgorithm("((9 - (2 + 9)) + (8 - 1))") = 5, "nested subtraction");
+    check(twoStackAlgorithm("((((3 - 2) - (2 + 3)) + (2 - 4)) + 3)") = -3,
+          "deeply nested expression");
+    check(twoStackAlgorithm("(5 + ((4 * 2) * (2 + 3)))") = 45, "multiplication example");
+    check(twoStackAlgorithm("(8 / 2)") = 4, "integer division");
+    check(twoStackAlgorithm("(2 * 3)") = 6, "multiplication");
+    finishTests("dijkstras_two_stack_algorithm");
+  end func;

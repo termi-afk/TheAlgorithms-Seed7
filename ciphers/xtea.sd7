@@ -1,0 +1,157 @@
+(********************************************************************)
+(*  XTEA block cipher                                                *)
+(*  Ported from TheAlgorithms/Python: ciphers/xtea.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: DELTA is 16#9E3779B9;
+const integer: MASK is 16#FFFFFFFF;
+
+(**
+ *  Bitwise exclusive or of two 32 bit values.
+ *)
+const func integer: xor32 (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: bitValue is 1;
+    var integer: index is 0;
+  begin
+    for index range 0 to 31 do
+      if (a div bitValue) mod 2 <> (b div bitValue) mod 2 then
+        result +:= bitValue;
+      end if;
+      bitValue *:= 2;
+    end for;
+  end func;
+
+(**
+ *  Read a big endian 32 bit unsigned integer from four bytes.
+ *)
+const func integer: readUint32 (in string: data, in integer: start) is func
+  result
+    var integer: value is 0;
+  begin
+    value := ((ord(data[start]) << 8) + ord(data[start + 1])) << 16 +
+             (ord(data[start + 2]) << 8) + ord(data[start + 3]);
+  end func;
+
+(**
+ *  Write a 32 bit unsigned integer as four big endian bytes.
+ *)
+const func string: writeUint32 (in integer: value) is func
+  result
+    var string: data is "";
+  begin
+    data &:= str(chr((value >> 24) mod 256));
+    data &:= str(chr((value >> 16) mod 256));
+    data &:= str(chr((value >> 8) mod 256));
+    data &:= str(chr(value mod 256));
+  end func;
+
+(**
+ *  Encrypt one 8 byte block with XTEA.
+ *)
+const func string: xteaEncrypt (in string: dataBlock, in string: xteaKey,
+                                in integer: numRounds) is func
+  result
+    var string: ciphertext is "";
+  local
+    var integer: v0 is 0;
+    var integer: v1 is 0;
+    var array integer: k is 4 times 0;
+    var integer: total is 0;
+    var integer: round is 0;
+    var integer: mix is 0;
+  begin
+    if length(dataBlock) <> 8 then
+      raise RANGE_ERROR;
+    end if;
+    if length(xteaKey) <> 16 then
+      raise RANGE_ERROR;
+    end if;
+    v0 := readUint32(dataBlock, 1);
+    v1 := readUint32(dataBlock, 5);
+    for round range 1 to 4 do
+      k[round] := readUint32(xteaKey, (round - 1) * 4 + 1);
+    end for;
+    total := 0;
+    for round range 1 to numRounds do
+      mix := xor32((xor32(v1 << 4, v1 >> 5) + v1) mod 4294967296,
+                   (total + k[total mod 4 + 1]) mod 4294967296);
+      v0 := (v0 + mix) mod 4294967296;
+      total := (total + DELTA) mod 4294967296;
+      mix := xor32((xor32(v0 << 4, v0 >> 5) + v0) mod 4294967296,
+                   (total + k[(total >> 11) mod 4 + 1]) mod 4294967296);
+      v1 := (v1 + mix) mod 4294967296;
+    end for;
+    ciphertext := writeUint32(v0) & writeUint32(v1);
+  end func;
+
+(**
+ *  Decrypt one 8 byte block with XTEA.
+ *)
+const func string: xteaDecrypt (in string: dataBlock, in string: xteaKey,
+                                in integer: numRounds) is func
+  result
+    var string: plaintext is "";
+  local
+    var integer: v0 is 0;
+    var integer: v1 is 0;
+    var array integer: k is 4 times 0;
+    var integer: total is 0;
+    var integer: round is 0;
+    var integer: mix is 0;
+  begin
+    if length(dataBlock) <> 8 then
+      raise RANGE_ERROR;
+    end if;
+    if length(xteaKey) <> 16 then
+      raise RANGE_ERROR;
+    end if;
+    v0 := readUint32(dataBlock, 1);
+    v1 := readUint32(dataBlock, 5);
+    for round range 1 to 4 do
+      k[round] := readUint32(xteaKey, (round - 1) * 4 + 1);
+    end for;
+    total := (DELTA * numRounds) mod 4294967296;
+    for round range 1 to numRounds do
+      mix := xor32((xor32(v0 << 4, v0 >> 5) + v0) mod 4294967296,
+                   (total + k[(total >> 11) mod 4 + 1]) mod 4294967296);
+      v1 := (v1 - mix + 4294967296) mod 4294967296;
+      total := (total - DELTA + 4294967296) mod 4294967296;
+      mix := xor32((xor32(v1 << 4, v1 >> 5) + v1) mod 4294967296,
+                   (total + k[total mod 4 + 1]) mod 4294967296);
+      v0 := (v0 - mix + 4294967296) mod 4294967296;
+    end for;
+    plaintext := writeUint32(v0) & writeUint32(v1);
+  end func;
+
+const proc: main is func
+  local
+    var string: zeroKey is "";
+    var string: zeroBlock is "";
+    var string: msg is "hello!!!";
+    var string: specialKey is "sixteenbyteskey!";
+    var string: encrypted is "";
+    var integer: index is 0;
+  begin
+    zeroKey := "\0;" mult 16;
+    zeroBlock := "\0;" mult 8;
+    check(xteaEncrypt(zeroBlock, zeroKey, 64) =
+          str(chr(16#FC)) & str(chr(16#92)) & str(chr(16#4D)) &
+          str(chr(16#12)) & str(chr(16#4A)) & str(chr(16#D0)) &
+          str(chr(16#ED)) & str(chr(16#50)),
+          "zero key and block test vector");
+    encrypted := xteaEncrypt(msg, specialKey, 64);
+    check(length(encrypted) = 8, "ciphertext is one block");
+    check(xteaDecrypt(encrypted, specialKey, 64) = msg,
+          "decrypt round trip");
+    check(xteaDecrypt(xteaEncrypt(zeroBlock, zeroKey, 64), zeroKey, 64) =
+          zeroBlock, "round trip zero block");
+    check(xteaEncrypt(msg, specialKey, 32) <>
+          xteaEncrypt(msg, specialKey, 64), "round count matters");
+    finishTests("xtea");
+  end func;

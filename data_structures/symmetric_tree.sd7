@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  Symmetric binary tree                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/symmetric_tree.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: data is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: data) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.data[node] := data;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func boolean: isMirror (in Tree: tree, in integer: left,
+                              in integer: right) is func
+  result
+    var boolean: mirror is FALSE;
+  begin
+    if left = 0 and right = 0 then
+      mirror := TRUE;
+    elsif left = 0 or right = 0 then
+      mirror := FALSE;
+    elsif tree.data[left] = tree.data[right] then
+      mirror := isMirror(tree, tree.left[left], tree.right[right]) and
+                isMirror(tree, tree.right[left], tree.left[right]);
+    end if;
+  end func;
+
+const func boolean: isSymmetricTree (in Tree: tree, in integer: root) is func
+  result
+    var boolean: symmetric is TRUE;
+  begin
+    if root <> 0 then
+      symmetric := isMirror(tree, tree.left[root], tree.right[root]);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+    var integer: leftNode is 0;
+    var integer: rightNode is 0;
+  begin
+    root := addNode(tree, 1);
+    leftNode := addNode(tree, 2);
+    rightNode := addNode(tree, 2);
+    tree.left[root] := leftNode;
+    tree.right[root] := rightNode;
+    tree.left[leftNode] := addNode(tree, 3);
+    tree.right[leftNode] := addNode(tree, 4);
+    tree.left[rightNode] := addNode(tree, 4);
+    tree.right[rightNode] := addNode(tree, 3);
+    check(isSymmetricTree(tree, root), "sample tree is symmetric");
+    check(tree.data[tree.left[root]] = tree.data[tree.right[root]],
+          "the two children hold equal data");
+    check(tree.data[tree.left[tree.left[root]]] =
+          tree.data[tree.right[tree.right[root]]],
+          "outer grandchildren mirror each other");
+
+    tree.data[tree.right[tree.right[root]]] := 5;
+    check(not isSymmetricTree(tree, root), "changed leaf breaks symmetry");
+    tree.data[tree.right[tree.right[root]]] := 3;
+    check(isSymmetricTree(tree, root), "restoring the leaf restores symmetry");
+
+    check(isSymmetricTree(Tree.value, 0), "an empty tree is symmetric");
+    check(not isMirror(tree, tree.left[root], 0),
+          "one missing side is not a mirror");
+    finishTests("symmetric_tree");
+  end func;

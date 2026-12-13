@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  Rotating calipers polygon diameter                              *)
+(*  Ported from TheAlgorithms/Python: geometry/rotating_calipers.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: Points is array array float;
+
+const func boolean: samePoint (in array float: a, in array float: b) is
+  return a[1] = b[1] and a[2] = b[2];
+
+const func boolean: pointLess (in array float: a, in array float: b) is
+  return a[1] < b[1] or (a[1] = b[1] and a[2] < b[2]);
+
+(**
+ *  Cross product of vectors (origin -> pointA) and (origin -> pointB).
+ *)
+const func float: crossProduct (in array float: origin,
+                                in array float: pointA,
+                                in array float: pointB) is
+  return (pointA[1] - origin[1]) * (pointB[2] - origin[2]) -
+         (pointA[2] - origin[2]) * (pointB[1] - origin[1]);
+
+const func float: distanceSquared (in array float: pointA,
+                                   in array float: pointB) is
+  return (pointA[1] - pointB[1]) ** 2 + (pointA[2] - pointB[2]) ** 2;
+
+const func boolean: containsPoint (in Points: points,
+                                   in array float: point) is forward;
+
+const func Points: convexHull (in Points: points) is func
+  result
+    var Points: hull is 0 times [] (0.0);
+  local
+    var Points: uniquePoints is 0 times [] (0.0);
+    var Points: lowerHull is 0 times [] (0.0);
+    var Points: upperHull is 0 times [] (0.0);
+    var integer: index is 1;
+    var integer: j is 0;
+    var array float: current is [] (0.0, 0.0);
+  begin
+    hull := 0 times [] (0.0);
+    for index range 1 to length(points) do
+      if not containsPoint(uniquePoints, points[index]) then
+        uniquePoints &:= points[index];
+      end if;
+    end for;
+    for index range 2 to length(uniquePoints) do
+      current := uniquePoints[index];
+      j := index - 1;
+      while j >= 1 and pointLess(current, uniquePoints[j]) do
+        uniquePoints[j + 1] := uniquePoints[j];
+        j := j - 1;
+      end while;
+      uniquePoints[j + 1] := current;
+    end for;
+    if length(uniquePoints) <= 1 then
+      hull := uniquePoints;
+    else
+      for index range 1 to length(uniquePoints) do
+        while length(lowerHull) >= 2 and
+              crossProduct(lowerHull[length(lowerHull) - 1],
+                           lowerHull[length(lowerHull)],
+                           uniquePoints[index]) <= 0.0 do
+          lowerHull := lowerHull[1 .. length(lowerHull) - 1];
+        end while;
+        lowerHull &:= uniquePoints[index];
+      end for;
+      for index range length(uniquePoints) downto 1 do
+        while length(upperHull) >= 2 and
+              crossProduct(upperHull[length(upperHull) - 1],
+                           upperHull[length(upperHull)],
+                           uniquePoints[index]) <= 0.0 do
+          upperHull := upperHull[1 .. length(upperHull) - 1];
+        end while;
+        upperHull &:= uniquePoints[index];
+      end for;
+      hull := lowerHull[1 .. length(lowerHull) - 1] &
+              upperHull[1 .. length(upperHull) - 1];
+    end if;
+  end func;
+
+const func boolean: containsPoint (in Points: points,
+                                   in array float: point) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(points) do
+      if samePoint(points[index], point) then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return ``[diameter, x1, y1, x2, y2]`` for the polygon diameter and
+ *  an antipodal pair of points.
+ *)
+const func array float: rotatingCalipers (in Points: points) is func
+  result
+    var array float: answer is [] (0.0, 0.0, 0.0, 0.0, 0.0);
+  local
+    var Points: hull is 0 times [] (0.0);
+    var integer: hullSize is 0;
+    var float: maxDistSquared is 0.0;
+    var array float: bestFirst is [] (0.0, 0.0);
+    var array float: bestSecond is [] (0.0, 0.0);
+    var integer: currentIdx is 1;
+    var integer: nextIdx is 1;
+    var integer: antipodalIdx is 1;
+    var float: distSq is 0.0;
+    var integer: candidateIdx is 1;
+  begin
+    if length(points) >= 2 then
+      hull := convexHull(points);
+      hullSize := length(hull);
+      if hullSize = 1 then
+        answer := [] (0.0, hull[1][1], hull[1][2], hull[1][1], hull[1][2]);
+      elsif hullSize = 2 then
+        answer := [] (sqrt(distanceSquared(hull[1], hull[2])),
+                      hull[1][1], hull[1][2], hull[2][1], hull[2][2]);
+      else
+        bestFirst := hull[1];
+        bestSecond := hull[2];
+        antipodalIdx := 2;
+        while crossProduct(hull[1], hull[2], hull[(antipodalIdx mod hullSize) + 1]) >
+              crossProduct(hull[1], hull[2], hull[antipodalIdx]) do
+          antipodalIdx := (antipodalIdx mod hullSize) + 1;
+        end while;
+        for currentIdx range 1 to hullSize do
+          nextIdx := (currentIdx mod hullSize) + 1;
+          while crossProduct(hull[currentIdx], hull[nextIdx],
+                             hull[(antipodalIdx mod hullSize) + 1]) >
+                crossProduct(hull[currentIdx], hull[nextIdx],
+                             hull[antipodalIdx]) do
+            antipodalIdx := (antipodalIdx mod hullSize) + 1;
+          end while;
+          candidateIdx := (antipodalIdx mod hullSize) + 1;
+          distSq := distanceSquared(hull[currentIdx], hull[antipodalIdx]);
+          if distSq > maxDistSquared then
+            maxDistSquared := distSq;
+            bestFirst := hull[currentIdx];
+            bestSecond := hull[antipodalIdx];
+          end if;
+          distSq := distanceSquared(hull[currentIdx], hull[candidateIdx]);
+          if distSq > maxDistSquared then
+            maxDistSquared := distSq;
+            bestFirst := hull[currentIdx];
+            bestSecond := hull[candidateIdx];
+          end if;
+          distSq := distanceSquared(hull[nextIdx], hull[antipodalIdx]);
+          if distSq > maxDistSquared then
+            maxDistSquared := distSq;
+            bestFirst := hull[nextIdx];
+            bestSecond := hull[antipodalIdx];
+          end if;
+          distSq := distanceSquared(hull[nextIdx], hull[candidateIdx]);
+          if distSq > maxDistSquared then
+            maxDistSquared := distSq;
+            bestFirst := hull[nextIdx];
+            bestSecond := hull[candidateIdx];
+          end if;
+        end for;
+        answer := [] (sqrt(maxDistSquared), bestFirst[1], bestFirst[2],
+                      bestSecond[1], bestSecond[2]);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: answer is 0 times 0.0;
+  begin
+    answer := rotatingCalipers([] ([] (0.0, 0.0), [] (3.0, 0.0),
+                                   [] (3.0, 4.0), [] (0.0, 4.0)));
+    check(abs(answer[1] - 5.0) < 1.0E-9, "diameter of 3x4 rectangle");
+    answer := rotatingCalipers([] ([] (0.0, 0.0), [] (0.0, 5.0)));
+    check(abs(answer[1] - 5.0) < 1.0E-9, "diameter of two points");
+    answer := rotatingCalipers([] ([] (1.0, 1.0), [] (1.0, 1.0)));
+    check(abs(answer[1]) < 1.0E-9, "diameter of duplicate points");
+    answer := rotatingCalipers([] ([] (0.0, 0.0), [] (1.0, 1.0),
+                                   [] (2.0, 2.0), [] (3.0, 3.0)));
+    check(abs(answer[1] - 4.242640687119285) < 1.0E-9,
+          "diameter of collinear points");
+    check(length(convexHull([] ([] (0.0, 0.0), [] (3.0, 0.0),
+                               [] (3.0, 3.0), [] (0.0, 3.0),
+                               [] (1.0, 1.0)))) = 4,
+          "convex hull drops interior point");
+    check(length(rotatingCalipers([] ([] (0.0, 0.0), [] (3.0, 4.0)))) = 5,
+          "result contains distance and pair");
+    finishTests("rotating_calipers");
+  end func;

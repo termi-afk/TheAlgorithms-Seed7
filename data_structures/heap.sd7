@@ -1,0 +1,156 @@
+(********************************************************************)
+(*  Max heap with build, extract, insert and heap sort              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/heap.py                                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Heap is new struct
+    var array integer: h is 0 times 0;
+    var integer: heapSize is 0;
+  end struct;
+
+const func integer: parentIndex (in integer: childIndex) is func
+  result
+    var integer: parent is -1;
+  begin
+    if childIndex > 0 then
+      parent := (childIndex - 1) div 2;
+    end if;
+  end func;
+
+(**
+ *  Restore the max heap property in the subtree rooted at ``index``.
+ *)
+const proc: maxHeapify (inout Heap: heap, in integer: index) is func
+  local
+    var integer: violation is 0;
+    var integer: leftChild is 0;
+    var integer: rightChild is 0;
+    var integer: temp is 0;
+  begin
+    if index <= heap.heapSize then
+      violation := index;
+      leftChild := 2 * index;
+      rightChild := 2 * index + 1;
+      if leftChild <= heap.heapSize and
+         heap.h[leftChild] > heap.h[violation] then
+        violation := leftChild;
+      end if;
+      if rightChild <= heap.heapSize and
+         heap.h[rightChild] > heap.h[violation] then
+        violation := rightChild;
+      end if;
+      if violation <> index then
+        temp := heap.h[index];
+        heap.h[index] := heap.h[violation];
+        heap.h[violation] := temp;
+        maxHeapify(heap, violation);
+      end if;
+    end if;
+  end func;
+
+const proc: buildMaxHeap (inout Heap: heap, in array integer: values) is func
+  local
+    var integer: index is 1;
+  begin
+    heap.h := values;
+    heap.heapSize := length(values);
+    if heap.heapSize > 1 then
+      for index range heap.heapSize div 2 downto 1 do
+        maxHeapify(heap, index);
+      end for;
+    end if;
+  end func;
+
+const func array integer: toArray (in Heap: heap) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    if heap.heapSize > 0 then
+      values := heap.h[1 .. heap.heapSize];
+    end if;
+  end func;
+
+const func integer: extractMax (inout Heap: heap) is func
+  result
+    var integer: maximum is 0;
+  begin
+    if heap.heapSize >= 2 then
+      maximum := heap.h[1];
+      heap.h[1] := heap.h[heap.heapSize];
+      decr(heap.heapSize);
+      heap.h := heap.h[1 .. heap.heapSize];
+      maxHeapify(heap, 1);
+    elsif heap.heapSize = 1 then
+      maximum := heap.h[1];
+      decr(heap.heapSize);
+      heap.h := 0 times 0;
+    end if;
+  end func;
+
+const proc: insert (inout Heap: heap, in integer: value) is func
+  local
+    var integer: index is 0;
+  begin
+    heap.h &:= [] (value);
+    incr(heap.heapSize);
+    index := heap.heapSize div 2;
+    while index >= 1 do
+      maxHeapify(heap, index);
+      index := (index - 1) div 2;
+    end while;
+  end func;
+
+(**
+ *  Sort the heap in place (ascending); the heap size is preserved.
+ *)
+const proc: heapSort (inout Heap: heap) is func
+  local
+    var integer: size is 0;
+    var integer: index is 0;
+    var integer: temp is 0;
+  begin
+    size := heap.heapSize;
+    for index range size downto 2 do
+      temp := heap.h[1];
+      heap.h[1] := heap.h[index];
+      heap.h[index] := temp;
+      decr(heap.heapSize);
+      maxHeapify(heap, 1);
+    end for;
+    heap.heapSize := size;
+  end func;
+
+const proc: main is func
+  local
+    var Heap: heap is Heap.value;
+  begin
+    buildMaxHeap(heap, [] (103, 9, 1, 7, 11, 15, 25, 201, 209, 107, 5));
+    check(toArray(heap) = [] (209, 201, 25, 103, 107, 15, 1, 9, 7, 11, 5),
+          "build max heap from the doctest input");
+    check(extractMax(heap) = 209, "extract max returns 209");
+    check(toArray(heap) = [] (201, 107, 25, 103, 11, 15, 1, 9, 7, 5),
+          "array after extracting the maximum");
+    insert(heap, 100);
+    check(toArray(heap) = [] (201, 107, 25, 103, 100, 15, 1, 9, 7, 5, 11),
+          "insert 100 into the heap");
+    heapSort(heap);
+    check(toArray(heap) = [] (1, 5, 7, 9, 11, 15, 25, 100, 103, 107, 201),
+          "heap sort produces ascending order");
+
+    buildMaxHeap(heap, [] (20, 40, 50, 20, 10));
+    check(toArray(heap) = [] (50, 40, 20, 20, 10), "build from 20, 40, 50, 20, 10");
+    buildMaxHeap(heap, [] (1, 2, 3, 4, 5, 6, 7, 8, 9, 0));
+    check(toArray(heap) = [] (9, 8, 7, 4, 5, 6, 3, 2, 1, 0),
+          "build from 1 .. 9, 0");
+    buildMaxHeap(heap, [] (514, 5, 61, 57, 8, 99, 105));
+    check(toArray(heap) = [] (514, 57, 105, 5, 8, 99, 61),
+          "build from 514, 5, 61, 57, 8, 99, 105");
+    check(parentIndex(1) = 0 and parentIndex(2) = 0 and parentIndex(3) = 1 and
+          parentIndex(4) = 1 and parentIndex(5) = 2 and parentIndex(0) = -1,
+          "parent index of child positions");
+    finishTests("heap");
+  end func;

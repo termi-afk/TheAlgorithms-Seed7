@@ -1,0 +1,47 @@
+(********************************************************************)
+(*  Malus's law                                                     *)
+(*  Ported from TheAlgorithms/Python: physics/malus_law.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func boolean: validMalusInput (in float: initialIntensity,
+    in float: angle) is
+  return initialIntensity >= 0.0 and angle >= 0.0 and angle <= 360.0;
+
+(**
+ *  Intensity transmitted through a polariser:
+ *  I = I0 * cos^2(theta), with the angle given in degrees.
+ *)
+const func float: malusLaw (in float: initialIntensity,
+    in float: angle) is func
+  result
+    var float: intensity is 0.0;
+  local
+    var float: cosine is 0.0;
+  begin
+    if not validMalusInput(initialIntensity, angle) then
+      raise RANGE_ERROR;
+    end if;
+    cosine := cos(angle * PI / 180.0);
+    intensity := initialIntensity * cosine * cosine;
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.005;
+
+const proc: main is func
+  begin
+    check(close(malusLaw(10.0, 45.0), 5.0), "45 degrees halves 10 units");
+    check(close(malusLaw(100.0, 60.0), 25.0), "60 degrees quarters 100 units");
+    check(close(malusLaw(50.0, 150.0), 37.5), "150 degrees transmits 75 percent");
+    check(close(malusLaw(75.0, 270.0), 0.0), "crossed polarisers block light");
+    check(close(malusLaw(100.0, 180.0), 100.0), "180 degrees restores intensity");
+    check(close(malusLaw(100.0, 360.0), 100.0), "360 degrees restores intensity");
+    check(not validMalusInput(-100.0, 90.0), "negative intensity is rejected");
+    check(not validMalusInput(10.0, 900.0), "angle above 360 is rejected");
+    finishTests("malus_law");
+  end func;

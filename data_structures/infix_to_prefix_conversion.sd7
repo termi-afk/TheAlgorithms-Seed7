@@ -1,0 +1,142 @@
+(********************************************************************)
+(*  Infix to prefix conversion                                      *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  infix_to_prefix_conversion.py                                   *)
+(*                                                                  *)
+(*  The prefix result is obtained by reversing the infix expression, *)
+(*  swapping parentheses, converting to postfix and reversing again. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: priority (in char: operator) is func
+  result
+    var integer: level is 0;
+  begin
+    case operator of
+      when {'^'}: level := 3;
+      when {'*', '/', '%'}: level := 2;
+      when {'+', '-'}: level := 1;
+    end case;
+  end func;
+
+const func boolean: isOperandChar (in char: symbol) is
+  return isLetter(symbol) or (symbol >= '0' and symbol <= '9');
+
+const proc: infixToPostfix (in string: infix, inout string: postfix,
+                            inout boolean: valid) is func
+  local
+    var array char: stack is 0 times ' ';
+    var array string: output is 0 times "";
+    var integer: index is 1;
+    var char: symbol is ' ';
+  begin
+    postfix := "";
+    valid := TRUE;
+    for index range 1 to length(infix) do
+      symbol := infix[index];
+      if isOperandChar(symbol) then
+        output &:= [] (str(symbol));
+      elsif symbol = '(' then
+        stack &:= [] (symbol);
+      elsif symbol = ')' then
+        if length(stack) = 0 then
+          valid := FALSE;
+        else
+          while length(stack) <> 0 and stack[length(stack)] <> '(' do
+            output &:= [] (str(stack[length(stack)]));
+            stack := stack[1 .. length(stack) - 1];
+          end while;
+          if length(stack) = 0 then
+            valid := FALSE;
+          else
+            stack := stack[1 .. length(stack) - 1];
+          end if;
+        end if;
+      elsif length(stack) = 0 then
+        stack &:= [] (symbol);
+      else
+        while length(stack) <> 0 and stack[length(stack)] <> '(' and
+              priority(symbol) <= priority(stack[length(stack)]) do
+          output &:= [] (str(stack[length(stack)]));
+          stack := stack[1 .. length(stack) - 1];
+        end while;
+        stack &:= [] (symbol);
+      end if;
+    end for;
+    while length(stack) <> 0 do
+      if stack[length(stack)] = '(' then
+        valid := FALSE;
+      else
+        output &:= [] (str(stack[length(stack)]));
+      end if;
+      stack := stack[1 .. length(stack) - 1];
+    end while;
+    for index range 1 to length(output) do
+      postfix &:= output[index];
+    end for;
+  end func;
+
+const func string: swapped (in string: infix) is func
+  result
+    var string: reversedInfix is "";
+  local
+    var string: source is "";
+    var integer: position is 0;
+    var char: symbol is ' ';
+  begin
+    source := reverse(infix);
+    for position range 1 to length(source) do
+      symbol := source[position];
+      if symbol = '(' then
+        reversedInfix &:= ")";
+      elsif symbol = ')' then
+        reversedInfix &:= "(";
+      else
+        reversedInfix &:= str(symbol);
+      end if;
+    end for;
+  end func;
+
+const func string: infixToPrefix (in string: infix, inout boolean: valid) is func
+  result
+    var string: prefix is "";
+  local
+    var string: postfix is "";
+  begin
+    infixToPostfix(swapped(infix), postfix, valid);
+    if valid then
+      prefix := reverse(postfix);
+    end if;
+  end func;
+
+const func string: postfixOf (in string: infix) is func
+  result
+    var string: postfix is "";
+  local
+    var boolean: valid is TRUE;
+  begin
+    infixToPostfix(infix, postfix, valid);
+  end func;
+
+const proc: main is func
+  local
+    var boolean: valid is TRUE;
+    var string: prefix is "";
+  begin
+    check(postfixOf("a+b^c") = "abc^+", "postfix of a+b^c");
+    check(postfixOf("1*((-a)*2+b)") = "1a-2*b+*", "postfix with unary minus");
+    check(postfixOf("") = "", "empty expression has empty postfix");
+    check(infixToPrefix("a+b^c", valid) = "+a^bc" and valid, "prefix of a+b^c");
+    check(infixToPrefix("1*((-a)*2+b)", valid) = "*1+*-a2b" and valid,
+          "prefix with unary minus");
+    check(infixToPrefix("", valid) = "" and valid, "empty prefix expression");
+    check(infixToPrefix("(()", valid) = "" and not valid, "unmatched opening bracket");
+    check(infixToPrefix("())", valid) = "" and not valid, "unmatched closing bracket");
+    check(infixToPrefix("a+b*c-d/e", valid) = "+a-*bc/de" and valid,
+          "mixed operator precedence");
+    check(postfixOf("a+b*c-d/e") = "abc*+de/-", "postfix with mixed precedence");
+    finishTests("infix_to_prefix_conversion");
+  end func;

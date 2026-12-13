@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Vector 3D to 2D projection and rotation                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphics/vector3_for_2d_rendering.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: pair2d is new struct
+    var float: x is 0.0;
+    var float: y is 0.0;
+  end struct;
+
+const type: triple3d is new struct
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: z is 0.0;
+  end struct;
+
+(**
+ *  Project a 3D point onto a 2D surface with a simple perspective
+ *  divide.
+ *)
+const func pair2d: convertTo2d (in float: x, in float: y, in float: z,
+                                in float: scale, in float: distance) is func
+  result
+    var pair2d: projected is pair2d.value;
+  begin
+    projected.x := ((x * distance) / (z + distance)) * scale;
+    projected.y := ((y * distance) / (z + distance)) * scale;
+  end func;
+
+(**
+ *  Rotate a point around the x, y or z axis. The angle is wrapped to
+ *  [0, 360) and converted to radians with the upstream scaling.
+ *)
+const func triple3d: rotate (in float: x, in float: y, in float: z,
+                             in char: axis, in float: angle) is func
+  result
+    var triple3d: rotated is triple3d.value;
+  local
+    var float: radians is 0.0;
+    var float: wrapped is 0.0;
+  begin
+    wrapped := angle mod 360.0;
+    radians := wrapped / 450.0 * 180.0 / PI;
+    case axis of
+      when {'z'}:
+        rotated.x := x * cos(radians) - y * sin(radians);
+        rotated.y := y * cos(radians) + x * sin(radians);
+        rotated.z := z;
+      when {'x'}:
+        rotated.y := y * cos(radians) - z * sin(radians);
+        rotated.z := z * cos(radians) + y * sin(radians);
+        rotated.x := x;
+      when {'y'}:
+        rotated.x := x * cos(radians) - z * sin(radians);
+        rotated.z := z * cos(radians) + x * sin(radians);
+        rotated.y := y;
+      otherwise:
+        raise RANGE_ERROR;
+    end case;
+  end func;
+
+const proc: main is func
+  local
+    var pair2d: projected is pair2d.value;
+    var triple3d: turned is triple3d.value;
+  begin
+    projected := convertTo2d(1.0, 2.0, 3.0, 10.0, 10.0);
+    check(abs(projected.x - 7.6923076923076925) < 1.0E-12 and
+          abs(projected.y - 15.384615384615385) < 1.0E-12,
+          "project (1, 2, 3) with scale and distance 10");
+    projected := convertTo2d(0.0, 0.0, 0.0, 5.0, 10.0);
+    check(projected.x = 0.0 and projected.y = 0.0,
+          "the origin projects to the origin");
+    projected := convertTo2d(2.0, 2.0, 0.0, 1.0, 2.0);
+    check(abs(projected.x - 2.0) < 1.0E-12,
+          "scale and distance cancel at z = 0");
+    turned := rotate(1.0, 2.0, 3.0, 'y', 90.0);
+    check(abs(turned.x - 3.130524675073759) < 1.0E-12 and
+          abs(turned.y - 2.0) < 1.0E-12 and
+          abs(turned.z - 0.4470070007889556) < 1.0E-12,
+          "rotate around y by 90 degrees");
+    turned := rotate(1.0, 2.0, 3.0, 'z', 180.0);
+    check(abs(turned.x - 0.999736015495891) < 1.0E-12 and
+          abs(turned.y - (-2.0001319704760485)) < 1.0E-12 and
+          turned.z = 3.0,
+          "rotate around z by 180 degrees");
+    turned := rotate(1.0, 2.0, 3.0, 'x', -90.0);
+    check(abs(turned.y - (-2.5049096187183877)) < 1.0E-12 and
+          abs(turned.z - (-2.5933429780983657)) < 1.0E-12,
+          "rotate around x by -90 degrees");
+    turned := rotate(1.0, 2.0, 3.0, 'x', 450.0);
+    check(abs(turned.y - 3.5776792428178217) < 1.0E-12,
+          "450 degrees wraps around to 90");
+    finishTests("vector3_for_2d_rendering");
+  end func;

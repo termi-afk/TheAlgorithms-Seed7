@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  Federated averaging (FedAvg)                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/federated_averaging.py                     *)
+(*                                                                  *)
+(*  Tensors are represented as flat float vectors; validation uses  *)
+(*  a flag instead of exceptions.                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: model is array float;
+
+(**
+ *  Weighted average of client models.  ``valid`` is FALSE for empty
+ *  input, mismatched lengths, negative weights or a non-positive sum.
+ *)
+const func model: federatedAverage (in array model: clients,
+                                    in array float: weights,
+                                    inout boolean: valid) is func
+  result
+    var model: averaged is 0 times 0.0;
+  local
+    var integer: client is 1;
+    var integer: layer is 1;
+    var integer: index is 1;
+    var float: total is 0.0;
+  begin
+    valid := TRUE;
+    if length(clients) = 0 then
+      valid := FALSE;
+      averaged := 0 times 0.0;
+    elsif length(weights) <> length(clients) then
+      valid := FALSE;
+      averaged := 0 times 0.0;
+    else
+      for index range 1 to length(weights) do
+        if weights[index] < 0.0 then
+          valid := FALSE;
+        end if;
+        total +:= weights[index];
+      end for;
+      if total <= 0.0 then
+        valid := FALSE;
+      end if;
+      for client range 2 to length(clients) do
+        if length(clients[client]) <> length(clients[1]) then
+          valid := FALSE;
+        end if;
+      end for;
+      if valid then
+        averaged := length(clients[1]) times 0.0;
+        for layer range 1 to length(averaged) do
+          for client range 1 to length(clients) do
+            averaged[layer] +:= weights[client] * clients[client][layer];
+          end for;
+          averaged[layer] /:= total;
+        end for;
+      else
+        averaged := 0 times 0.0;
+      end if;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array model: clients is 0 times (0 times 0.0);
+    var model: averaged is 0 times 0.0;
+    var boolean: valid is FALSE;
+  begin
+    clients := [] ([] (1.0, 2.0, 3.0, 4.0), [] (3.0, 4.0, 5.0, 6.0));
+    averaged := federatedAverage(clients, [] (1.0, 1.0), valid);
+    check(valid, "equal weights are valid");
+    check(averaged = [] (2.0, 3.0, 4.0, 5.0), "equal-weight average");
+    averaged := federatedAverage(clients, [] (2.0, 1.0), valid);
+    check(valid, "custom weights are valid");
+    check(near(averaged[1], 1.6666667), "weighted first value");
+    check(near(averaged[2], 2.6666667), "weighted second value");
+    check(near(averaged[4], 4.6666667), "weighted fourth value");
+    averaged := federatedAverage(clients, [] (0.5, 2.0), valid);
+    check(near(averaged[1], 2.6), "normalized weights");
+    averaged := federatedAverage(clients, [] (1.0, -1.0), valid);
+    check(not valid and averaged = (0 times 0.0), "negative weight rejected");
+    averaged := federatedAverage(clients, [] (0.0, 0.0), valid);
+    check(not valid, "zero weight sum rejected");
+    averaged := federatedAverage(clients, [] (1.0), valid);
+    check(not valid, "weight count must match clients");
+    averaged := federatedAverage([] ([] (1.0), [] (1.0, 2.0)), [] (1.0, 1.0),
+                                 valid);
+    check(not valid, "mismatched model sizes rejected");
+    finishTests("federated_averaging");
+  end func;

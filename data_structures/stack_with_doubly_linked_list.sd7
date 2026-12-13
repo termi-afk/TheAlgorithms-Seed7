@@ -1,0 +1,124 @@
+(********************************************************************)
+(*  Stack with a doubly linked list                                 *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  stack_with_doubly_linked_list.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: prevs is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+
+const proc: resetStack is func
+  begin
+    values := 0 times 0;
+    prevs := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    prevs &:= [] (0);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const proc: push (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    if head = 0 then
+      head := node;
+    else
+      prevs[head] := node;
+      nexts[node] := head;
+      head := node;
+    end if;
+  end func;
+
+const func integer: pop is func
+  result
+    var integer: value is 0;
+  local
+    var integer: oldHead is 0;
+  begin
+    if head <> 0 then
+      oldHead := head;
+      value := values[oldHead];
+      head := nexts[oldHead];
+      if head <> 0 then
+        prevs[head] := 0;
+      end if;
+    end if;
+  end func;
+
+const func integer: top is func
+  result
+    var integer: value is 0;
+  begin
+    if head <> 0 then
+      value := values[head];
+    end if;
+  end func;
+
+const func integer: stackLength is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func boolean: isEmpty is
+  return head = 0;
+
+const func string: stackString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      rendered &:= str(values[node]) & "->";
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    resetStack;
+    check(isEmpty, "new doubly linked stack is empty");
+    check(stackString = "", "empty stack renders as empty");
+    push(4);
+    push(5);
+    push(6);
+    push(7);
+    check(top = 7, "top returns the last pushed value");
+    check(stackLength = 4, "length after four pushes");
+    check(stackString = "7->6->5->4->", "stack renders top first");
+    check(pop = 7, "pop returns 7");
+    check(pop = 6, "pop returns 6");
+    check(stackString = "5->4->", "remaining elements after two pops");
+    check(top = 5, "top is 5 after pops");
+    check(not isEmpty, "stack is not empty yet");
+    check(pop = 5 and pop = 4, "draining the stack");
+    check(isEmpty, "stack is empty after draining");
+    check(pop = 0, "pop on empty stack is safe");
+    check(top = 0, "top on empty stack is safe");
+    finishTests("stack_with_doubly_linked_list");
+  end func;

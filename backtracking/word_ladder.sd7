@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Word ladder                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/word_ladder.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: WordSet is hash [string] boolean;
+
+(**
+ *  Replace the character at ``position`` (1-based) by ``replacement``.
+ *)
+const func string: replaceChar (in string: word, in integer: position,
+                                in char: replacement) is func
+  result
+    var string: replaced is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(word) do
+      if index = position then
+        replaced &:= str(replacement);
+      else
+        replaced &:= str(word[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Depth-first search for a one-letter-at-a-time transformation.
+ *)
+const func array string: backtrack (in string: currentWord,
+                                    in array string: path,
+                                    in string: endWord,
+                                    inout WordSet: wordSet) is func
+  result
+    var array string: result is 0 times "";
+  local
+    var integer: position is 1;
+    var integer: code is 1;
+    var char: replacement is ' ';
+    var string: transformed is "";
+  begin
+    if currentWord = endWord then
+      result := path;
+    else
+      position := 1;
+      while position <= length(currentWord) and length(result) = 0 do
+        code := ord('a');
+        while code <= ord('z') and length(result) = 0 do
+          replacement := chr(code);
+          transformed := replaceChar(currentWord, position, replacement);
+          if transformed in wordSet then
+            excl(wordSet, transformed);
+            result := backtrack(transformed, path & [] (transformed),
+                                endWord, wordSet);
+            if length(result) = 0 then
+              wordSet @:= [transformed] TRUE;
+            end if;
+          end if;
+          incr(code);
+        end while;
+        incr(position);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Shortest found transformation from ``beginWord`` to ``endWord``,
+ *  or an empty list when none exists.
+ *)
+const func array string: wordLadder (in string: beginWord,
+                                     in string: endWord,
+                                     in array string: words) is func
+  result
+    var array string: path is 0 times "";
+  local
+    var WordSet: wordSet is WordSet.value;
+    var integer: index is 1;
+    var array string: noPath is 0 times "";
+  begin
+    for index range 1 to length(words) do
+      wordSet @:= [words[index]] TRUE;
+    end for;
+    if endWord not in wordSet then
+      path := noPath;
+    else
+      path := backtrack(beginWord, [] (beginWord), endWord, wordSet);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(wordLadder("hit", "cog",
+                     [] ("hot", "dot", "dog", "lot", "log", "cog")) =
+          [] ("hit", "hot", "dot", "lot", "log", "cog"), "hit to cog");
+    check(wordLadder("hit", "cog",
+                     [] ("hot", "dot", "dog", "lot", "log")) = (0 times ""),
+          "cog missing from the set");
+    check(wordLadder("lead", "gold",
+                     [] ("load", "goad", "gold", "lead", "lord")) =
+          [] ("lead", "lead", "load", "goad", "gold"),
+          "lead to gold with repeated start");
+    check(wordLadder("game", "code",
+                     [] ("came", "cage", "code", "cade", "gave")) =
+          [] ("game", "came", "cade", "code"), "game to code");
+    check(wordLadder("a", "a", [] ("a")) = [] ("a"), "already equal words");
+    check(wordLadder("ab", "bb", [] ("bb")) = [] ("ab", "bb"),
+          "two letter transformation");
+    check(wordLadder("ab", "ba", [] ("ba")) = (0 times ""),
+          "two letters apart needs an intermediate");
+    check(wordLadder("aa", "bb", [] ("ab", "bb")) = [] ("aa", "ab", "bb"),
+          "three step transformation");
+    finishTests("word_ladder");
+  end func;

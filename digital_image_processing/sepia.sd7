@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Sepia tone                                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/sepia.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Clamp a value to the 8-bit range.
+ *)
+const func integer: normalize (in float: value) is func
+  result
+    var integer: result is 0;
+  begin
+    if value < 0.0 then
+      result := 0;
+    elsif value > 255.0 then
+      result := 255;
+    else
+      result := trunc(value);
+    end if;
+  end func;
+
+(**
+ *  YUV luminance of a BGR triple.
+ *)
+const func float: toGrayscale (in integer: blue, in integer: green,
+                               in integer: red) is
+  return 0.2126 * float(red) + 0.587 * float(green) + 0.114 * float(blue);
+
+(**
+ *  Convert each BGR pixel to sepia. ``image`` rows hold 3 values per
+ *  pixel and the result keeps the BGR channel order of the upstream
+ *  OpenCV code.
+ *)
+const func intMatrix: makeSepia (in intMatrix: image,
+                                 in integer: factor) is func
+  result
+    var intMatrix: toned is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: pixel is 1;
+    var float: grey is 0.0;
+  begin
+    for row range 1 to length(image) do
+      toned &:= 0 times 0;
+      for pixel range 1 to length(image[row]) div 3 do
+        grey := toGrayscale(image[row][pixel * 3 - 2],
+                            image[row][pixel * 3 - 1],
+                            image[row][pixel * 3]);
+        toned[row] &:= normalize(grey);
+        toned[row] &:= normalize(grey + float(factor));
+        toned[row] &:= normalize(grey + 2.0 * float(factor));
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(toGrayscale(0, 0, 0)) < 1.0E-12,
+          "black has zero luminance");
+    check(abs(toGrayscale(255, 255, 255) - 232.968) < 1.0E-9,
+          "white luminance uses the upstream weights");
+    check(makeSepia([] ([] (0, 0, 0)), 10) = [] ([] (0, 10, 20)),
+          "black becomes a dark sepia tone");
+    check(makeSepia([] ([] (255, 255, 255)), 30) = [] ([] (232, 255, 255)),
+          "white stays white when the sepia offset clamps");
+    check(makeSepia([] ([] (0, 0, 255)), 10) =
+          [] ([] (54, 64, 74)),
+          "pure red is toned towards sepia");
+    check(makeSepia([] ([] (10, 10, 10)), 0) = [] ([] (9, 9, 9)),
+          "a grey pixel with factor 0 is toned by the luminance weights");
+    finishTests("sepia");
+  end func;

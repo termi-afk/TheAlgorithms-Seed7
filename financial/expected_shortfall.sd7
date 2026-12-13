@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Expected shortfall (conditional value at risk)                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/expected_shortfall.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Return a sorted copy of the returns (insertion sort, ascending).
+ *)
+const func array float: sortedReturns (in array float: returns) is func
+  result
+    var array float: sorted is 0 times 0.0;
+  local
+    var float: current is 0.0;
+    var integer: index is 1;
+  begin
+    sorted := returns;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      while index > 1 and sorted[index - 1] > current do
+        sorted[index] := sorted[index - 1];
+        decr(index);
+      end while;
+      sorted[index] := current;
+    end for;
+  end func;
+
+(**
+ *  Linear interpolation between the closest ranks (NumPy type 7).
+ *)
+const func float: linearInterpolatedQuantile (in array float: sortedValues,
+                                              in float: quantile) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: position is 0.0;
+    var integer: lowerIndex is 0;
+    var float: fraction is 0.0;
+  begin
+    position := float(length(sortedValues) - 1) * quantile;
+    lowerIndex := trunc(position);
+    fraction := position - float(lowerIndex);
+    if lowerIndex = length(sortedValues) - 1 then
+      value := sortedValues[length(sortedValues)];
+    else
+      value := sortedValues[lowerIndex + 1] * (1.0 - fraction) +
+               sortedValues[lowerIndex + 2] * fraction;
+    end if;
+  end func;
+
+(**
+ *  Average loss beyond the Value at Risk threshold, as a positive
+ *  loss magnitude.
+ *)
+const func float: expectedShortfall (in array float: returns,
+                                     in float: confidenceLevel) is func
+  result
+    var float: shortfall is 0.0;
+  local
+    var array float: sortedReturnsList is 0 times 0.0;
+    var float: threshold is 0.0;
+    var float: tailSum is 0.0;
+    var integer: tailCount is 0;
+    var integer: index is 1;
+  begin
+    if length(returns) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if confidenceLevel <= 0.0 or confidenceLevel >= 1.0 then
+      raise RANGE_ERROR;
+    end if;
+    sortedReturnsList := sortedReturns(returns);
+    threshold := linearInterpolatedQuantile(sortedReturnsList,
+                                            1.0 - confidenceLevel);
+    for index range 1 to length(sortedReturnsList) do
+      if sortedReturnsList[index] <= threshold then
+        tailSum +:= sortedReturnsList[index];
+        incr(tailCount);
+      end if;
+    end for;
+    shortfall := -tailSum / float(tailCount);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(expectedShortfall([] (-10.0, -5.0, -2.0, 1.0, 4.0), 0.95) -
+              10.0) < 1.0E-12,
+          "95 percent tail contains only the worst return");
+    check(abs(expectedShortfall([] (-10.0, -5.0, -2.0, 1.0, 4.0), 0.75) -
+              7.5) < 1.0E-12,
+          "75 percent tail averages -10 and -5");
+    check(abs(expectedShortfall([] (-4.0, -3.0, -2.0, -1.0), 0.5) -
+              3.5) < 1.0E-12,
+          "the median confidence keeps the lower half");
+    check(abs(expectedShortfall([] (1.0, 2.0, 3.0, 4.0), 0.95) -
+              (-1.0)) < 1.0E-12,
+          "no losses give a negative loss magnitude");
+    check(abs(linearInterpolatedQuantile([] (-10.0, -5.0, -2.0, 1.0, 4.0),
+              0.25) - (-5.0)) < 1.0E-12,
+          "the interpolated quantile at rank 1");
+    check(sortedReturns([] (3.0, -1.0, 2.0)) = [] (-1.0, 2.0, 3.0),
+          "returns are sorted ascending");
+    finishTests("expected_shortfall");
+  end func;

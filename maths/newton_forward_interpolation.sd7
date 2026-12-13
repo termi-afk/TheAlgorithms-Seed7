@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Newton forward interpolation                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/newton_forward_interpolation.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Compute u(u-1)...(u-p+1).
+ *)
+const func float: ucal (in float: u, in integer: p) is func
+  result
+    var float: temp is 0.0;
+  local
+    var integer: i is 1;
+  begin
+    temp := u;
+    for i range 1 to p - 1 do
+      temp := temp * (u - flt(i));
+    end for;
+  end func;
+
+const func integer: factorial (in integer: n) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 2;
+  begin
+    for i range 2 to n do
+      value *:= i;
+    end for;
+  end func;
+
+(**
+ *  Newton forward interpolation on equally spaced x values.
+ *)
+const func float: newtonForwardInterpolation (in array float: xPoints,
+    in array float: yPoints, in float: value) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: u is 0.0;
+    var array array float: differenceTable is 0 times (0 times 0.0);
+  begin
+    n := length(xPoints);
+    differenceTable := n times (n times 0.0);
+    for i range 1 to n do
+      differenceTable[i][1] := yPoints[i];
+    end for;
+    for i range 2 to n do
+      for j range 1 to n - i + 1 do
+        differenceTable[j][i] := differenceTable[j + 1][i - 1] -
+            differenceTable[j][i - 1];
+      end for;
+    end for;
+    u := (value - xPoints[1]) / (xPoints[2] - xPoints[1]);
+    total := differenceTable[1][1];
+    for i range 2 to n do
+      total +:= ucal(u, i - 1) * differenceTable[1][i] /
+          flt(factorial(i - 1));
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: xs is [] (0.0, 1.0, 2.0, 3.0);
+    var array float: ys is [] (1.0, 2.0, 5.0, 10.0);
+  begin
+    check(abs(ucal(1.0, 2) - 0.0) < 1.0e-12, "ucal(1, 2) = 0");
+    check(abs(ucal(1.1, 2) - 0.11000000000000011) < 1.0e-12,
+        "ucal(1.1, 2) from doctest");
+    check(abs(ucal(1.2, 2) - 0.23999999999999994) < 1.0e-12,
+        "ucal(1.2, 2) from doctest");
+    check(abs(newtonForwardInterpolation(xs, ys, 1.5) - 3.25) < 1.0e-12,
+        "interpolate x^2 + 1 at 1.5");
+    check(abs(newtonForwardInterpolation(xs, ys, 2.0) - 5.0) < 1.0e-12,
+        "interpolate x^2 + 1 at 2");
+    check(abs(newtonForwardInterpolation(xs, ys, 0.0) - 1.0) < 1.0e-12,
+        "interpolate x^2 + 1 at 0");
+    finishTests("newton_forward_interpolation");
+  end func;

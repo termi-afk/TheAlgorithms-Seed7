@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Ohm's law                                                       *)
+(*  Ported from TheAlgorithms/Python: electronics/ohms_law.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: lawResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Solve V = I*R for the single argument that is zero.
+ *)
+const func lawResult: ohmsLaw (in float: voltage, in float: current,
+                               in float: resistance) is func
+  result
+    var lawResult: answer is lawResult.value;
+  local
+    var integer: zeros is 0;
+  begin
+    if voltage = 0.0 then incr(zeros); end if;
+    if current = 0.0 then incr(zeros); end if;
+    if resistance = 0.0 then incr(zeros); end if;
+    if zeros <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    if resistance < 0.0 and resistance <> 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if voltage = 0.0 then
+      answer.label := "voltage";
+      answer.value := current * resistance;
+    elsif current = 0.0 then
+      answer.label := "current";
+      answer.value := voltage / resistance;
+    else
+      answer.label := "resistance";
+      answer.value := voltage / current;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var lawResult: answer is lawResult.value;
+  begin
+    answer := ohmsLaw(10.0, 0.0, 5.0);
+    check(answer.label = "current" and abs(answer.value - 2.0) < 1.0E-12,
+          "10 V across 5 ohm gives 2 A");
+    answer := ohmsLaw(0.0, 2.0, 3.0);
+    check(answer.label = "voltage" and abs(answer.value - 6.0) < 1.0E-12,
+          "2 A through 3 ohm gives 6 V");
+    answer := ohmsLaw(0.0, -1.5, 2.0);
+    check(answer.label = "voltage" and abs(answer.value - (-3.0)) < 1.0E-12,
+          "-1.5 A through 2 ohm gives -3 V");
+    answer := ohmsLaw(-10.0, 1.0, 0.0);
+    check(answer.label = "resistance" and abs(answer.value - (-10.0)) < 1.0E-12,
+          "-10 V at 1 A is -10 ohm");
+    check(abs(ohmsLaw(0.0, 0.25, 8.0).value - 2.0) < 1.0E-12,
+          "0.25 A through 8 ohm gives 2 V");
+    check(abs(ohmsLaw(12.0, 0.0, 4.0).value - 3.0) < 1.0E-12,
+          "12 V across 4 ohm gives 3 A");
+    finishTests("ohms_law");
+  end func;

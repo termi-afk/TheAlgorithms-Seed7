@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Perfect numbers                                                 *)
+(*  Ported from TheAlgorithms/Python: maths/perfect_number.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Check whether number equals the sum of its proper divisors.
+ *)
+const func boolean: perfect (in integer: number) is func
+  result
+    var boolean: isPerfect is FALSE;
+  local
+    var integer: divisorSum is 0;
+    var integer: divisor is 1;
+  begin
+    if number > 1 then
+      for divisor range 1 to number div 2 do
+        if number mod divisor = 0 then
+          divisorSum +:= divisor;
+        end if;
+      end for;
+      isPerfect := divisorSum = number;
+    end if;
+  end func;
+
+(**
+ *  Optimized check that collects divisor pairs up to sqrt(number).
+ *)
+const func boolean: perfectOptimized (in integer: number) is func
+  result
+    var boolean: isPerfect is FALSE;
+  local
+    var integer: divisorSum is 1;
+    var integer: divisor is 2;
+  begin
+    if number > 1 then
+      while divisor * divisor <= number do
+        if number mod divisor = 0 then
+          divisorSum +:= divisor;
+          if divisor <> number div divisor then
+            divisorSum +:= number div divisor;
+          end if;
+        end if;
+        divisor +:= 1;
+      end while;
+      isPerfect := divisorSum = number;
+    end if;
+  end func;
+
+(**
+ *  Return all proper divisors of a positive number.
+ *)
+const func array integer: getDivisors (in integer: number) is func
+  result
+    var array integer: divisors is 0 times 0;
+  local
+    var integer: divisor is 1;
+  begin
+    if number > 1 then
+      for divisor range 1 to number div 2 do
+        if number mod divisor = 0 then
+          divisors &:= [] (divisor);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Return all perfect numbers up to limit.
+ *)
+const func array integer: findPerfectNumbers (in integer: limit) is func
+  result
+    var array integer: numbers is 0 times 0;
+  local
+    var integer: candidate is 1;
+  begin
+    for candidate range 1 to limit do
+      if perfect(candidate) then
+        numbers &:= [] (candidate);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(perfect(6), "6 is perfect");
+    check(perfect(28), "28 is perfect");
+    check(perfect(496), "496 is perfect");
+    check(perfect(8128), "8128 is perfect");
+    check(perfect(33550336), "33550336 is perfect");
+    check(not perfect(12) and not perfect(27) and not perfect(100),
+          "12, 27 and 100 are not perfect");
+    check(not perfect(1) and not perfect(0) and not perfect(-6),
+          "1, 0 and negatives are not perfect");
+    check(perfectOptimized(6) and perfectOptimized(28) and
+          perfectOptimized(496), "optimized check finds 6, 28 and 496");
+    check(not perfectOptimized(12) and not perfectOptimized(1),
+          "optimized check rejects 12 and 1");
+    check(findPerfectNumbers(500) = [] (6, 28, 496),
+          "perfect numbers up to 500");
+    check(getDivisors(6) = [] (1, 2, 3), "proper divisors of 6");
+    check(getDivisors(28) = [] (1, 2, 4, 7, 14), "proper divisors of 28");
+    check(getDivisors(7) = [] (1), "proper divisors of 7");
+    finishTests("perfect_number");
+  end func;

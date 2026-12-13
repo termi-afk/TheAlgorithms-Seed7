@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Hilbert space-filling curve                                     *)
+(*  Ported from TheAlgorithms/Python: fractals/hilbert_curve.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatPoints is array array float;
+
+(**
+ *  Reverse the order of a point list.
+ *)
+const func floatPoints: reversedPoints (in floatPoints: points) is func
+  result
+    var floatPoints: resultPoints is 0 times (0 times 0.0);
+  local
+    var integer: index is 0;
+  begin
+    for index range length(points) downto 1 do
+      resultPoints &:= points[index];
+    end for;
+  end func;
+
+(**
+ *  Rotate a point list by a multiple of 90 degrees by reordering it.
+ *)
+const func floatPoints: rotatePnts (in floatPoints: points,
+                                    in integer: angle) is func
+  result
+    var floatPoints: rotated is 0 times (0 times 0.0);
+  local
+    var integer: startIndex is 0;
+    var integer: index is 1;
+  begin
+    startIndex := (angle div 90) mod 4;
+    for index range startIndex + 1 to length(points) do
+      rotated &:= points[index];
+    end for;
+    for index range 1 to startIndex do
+      rotated &:= points[index];
+    end for;
+  end func;
+
+(**
+ *  Recursively build the Hilbert curve points for a square of the
+ *  given side length centred at ``center``.
+ *)
+const func floatPoints: hilbertCurve (in array float: center,
+                                      in integer: level, in float: side,
+                                      in integer: angle) is func
+  result
+    var floatPoints: points is 0 times (0 times 0.0);
+  local
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var integer: normalizedAngle is 0;
+    var floatPoints: corners is 0 times (0 times 0.0);
+  begin
+    x := center[1];
+    y := center[2];
+    normalizedAngle := angle mod 360;
+    corners := [] ([] (x + side / 4.0, y + side / 4.0),
+                   [] (x - side / 4.0, y + side / 4.0),
+                   [] (x - side / 4.0, y - side / 4.0),
+                   [] (x + side / 4.0, y - side / 4.0));
+    corners := rotatePnts(corners, normalizedAngle);
+    if level = 1 then
+      points := corners;
+    else
+      points := reversedPoints(hilbertCurve(corners[1], level - 1,
+                                            side / 2.0,
+                                            normalizedAngle + 90)) &
+                hilbertCurve(corners[2], level - 1, side / 2.0,
+                             normalizedAngle) &
+                hilbertCurve(corners[3], level - 1, side / 2.0,
+                             normalizedAngle) &
+                reversedPoints(hilbertCurve(corners[4], level - 1,
+                                            side / 2.0,
+                                            normalizedAngle - 90));
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var floatPoints: points is 0 times (0 times 0.0);
+  begin
+    check(rotatePnts([] ([] (1.0, 1.0), [] (0.0, 1.0), [] (0.0, 0.0),
+                         [] (1.0, 0.0)), 90) =
+          [] ([] (0.0, 1.0), [] (0.0, 0.0), [] (1.0, 0.0), [] (1.0, 1.0)),
+          "rotating by 90 degrees reorders the corners");
+    points := hilbertCurve([] (0.0, 0.0), 1, 1.0, 0);
+    check(points = [] ([] (0.25, 0.25), [] (-0.25, 0.25),
+                       [] (-0.25, -0.25), [] (0.25, -0.25)),
+          "level 1 curve with angle 0");
+    points := hilbertCurve([] (0.0, 0.0), 1, 1.0, 90);
+    check(points = [] ([] (-0.25, 0.25), [] (-0.25, -0.25),
+                       [] (0.25, -0.25), [] (0.25, 0.25)),
+          "level 1 curve with angle 90");
+    check(length(hilbertCurve([] (0.0, 0.0), 2, 1.0, 0)) = 16,
+          "level 2 has 4^2 points");
+    check(length(hilbertCurve([] (0.0, 0.0), 3, 1.0, 0)) = 64,
+          "level 3 has 4^3 points");
+    check(rotatePnts([] ([] (1.0, 2.0), [] (3.0, 4.0)), 180) =
+          [] ([] (1.0, 2.0), [] (3.0, 4.0)),
+          "rotating a two point list by 180 degrees keeps its order");
+    finishTests("hilbert_curve");
+  end func;

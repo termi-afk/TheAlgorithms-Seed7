@@ -1,0 +1,48 @@
+(********************************************************************)
+(*  Median of a matrix                                              *)
+(*  Ported from TheAlgorithms/Python: matrix/median_matrix.py        *)
+(*  Note: the upstream one-liner no longer parses in current Python; *)
+(*  this port implements the documented flattened-sort median.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: median (in array array integer: matrix) is func
+  result
+    var integer: middleValue is 0;
+  local
+    var array integer: flattened is 0 times 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: index is 2;
+    var integer: current is 0;
+  begin
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[row]) do
+        flattened &:= matrix[row][column];
+      end for;
+    end for;
+    for index range 2 to length(flattened) do
+      current := flattened[index];
+      column := index - 1;
+      while column >= 1 and flattened[column] > current do
+        flattened[column + 1] := flattened[column];
+        column := column - 1;
+      end while;
+      flattened[column + 1] := current;
+    end for;
+    middleValue := flattened[(length(flattened) - 1) div 2 + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(median([] ([] (1, 3, 5), [] (2, 6, 9), [] (3, 6, 9))) = 5,
+          "median of 3x3 matrix");
+    check(median([] ([] (1, 2, 3), [] (4, 5, 6))) = 3,
+          "median of 2x3 matrix");
+    check(median([] ([] (7))) = 7, "single element matrix");
+    check(median([] ([] (1, 2), [] (3, 4))) = 2, "median of four elements");
+    check(median([] ([] (-5, 0, 5))) = 0, "median with negative values");
+    finishTests("median_matrix");
+  end func;

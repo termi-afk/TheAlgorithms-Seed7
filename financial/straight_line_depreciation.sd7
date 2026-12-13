@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Straight-line depreciation                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/straight_line_depreciation.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Depreciation expense per year = (purchase - residual) / usefulYears.
+ *  The final year absorbs any floating point remainder.
+ *)
+const func array float: straightLineDepreciation (in integer: usefulYears,
+                                                  in float: purchaseValue,
+                                                  in float: residualValue) is func
+  result
+    var array float: expenses is 0 times 0.0;
+  local
+    var float: depreciableCost is 0.0;
+    var float: annualExpense is 0.0;
+    var float: accumulated is 0.0;
+    var integer: period is 1;
+  begin
+    if usefulYears < 1 then
+      raise RANGE_ERROR;
+    end if;
+    if purchaseValue < 0.0 or purchaseValue < residualValue then
+      raise RANGE_ERROR;
+    end if;
+    depreciableCost := purchaseValue - residualValue;
+    annualExpense := depreciableCost / float(usefulYears);
+    for period range 1 to usefulYears do
+      if period <> usefulYears then
+        accumulated +:= annualExpense;
+        expenses &:= annualExpense;
+      else
+        expenses &:= depreciableCost - accumulated;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: expenses is 0 times 0.0;
+  begin
+    expenses := straightLineDepreciation(10, 1100.0, 100.0);
+    check(length(expenses) = 10 and abs(expenses[1] - 100.0) < 1.0E-12 and
+          abs(expenses[10] - 100.0) < 1.0E-12,
+          "1100 with 100 residual over 10 years");
+    expenses := straightLineDepreciation(6, 1250.0, 50.0);
+    check(length(expenses) = 6 and abs(expenses[1] - 200.0) < 1.0E-12,
+          "1250 with 50 residual over 6 years");
+    expenses := straightLineDepreciation(4, 1001.0, 0.0);
+    check(abs(expenses[1] - 250.25) < 1.0E-12 and
+          abs(expenses[4] - 250.25) < 1.0E-12,
+          "1001 over 4 years with no residual");
+    expenses := straightLineDepreciation(11, 380.0, 50.0);
+    check(length(expenses) = 11 and abs(expenses[11] - 30.0) < 1.0E-12,
+          "380 with 50 residual over 11 years");
+    expenses := straightLineDepreciation(1, 4985.0, 100.0);
+    check(length(expenses) = 1 and abs(expenses[1] - 4885.0) < 1.0E-12,
+          "one year depreciates the whole cost at once");
+    expenses := straightLineDepreciation(3, 900.0, 0.0);
+    check(abs(expenses[1] + expenses[2] + expenses[3] - 900.0) < 1.0E-9,
+          "the expenses sum to the depreciable cost");
+    finishTests("straight_line_depreciation");
+  end func;

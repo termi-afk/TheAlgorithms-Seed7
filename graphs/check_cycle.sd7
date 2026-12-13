@@ -1,0 +1,83 @@
+(********************************************************************)
+(*  Cycle check in a directed graph                                 *)
+(*  Ported from TheAlgorithms/Python: graphs/check_cycle.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Depth first search that reports whether a back edge (and therefore
+ *  a cycle) was found.
+ *)
+const func boolean: depthFirstSearch (in intMatrix: graph, in integer: vertex,
+                                      inout array boolean: visited,
+                                      inout array boolean: recStack) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    visited[vertex + 1] := TRUE;
+    recStack[vertex + 1] := TRUE;
+    index := 1;
+    while index <= length(graph[vertex + 1]) and not found do
+      neighbour := graph[vertex + 1][index];
+      if not visited[neighbour + 1] then
+        if depthFirstSearch(graph, neighbour, visited, recStack) then
+          found := TRUE;
+        end if;
+      elsif recStack[neighbour + 1] then
+        found := TRUE;
+      end if;
+      index +:= 1;
+    end while;
+    recStack[vertex + 1] := FALSE;
+  end func;
+
+const func boolean: checkCycle (in intMatrix: graph) is func
+  result
+    var boolean: cyclic is FALSE;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var array boolean: recStack is 0 times FALSE;
+    var integer: vertex is 0;
+  begin
+    visited := length(graph) times FALSE;
+    recStack := length(graph) times FALSE;
+    for vertex range 0 to length(graph) - 1 do
+      if not visited[vertex + 1] and not cyclic then
+        if depthFirstSearch(graph, vertex, visited, recStack) then
+          cyclic := TRUE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    graph := [] (0 times 0, [] (0, 3), [] (0, 4), [] (5), [] (5), 0 times 0);
+    check(not checkCycle(graph), "graph without a cycle returns false");
+
+    graph := [] ([] (1, 2), [] (2), [] (0, 3), [] (3));
+    check(checkCycle(graph), "graph with a cycle returns true");
+
+    graph := 0 times 0 times 0;
+    check(not checkCycle(graph), "empty graph is acyclic");
+
+    graph := [] (0 times 0);
+    check(not checkCycle(graph), "single vertex without edges is acyclic");
+
+    graph := [] ([] (0));
+    check(checkCycle(graph), "self loop is a cycle");
+
+    graph := [] ([] (1), [] (2), 0 times 0);
+    check(not checkCycle(graph), "a simple chain is acyclic");
+    finishTests("check_cycle");
+  end func;

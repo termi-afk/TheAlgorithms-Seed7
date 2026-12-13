@@ -1,0 +1,179 @@
+(********************************************************************)
+(*  Fractionated Morse cipher                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/fractionated_morse_cipher.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ABC is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const string: MORSE_CHARS is "ABCDEFGHIJKLMNOPQRSTUVWXYZ ";
+
+const array string: MORSE_CODE is [] (
+  ".-", "-...", "-.-.", "-..", ".", "..-.", "--.", "....", "..", ".---",
+  "-.-", ".-..", "--", "-.", "---", ".--.", "--.-", ".-.", "...", "-",
+  "..-", "...-", ".--", "-..-", "-.--", "--..", "");
+
+const array string: MORSE_COMBINATIONS is [] (
+  "...", "..-", "..x", ".-.", ".--", ".-x", ".x.", ".x-", ".xx",
+  "-..", "-.-", "-.x", "--.", "---", "--x", "-x.", "-x-", "-xx",
+  "x..", "x.-", "x.x", "x-.", "x--", "x-x", "xx.", "xx-", "xxx");
+
+(**
+ *  Morse code of a character (empty for unsupported characters).
+ *)
+const func string: morseOf (in char: letter) is func
+  result
+    var string: code is "";
+  local
+    var integer: position is 0;
+  begin
+    position := pos(MORSE_CHARS, str(upper(letter)));
+    if position <> 0 then
+      code := MORSE_CODE[position];
+    end if;
+  end func;
+
+(**
+ *  Encode text as Morse, joining letters with 'x'.
+ *)
+const func string: encodeToMorse (in string: plaintext) is func
+  result
+    var string: morseText is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(plaintext) do
+      if index > 1 then
+        morseText &:= "x";
+      end if;
+      morseText &:= morseOf(plaintext[index]);
+    end for;
+  end func;
+
+(**
+ *  Build the unique key alphabet (keyword letters, then A-Z).
+ *)
+const func string: fractionatedKey (in string: keyword) is func
+  result
+    var string: keyAlphabet is "";
+  local
+    var char: letter is ' ';
+  begin
+    for letter range upper(keyword) do
+      if pos(ABC, str(letter)) <> 0 and
+         pos(keyAlphabet, str(letter)) = 0 then
+        keyAlphabet &:= letter;
+      end if;
+    end for;
+    for letter range ABC do
+      if pos(keyAlphabet, str(letter)) = 0 then
+        keyAlphabet &:= letter;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Encrypt with the fractionated Morse cipher.
+ *)
+const func string: encryptFractionatedMorse (in string: plaintext,
+                                             in string: keyword) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: morseText is "";
+    var string: keyAlphabet is "";
+    var integer: index is 1;
+    var integer: padding is 0;
+    var integer: position is 0;
+  begin
+    morseText := encodeToMorse(plaintext);
+    keyAlphabet := fractionatedKey(keyword);
+    padding := 3 - (length(morseText) mod 3);
+    morseText &:= "x" mult padding;
+    while index < length(morseText) do
+      position := 0;
+      for padding range 1 to 27 do
+        if MORSE_COMBINATIONS[padding] = morseText[index .. index + 2] then
+          position := padding;
+        end if;
+      end for;
+      if position = 0 then
+        raise RANGE_ERROR;
+      end if;
+      if position = 27 then
+        ciphertext &:= "";
+      else
+        ciphertext &:= keyAlphabet[position];
+      end if;
+      index +:= 3;
+    end while;
+  end func;
+
+(**
+ *  Decrypt a fractionated Morse ciphertext.
+ *)
+const func string: decryptFractionatedMorse (in string: ciphertext,
+                                             in string: keyword) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: keyAlphabet is "";
+    var string: morseText is "";
+    var integer: index is 1;
+    var integer: position is 0;
+    var integer: tokenStart is 1;
+    var string: code is "";
+    var integer: codeIndex is 1;
+    var char: letter is ' ';
+  begin
+    keyAlphabet := fractionatedKey(keyword);
+    for index range 1 to length(ciphertext) do
+      position := pos(keyAlphabet, str(ciphertext[index]));
+      if position = 0 then
+        raise RANGE_ERROR;
+      end if;
+      morseText &:= MORSE_COMBINATIONS[position];
+    end for;
+    for index range 1 to length(morseText) + 1 do
+      if index > length(morseText) or morseText[index] = 'x' then
+        if index > tokenStart then
+          code := morseText[tokenStart .. index - 1];
+        else
+          code := "";
+        end if;
+        position := 0;
+        for codeIndex range 1 to length(MORSE_CHARS) do
+          if MORSE_CODE[codeIndex] = code then
+            position := codeIndex;
+          end if;
+        end for;
+        if position <> 0 then
+          plaintext &:= MORSE_CHARS[position];
+        end if;
+        tokenStart := index + 1;
+      end if;
+    end for;
+    plaintext := trim(plaintext);
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(encodeToMorse("defend the east") =
+          "-..x.x..-.x.x-.x-..xx-x....x.xx.x.-x...x-",
+          "encode defend the east to Morse");
+    check(encryptFractionatedMorse("defend the east", "Roundtable") =
+          "ESOAVVLJRSSTRX", "encrypt defend the east");
+    check(decryptFractionatedMorse("ESOAVVLJRSSTRX", "Roundtable") =
+          "DEFEND THE EAST", "decrypt defend the east");
+    check(decryptFractionatedMorse(
+          encryptFractionatedMorse("attack at dawn", "SECRET"), "SECRET") =
+          "ATTACK AT DAWN", "round trip");
+    check(decryptFractionatedMorse(
+          encryptFractionatedMorse("hello", ""), "") = "HELLO",
+          "empty key uses the plain alphabet");
+    finishTests("fractionated_morse_cipher");
+  end func;

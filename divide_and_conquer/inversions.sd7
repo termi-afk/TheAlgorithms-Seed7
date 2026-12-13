@@ -1,0 +1,113 @@
+(********************************************************************)
+(*  Counting inversions                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/inversions.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: inversionResult is new struct
+    var array integer: sorted is 0 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: countInversionsBf (in array integer: arr) is func
+  result
+    var integer: numInversions is 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    for i range 1 to length(arr) - 1 do
+      for j range i + 1 to length(arr) do
+        if arr[i] > arr[j] then
+          incr(numInversions);
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func inversionResult: countCrossInversions (in array integer: p,
+                                                  in array integer: q) is func
+  result
+    var inversionResult: res is inversionResult.value;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: numInversion is 0;
+  begin
+    while i <= length(p) and j <= length(q) do
+      if p[i] > q[j] then
+        numInversion +:= length(p) - i + 1;
+        res.sorted &:= q[j];
+        incr(j);
+      else
+        res.sorted &:= p[i];
+        incr(i);
+      end if;
+    end while;
+    if i <= length(p) then
+      res.sorted &:= p[i ..];
+    else
+      res.sorted &:= q[j ..];
+    end if;
+    res.count := numInversion;
+  end func;
+
+const func inversionResult: countInversionsRecursive (in array integer: arr) is func
+  result
+    var inversionResult: res is inversionResult.value;
+  local
+    var integer: mid is 0;
+    var array integer: p is 0 times 0;
+    var array integer: q is 0 times 0;
+    var inversionResult: a is inversionResult.value;
+    var inversionResult: b is inversionResult.value;
+    var inversionResult: c is inversionResult.value;
+  begin
+    if length(arr) <= 1 then
+      res.sorted := arr;
+      res.count := 0;
+    else
+      mid := length(arr) div 2;
+      p := arr[1 .. mid];
+      q := arr[mid + 1 ..];
+      a := countInversionsRecursive(p);
+      b := countInversionsRecursive(q);
+      c := countCrossInversions(a.sorted, b.sorted);
+      res.sorted := c.sorted;
+      res.count := a.count + b.count + c.count;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var inversionResult: result is inversionResult.value;
+    var array integer: arr is 0 times 0;
+  begin
+    check(countInversionsBf([] (1, 4, 2, 4, 1)) = 4,
+          "brute force counts four inversions");
+    check(countInversionsBf([] (1, 1, 2, 4, 4)) = 0,
+          "brute force counts zero for sorted input");
+    check(countInversionsBf(0 times 0) = 0, "brute force handles empty input");
+    result := countInversionsRecursive([] (1, 4, 2, 4, 1));
+    check(result.sorted = [] (1, 1, 2, 4, 4) and result.count = 4,
+          "recursive sort and count match");
+    result := countInversionsRecursive([] (1, 1, 2, 4, 4));
+    check(result.sorted = [] (1, 1, 2, 4, 4) and result.count = 0,
+          "recursive counts zero for sorted input");
+    result := countInversionsRecursive(0 times 0);
+    check(length(result.sorted) = 0 and result.count = 0,
+          "recursive handles empty input");
+    arr := [] (10, 2, 1, 5, 5, 2, 11);
+    result := countInversionsRecursive(arr);
+    check(result.count = 8 and countInversionsBf(arr) = 8,
+          "both algorithms agree on the sample array");
+    check(countCrossInversions([] (1, 2, 3), [] (0, 2, 5)).sorted =
+          [] (0, 1, 2, 2, 3, 5) and
+          countCrossInversions([] (1, 2, 3), [] (0, 2, 5)).count = 4,
+          "cross inversions are counted while merging");
+    finishTests("inversions");
+  end func;

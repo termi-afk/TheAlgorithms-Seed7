@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Proof of stake validator selection                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  blockchain/proof_of_stake.py                                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: validator is new struct
+    var string: label is "";
+    var integer: stake is 0;
+  end struct;
+
+(**
+ *  Select the validator whose cumulative stake range contains
+ *  ``sample`` in [0, 1). A larger stake gives a wider range.
+ *)
+const func validator: chooseValidator (in array validator: validators,
+                                       in float: sample) is func
+  result
+    var validator: selected is validator.value;
+  local
+    var integer: totalStake is 0;
+    var integer: index is 1;
+    var float: cumulative is 0.0;
+  begin
+    if length(validators) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(validators) do
+      totalStake +:= validators[index].stake;
+    end for;
+    if totalStake <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(validators) do
+      if selected.label = "" then
+        cumulative +:= float(validators[index].stake) / float(totalStake);
+        if sample < cumulative then
+          selected := validators[index];
+        end if;
+      end if;
+    end for;
+      if selected.label = "" then
+        selected := validators[length(validators)];
+      end if;
+  end func;
+
+(**
+ *  Selection probability of every validator.
+ *)
+const func array float: selectionProbabilities (
+    in array validator: validators) is func
+  result
+    var array float: probabilities is 0 times 0.0;
+  local
+    var integer: totalStake is 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(validators) do
+      totalStake +:= validators[index].stake;
+    end for;
+    if totalStake <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(validators) do
+      probabilities &:= float(validators[index].stake) / float(totalStake);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array validator: validators is 0 times validator.value;
+    var validator: alice is validator.value;
+    var validator: bob is validator.value;
+  begin
+    alice.label := "Alice";
+    alice.stake := 50;
+    bob.label := "Bob";
+    bob.stake := 30;
+    validators := [] (alice, bob);
+    check(chooseValidator(validators, 0.0).label = "Alice",
+          "the first sample selects the heaviest validator");
+    check(chooseValidator(validators, 0.62).label = "Alice",
+          "50 of 80 stake covers 62.5 percent");
+    check(chooseValidator(validators, 0.70).label = "Bob",
+          "samples beyond 62.5 percent select Bob");
+    check(chooseValidator(validators, 0.999).label = "Bob",
+          "the last sample stays in range");
+    check(abs(selectionProbabilities(validators)[1] - 0.625) < 1.0E-12 and
+          abs(selectionProbabilities(validators)[2] - 0.375) < 1.0E-12,
+          "selection probabilities match the stake fractions");
+    check(chooseValidator([] (alice), 0.5).label = "Alice",
+          "a single validator is always selected");
+    finishTests("proof_of_stake");
+  end func;

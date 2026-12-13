@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  Nth root by Newton's method                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/nth_root.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Approximate the index-th root of radicand.
+ *  Invalid inputs (non-positive index or tolerance, or an even root of a
+ *  negative number) return 0.0.
+ *)
+const func float: nthRoot (in float: radicand, in integer: index,
+    in float: tolerance) is func
+  result
+    var float: newApproximation is 0.0;
+  local
+    var float: oldApproximation is 0.0;
+    var float: firstSummand is 0.0;
+    var float: secondSummand is 0.0;
+  begin
+    if index <= 0 or tolerance <= 0.0 or
+        (radicand < 0.0 and index mod 2 = 0) then
+      newApproximation := 0.0;
+    elsif radicand = 0.0 then
+      newApproximation := 0.0;
+    else
+      newApproximation := radicand;
+      oldApproximation := newApproximation + tolerance + 0.1;
+      while tolerance <= abs(oldApproximation - newApproximation) do
+        oldApproximation := newApproximation;
+        firstSummand := flt(index - 1) / flt(index) * oldApproximation;
+        secondSummand := radicand /
+            (flt(index) * (oldApproximation ** (index - 1)));
+        newApproximation := firstSummand + secondSummand;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(nthRoot(9.0, 2, 0.0001) - 3.0) < 1.0e-4, "square root of 9");
+    check(abs(nthRoot(-8.0, 3, 0.001) + 2.0) < 1.0e-3, "cube root of -8");
+    check(abs(nthRoot(256.0, 4, 0.001) - 4.0) < 1.0e-3, "fourth root of 256");
+    check(abs(nthRoot(2.0, 2, 0.0001) - 1.41421) < 1.0e-5,
+        "square root of 2 from doctest");
+    check(abs(nthRoot(0.25, 2, 0.00000001) - 0.5) < 1.0e-8,
+        "square root of 0.25");
+    check(abs(nthRoot(-8.0 / 27.0, 3, 0.0000001) + 0.66667) < 1.0e-5,
+        "cube root of -8/27");
+    check(nthRoot(0.0, 2, 0.1) = 0.0, "root of 0 is 0");
+    check(nthRoot(-256.0, 4, 0.0001) = 0.0, "even root of negative is rejected");
+    finishTests("nth_root");
+  end func;

@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Gas station                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  greedy_methods/gas_station.py                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: gasStation is new struct
+    var integer: gasQuantity is 0;
+    var integer: cost is 0;
+  end struct;
+
+(**
+ *  Build a list of gas stations from parallel quantity and cost lists.
+ *)
+const func array gasStation: getGasStations (in array integer: gasQuantities,
+                                             in array integer: costs) is func
+  result
+    var array gasStation: stations is 0 times gasStation.value;
+  local
+    var integer: index is 1;
+    var integer: count is 0;
+  begin
+    count := length(gasQuantities);
+    if length(costs) < count then
+      count := length(costs);
+    end if;
+    for index range 1 to count do
+      stations &:= gasStation.value;
+      stations[index].gasQuantity := gasQuantities[index];
+      stations[index].cost := costs[index];
+    end for;
+  end func;
+
+(**
+ *  Return the index of the only starting station that completes the
+ *  circuit, or -1 when no such station exists.  Indices are zero based.
+ *)
+const func integer: canCompleteJourney (in array gasStation: stations) is func
+  result
+    var integer: start is 0;
+  local
+    var integer: totalGas is 0;
+    var integer: totalCost is 0;
+    var integer: net is 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(stations) do
+      totalGas +:= stations[index].gasQuantity;
+      totalCost +:= stations[index].cost;
+    end for;
+    if totalGas < totalCost then
+      start := -1;
+    else
+      for index range 1 to length(stations) do
+        net +:= stations[index].gasQuantity - stations[index].cost;
+        if net < 0 then
+          start := index;
+          net := 0;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(canCompleteJourney(getGasStations([] (1, 2, 3, 4, 5),
+                                            [] (3, 4, 5, 1, 2))) = 3,
+          "start at station 3");
+    check(canCompleteJourney(getGasStations([] (2, 3, 4), [] (3, 4, 3))) = -1,
+          "no feasible start");
+    check(canCompleteJourney(getGasStations([] (5, 1, 1), [] (1, 1, 5))) = 0,
+          "start at zero");
+    check(length(getGasStations([] (1, 2, 3, 4, 5), [] (3, 4, 5, 1, 2))) = 5,
+          "five stations built");
+    finishTests("gas_station");
+  end func;

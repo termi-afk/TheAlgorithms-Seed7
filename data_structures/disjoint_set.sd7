@@ -1,0 +1,137 @@
+(********************************************************************)
+(*  Disjoint set (union-find with path compression and union rank)  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/disjoint_set/disjoint_set.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Nodes are integers 1 .. n.  ``parent`` and ``rank`` are indexed by
+ *  the node number.
+ *)
+const type: DisjointSet is new struct
+    var array integer: parent is 0 times 0;
+    var array integer: rank is 0 times 0;
+  end struct;
+
+const proc: createSets (inout DisjointSet: sets, in integer: count) is func
+  local
+    var integer: node is 1;
+  begin
+    sets.parent := count times 0;
+    sets.rank := count times 0;
+    for node range 1 to count do
+      sets.parent[node] := node;
+      sets.rank[node] := 0;
+    end for;
+  end func;
+
+const proc: makeSet (inout DisjointSet: sets, in integer: node) is func
+  begin
+    sets.parent[node] := node;
+    sets.rank[node] := 0;
+  end func;
+
+(**
+ *  Find the representative of ``node``, compressing the path.
+ *)
+const func integer: findSet (inout DisjointSet: sets, in integer: node) is func
+  result
+    var integer: root is 0;
+  begin
+    if sets.parent[node] <> node then
+      sets.parent[node] := findSet(sets, sets.parent[node]);
+    end if;
+    root := sets.parent[node];
+  end func;
+
+(**
+ *  Merge the sets containing ``first`` and ``second``; the tree with
+ *  the larger rank becomes the parent to keep the forest flat.
+ *)
+const proc: unionSet (inout DisjointSet: sets, in integer: first,
+                      in integer: second) is func
+  local
+    var integer: firstRoot is 0;
+    var integer: secondRoot is 0;
+  begin
+    firstRoot := findSet(sets, first);
+    secondRoot := findSet(sets, second);
+    if firstRoot <> secondRoot then
+      if sets.rank[firstRoot] > sets.rank[secondRoot] then
+        sets.parent[secondRoot] := firstRoot;
+      else
+        sets.parent[firstRoot] := secondRoot;
+        if sets.rank[firstRoot] = sets.rank[secondRoot] then
+          incr(sets.rank[secondRoot]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Number of distinct sets (representatives).
+ *)
+const func integer: setCount (inout DisjointSet: sets, in integer: count) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: node is 1;
+  begin
+    for node range 1 to count do
+      if findSet(sets, node) = node then
+        incr(total);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var DisjointSet: sets is DisjointSet.value;
+    var boolean: consistent is TRUE;
+    var integer: first is 1;
+    var integer: second is 1;
+  begin
+    createSets(sets, 3);
+    check(sets.parent[1] = 1 and sets.rank[1] = 0,
+          "a fresh node is its own parent with rank 0");
+    unionSet(sets, 1, 2);
+    check(findSet(sets, 1) = findSet(sets, 2), "union joins two sets");
+    unionSet(sets, 1, 3);
+    check(findSet(sets, 2) = findSet(sets, 3),
+          "union of already connected nodes works");
+    check(setCount(sets, 3) = 1, "all three nodes share one set");
+
+    createSets(sets, 4);
+    unionSet(sets, 1, 2);
+    unionSet(sets, 3, 4);
+    unionSet(sets, 2, 3);
+    check(findSet(sets, 1) = 4, "find returns the root of a chain");
+    check(sets.parent[1] = 4, "find compresses the path");
+
+    createSets(sets, 6);
+    unionSet(sets, 1, 2);
+    unionSet(sets, 2, 3);
+    unionSet(sets, 4, 5);
+    unionSet(sets, 4, 6);
+    consistent := TRUE;
+    for first range 1 to 6 do
+      for second range 1 to 6 do
+        if first <= 3 and second <= 3 then
+          consistent := consistent and
+            findSet(sets, first) = findSet(sets, second);
+        elsif first >= 4 and second >= 4 then
+          consistent := consistent and
+            findSet(sets, first) = findSet(sets, second);
+        else
+          consistent := consistent and
+            findSet(sets, first) <> findSet(sets, second);
+        end if;
+      end for;
+    end for;
+    check(consistent, "two disjoint groups stay separate");
+    check(setCount(sets, 6) = 2, "six nodes form exactly two sets");
+    finishTests("disjoint_set");
+  end func;

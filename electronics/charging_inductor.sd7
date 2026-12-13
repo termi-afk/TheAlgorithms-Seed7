@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  Charging of an inductor through a resistor (RL circuit)         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/charging_inductor.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Round a float to the given number of decimal places.
+ *)
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Inductor current t seconds after switching on:
+ *  I(t) = Vs/R * (1 - exp(-t*R/L)).
+ *)
+const func float: chargingInductor (in float: sourceVoltage, in float: resistance,
+                                    in float: inductance,
+                                    in float: timeSec) is func
+  result
+    var float: current is 0.0;
+  begin
+    if sourceVoltage <= 0.0 or resistance <= 0.0 or inductance <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    current := roundTo(sourceVoltage / resistance *
+                       (1.0 - exp((-timeSec * resistance) / inductance)), 3);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(chargingInductor(5.8, 1.5, 2.3, 2.0) - 2.817) < 1.0E-12,
+          "5.8 V, 1.5 ohm, 2.3 H after 2 seconds");
+    check(abs(chargingInductor(8.0, 5.0, 3.0, 2.0) - 1.543) < 1.0E-12,
+          "8 V, 5 ohm, 3 H after 2 seconds");
+    check(abs(chargingInductor(8.0, 500.0, 3.0, 2.0) - 0.016) < 1.0E-12,
+          "a large resistance limits the current");
+    check(abs(chargingInductor(8.0, 500.0, 3.0, 200.0) - 0.016) < 1.0E-12,
+          "steady state current is Vs/R");
+    check(chargingInductor(12.0, 4.0, 2.0, 0.0) = 0.0,
+          "the inductor current starts at zero");
+    check(chargingInductor(12.0, 4.0, 2.0, 100.0) > 2.999,
+          "the current approaches Vs/R");
+    check(chargingInductor(10.0, 2.0, 5.0, 1.0) <
+          chargingInductor(10.0, 2.0, 1.0, 1.0),
+          "a larger inductance rises more slowly");
+    finishTests("charging_inductor");
+  end func;

@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Kaprekar's constant 6174                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/special_numbers/kaprekar_constant.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Build a four-character decimal representation with leading zeros.
+ *)
+const func string: fourDigits (in integer: number) is func
+  result
+    var string: digits is "";
+  begin
+    digits := str(number);
+    while length(digits) < 4 do
+      digits := "0" & digits;
+    end while;
+  end func;
+
+(**
+ *  Sort the four digits ascending or descending.
+ *)
+const func string: sortDigits (in string: digits, in boolean: descending) is func
+  result
+    var string: sorted is "";
+  local
+    var array integer: counts is 10 times 0;
+    var integer: index is 1;
+    var integer: digit is 0;
+  begin
+    for index range 1 to length(digits) do
+      digit := ord(digits[index]) - ord('0');
+      counts[digit + 1] +:= 1;
+    end for;
+    if descending then
+      for digit range 9 downto 0 do
+        while counts[digit + 1] > 0 do
+          sorted &:= str(digit);
+          counts[digit + 1] -:= 1;
+        end while;
+      end for;
+    else
+      for digit range 0 to 9 do
+        while counts[digit + 1] > 0 do
+          sorted &:= str(digit);
+          counts[digit + 1] -:= 1;
+        end while;
+      end for;
+    end if;
+  end func;
+
+const func integer: stringToInt (in string: digits) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(digits) do
+      value := value * 10 + ord(digits[index]) - ord('0');
+    end for;
+  end func;
+
+(**
+ *  One iteration of Kaprekar's routine.  Invalid input yields -1.
+ *)
+const func integer: kaprekarRoutine (in integer: number) is func
+  result
+    var integer: resultValue is -1;
+  local
+    var string: digits is "";
+    var integer: index is 1;
+    var boolean: repdigit is TRUE;
+  begin
+    if number >= 0 and number <= 9999 then
+      digits := fourDigits(number);
+      for index range 2 to length(digits) do
+        if digits[index] <> digits[1] then
+          repdigit := FALSE;
+        end if;
+      end for;
+      if repdigit then
+        resultValue := 0;
+      else
+        resultValue := stringToInt(sortDigits(digits, TRUE)) -
+            stringToInt(sortDigits(digits, FALSE));
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Apply Kaprekar's routine until 6174 is reached.  iterations is -1 when
+ *  the constant is not reached within maxIterations.
+ *)
+const proc: kaprekarConstant (in integer: number, in integer: maxIterations,
+    inout integer: iterations, inout array integer: sequence) is func
+  local
+    var integer: current is 0;
+    var integer: iteration is 0;
+    var boolean: finished is FALSE;
+  begin
+    sequence := [] (number);
+    iterations := -1;
+    if number = 6174 then
+      iterations := 0;
+      finished := TRUE;
+    end if;
+    while iteration < maxIterations and not finished do
+      current := kaprekarRoutine(sequence[length(sequence)]);
+      sequence &:= current;
+      iteration +:= 1;
+      if current = 6174 then
+        iterations := iteration;
+        finished := TRUE;
+      elsif current = 0 then
+        iterations := -1;
+        finished := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: iterations is 0;
+    var array integer: sequence is 0 times 0;
+  begin
+    check(kaprekarRoutine(3524) = 3087, "routine on 3524");
+    check(kaprekarRoutine(8352) = 6174, "routine on 8352");
+    check(kaprekarRoutine(1) = 999, "routine on 1");
+    check(kaprekarRoutine(1111) = 0, "repdigit gives 0");
+    kaprekarConstant(3524, 7, iterations, sequence);
+    check(iterations = 3 and sequence = [] (3524, 3087, 8352, 6174),
+        "3524 reaches 6174 in 3 steps");
+    kaprekarConstant(6174, 7, iterations, sequence);
+    check(iterations = 0 and sequence = [] (6174), "6174 is already constant");
+    kaprekarConstant(1111, 7, iterations, sequence);
+    check(iterations = -1 and sequence = [] (1111, 0), "1111 never reaches 6174");
+    kaprekarConstant(495, 7, iterations, sequence);
+    check(iterations = 4 and sequence = [] (495, 9081, 9621, 8352, 6174),
+        "495 reaches 6174 in 4 steps");
+    finishTests("kaprekar_constant");
+  end func;

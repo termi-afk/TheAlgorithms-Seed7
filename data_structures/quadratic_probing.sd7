@@ -1,0 +1,193 @@
+(********************************************************************)
+(*  Hash table with quadratic probing                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/hashing/quadratic_probing.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: QuadraticProbing is new struct
+    var array integer: values is 0 times 0;
+    var array boolean: occupied is 0 times FALSE;
+    var integer: sizeTable is 0;
+    var integer: count is 0;
+  end struct;
+
+const func boolean: isPrime (in integer: number) is func
+  result
+    var boolean: prime is FALSE;
+  local
+    var integer: divisor is 3;
+  begin
+    if number >= 2 and number <= 3 then
+      prime := TRUE;
+    elsif number >= 5 and number mod 2 <> 0 then
+      prime := TRUE;
+      while divisor * divisor <= number do
+        if number mod divisor = 0 then
+          prime := FALSE;
+        end if;
+        divisor +:= 2;
+      end while;
+    end if;
+  end func;
+
+const func integer: nextPrime (in integer: value) is func
+  result
+    var integer: candidate is 0;
+  begin
+    candidate := value;
+    while not isPrime(candidate) do
+      incr(candidate);
+    end while;
+    if candidate = value then
+      candidate := nextPrime(value + 1);
+    end if;
+  end func;
+
+const func QuadraticProbing: createTable (in integer: size) is func
+  result
+    var QuadraticProbing: table is QuadraticProbing.value;
+  begin
+    table.sizeTable := size;
+    table.values := size times 0;
+    table.occupied := size times FALSE;
+    table.count := 0;
+  end func;
+
+const func integer: hashFunction (in QuadraticProbing: table,
+                                  in integer: hashKey) is
+  return hashKey mod table.sizeTable;
+
+const func integer: slotValue (in QuadraticProbing: table,
+                               in integer: slot) is
+  return table.values[slot + 1];
+
+const func boolean: isBalancedEnough (in QuadraticProbing: table) is
+  return table.count * 4 >= table.sizeTable * 3;
+
+const proc: setValue (inout QuadraticProbing: table, in integer: slot,
+                      in integer: data) is func
+  begin
+    if not table.occupied[slot + 1] then
+      incr(table.count);
+    end if;
+    table.values[slot + 1] := data;
+    table.occupied[slot + 1] := TRUE;
+  end func;
+
+(**
+ *  Hash + 1^2, Hash + 2^2, ...  The stored value is compared with the
+ *  original hash index, matching the upstream implementation.
+ *)
+const func integer: collisionResolution (inout QuadraticProbing: table,
+                                         in integer: hashKey) is func
+  result
+    var integer: newKey is 0;
+  local
+    var integer: probe is 1;
+    var boolean: done is FALSE;
+  begin
+    newKey := hashFunction(table, hashKey + probe * probe);
+    while not done do
+      if not table.occupied[newKey + 1] then
+        done := TRUE;
+      elsif table.values[newKey + 1] = hashKey then
+        done := TRUE;
+      else
+        incr(probe);
+        if isBalancedEnough(table) then
+          newKey := -1;
+          done := TRUE;
+        else
+          newKey := hashFunction(table, hashKey + probe * probe);
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: insertData (inout QuadraticProbing: table, in integer: data) is forward;
+
+const proc: rehash (inout QuadraticProbing: table) is func
+  local
+    var array integer: survivors is 0 times 0;
+    var integer: slot is 1;
+  begin
+    for slot range 1 to table.sizeTable do
+      if table.occupied[slot] then
+        survivors &:= [] (table.values[slot]);
+      end if;
+    end for;
+    table.sizeTable := nextPrime(2 * table.sizeTable);
+    table.values := table.sizeTable times 0;
+    table.occupied := table.sizeTable times FALSE;
+    table.count := 0;
+    for slot range 1 to length(survivors) do
+      insertData(table, survivors[slot]);
+    end for;
+  end func;
+
+const proc: insertData (inout QuadraticProbing: table, in integer: data) is func
+  local
+    var integer: hashKey is 0;
+    var integer: newKey is 0;
+  begin
+    hashKey := hashFunction(table, data);
+    if not table.occupied[hashKey + 1] then
+      setValue(table, hashKey, data);
+    elsif table.values[hashKey + 1] = data then
+      noop;
+    else
+      newKey := collisionResolution(table, hashKey);
+      if newKey >= 0 then
+        setValue(table, newKey, data);
+      else
+        rehash(table);
+        insertData(table, data);
+      end if;
+    end if;
+  end func;
+
+const proc: bulkInsert (inout QuadraticProbing: table,
+                        in array integer: values) is func
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      insertData(table, values[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var QuadraticProbing: table is QuadraticProbing.value;
+  begin
+    table := createTable(7);
+    bulkInsert(table, [] (90, 340, 24, 45, 99, 73, 7));
+    check(table.sizeTable = 17, "seven insertions rehash 7 to 17");
+    check(table.count = 7, "all seven values are kept");
+    check(slotValue(table, 11) = 45 and slotValue(table, 14) = 99,
+          "values 45 and 99 land in quadratic slots");
+    check(slotValue(table, 7) = 24 and slotValue(table, 8) = 7 and
+          slotValue(table, 0) = 340, "values 24, 7 and 340 are placed");
+
+    table := createTable(8);
+    bulkInsert(table, [] (0, 999, 111));
+    check(table.sizeTable = 8 and table.count = 3 and
+          slotValue(table, 0) = 0 and slotValue(table, 7) = 999 and
+          slotValue(table, 3) = 111, "size 8 placement");
+
+    table := createTable(2);
+    bulkInsert(table, [] (0, 999, 111));
+    check(table.sizeTable = 5 and slotValue(table, 0) = 0 and
+          slotValue(table, 4) = 999 and slotValue(table, 1) = 111,
+          "size 2 grows to 5");
+
+    table := createTable(1);
+    bulkInsert(table, [] (0, 999, 111));
+    check(table.sizeTable = 5 and table.count = 2 and
+          slotValue(table, 4) = 999 and slotValue(table, 1) = 111,
+          "size 1 grows to 5 and overwrites slot 0");
+    finishTests("quadratic_probing");
+  end func;

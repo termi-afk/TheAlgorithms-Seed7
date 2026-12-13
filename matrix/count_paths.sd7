@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Count paths through a grid                                      *)
+(*  Ported from TheAlgorithms/Python: matrix/count_paths.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Recursive backtracking depth-first search.
+ *  Counts the paths from the top left to the bottom right cell,
+ *  where 1 marks a blocked cell and 0 an open cell.
+ *)
+const func integer: depthFirstSearch (in array array integer: grid,
+                                      in integer: row, in integer: column,
+                                      inout array array boolean: visited) is func
+  result
+    var integer: count is 0;
+  begin
+    if row < 1 or column < 1 or row > length(grid) or column > length(grid[1])
+       or visited[row][column] or grid[row][column] = 1 then
+      count := 0;
+    elsif row = length(grid) and column = length(grid[1]) then
+      count := 1;
+    else
+      visited[row][column] := TRUE;
+      count := depthFirstSearch(grid, row + 1, column, visited) +
+               depthFirstSearch(grid, row - 1, column, visited) +
+               depthFirstSearch(grid, row, column + 1, visited) +
+               depthFirstSearch(grid, row, column - 1, visited);
+      visited[row][column] := FALSE;
+    end if;
+  end func;
+
+const func integer: countPaths (in array array integer: grid) is func
+  result
+    var integer: paths is 0;
+  local
+    var array array boolean: visited is 0 times [] (FALSE);
+  begin
+    visited := length(grid) times (length(grid[1]) times FALSE);
+    paths := depthFirstSearch(grid, 1, 1, visited);
+  end func;
+
+const proc: main is func
+  begin
+    check(countPaths([] ([] (0, 0, 0, 0),
+                        [] (1, 1, 0, 0),
+                        [] (0, 0, 0, 1),
+                        [] (0, 1, 0, 0))) = 2,
+          "two paths through the first grid");
+    check(countPaths([] ([] (0, 0, 0, 0, 0),
+                        [] (0, 1, 1, 1, 0),
+                        [] (0, 1, 1, 1, 0),
+                        [] (0, 0, 0, 0, 0))) = 2,
+          "two paths around the obstacle");
+    check(countPaths([] ([] (0))) = 1, "single open cell");
+    check(countPaths([] ([] (1))) = 0, "single blocked cell");
+    check(countPaths([] ([] (0, 0), [] (0, 0))) = 2,
+          "two paths through a small square");
+    finishTests("count_paths");
+  end func;

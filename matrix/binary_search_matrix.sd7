@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Binary search in a matrix                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/binary_search_matrix.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Binary search for ``value`` in the 1-based slice ``values``.
+ *  Returns the 1-based index, or -1 when the value is absent.
+ *)
+const func integer: binarySearch (in array integer: values,
+                                  in integer: lowerBound,
+                                  in integer: upperBound,
+                                  in integer: value) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: middle is 0;
+  begin
+    if lowerBound <= upperBound then
+      middle := (lowerBound + upperBound) div 2;
+      if values[middle] = value then
+        found := middle;
+      elsif values[middle] < value then
+        found := binarySearch(values, middle + 1, upperBound, value);
+      else
+        found := binarySearch(values, lowerBound, middle - 1, value);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Search a matrix whose rows and first column are sorted.
+ *  Returns ``[row, column]`` (1-based) or ``[-1, -1]`` when absent.
+ *)
+const func array integer: matBinSearch (in integer: value,
+                                        in array array integer: matrix) is func
+  result
+    var array integer: position is [] (-1, -1);
+  local
+    var integer: row is 1;
+    var integer: column is 0;
+  begin
+    if matrix[1][1] = value then
+      position := [] (1, 1);
+    else
+      while row <= length(matrix) and matrix[row][1] < value do
+        column := binarySearch(matrix[row], 1, length(matrix[row]), value);
+        if column <> -1 then
+          position := [] (row, column);
+          row := length(matrix) + 1;
+        else
+          row := row + 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: row is [] (1, 4, 7, 11, 15);
+    var array array integer: table is [] (
+      [] (1, 4, 7, 11, 15),
+      [] (2, 5, 8, 12, 19),
+      [] (3, 6, 9, 16, 22),
+      [] (10, 13, 14, 17, 24),
+      [] (18, 21, 23, 26, 30));
+  begin
+    check(binarySearch(row, 1, length(row), 1) = 1, "find first element");
+    check(binarySearch(row, 1, length(row), 23) = -1, "missing element");
+    check(binarySearch(row, 1, length(row), 15) = 5, "find last element");
+    check(matBinSearch(1, table) = [] (1, 1), "matrix first element");
+    check(matBinSearch(34, table) = [] (-1, -1), "matrix missing value");
+    check(matBinSearch(12, table) = [] (2, 4), "matrix middle value");
+    check(matBinSearch(23, table) = [] (5, 3), "matrix bottom value");
+    finishTests("binary_search_matrix");
+  end func;

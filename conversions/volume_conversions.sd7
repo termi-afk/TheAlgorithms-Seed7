@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Volume conversions                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/volume_conversions.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: volumeFromFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "cubic meter" then factor := 1.0;
+    elsif unit = "litre" then factor := 0.001;
+    elsif unit = "kilolitre" then factor := 1.0;
+    elsif unit = "gallon" then factor := 0.00454;
+    elsif unit = "cubic yard" then factor := 0.76455;
+    elsif unit = "cubic foot" then factor := 0.028;
+    elsif unit = "cup" then factor := 0.000236588;
+    end if;
+  end func;
+
+const func float: volumeToFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "cubic meter" then factor := 1.0;
+    elsif unit = "litre" then factor := 1000.0;
+    elsif unit = "kilolitre" then factor := 1.0;
+    elsif unit = "gallon" then factor := 264.172;
+    elsif unit = "cubic yard" then factor := 1.30795;
+    elsif unit = "cubic foot" then factor := 35.3147;
+    elsif unit = "cup" then factor := 4226.75;
+    end if;
+  end func;
+
+(**
+ *  Convert a value between volume units.
+ *)
+const func float: volumeConversion (in float: value, in string: fromType,
+                                    in string: toType) is func
+  result
+    var float: converted is 0.0;
+  begin
+    converted := value * volumeFromFactor(fromType) * volumeToFactor(toType);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(volumeConversion(4.0, "cubic meter", "litre"), 4000.0), "m3 to litre");
+    check(near(volumeConversion(1.0, "litre", "gallon"), 0.264172), "litre to gallon");
+    check(near(volumeConversion(1.0, "kilolitre", "cubic meter"), 1.0), "kilolitre");
+    check(near(volumeConversion(3.0, "gallon", "cubic yard"), 0.017814279),
+          "gallon to cubic yard");
+    check(near(volumeConversion(2.0, "cubic yard", "litre"), 1529.1), "yard to litre");
+    check(near(volumeConversion(4.0, "cubic foot", "cup"), 473.396), "foot to cup");
+    check(near(volumeConversion(1.0, "cup", "kilolitre"), 0.000236588), "cup to kilolitre");
+    finishTests("volume_conversions");
+  end func;

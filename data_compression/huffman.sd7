@@ -1,0 +1,238 @@
+(********************************************************************)
+(*  Huffman coding                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/huffman.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Node of the Huffman tree.  ``left = 0`` marks a leaf whose character
+ *  is stored in ``letter``; otherwise ``left`` and ``right`` are indices
+ *  into the node array.
+ *)
+const type: HuffmanNode is new struct
+    var integer: freq is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var char: letter is ' ';
+  end struct;
+
+const type: codeTable is hash [char] string;
+const type: reverseTable is hash [string] char;
+
+(**
+ *  Count characters and turn them into leaf nodes, sorted by character
+ *  so that ties are broken deterministically.
+ *)
+const func array HuffmanNode: parseText (in string: text) is func
+  result
+    var array HuffmanNode: letters is 0 times HuffmanNode.value;
+  local
+    var hash [char] integer: frequencies is (hash [char] integer).value;
+    var array char: characters is 0 times ' ';
+    var HuffmanNode: node is HuffmanNode.value;
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(text) do
+      ch := text[index];
+      if ch in frequencies then
+        frequencies @:= [ch] frequencies[ch] + 1;
+      else
+        frequencies @:= [ch] 1;
+      end if;
+    end for;
+    characters := sort(keys(frequencies));
+    for index range 1 to length(characters) do
+      ch := characters[index];
+      node := HuffmanNode.value;
+      node.freq := frequencies[ch];
+      node.letter := ch;
+      letters &:= node;
+    end for;
+  end func;
+
+(**
+ *  Build the Huffman tree.  Returns the node array with the root as its
+ *  last element (leaves are the first elements).
+ *)
+const func array HuffmanNode: buildTree (in array HuffmanNode: letters) is func
+  result
+    var array HuffmanNode: nodes is 0 times HuffmanNode.value;
+  local
+    var array boolean: active is 0 times FALSE;
+    var HuffmanNode: parent is HuffmanNode.value;
+    var integer: index is 1;
+    var integer: pass is 1;
+    var integer: best is 0;
+    var integer: first is 0;
+    var integer: second is 0;
+    var integer: remaining is 0;
+  begin
+    nodes := letters;
+    for index range 1 to length(nodes) do
+      active &:= TRUE;
+    end for;
+    remaining := length(nodes);
+    while remaining > 1 do
+      first := 0;
+      second := 0;
+      for pass range 1 to 2 do
+        best := 0;
+        for index range 1 to length(nodes) do
+          if active[index] and (best = 0 or nodes[index].freq < nodes[best].freq) then
+            best := index;
+          end if;
+        end for;
+        if pass = 1 then
+          first := best;
+        else
+          second := best;
+        end if;
+        active[best] := FALSE;
+      end for;
+      parent := HuffmanNode.value;
+      parent.freq := nodes[first].freq + nodes[second].freq;
+      parent.left := first;
+      parent.right := second;
+      nodes &:= parent;
+      active &:= TRUE;
+      decr(remaining);
+    end while;
+  end func;
+
+(**
+ *  Walk the tree and attach the bit string of every leaf.
+ *)
+const proc: traverseTree (in array HuffmanNode: nodes, in integer: nodeIndex,
+                          in string: bitstring, inout codeTable: codes) is func
+  local
+    var char: letter is ' ';
+    var string: bits is "";
+  begin
+    if nodes[nodeIndex].left = 0 then
+      letter := nodes[nodeIndex].letter;
+      bits := bitstring;
+      codes @:= [letter] bits;
+    else
+      traverseTree(nodes, nodes[nodeIndex].left, bitstring & "0", codes);
+      traverseTree(nodes, nodes[nodeIndex].right, bitstring & "1", codes);
+    end if;
+  end func;
+
+(**
+ *  Build the code table for ``text``.
+ *)
+const func codeTable: huffmanCodes (in string: text) is func
+  result
+    var codeTable: codes is codeTable.value;
+  local
+    var array HuffmanNode: letters is 0 times HuffmanNode.value;
+    var array HuffmanNode: nodes is 0 times HuffmanNode.value;
+  begin
+    letters := parseText(text);
+    nodes := buildTree(letters);
+    traverseTree(nodes, length(nodes), "", codes);
+  end func;
+
+const func string: encodeText (in string: text, in codeTable: codes) is func
+  result
+    var string: bits is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      bits &:= codes[text[index]];
+    end for;
+  end func;
+
+const func string: decodeText (in string: bits, in codeTable: codes) is func
+  result
+    var string: text is "";
+  local
+    var reverseTable: reverseCodes is reverseTable.value;
+    var array char: characters is 0 times ' ';
+    var string: current is "";
+    var string: code is "";
+    var char: letter is ' ';
+    var integer: index is 1;
+  begin
+    characters := keys(codes);
+    for index range 1 to length(characters) do
+      code := codes[characters[index]];
+      letter := characters[index];
+      reverseCodes @:= [code] letter;
+    end for;
+    for index range 1 to length(bits) do
+      current &:= str(bits[index]);
+      if current in reverseCodes then
+        text &:= str(reverseCodes[current]);
+        current := "";
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPrefixFree (in codeTable: codes) is func
+  result
+    var boolean: prefixFree is TRUE;
+  local
+    var array char: characters is 0 times ' ';
+    var integer: first is 1;
+    var integer: second is 1;
+    var string: shorter is "";
+    var string: longer is "";
+  begin
+    characters := keys(codes);
+    for first range 1 to length(characters) do
+      for second range 1 to length(characters) do
+        if first <> second then
+          shorter := codes[characters[first]];
+          longer := codes[characters[second]];
+          if length(shorter) > 0 and length(shorter) <= length(longer) and
+             longer[1 .. length(shorter)] = shorter then
+            prefixFree := FALSE;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array HuffmanNode: letters is 0 times HuffmanNode.value;
+    var codeTable: codes is codeTable.value;
+    var string: alphabet is "ABRACADABRA";
+    var string: bits is "";
+    var integer: index is 1;
+    var integer: freqA is 0;
+    var integer: freqB is 0;
+  begin
+    letters := parseText("AAB");
+    check(length(letters) = 2, "two distinct letters");
+    for index range 1 to length(letters) do
+      if letters[index].letter = 'A' then
+        freqA := letters[index].freq;
+      elsif letters[index].letter = 'B' then
+        freqB := letters[index].freq;
+      end if;
+    end for;
+    check(freqA = 2 and freqB = 1, "A counts twice and B once");
+
+    codes := huffmanCodes(alphabet);
+    check(length(codes) = 5, "ABRACADABRA uses five symbols");
+    check(isPrefixFree(codes), "code is prefix free");
+    bits := encodeText(alphabet, codes);
+    check(decodeText(bits, codes) = alphabet, "round trip ABRACADABRA");
+
+    codes := huffmanCodes("hello world");
+    bits := encodeText("hello world", codes);
+    check(decodeText(bits, codes) = "hello world", "round trip hello world");
+    check(length(bits) < length("hello world") * 8, "coding is shorter than bytes");
+
+    codes := huffmanCodes("aaaa");
+    check(length(codes) = 1 and codes['a'] = "", "single symbol has empty code");
+    finishTests("huffman");
+  end func;

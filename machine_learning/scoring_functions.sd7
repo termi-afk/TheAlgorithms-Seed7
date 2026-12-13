@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Scoring functions (MAE, MSE, RMSE, RMSLE, MBD)                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/scoring_functions.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: mae (in array float: predict, in array float: actual) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(predict) do
+      score +:= abs(predict[index] - actual[index]);
+    end for;
+    score /:= flt(length(predict));
+  end func;
+
+const func float: mse (in array float: predict, in array float: actual) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(predict) do
+      score +:= (predict[index] - actual[index]) ** 2;
+    end for;
+    score /:= flt(length(predict));
+  end func;
+
+const func float: rmse (in array float: predict, in array float: actual) is
+  return sqrt(mse(predict, actual));
+
+const func float: rmsle (in array float: predict,
+                         in array float: actual) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(predict) do
+      score +:= (log(predict[index] + 1.0) - log(actual[index] + 1.0)) ** 2;
+    end for;
+    score := sqrt(score / flt(length(predict)));
+  end func;
+
+const func float: mbd (in array float: predict, in array float: actual) is func
+  result
+    var float: score is 0.0;
+  local
+    var float: numerator is 0.0;
+    var float: denominator is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(predict) do
+      numerator +:= predict[index] - actual[index];
+      denominator +:= actual[index];
+    end for;
+    score := numerator / denominator * 100.0;
+  end func;
+
+const func float: manualAccuracy (in array float: predict,
+                                  in array float: actual) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+    var integer: matches is 0;
+  begin
+    for index range 1 to length(predict) do
+      if predict[index] = actual[index] then
+        incr(matches);
+      end if;
+    end for;
+    score := flt(matches) / flt(length(predict));
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: eps) is
+  return abs(a - b) < eps;
+
+const proc: main is func
+  local
+    var array float: actual is [] (1.0, 2.0, 3.0);
+    var array float: predict is [] (1.0, 4.0, 3.0);
+    var array float: same is [] (1.0, 1.0, 1.0);
+  begin
+    check(near(mae(predict, actual), 0.66666667, 0.000001), "mae example");
+    check(mae(same, same) = 0.0, "mae identical");
+    check(near(mse(predict, actual), 1.33333333, 0.000001), "mse example");
+    check(mse(same, same) = 0.0, "mse identical");
+    check(near(rmse(predict, actual), 1.15470054, 0.000001), "rmse example");
+    check(near(rmsle([] (10.0, 2.0, 30.0), [] (10.0, 10.0, 30.0)),
+               0.75014138, 0.000001), "rmsle example");
+    check(rmsle(same, same) = 0.0, "rmsle identical");
+    check(near(mbd([] (2.0, 3.0, 4.0), actual), 50.0, 0.0001), "mbd overpredicts");
+    check(near(mbd([] (0.0, 1.0, 1.0), actual), -66.6666667, 0.0001), "mbd underpredicts");
+    check(near(manualAccuracy([] (1.0, 0.0, 1.0), [] (1.0, 1.0, 1.0)), 0.6666667, 0.000001),
+          "manual accuracy");
+    finishTests("scoring_functions");
+  end func;

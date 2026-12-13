@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  Multi-layer perceptron classifier                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/multilayer_perceptron_classifier.py        *)
+(*                                                                  *)
+(*  Data loading, one-hot encoding and a compact two-layer MLP      *)
+(*  with ReLU hiddenLayer units and a sigmoid prediction are ported.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func matrix: oneHotEncode (in array integer: labels,
+                                 in integer: numClasses) is func
+  result
+    var matrix: encoded is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    encoded := zeros(length(labels), numClasses);
+    for row range 1 to length(labels) do
+      encoded[row][labels[row] + 1] := 0.99;
+    end for;
+  end func;
+
+const func float: relu (in float: value) is func
+  result
+    var float: activated is 0.0;
+  begin
+    if value > 0.0 then
+      activated := value;
+    end if;
+  end func;
+
+const func float: sigmoid (in float: value) is
+  return 1.0 / (1.0 + exp(-value));
+
+const func vector: forwardHidden (in vector: input, in matrix: w1) is func
+  result
+    var vector: hiddenLayer is 0 times 0.0;
+  local
+    var integer: unit is 1;
+    var integer: inputIndex is 1;
+    var float: total is 0.0;
+  begin
+    hiddenLayer := length(w1) times 0.0;
+    for unit range 1 to length(w1) do
+      total := 0.0;
+      for inputIndex range 1 to length(input) do
+        total +:= input[inputIndex] * w1[unit][inputIndex];
+      end for;
+      hiddenLayer[unit] := relu(total);
+    end for;
+  end func;
+
+const func float: forwardOutput (in vector: hiddenLayer, in vector: w2,
+                                 in float: bias) is func
+  result
+    var float: prediction is 0.0;
+  local
+    var integer: inputIndex is 1;
+  begin
+    prediction := bias;
+    for inputIndex range 1 to length(hiddenLayer) do
+      prediction +:= hiddenLayer[inputIndex] * w2[inputIndex];
+    end for;
+    prediction := sigmoid(prediction);
+  end func;
+
+(**
+ *  Train the two-layer perceptron on a small data set.
+ *  Returns the final loss.
+ *)
+const func float: trainMlp (in matrix: features, in vector: labels,
+                            inout matrix: w1, inout vector: w2,
+                            inout float: bias, in float: learningRate,
+                            in integer: epochs) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: epoch is 1;
+    var integer: row is 1;
+    var integer: unit is 1;
+    var integer: inputIndex is 1;
+    var vector: hiddenLayer is 0 times 0.0;
+    var vector: hiddenDelta is 0 times 0.0;
+    var float: prediction is 0.0;
+    var float: outputDelta is 0.0;
+    var float: total is 0.0;
+  begin
+    for epoch range 1 to epochs do
+      loss := 0.0;
+      for row range 1 to length(features) do
+        hiddenLayer := forwardHidden(features[row], w1);
+        prediction := forwardOutput(hiddenLayer, w2, bias);
+        outputDelta := (prediction - labels[row]) * prediction * (1.0 - prediction);
+        bias -:= learningRate * outputDelta;
+        for unit range 1 to length(w2) do
+          w2[unit] -:= learningRate * outputDelta * hiddenLayer[unit];
+        end for;
+        hiddenDelta := length(hiddenLayer) times 0.0;
+        for unit range 1 to length(hiddenLayer) do
+          if hiddenLayer[unit] > 0.0 then
+            total := outputDelta * w2[unit];
+            hiddenDelta[unit] := total;
+          end if;
+        end for;
+        for unit range 1 to length(w1) do
+          for inputIndex range 1 to length(features[row]) do
+            w1[unit][inputIndex] -:= learningRate * hiddenDelta[unit] *
+                                 features[row][inputIndex];
+          end for;
+        end for;
+        loss +:= (prediction - labels[row]) ** 2;
+      end for;
+    end for;
+  end func;
+
+const func float: accuracy (in matrix: features, in vector: labels,
+                            in matrix: w1, in vector: w2,
+                            in float: bias) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: row is 1;
+    var integer: correct is 0;
+    var float: prediction is 0.0;
+    var integer: predicted is 0;
+  begin
+    for row range 1 to length(features) do
+      prediction := forwardOutput(forwardHidden(features[row], w1), w2, bias);
+      if prediction >= 0.5 then
+        predicted := 1;
+      else
+        predicted := 0;
+      end if;
+      if flt(predicted) = labels[row] then
+        incr(correct);
+      end if;
+    end for;
+    score := flt(correct) / flt(length(features));
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var matrix: features is [] ([] (0.0, 0.0), [] (1.0, 1.0),
+                                [] (1.0, 0.0), [] (0.0, 1.0));
+    var array integer: integerLabels is [] (0, 1, 0, 0);
+    var vector: labels is [] (0.0, 1.0, 0.0, 0.0);
+    var matrix: encoded is 0 times 0 times 0.0;
+    var matrix: w1 is [] ([] (0.1, -0.2), [] (0.3, 0.4), [] (-0.5, 0.2));
+    var vector: w2 is [] (0.2, -0.3, 0.4);
+    var float: bias is 0.0;
+    var float: initialLoss is 0.0;
+    var float: finalLoss is 0.0;
+    var float: prediction is 0.0;
+  begin
+    encoded := oneHotEncode(integerLabels, 3);
+    check(near(encoded[1][1], 0.99) and near(encoded[2][2], 0.99),
+          "one-hot encoding uses 0.99");
+    check(near(encoded[1][2], 0.0), "non-target entries are zero");
+    check(encoded[4][1] = 0.99, "last sample encoded");
+    check(length(encoded) = 4 and length(encoded[1]) = 3, "encoding shape");
+    prediction := forwardOutput(forwardHidden(features[1], w1), w2, bias);
+    check(prediction >= 0.0 and prediction <= 1.0, "sigmoid prediction bounded");
+    initialLoss := accuracy(features, labels, w1, w2, bias);
+    finalLoss := trainMlp(features, labels, w1, w2, bias, 0.5, 2000);
+    check(accuracy(features, labels, w1, w2, bias) >= 0.75,
+          "training reaches high accuracy");
+    check(finalLoss < 1.0, "training reduces squared error");
+    check(initialLoss >= 0.0 and initialLoss <= 1.0, "initial accuracy in range");
+    check(length(w1) = 3 and length(w1[1]) = 2, "hiddenLayer weight shape");
+    check(length(w2) = 3, "prediction weight shape");
+    check(forwardOutput(forwardHidden([] (0.0, 0.0), w1), w2, bias) >= 0.0,
+          "forward on zero input");
+    finishTests("multilayer_perceptron_classifier");
+  end func;

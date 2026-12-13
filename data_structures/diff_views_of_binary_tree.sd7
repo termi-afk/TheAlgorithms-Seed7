@@ -1,0 +1,179 @@
+(********************************************************************)
+(*  Left, right, top and bottom views of a binary tree              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/diff_views_of_binary_tree.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: nodeValue is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const integer: OFFSET is 64;
+
+const func integer: addNode (inout Tree: tree, in integer: nodeValue) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.nodeValue[node] := nodeValue;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func array integer: rightSideView (in Tree: tree, in integer: root) is func
+  result
+    var array integer: view is 0 times 0;
+  local
+    var array integer: stackNodes is 0 times 0;
+    var array integer: stackDepths is 0 times 0;
+    var integer: node is 0;
+    var integer: depth is 0;
+  begin
+    if root <> 0 then
+      stackNodes := [] (root);
+      stackDepths := [] (0);
+      while length(stackNodes) <> 0 do
+        node := stackNodes[length(stackNodes)];
+        depth := stackDepths[length(stackDepths)];
+        stackNodes := stackNodes[1 .. length(stackNodes) - 1];
+        stackDepths := stackDepths[1 .. length(stackDepths) - 1];
+        if depth = length(view) then
+          view &:= [] (tree.nodeValue[node]);
+        end if;
+        if tree.left[node] <> 0 then
+          stackNodes &:= tree.left[node];
+          stackDepths &:= depth + 1;
+        end if;
+        if tree.right[node] <> 0 then
+          stackNodes &:= tree.right[node];
+          stackDepths &:= depth + 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func array integer: leftSideView (in Tree: tree, in integer: root) is func
+  result
+    var array integer: view is 0 times 0;
+  local
+    var array integer: stackNodes is 0 times 0;
+    var array integer: stackDepths is 0 times 0;
+    var integer: node is 0;
+    var integer: depth is 0;
+  begin
+    if root <> 0 then
+      stackNodes := [] (root);
+      stackDepths := [] (0);
+      while length(stackNodes) <> 0 do
+        node := stackNodes[length(stackNodes)];
+        depth := stackDepths[length(stackDepths)];
+        stackNodes := stackNodes[1 .. length(stackNodes) - 1];
+        stackDepths := stackDepths[1 .. length(stackDepths) - 1];
+        if depth = length(view) then
+          view &:= [] (tree.nodeValue[node]);
+        end if;
+        if tree.right[node] <> 0 then
+          stackNodes &:= tree.right[node];
+          stackDepths &:= depth + 1;
+        end if;
+        if tree.left[node] <> 0 then
+          stackNodes &:= tree.left[node];
+          stackDepths &:= depth + 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  One breadth first sweep collects the first and last value of every
+ *  horizontal distance; they form the top and bottom views.
+ *)
+const proc: verticalViews (in Tree: tree, in integer: root,
+                           inout array integer: topView,
+                           inout array integer: bottomView) is func
+  local
+    var array integer: queueNodes is 0 times 0;
+    var array integer: queueDistances is 0 times 0;
+    var array boolean: seen is 256 times FALSE;
+    var array integer: firstValue is 256 times 0;
+    var array integer: lastValue is 256 times 0;
+    var integer: head is 1;
+    var integer: node is 0;
+    var integer: distance is 0;
+    var integer: slot is 0;
+    var integer: minDistance is 0;
+    var integer: maxDistance is 0;
+  begin
+    queueNodes := [] (root);
+    queueDistances := [] (0);
+    minDistance := 0;
+    maxDistance := 0;
+    while head <= length(queueNodes) do
+      node := queueNodes[head];
+      distance := queueDistances[head];
+      incr(head);
+      slot := distance + OFFSET;
+      if not seen[slot] then
+        seen[slot] := TRUE;
+        firstValue[slot] := tree.nodeValue[node];
+      end if;
+      lastValue[slot] := tree.nodeValue[node];
+      if distance < minDistance then
+        minDistance := distance;
+      end if;
+      if distance > maxDistance then
+        maxDistance := distance;
+      end if;
+      if tree.left[node] <> 0 then
+        queueNodes &:= tree.left[node];
+        queueDistances &:= distance - 1;
+      end if;
+      if tree.right[node] <> 0 then
+        queueNodes &:= tree.right[node];
+        queueDistances &:= distance + 1;
+      end if;
+    end while;
+    for distance range minDistance to maxDistance do
+      if seen[distance + OFFSET] then
+        topView &:= [] (firstValue[distance + OFFSET]);
+        bottomView &:= [] (lastValue[distance + OFFSET]);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var Tree: emptyTree is Tree.value;
+    var integer: root is 0;
+    var array integer: topView is 0 times 0;
+    var array integer: bottomView is 0 times 0;
+  begin
+    root := addNode(tree, 3);
+    tree.left[root] := addNode(tree, 9);
+    tree.right[root] := addNode(tree, 20);
+    tree.left[tree.right[root]] := addNode(tree, 15);
+    tree.right[tree.right[root]] := addNode(tree, 7);
+
+    check(tree.nodeValue[root] = 3, "sample tree root");
+    check(rightSideView(tree, root) = [] (3, 20, 7), "right side view");
+    check(leftSideView(tree, root) = [] (3, 9, 15), "left side view");
+    verticalViews(tree, root, topView, bottomView);
+    check(topView = [] (9, 3, 20, 7), "top side view");
+    check(bottomView = [] (9, 15, 20, 7), "bottom side view");
+
+    check(rightSideView(emptyTree, 0) = (0 times 0), "empty right view");
+    check(leftSideView(emptyTree, 0) = (0 times 0), "empty left view");
+    topView := (0 times 0);
+    bottomView := (0 times 0);
+    check(length(topView) = 0 and length(bottomView) = 0,
+          "empty vertical views");
+    finishTests("diff_views_of_binary_tree");
+  end func;

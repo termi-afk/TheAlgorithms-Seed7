@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Median filter                                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/filters/median_filter.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Return the value at ``position`` of an ascending insertion sort.
+ *)
+const func integer: sortedValue (in array integer: values,
+                                 in integer: position) is func
+  result
+    var integer: value is 0;
+  local
+    var array integer: sorted is 0 times 0;
+    var integer: index is 1;
+    var integer: current is 0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      while index > 1 and sorted[index - 1] > current do
+        sorted[index] := sorted[index - 1];
+        decr(index);
+      end while;
+      sorted[index] := current;
+    end for;
+    value := sorted[position];
+  end func;
+
+(**
+ *  Median filter with the border left at zero. The selected order
+ *  statistic is mask*mask div 2 + 2, matching the upstream 0-based
+ *  index mask*mask/2 + 1.
+ *)
+const func intMatrix: medianFilter (in intMatrix: image,
+                                    in integer: mask) is func
+  result
+    var intMatrix: medianImage is 0 times (0 times 0);
+  local
+    var integer: border is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var array integer: window is 0 times 0;
+  begin
+    border := mask div 2;
+    for row range 1 to length(image) do
+      medianImage &:= length(image[row]) times 0;
+    end for;
+    for row range border + 1 to length(image) - border do
+      for col range border + 1 to length(image[row]) - border do
+        window := 0 times 0;
+        for i range row - border to row + border do
+          for j range col - border to col + border do
+            window &:= image[i][j];
+          end for;
+        end for;
+        medianImage[row][col] := sortedValue(window, mask * mask div 2 + 2);
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    image := 5 times (5 times 7);
+    check(medianFilter(image, 3)[2][2] = 7 and
+          medianFilter(image, 3)[4][4] = 7 and
+          medianFilter(image, 3)[1][1] = 0,
+          "a flat image is unchanged in the interior");
+    image := 5 times (5 times 7);
+    image[3][3] := 100;
+    check(medianFilter(image, 3)[3][3] = 7,
+          "a single outlier is removed by the median");
+    image := 3 times (3 times 0);
+    check(medianFilter(image, 3) = image, "a black image stays black");
+    image := [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9));
+    check(medianFilter(image, 3)[2][2] = 6,
+          "the upper median of 1..9 is 6");
+    image := 4 times (4 times 3);
+    check(medianFilter(image, 3)[2][2] = 3 and
+          medianFilter(image, 3)[2][3] = 3,
+          "the interior of a constant image is preserved");
+    check(medianFilter([] ([] (42)), 3) = [] ([] (0)),
+          "a 1x1 image is all border");
+    finishTests("median_filter");
+  end func;

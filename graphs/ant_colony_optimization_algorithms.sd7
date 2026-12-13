@@ -1,0 +1,180 @@
+(********************************************************************)
+(*  Ant colony optimisation for the travelling salesman problem     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/ant_colony_optimization_algorithms.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+const func float: distance (in float: x1, in float: y1,
+                            in float: x2, in float: y2) is func
+  result
+    var float: d is 0.0;
+  begin
+    d := sqrt((x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2));
+  end func;
+
+const func float: tourDistance (in array float: xs, in array float: ys,
+                                in array integer: tour) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(tour) - 1 do
+      total +:= distance(xs[tour[index] + 1], ys[tour[index] + 1],
+                         xs[tour[index + 1] + 1], ys[tour[index + 1] + 1]);
+    end for;
+  end func;
+
+(**
+ *  Ant colony optimisation.  The tour is chosen greedily from the
+ *  pheromone and inverse-distance product, then pheromones evaporate
+ *  and the best tour is reinforced.
+ *)
+const func array float: antColony (in array float: xs, in array float: ys,
+                                   in integer: ants, in integer: iterations,
+                                   in float: evaporation, in float: alpha,
+                                   in float: beta, in float: q,
+                                   inout array integer: bestPath) is func
+  result
+    var array float: answer is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var floatMatrix: pheromone is 0 times (0 times 0.0);
+    var array integer: tour is 0 times 0;
+    var array boolean: used is 0 times FALSE;
+    var float: bestDistance is 0.0;
+    var float: currentDistance is 0.0;
+    var float: totalDistance is 0.0;
+    var float: delta is 0.0;
+    var integer: ant is 1;
+    var integer: iteration is 1;
+    var integer: stepIndex is 1;
+    var integer: current is 0;
+    var integer: candidate is 0;
+    var integer: best is 0;
+    var float: score is 0.0;
+    var float: bestScore is 0.0;
+    var integer: index is 1;
+    var integer: inner is 1;
+  begin
+    n := length(xs);
+    bestPath := 0 times 0;
+    bestDistance := 1.0e30;
+    if n > 0 and ants > 0 and iterations > 0 then
+      pheromone := n times (n times 1.0);
+      for iteration range 1 to iterations do
+        for ant range 1 to ants do
+          used := n times FALSE;
+          tour := [] (0);
+          used[1] := TRUE;
+          current := 0;
+          for stepIndex range 2 to n do
+            best := -1;
+            bestScore := -1.0;
+            for candidate range 0 to n - 1 do
+              if not used[candidate + 1] then
+                score := (pheromone[current + 1][candidate + 1] ** alpha) *
+                         ((1.0 / distance(xs[current + 1], ys[current + 1],
+                                          xs[candidate + 1], ys[candidate + 1]))
+                          ** beta);
+                if score > bestScore then
+                  bestScore := score;
+                  best := candidate;
+                end if;
+              end if;
+            end for;
+            if best <> -1 then
+              tour &:= best;
+              used[best + 1] := TRUE;
+              current := best;
+            end if;
+          end for;
+          tour &:= 0;
+          currentDistance := tourDistance(xs, ys, tour);
+          if currentDistance < bestDistance then
+            bestDistance := currentDistance;
+            bestPath := tour;
+          end if;
+        end for;
+        for index range 1 to n do
+          for inner range 1 to n do
+            pheromone[index][inner] *:= evaporation;
+          end for;
+        end for;
+        if length(bestPath) > 1 then
+          totalDistance := bestDistance;
+          delta := 0.0;
+          if totalDistance > 0.0 then
+            delta := q / totalDistance;
+          end if;
+          for index range 1 to length(bestPath) - 1 do
+            pheromone[bestPath[index] + 1][bestPath[index + 1] + 1] +:= delta;
+            pheromone[bestPath[index + 1] + 1][bestPath[index] + 1] +:= delta;
+          end for;
+        end if;
+      end for;
+    end if;
+    answer := [] (bestDistance);
+  end func;
+
+const func boolean: containsInt (in array integer: values,
+                                 in integer: value) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = value then
+        present := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: xs is 0 times 0.0;
+    var array float: ys is 0 times 0.0;
+    var array float: answer is 0 times 0.0;
+    var array integer: bestPath is 0 times 0;
+    var integer: index is 1;
+    var boolean: allVisited is TRUE;
+  begin
+    check(abs(distance(0.0, 0.0, 3.0, 4.0) - 5.0) < 1.0e-9,
+          "distance from (0,0) to (3,4) is five");
+
+    xs := [] (0.0, 2.0);
+    ys := [] (0.0, 2.0);
+    answer := antColony(xs, ys, 3, 3, 0.7, 1.0, 5.0, 10.0, bestPath);
+    check(bestPath = [] (0, 1, 0), "two city tour returns to the start");
+    check(abs(answer[1] - 5.656854249) < 1.0e-6,
+          "two city tour length is twice sqrt(8)");
+
+    xs := [] (0.0, 1.0, 1.0, 0.0);
+    ys := [] (0.0, 0.0, 1.0, 1.0);
+    answer := antColony(xs, ys, 4, 5, 0.7, 1.0, 5.0, 10.0, bestPath);
+    check(length(bestPath) = 5, "square tour visits four cities and returns");
+    check(abs(answer[1] - 4.0) < 1.0e-6, "square tour length is four");
+
+    xs := [] (0.0, 3.0, 3.0, 0.0);
+    ys := [] (0.0, 0.0, 4.0, 4.0);
+    answer := antColony(xs, ys, 3, 4, 0.7, 1.0, 5.0, 10.0, bestPath);
+    for index range 1 to 4 do
+      if not containsInt(bestPath, index - 1) then
+        allVisited := FALSE;
+      end if;
+    end for;
+    check(allVisited, "four city tour visits every city");
+    check(bestPath[1] = 0 and bestPath[length(bestPath)] = 0,
+          "tour starts and ends at city zero");
+    check(answer[1] > 0.0, "tour has positive length");
+    finishTests("ant_colony_optimization_algorithms");
+  end func;

@@ -1,0 +1,91 @@
+(********************************************************************)
+(*  Sub-string divisibility                                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_043      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const proc: swap (inout integer: a, inout integer: b) is func
+  local
+    var integer: temp is 0;
+  begin
+    temp := a;
+    a := b;
+    b := temp;
+  end func;
+
+const func boolean: nextPermutation (inout array integer: digits) is func
+  result
+    var boolean: hasNext is TRUE;
+  local
+    var integer: pivot is 0;
+    var integer: successor is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    pivot := length(digits) - 1;
+    while pivot >= 1 and digits[pivot] >= digits[pivot + 1] do
+      pivot -:= 1;
+    end while;
+    if pivot < 1 then
+      hasNext := FALSE;
+    else
+      successor := length(digits);
+      while digits[successor] <= digits[pivot] do
+        successor -:= 1;
+      end while;
+      swap(digits[pivot], digits[successor]);
+      left := pivot + 1;
+      right := length(digits);
+      while left < right do
+        swap(digits[left], digits[right]);
+        left +:= 1;
+        right -:= 1;
+      end while;
+    end if;
+  end func;
+
+const func boolean: hasProperty (in array integer: digits) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var array integer: primes is [] (2, 3, 5, 7, 11, 13, 17);
+    var integer: index is 1;
+    var integer: number is 0;
+    var boolean: ok is TRUE;
+  begin
+    for index range 1 to 7 do
+      number := digits[index + 1] * 100 + digits[index + 2] * 10 +
+          digits[index + 3];
+      if number mod primes[index] <> 0 then
+        ok := FALSE;
+      end if;
+    end for;
+    valid := ok;
+  end func;
+
+const func integer: sumPandigital is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: digits is [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9);
+    var integer: index is 1;
+    var integer: number is 0;
+  begin
+    repeat
+      if hasProperty(digits) then
+        number := 0;
+        for index range 1 to 10 do
+          number := number * 10 + digits[index];
+        end for;
+        total +:= number;
+      end if;
+    until not nextPermutation(digits);
+  end func;
+
+const proc: main is func
+  begin
+    check(sumPandigital = 16695334890, "problem 43");
+    finishTests("problem_043");
+  end func;

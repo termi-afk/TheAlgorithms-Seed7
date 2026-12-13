@@ -1,0 +1,262 @@
+(********************************************************************)
+(*  Quine-McCluskey prime implicants                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  boolean_algebra/quine_mc_cluskey.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Merge two binary strings, placing an underscore at their single
+ *  differing position.  Returns "" when they differ in more than one
+ *  position (upstream returns ``False``).
+ *)
+const func string: compareString (in string: string1, in string: string2) is func
+  result
+    var string: merged is "";
+  local
+    var integer: count is 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(string1) do
+      if string1[index] <> string2[index] then
+        incr(count);
+        merged &:= "_";
+      else
+        merged &:= str(string1[index]);
+      end if;
+    end for;
+    if count > 1 then
+      merged := "";
+    end if;
+  end func;
+
+(**
+ *  Collect prime implicants.  The pair test intentionally mirrors the
+ *  upstream control flow, including its ``"X"`` sentinel rounds.
+ *)
+const func array string: checkPrimeImplicants (in array string: binary) is func
+  result
+    var array string: pi is 0 times "";
+  local
+    var array string: current is 0 times "";
+    var array boolean: marked is 0 times FALSE;
+    var boolean: foundUnmergeable is FALSE;
+    var boolean: done is FALSE;
+    var integer: i is 1;
+    var integer: j is 1;
+    var string: merged is "";
+  begin
+    current := binary;
+    while not done do
+      marked := length(current) times FALSE;
+      foundUnmergeable := FALSE;
+      for i range 1 to length(current) do
+        for j range i + 1 to length(current) do
+          merged := compareString(current[i], current[j]);
+          if merged = "" then
+            marked[i] := TRUE;
+            marked[j] := TRUE;
+            foundUnmergeable := TRUE;
+          end if;
+        end for;
+      end for;
+      for i range 1 to length(current) do
+        if not marked[i] then
+          pi &:= current[i];
+        end if;
+      end for;
+      if not foundUnmergeable then
+        done := TRUE;
+      else
+        current := [] ("X");
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Format every minterm as a binary string of ``noOfVariable`` digits.
+ *  Minterms stay floating point to preserve upstream's formatting.
+ *)
+const func array string: decimalToBinary (in integer: noOfVariable,
+                                          in array float: minterms) is func
+  result
+    var array string: converted is 0 times "";
+  local
+    var integer: index is 1;
+    var integer: bit is 1;
+    var float: value is 0.0;
+    var float: remainder is 0.0;
+    var string: bits is "";
+  begin
+    for index range 1 to length(minterms) do
+      value := minterms[index];
+      bits := "";
+      for bit range 1 to noOfVariable do
+        remainder := value - floor(value / 2.0) * 2.0;
+        bits := str(remainder) & bits;
+        value := floor(value / 2.0);
+      end for;
+      converted &:= bits;
+    end for;
+  end func;
+
+(**
+ *  True when the two patterns differ in exactly ``count`` positions.
+ *)
+const func boolean: isForTable (in string: string1, in string: string2,
+                                in integer: count) is func
+  result
+    var boolean: matches is TRUE;
+  local
+    var integer: differing is 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(string1) do
+      if string1[index] <> string2[index] then
+        incr(differing);
+      end if;
+    end for;
+    matches := differing = count;
+  end func;
+
+(**
+ *  Choose essential prime implicants, mutating the chart as upstream does.
+ *)
+const func array string: selection (inout intMatrix: chart,
+                                    in array string: primeImplicants) is func
+  result
+    var array string: selected is 0 times "";
+  local
+    var array boolean: isSelected is 0 times FALSE;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: ones is 0;
+    var integer: remaining is 0;
+    var array integer: counts is 0 times 0;
+    var integer: maxCount is 0;
+    var integer: maxIndex is 1;
+    var boolean: done is FALSE;
+  begin
+    isSelected := length(chart) times FALSE;
+    for column range 1 to length(chart[1]) do
+      ones := 0;
+      remaining := 0;
+      for row range 1 to length(chart) do
+        if chart[row][column] = 1 then
+          incr(ones);
+          remaining := row;
+        end if;
+      end for;
+      if ones = 1 then
+        isSelected[remaining] := TRUE;
+      end if;
+    end for;
+    for row range 1 to length(chart) do
+      if isSelected[row] then
+        for column range 1 to length(chart[1]) do
+          if chart[row][column] = 1 then
+            for ones range 1 to length(chart) do
+              chart[ones][column] := 0;
+            end for;
+          end if;
+        end for;
+        selected &:= primeImplicants[row];
+      end if;
+    end for;
+    while not done do
+      counts := 0 times 0;
+      for row range 1 to length(chart) do
+        ones := 0;
+        for column range 1 to length(chart[row]) do
+          if chart[row][column] = 1 then
+            incr(ones);
+          end if;
+        end for;
+        counts &:= ones;
+      end for;
+      maxCount := 0;
+      maxIndex := 1;
+      for row range 1 to length(counts) do
+        if counts[row] > maxCount then
+          maxCount := counts[row];
+          maxIndex := row;
+        end if;
+      end for;
+      if maxCount = 0 then
+        done := TRUE;
+      else
+        selected &:= primeImplicants[maxIndex];
+        for column range 1 to length(chart[1]) do
+          if chart[maxIndex][column] = 1 then
+            for row range 1 to length(chart) do
+              chart[row][column] := 0;
+            end for;
+          end if;
+        end for;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Build the prime-implicant chart indexed by minterm column.
+ *)
+const func intMatrix: primeImplicantChart (
+    in array string: primeImplicants, in array string: binary) is func
+  result
+    var intMatrix: chart is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: underscores is 0;
+    var array integer: chartRow is 0 times 0;
+  begin
+    for row range 1 to length(primeImplicants) do
+      chartRow := 0 times 0;
+      for column range 1 to length(binary) do
+        chartRow &:= 0;
+      end for;
+      chart &:= chartRow;
+    end for;
+    for row range 1 to length(primeImplicants) do
+      underscores := 0;
+      for column range 1 to length(primeImplicants[row]) do
+        if primeImplicants[row][column] = '_' then
+          incr(underscores);
+        end if;
+      end for;
+      for column range 1 to length(binary) do
+        if isForTable(primeImplicants[row], binary[column], underscores) then
+          chart[row][column] := 1;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: primes is 0 times "";
+    var intMatrix: chart is 0 times 0 times 0;
+    var array string: chosen is 0 times "";
+  begin
+    check(compareString("0010", "0110") = "0_10", "merge one differing bit");
+    check(compareString("0110", "1101") = "", "reject two differing bits");
+    check(checkPrimeImplicants([] ("0.00.01.5")) = [] ("0.00.01.5"),
+          "single pattern is a prime implicant");
+    check(decimalToBinary(3, [] (1.5)) = [] ("0.00.01.5"),
+          "decimal to binary keeps upstream float formatting");
+    check(isForTable("__1", "011", 2), "two underscores match 011");
+    check(not isForTable("01_", "001", 1), "one underscore does not match 001");
+    chart := [] ([] (1));
+    primes := [] ("0.00.01.5");
+    chosen := selection(chart, primes);
+    check(chosen = [] ("0.00.01.5"), "selection keeps the essential implicant");
+    check(primeImplicantChart(primes, [] ("0.00.01.5")) = [] ([] (1)),
+          "prime implicant chart");
+    finishTests("quine_mc_cluskey");
+  end func;

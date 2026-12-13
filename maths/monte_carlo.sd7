@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Monte Carlo integration                                         *)
+(*  Ported from TheAlgorithms/Python: maths/monte_carlo.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: functionToIntegrate (in integer: functionKind,
+    in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    case functionKind of
+      when {0}: y := x;
+      when {1}:
+        if x >= 2.0 then
+          y := 0.0;
+        else
+          y := sqrt(4.0 - x * x);
+        end if;
+      otherwise: y := 0.0;
+    end case;
+  end func;
+
+const func float: areaUnderCurveEstimator (in integer: iterations,
+    in integer: functionKind, in float: minValue, in float: maxValue) is func
+  result
+    var float: estimate is 0.0;
+  local
+    var integer: index is 1;
+    var float: total is 0.0;
+  begin
+    if maxValue = minValue then
+      estimate := 0.0;
+    else
+      for index range 1 to iterations do
+        total +:= functionToIntegrate(functionKind,
+            rand(minValue, maxValue));
+      end for;
+      estimate := total / flt(iterations) * (maxValue - minValue);
+    end if;
+  end func;
+
+const func float: piEstimator (in integer: iterations) is func
+  result
+    var float: estimate is 0.0;
+  local
+    var integer: index is 1;
+    var integer: inside is 0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+  begin
+    for index range 1 to iterations do
+      x := rand(-1.0, 1.0);
+      y := rand(-1.0, 1.0);
+      if sqrt(x * x + y * y) <= 1.0 then
+        incr(inside);
+      end if;
+    end for;
+    estimate := 4.0 * flt(inside) / flt(iterations);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(areaUnderCurveEstimator(20000, 0, 0.0, 1.0) - 0.5) < 0.02,
+        "area under y = x is one half");
+    check(abs(areaUnderCurveEstimator(20000, 1, 0.0, 2.0) - PI) < 0.05,
+        "area under the semicircle approximates pi");
+    check(abs(piEstimator(20000) - PI) < 0.05,
+        "circle sampling approximates pi");
+    check(areaUnderCurveEstimator(100, 0, 2.0, 2.0) = 0.0,
+        "zero width interval has zero area");
+    check(areaUnderCurveEstimator(100, 0, 0.0, 1.0) >= 0.0 and
+        areaUnderCurveEstimator(100, 0, 0.0, 1.0) <= 1.0,
+        "estimate stays within bounds");
+    finishTests("monte_carlo");
+  end func;

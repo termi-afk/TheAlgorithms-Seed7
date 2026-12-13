@@ -1,0 +1,221 @@
+(********************************************************************)
+(*  Sorted linked list                                              *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  sorted_linked_list.py                                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+var integer: tail is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+    tail := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const proc: insertValue (in integer: value) is func
+  local
+    var integer: node is 0;
+    var integer: current is 0;
+  begin
+    node := newNode(value);
+    if head = 0 then
+      head := node;
+      tail := node;
+    elsif value < values[head] then
+      nexts[node] := head;
+      head := node;
+    else
+      current := head;
+      while nexts[current] <> 0 and values[nexts[current]] < value do
+        current := nexts[current];
+      end while;
+      nexts[node] := nexts[current];
+      nexts[current] := node;
+      if nexts[node] = 0 then
+        tail := node;
+      end if;
+    end if;
+  end func;
+
+const func boolean: deleteValue (in integer: value) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: current is 0;
+  begin
+    if head <> 0 then
+      if values[head] = value then
+        head := nexts[head];
+        if head = 0 then
+          tail := 0;
+        end if;
+        removed := TRUE;
+      else
+        current := head;
+        while nexts[current] <> 0 and not removed do
+          if values[nexts[current]] = value then
+            nexts[current] := nexts[nexts[current]];
+            if nexts[current] = 0 then
+              tail := current;
+            end if;
+            removed := TRUE;
+          else
+            current := nexts[current];
+          end if;
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func boolean: searchValue (in integer: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: current is 0;
+  begin
+    current := head;
+    while current <> 0 and not found do
+      if values[current] = value then
+        found := TRUE;
+      else
+        current := nexts[current];
+      end if;
+    end while;
+  end func;
+
+const func boolean: isEmpty is
+  return head = 0;
+
+const func integer: listLength is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func integer: minValue is
+  return head = 0 ? 0 : values[head];
+
+const func integer: maxValue is
+  return tail = 0 ? 0 : values[tail];
+
+const proc: removeDuplicates is func
+  local
+    var integer: current is 0;
+  begin
+    current := head;
+    while current <> 0 and nexts[current] <> 0 do
+      if values[current] = values[nexts[current]] then
+        nexts[current] := nexts[nexts[current]];
+        if nexts[current] = 0 then
+          tail := current;
+        end if;
+      else
+        current := nexts[current];
+      end if;
+    end while;
+  end func;
+
+const proc: mergeFrom (in integer: otherHead) is func
+  local
+    var integer: node is 0;
+  begin
+    node := otherHead;
+    while node <> 0 do
+      insertValue(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func string: listString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= ", ";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: otherHead is 0;
+    var integer: n2 is 0;
+    var integer: n3 is 0;
+  begin
+    resetList;
+    check(isEmpty, "new sorted list is empty");
+    check(listLength = 0, "empty sorted list has length zero");
+    check(minValue = 0 and maxValue = 0, "min and max of an empty list are zero");
+
+    insertValue(32);
+    insertValue(57);
+    insertValue(45);
+    check(listString = "32, 45, 57", "inserts keep sorted order");
+    check(searchValue(45), "search finds a present value");
+    check(not searchValue(90), "search rejects an absent value");
+    check(minValue = 32, "minimum value");
+    check(maxValue = 57, "maximum value");
+    check(not isEmpty, "list with values is not empty");
+
+    check(deleteValue(45), "delete removes a middle value");
+    check(listString = "32, 57", "list after middle delete");
+    check(deleteValue(32), "delete removes the head");
+    check(listString = "57", "list after head delete");
+    check(deleteValue(57), "delete removes the last value");
+    check(isEmpty, "list is empty after deleting everything");
+    check(not deleteValue(10), "deleting from an empty list returns false");
+
+    resetList;
+    insertValue(32);
+    insertValue(57);
+    insertValue(45);
+    insertValue(45);
+    check(listString = "32, 45, 45, 57", "duplicates are allowed on insert");
+    removeDuplicates;
+    check(listString = "32, 45, 57", "duplicates are removed");
+
+    resetList;
+    insertValue(32);
+    insertValue(57);
+    insertValue(45);
+    otherHead := newNode(23);
+    n2 := newNode(47);
+    n3 := newNode(95);
+    nexts[otherHead] := n2;
+    nexts[n2] := n3;
+    check(listString = "32, 45, 57", "base list for merge");
+    mergeFrom(otherHead);
+    check(listString = "23, 32, 45, 47, 57, 95", "merge combines two sorted lists");
+    finishTests("sorted_linked_list");
+  end func;

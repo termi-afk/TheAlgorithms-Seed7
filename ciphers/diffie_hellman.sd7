@@ -1,0 +1,181 @@
+(********************************************************************)
+(*  Diffie-Hellman key exchange (RFC 3526 group 14)                  *)
+(*  Ported from TheAlgorithms/Python: ciphers/diffie_hellman.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "msgdigest.s7i";
+  include "test.s7i";
+
+const string: PRIME_GROUP_14 is
+  "FFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD1" &
+  "29024E088A67CC74020BBEA63B139B22514A08798E3404DD" &
+  "EF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245" &
+  "E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7ED" &
+  "EE386BFB5A899FA5AE9F24117C4B1FE649286651ECE45B3D" &
+  "C2007CB8A163BF0598DA48361C55D39A69163FA8FD24CF5F" &
+  "83655D23DCA3AD961C62F356208552BB9ED529077096966D" &
+  "670C354E4ABC9804F1746C08CA18217C32905E462E36CE3B" &
+  "E39E772C180E86039B2783A2EC07A28FB5C55DF06F4C52C9" &
+  "DE2BCBF6955817183995497CEA956AE515D2261898FA0510" &
+  "15728E5A8AACAA68FFFFFFFFFFFFFFFF";
+
+const type: dhState is new struct
+    var bigInteger: prime is 0_;
+    var bigInteger: generator is 0_;
+    var bigInteger: privateKey is 0_;
+  end struct;
+
+(**
+ *  Convert a hexadecimal string to a big integer.
+ *)
+const func bigInteger: hexToInteger (in string: hexText) is
+  return bigInteger(hexText, 16);
+
+(**
+ *  Convert a big integer to lowercase hexadecimal.
+ *)
+const func string: integerToHex (in var bigInteger: value) is
+  return value radix 16;
+
+(**
+ *  Lowercase hexadecimal SHA-256 digest of a string.
+ *)
+const func string: sha256Hex (in var string: message) is func
+  result
+    var string: hexDigest is "";
+  local
+    const string: hexDigits is "0123456789abcdef";
+    var string: digest is "";
+    var integer: index is 1;
+  begin
+    digest := sha256(message);
+    for index range 1 to length(digest) do
+      hexDigest &:= str(hexDigits[(ord(digest[index]) >> 4) + 1]) &
+                     str(hexDigits[ord(digest[index]) mod 16 + 1]);
+    end for;
+  end func;
+
+(**
+ *  Create a party state for group 14 with an explicit private key.
+ *)
+const func dhState: dhCreate (in integer: group,
+                              in string: privateKeyHex) is func
+  result
+    var dhState: state is dhState.value;
+  begin
+    if group <> 14 then
+      raise RANGE_ERROR;
+    end if;
+    state.prime := hexToInteger(PRIME_GROUP_14);
+    state.generator := 2_;
+    state.privateKey := hexToInteger(privateKeyHex);
+  end func;
+
+(**
+ *  The private key in hexadecimal.
+ *)
+const func string: dhGetPrivateKey (in dhState: state) is
+  return integerToHex(state.privateKey);
+
+(**
+ *  The public key in hexadecimal.
+ *)
+const func string: dhGeneratePublicKey (in dhState: state) is
+  return integerToHex(modPow(state.generator, state.privateKey,
+                             state.prime));
+
+(**
+ *  Validate the other party's public key.
+ *)
+const func boolean: dhIsValidPublicKey (in dhState: state,
+                                        in bigInteger: keyValue) is func
+  result
+    var boolean: valid is FALSE;
+  begin
+    valid := keyValue >= 2_ and keyValue <= state.prime - 2_ and
+             modPow(keyValue, (state.prime - 1_) div 2_, state.prime) = 1_;
+  end func;
+
+(**
+ *  Compute the shared secret digest from the other public key.
+ *)
+const func string: dhGenerateSharedKey (in dhState: state,
+                                        in string: otherKeyHex) is func
+  result
+    var string: digest is "";
+  local
+    var bigInteger: otherKey is 0_;
+    var bigInteger: shared is 0_;
+  begin
+    otherKey := hexToInteger(otherKeyHex);
+    if not dhIsValidPublicKey(state, otherKey) then
+      raise RANGE_ERROR;
+    end if;
+    shared := modPow(otherKey, state.privateKey, state.prime);
+    digest := sha256Hex(str(shared));
+  end func;
+
+(**
+ *  Static shared key computation (group 14).
+ *)
+const func string: dhGenerateSharedKeyStatic (in string: localPrivateHex,
+                                              in string: remotePublicHex) is func
+  result
+    var string: digest is "";
+  local
+    var bigInteger: prime is 0_;
+    var bigInteger: remote is 0_;
+    var bigInteger: shared is 0_;
+  begin
+    prime := hexToInteger(PRIME_GROUP_14);
+    remote := hexToInteger(remotePublicHex);
+    if remote < 2_ or remote > prime - 2_ or
+       modPow(remote, (prime - 1_) div 2_, prime) <> 1_ then
+      raise RANGE_ERROR;
+    end if;
+    shared := modPow(remote, hexToInteger(localPrivateHex), prime);
+    digest := sha256Hex(str(shared));
+  end func;
+
+const proc: main is func
+  local
+    const string: privateA is
+      "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
+    const string: privateB is
+      "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
+    var dhState: alice is dhState.value;
+    var dhState: bob is dhState.value;
+    var string: publicA is "";
+    var string: publicB is "";
+    var string: sharedA is "";
+    var string: sharedB is "";
+    var boolean: raised is FALSE;
+  begin
+    alice := dhCreate(14, privateA);
+    bob := dhCreate(14, privateB);
+    publicA := dhGeneratePublicKey(alice);
+    publicB := dhGeneratePublicKey(bob);
+    check(length(publicA) > 0, "public key A is not empty");
+    check(publicA <> publicB, "public keys differ");
+    check(dhIsValidPublicKey(alice, hexToInteger(publicB)),
+          "B public key is valid");
+    sharedA := dhGenerateSharedKey(alice, publicB);
+    sharedB := dhGenerateSharedKey(bob, publicA);
+    check(sharedA = sharedB, "both parties derive the same key");
+    check(sharedA =
+          "3a653001984ba3365803c570911a067b62517c639e073c6af68499e03d387f3d",
+          "known shared key digest");
+    check(dhGenerateSharedKeyStatic(privateA, publicB) = sharedA,
+          "static shared key matches");
+    check(dhGetPrivateKey(alice) = privateA, "private key round trip");
+    block
+      ignore(dhGenerateSharedKey(alice, "01"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects invalid public key");
+    finishTests("diffie_hellman");
+  end func;

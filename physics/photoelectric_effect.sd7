@@ -1,0 +1,56 @@
+(********************************************************************)
+(*  Photoelectric effect                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  physics/photoelectric_effect.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const float: PLANCK_CONSTANT_JS is 6.6261e-34;
+const float: PLANCK_CONSTANT_EVS is 4.1357e-15;
+
+(**
+ *  Maximum kinetic energy of a photoelectron:
+ *  ``K_max = h * frequency - workFunction``, clamped at zero.
+ *  When ``inEv`` is TRUE the result and the work function are in eV.
+ *)
+const func float: maximumKineticEnergy (in float: frequency,
+    in float: workFunction, in boolean: inEv) is func
+  result
+    var float: energy is 0.0;
+  begin
+    if inEv then
+      energy := PLANCK_CONSTANT_EVS * frequency - workFunction;
+    else
+      energy := PLANCK_CONSTANT_JS * frequency - workFunction;
+    end if;
+    if energy < 0.0 then
+      energy := 0.0;
+    end if;
+  end func;
+
+const func boolean: frequencyValid (in float: frequency) is
+  return frequency >= 0.0;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  begin
+    check(maximumKineticEnergy(1.0e6, 2.0, FALSE) = 0.0,
+          "low frequency emits no electron");
+    check(maximumKineticEnergy(1.0e6, 2.0, TRUE) = 0.0,
+          "low frequency emits no electron in eV");
+    check(near(maximumKineticEnergy(1.0e16, 2.0, TRUE), 39.357, 1.0e-12),
+          "high frequency in eV");
+    check(near(maximumKineticEnergy(1.0e15, 2.0, FALSE), 6.6261e-19, 1.0e-12),
+          "kinetic energy in joules");
+    check(near(maximumKineticEnergy(1.0e15, 0.0, FALSE), 6.6261e-19, 1.0e-12),
+          "zero work function leaves all energy");
+    check(frequencyValid(1.0e14), "positive frequency is accepted");
+    check(not frequencyValid(-9.0), "negative frequency is rejected");
+    finishTests("photoelectric_effect");
+  end func;

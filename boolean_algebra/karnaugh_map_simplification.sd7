@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  Karnaugh map simplification                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  boolean_algebra/karnaugh_map_simplification.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Join one product term per truthy map cell.  Rows are ``A`` and columns
+ *  are ``B``, with a prime marking the zero index.
+ *)
+const func string: simplifyKmap (in array array integer: kmap) is func
+  result
+    var string: simplified is "";
+  local
+    var integer: a is 1;
+    var integer: b is 1;
+    var boolean: first is TRUE;
+  begin
+    for a range 1 to length(kmap) do
+      for b range 1 to length(kmap[a]) do
+        if kmap[a][b] <> 0 then
+          if not first then
+            simplified &:= " + ";
+          end if;
+          first := FALSE;
+          if a = 1 then
+            simplified &:= "A'";
+          else
+            simplified &:= "A";
+          end if;
+          if b = 1 then
+            simplified &:= "B'";
+          else
+            simplified &:= "B";
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(simplifyKmap([] ([] (0, 1), [] (1, 1))) = "A'B + AB' + AB",
+          "map with three ones");
+    check(simplifyKmap([] ([] (0, 0), [] (0, 0))) = "",
+          "empty map simplifies to nothing");
+    check(simplifyKmap([] ([] (0, 1), [] (1, -1))) = "A'B + AB' + AB",
+          "negative entries are truthy");
+    check(simplifyKmap([] ([] (1, 1), [] (1, 1))) = "A'B' + A'B + AB' + AB",
+          "all ones");
+    check(simplifyKmap([] ([] (0, 0), [] (0, 1))) = "AB",
+          "only bottom-right term");
+    finishTests("karnaugh_map_simplification");
+  end func;

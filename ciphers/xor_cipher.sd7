@@ -1,0 +1,67 @@
+(********************************************************************)
+(*  XOR cipher                                                       *)
+(*  Ported from TheAlgorithms/Python: ciphers/xor_cipher.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Bitwise exclusive or of two bytes.
+ *)
+const func integer: xorByte (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: bitValue is 1;
+    var integer: index is 0;
+  begin
+    for index range 0 to 7 do
+      if (a div bitValue) mod 2 <> (b div bitValue) mod 2 then
+        result +:= bitValue;
+      end if;
+      bitValue *:= 2;
+    end for;
+  end func;
+
+(**
+ *  XOR every character with the key byte. A key of 0 selects 1, as
+ *  in the Python implementation; the key is reduced modulo 256.
+ *)
+const func string: xorCrypt (in string: content, in integer: keyValue) is func
+  result
+    var string: result is "";
+  local
+    var integer: effective is 0;
+    var char: symbol is ' ';
+  begin
+    if keyValue = 0 then
+      effective := 1;
+    else
+      effective := keyValue mod 256;
+    end if;
+    for symbol range content do
+      result &:= str(chr(xorByte(ord(symbol), effective)));
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: encrypted is "";
+  begin
+    check(xorCrypt("", 5) = "", "empty input");
+    check(xorCrypt("hallo welt", 1) = "i`mmn!vdmu", "key 1");
+    check(xorCrypt("HALLO WELT", 32) =
+          "hallo" & str(chr(0)) & "welt", "key 32");
+    check(xorCrypt("hallo welt", 256) = "hallo welt",
+          "key 256 is reduced to 0");
+    check(xorCrypt("hallo welt", 0) = xorCrypt("hallo welt", 1),
+          "key 0 falls back to 1");
+    encrypted := xorCrypt("The quick brown fox", 67);
+    check(xorCrypt(encrypted, 67) = "The quick brown fox",
+          "round trip with key 67");
+    check(xorCrypt("abc", 255) = str(chr(xorByte(ord('a'), 255))) &
+          str(chr(xorByte(ord('b'), 255))) & str(chr(xorByte(ord('c'), 255))),
+          "key 255");
+    finishTests("xor_cipher");
+  end func;

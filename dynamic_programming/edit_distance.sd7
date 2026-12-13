@@ -1,0 +1,105 @@
+(********************************************************************)
+(*  Edit distance                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/edit_distance.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Memoized top-down edit distance.  ``m`` and ``n`` are 1-based
+ *  lengths of the prefixes of ``word1`` and ``word2``.
+ *)
+const func integer: minDistRec (in string: word1, in string: word2,
+                                in integer: m, in integer: n,
+                                inout array array integer: memo) is func
+  result
+    var integer: distance is 0;
+  local
+    var integer: insertCost is 0;
+    var integer: deleteCost is 0;
+    var integer: replaceCost is 0;
+  begin
+    if m = 0 then
+      distance := n;
+    elsif n = 0 then
+      distance := m;
+    elsif memo[m][n] > -1 then
+      distance := memo[m][n];
+    elsif word1[m] = word2[n] then
+      distance := minDistRec(word1, word2, m - 1, n - 1, memo);
+      memo[m][n] := distance;
+    else
+      insertCost := minDistRec(word1, word2, m, n - 1, memo);
+      deleteCost := minDistRec(word1, word2, m - 1, n, memo);
+      replaceCost := minDistRec(word1, word2, m - 1, n - 1, memo);
+      distance := insertCost;
+      if deleteCost < distance then
+        distance := deleteCost;
+      end if;
+      if replaceCost < distance then
+        distance := replaceCost;
+      end if;
+      distance +:= 1;
+      memo[m][n] := distance;
+    end if;
+  end func;
+
+const func integer: minDistTopDown (in string: word1, in string: word2) is func
+  result
+    var integer: distance is 0;
+  local
+    var array array integer: memo is 0 times [] (0);
+  begin
+    memo := length(word1) times (length(word2) times -1);
+    distance := minDistRec(word1, word2, length(word1), length(word2), memo);
+  end func;
+
+const func integer: minDistBottomUp (in string: word1, in string: word2) is func
+  result
+    var integer: distance is 0;
+  local
+    var array array integer: dp is 0 times [] (0);
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    dp := (length(word1) + 1) times ((length(word2) + 1) times 0);
+    for i range 0 to length(word1) do
+      for j range 0 to length(word2) do
+        if i = 0 then
+          dp[i + 1][j + 1] := j;
+        elsif j = 0 then
+          dp[i + 1][j + 1] := i;
+        elsif word1[i] = word2[j] then
+          dp[i + 1][j + 1] := dp[i][j];
+        else
+          distance := dp[i + 1][j];
+          if dp[i][j + 1] < distance then
+            distance := dp[i][j + 1];
+          end if;
+          if dp[i][j] < distance then
+            distance := dp[i][j];
+          end if;
+          dp[i + 1][j + 1] := 1 + distance;
+        end if;
+      end for;
+    end for;
+    distance := dp[length(word1) + 1][length(word2) + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(minDistTopDown("intention", "execution") = 5,
+          "top-down doctest one");
+    check(minDistTopDown("intention", "") = 9,
+          "top-down doctest two");
+    check(minDistTopDown("", "") = 0, "top-down empty strings");
+    check(minDistBottomUp("intention", "execution") = 5,
+          "bottom-up doctest one");
+    check(minDistBottomUp("intention", "") = 9,
+          "bottom-up doctest two");
+    check(minDistBottomUp("", "") = 0, "bottom-up empty strings");
+    finishTests("edit_distance");
+  end func;

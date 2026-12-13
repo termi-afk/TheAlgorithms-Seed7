@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Max heap (binary heap)                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/max_heap.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: BinaryHeap is new struct
+    var array integer: heap is 0 times 0;
+    var integer: size is 0;
+  end struct;
+
+const proc: swapUp (inout BinaryHeap: binaryHeap, in integer: index) is func
+  local
+    var integer: position is 0;
+    var integer: temporary is 0;
+  begin
+    position := index;
+    temporary := binaryHeap.heap[position];
+    while position div 2 > 0 do
+      if binaryHeap.heap[position] > binaryHeap.heap[position div 2] then
+        binaryHeap.heap[position] := binaryHeap.heap[position div 2];
+        binaryHeap.heap[position div 2] := temporary;
+      end if;
+      position := position div 2;
+    end while;
+  end func;
+
+const proc: swapDown (inout BinaryHeap: binaryHeap, in integer: index) is func
+  local
+    var integer: position is 0;
+    var integer: biggerChild is 0;
+    var integer: temporary is 0;
+  begin
+    position := index;
+    while binaryHeap.size >= 2 * position do
+      if 2 * position + 1 > binaryHeap.size then
+        biggerChild := 2 * position;
+      elsif binaryHeap.heap[2 * position] >
+            binaryHeap.heap[2 * position + 1] then
+        biggerChild := 2 * position;
+      else
+        biggerChild := 2 * position + 1;
+      end if;
+      temporary := binaryHeap.heap[position];
+      if binaryHeap.heap[position] < binaryHeap.heap[biggerChild] then
+        binaryHeap.heap[position] := binaryHeap.heap[biggerChild];
+        binaryHeap.heap[biggerChild] := temporary;
+      end if;
+      position := biggerChild;
+    end while;
+  end func;
+
+const proc: insert (inout BinaryHeap: binaryHeap, in integer: value) is func
+  begin
+    binaryHeap.heap &:= [] (value);
+    incr(binaryHeap.size);
+    swapUp(binaryHeap, binaryHeap.size);
+  end func;
+
+(**
+ *  Remove and return the maximum value.
+ *)
+const func integer: pop (inout BinaryHeap: binaryHeap) is func
+  result
+    var integer: maximum is 0;
+  begin
+    maximum := binaryHeap.heap[1];
+    binaryHeap.heap[1] := binaryHeap.heap[binaryHeap.size];
+    decr(binaryHeap.size);
+    binaryHeap.heap := binaryHeap.heap[1 .. binaryHeap.size];
+    swapDown(binaryHeap, 1);
+  end func;
+
+const func array integer: getList (in BinaryHeap: binaryHeap) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    if binaryHeap.size > 0 then
+      values := binaryHeap.heap[1 .. binaryHeap.size];
+    end if;
+  end func;
+
+const func integer: length (in BinaryHeap: binaryHeap) is
+  return binaryHeap.size;
+
+const proc: main is func
+  local
+    var BinaryHeap: binaryHeap is BinaryHeap.value;
+    var array integer: values is 0 times 0;
+  begin
+    binaryHeap := BinaryHeap.value;
+    insert(binaryHeap, 6);
+    insert(binaryHeap, 10);
+    insert(binaryHeap, 15);
+    insert(binaryHeap, 12);
+    check(pop(binaryHeap) = 15, "first pop returns 15");
+    check(pop(binaryHeap) = 12, "second pop returns 12");
+    check(getList(binaryHeap) = [] (10, 6) and length(binaryHeap) = 2,
+          "remaining list is [10, 6]");
+
+    binaryHeap := BinaryHeap.value;
+    insert(binaryHeap, 1);
+    insert(binaryHeap, 2);
+    insert(binaryHeap, 3);
+    check(pop(binaryHeap) = 3 and pop(binaryHeap) = 2 and
+          pop(binaryHeap) = 1, "sorted insertion pops in descending order");
+    check(length(binaryHeap) = 0 and getList(binaryHeap) = 0 times 0,
+          "the heap is empty after three pops");
+
+    binaryHeap := BinaryHeap.value;
+    insert(binaryHeap, 5);
+    insert(binaryHeap, 5);
+    check(pop(binaryHeap) = 5 and pop(binaryHeap) = 5,
+          "duplicates are popped twice");
+
+    binaryHeap := BinaryHeap.value;
+    insert(binaryHeap, 2);
+    insert(binaryHeap, 7);
+    insert(binaryHeap, 1);
+    insert(binaryHeap, 5);
+    check(pop(binaryHeap) = 7, "maximum of 2, 7, 1, 5");
+    check(getList(binaryHeap) = [] (5, 2, 1) and length(binaryHeap) = 3,
+          "heap order after the pop");
+    finishTests("max_heap");
+  end func;

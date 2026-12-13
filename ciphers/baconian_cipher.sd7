@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Baconian cipher                                                  *)
+(*  Ported from TheAlgorithms/Python: ciphers/baconian_cipher.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array string: ENCODE_CODES is [] (
+  "AAAAA", "AAAAB", "AAABA", "AAABB", "AABAA", "AABAB", "AABBA",
+  "AABBB", "ABAAA", "BBBAA", "ABAAB", "ABABA", "ABABB", "ABBAA",
+  "ABBAB", "ABBBA", "ABBBB", "BAAAA", "BAAAB", "BAABA", "BAABB",
+  "BBBAB", "BABAA", "BABAB", "BABBA", "BABBB");
+
+(**
+ *  Return the five letter code of a lowercase letter.
+ *)
+const func string: encodeLetter (in char: letter) is func
+  result
+    var string: code is "";
+  begin
+    if letter = ' ' then
+      code := " ";
+    elsif letter >= 'a' and letter <= 'z' then
+      code := ENCODE_CODES[ord(letter) - ord('a') + 1];
+    else
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Encode a word with the Baconian cipher. Only letters and spaces
+ *  are accepted; letters are lowercased first.
+ *)
+const func string: encode (in string: word) is func
+  result
+    var string: encoded is "";
+  local
+    var char: letter is ' ';
+  begin
+    for letter range lower(word) do
+      encoded &:= encodeLetter(letter);
+    end for;
+  end func;
+
+(**
+ *  Decode one five character group into a letter.
+ *)
+const func char: decodeGroup (in string: group) is func
+  result
+    var char: letter is ' ';
+  local
+    var integer: index is 1;
+    var boolean: found is FALSE;
+  begin
+    if length(group) <> 5 then
+      raise RANGE_ERROR;
+    end if;
+    while index <= 26 and not found do
+      if ENCODE_CODES[index] = group then
+        letter := chr(ord('a') + index - 1);
+        found := TRUE;
+      end if;
+      incr(index);
+    end while;
+    if not found then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Decode a Baconian string. Only 'A', 'B' and spaces are accepted.
+ *)
+const func string: decode (in string: coded) is func
+  result
+    var string: decoded is "";
+  local
+    var string: word is "";
+    var integer: index is 1;
+  begin
+    for index range 1 to length(coded) + 1 do
+      if index > length(coded) or coded[index] = ' ' then
+        if length(word) mod 5 <> 0 then
+          raise RANGE_ERROR;
+        end if;
+        while length(word) > 0 do
+          decoded &:= decodeGroup(word[1 .. 5]);
+          word := word[6 ..];
+        end while;
+        decoded &:= " ";
+      elsif coded[index] = 'A' or coded[index] = 'B' then
+        word &:= coded[index];
+      else
+        raise RANGE_ERROR;
+      end if;
+    end for;
+    decoded := decoded[1 .. length(decoded) - 1];
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(encode("hello") = "AABBBAABAAABABAABABAABBAB", "encode hello");
+    check(encode("hello world") =
+          "AABBBAABAAABABAABABAABBAB BABAAABBABBAAAAABABAAAABB",
+          "encode hello world");
+    check(decode("AABBBAABAAABABAABABAABBAB BABAAABBABBAAAAABABAAAABB") =
+          "hello world", "decode hello world");
+    check(decode("AABBBAABAAABABAABABAABBAB") = "hello", "decode hello");
+    check(decode(encode("bacon ian")) = "bacon ian", "round trip");
+    block
+      ignore(encode("hello world!"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "encode rejects punctuation");
+    raised := FALSE;
+    block
+      ignore(decode("AABBBAABAAABABAABABAABBAB BABAAABBABBAAAAABABAAAABB!"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "decode rejects punctuation");
+    finishTests("baconian_cipher");
+  end func;

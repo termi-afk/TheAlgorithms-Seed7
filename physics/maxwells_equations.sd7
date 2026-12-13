@@ -1,0 +1,205 @@
+(********************************************************************)
+(*  Maxwell's equations                                             *)
+(*  Ported from TheAlgorithms/Python: physics/maxwells_equations.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  Physical constants in SI units.  *)
+const float: VACUUM_PERMITTIVITY is 8.8541878128e-12;
+const float: VACUUM_PERMEABILITY is 4.0 * PI * 1.0e-7;
+const float: LIGHT_SPEED is 299792458.0;
+
+const func float: fluxTolerance (in float: expected) is
+  return 0.01 * abs(expected);
+
+(*  Gauss's law for electricity: E * A = Q / epsilon.  *)
+const func boolean: gaussLawElectric (in float: electricFieldMagnitude,
+    in float: surfaceArea, in float: enclosedCharge,
+    in float: permittivity) is func
+  result
+    var boolean: satisfied is FALSE;
+  local
+    var float: electricFlux is 0.0;
+    var float: expectedFlux is 0.0;
+    var float: tolerance is 0.0;
+  begin
+    if surfaceArea < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if permittivity <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    electricFlux := electricFieldMagnitude * surfaceArea;
+    expectedFlux := enclosedCharge / permittivity;
+    if expectedFlux <> 0.0 then
+      tolerance := fluxTolerance(expectedFlux);
+    else
+      tolerance := 1.0e-10;
+    end if;
+    satisfied := abs(electricFlux - expectedFlux) <= tolerance;
+  end func;
+
+(*  Gauss's law for magnetism: the magnetic flux through a closed surface is zero. *)
+const func boolean: gaussLawMagnetic (in float: surfaceArea) is func
+  result
+    var boolean: satisfied is FALSE;
+  begin
+    if surfaceArea < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    satisfied := TRUE;
+  end func;
+
+(*  Faraday's law: circulation of E equals minus the flux change rate.  *)
+const func boolean: faradayLaw (in float: electricFieldCirculation,
+    in float: magneticFluxChangeRate) is func
+  result
+    var boolean: satisfied is FALSE;
+  local
+    var float: expectedCirculation is 0.0;
+    var float: tolerance is 0.0;
+  begin
+    expectedCirculation := -magneticFluxChangeRate;
+    if expectedCirculation <> 0.0 then
+      tolerance := fluxTolerance(expectedCirculation);
+    else
+      tolerance := 1.0e-10;
+    end if;
+    satisfied := abs(electricFieldCirculation - expectedCirculation) <= tolerance;
+  end func;
+
+(*  Ampere-Maxwell law: circulation of B = mu * (I + epsilon * dPhi_E/dt). *)
+const func boolean: ampereMaxwellLaw (in float: magneticFieldCirculation,
+    in float: enclosedCurrent, in float: electricFluxChangeRate,
+    in float: permeability, in float: permittivity) is func
+  result
+    var boolean: satisfied is FALSE;
+  local
+    var float: displacementCurrent is 0.0;
+    var float: totalCurrent is 0.0;
+    var float: expectedCirculation is 0.0;
+    var float: tolerance is 0.0;
+  begin
+    if permeability <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if permittivity <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    displacementCurrent := permittivity * electricFluxChangeRate;
+    totalCurrent := enclosedCurrent + displacementCurrent;
+    expectedCirculation := permeability * totalCurrent;
+    if expectedCirculation <> 0.0 then
+      tolerance := fluxTolerance(expectedCirculation);
+    else
+      tolerance := 1.0e-10;
+    end if;
+    satisfied := abs(magneticFieldCirculation - expectedCirculation) <= tolerance;
+  end func;
+
+(*  Speed of electromagnetic waves: 1 / sqrt(mu * epsilon).  *)
+const func float: electromagneticWaveSpeed (in float: permeability,
+    in float: permittivity) is func
+  result
+    var float: speed is 0.0;
+  begin
+    if permeability <= 0.0 or permittivity <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    speed := 1.0 / sqrt(permeability * permittivity);
+  end func;
+
+const func float: vacuumWaveSpeed is
+  return electromagneticWaveSpeed(VACUUM_PERMEABILITY, VACUUM_PERMITTIVITY);
+
+(*  Wave impedance Z = sqrt(mu / epsilon).  *)
+const func float: electromagneticWaveImpedance (in float: permeability,
+    in float: permittivity) is func
+  result
+    var float: impedance is 0.0;
+  begin
+    if permeability <= 0.0 or permittivity <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    impedance := sqrt(permeability / permittivity);
+  end func;
+
+const func float: vacuumWaveImpedance is
+  return electromagneticWaveImpedance(VACUUM_PERMEABILITY, VACUUM_PERMITTIVITY);
+
+(*  Poynting vector magnitude S = E * B / mu for perpendicular fields.  *)
+const func float: poyntingVectorMagnitude (in float: electricField,
+    in float: magneticField, in float: permeability) is func
+  result
+    var float: magnitude is 0.0;
+  begin
+    if permeability <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    magnitude := electricField * magneticField / permeability;
+  end func;
+
+(*  Energy density u = 0.5 * (epsilon * E^2 + B^2 / mu).  *)
+const func float: energyDensityElectromagnetic (in float: electricField,
+    in float: magneticField, in float: permittivity,
+    in float: permeability) is func
+  result
+    var float: energyDensity is 0.0;
+  local
+    var float: electricEnergyDensity is 0.0;
+    var float: magneticEnergyDensity is 0.0;
+  begin
+    if permittivity <= 0.0 or permeability <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    electricEnergyDensity := 0.5 * permittivity * electricField * electricField;
+    magneticEnergyDensity := 0.5 * magneticField * magneticField / permeability;
+    energyDensity := electricEnergyDensity + magneticEnergyDensity;
+  end func;
+
+const proc: main is func
+  begin
+    check(gaussLawElectric(1000.0, 1.0, 8.854e-9, VACUUM_PERMITTIVITY),
+        "Gauss law holds for 1000 V/m over 1 m^2");
+    check(gaussLawElectric(500.0, 2.0, 8.854e-9, VACUUM_PERMITTIVITY),
+        "Gauss law holds for 500 V/m over 2 m^2");
+    check(not gaussLawElectric(-100.0, 1.0, 8.854e-9, VACUUM_PERMITTIVITY),
+        "Gauss law fails for a reversed field");
+    check(gaussLawMagnetic(2.0) and gaussLawMagnetic(0.0),
+        "magnetic flux through closed surfaces is zero");
+    check(faradayLaw(10.0, -10.0), "Faraday law with rising flux");
+    check(faradayLaw(0.0, 0.0), "Faraday law with steady flux");
+    check(not faradayLaw(10.0, 10.0), "Faraday law rejects the wrong sign");
+    check(ampereMaxwellLaw(1.256e-6, 1.0, 0.0, VACUUM_PERMEABILITY,
+        VACUUM_PERMITTIVITY), "Ampere-Maxwell law with conduction current");
+    check(ampereMaxwellLaw(2.512e-6, 2.0, 0.0, VACUUM_PERMEABILITY,
+        VACUUM_PERMITTIVITY), "Ampere-Maxwell law doubles with the current");
+    check(ampereMaxwellLaw(1.11e-5, 0.0, 1.0e12, VACUUM_PERMEABILITY,
+        VACUUM_PERMITTIVITY), "Ampere-Maxwell law with displacement current");
+    check(abs(vacuumWaveSpeed() - 2.998e8) < 1.0e6, "speed of light in vacuum");
+    check(abs(electromagneticWaveSpeed(VACUUM_PERMEABILITY,
+        2.0 * VACUUM_PERMITTIVITY) - 2.12e8) < 1.0e7,
+        "speed in a medium with doubled permittivity");
+    check(abs(vacuumWaveImpedance() - 376.73) < 0.01,
+        "impedance of free space");
+    check(abs(electromagneticWaveImpedance(2.0 * VACUUM_PERMEABILITY,
+        VACUUM_PERMITTIVITY) - 532.0) < 1.0,
+        "impedance with doubled permeability");
+    check(abs(poyntingVectorMagnitude(1000.0, 1.0e-6, VACUUM_PERMEABILITY) -
+        795.8) < 1.0, "Poynting vector for 1000 V/m and 1 uT");
+    check(abs(poyntingVectorMagnitude(377.0, 1.0, VACUUM_PERMEABILITY) -
+        3.0e8) < 1.0e6, "Poynting vector approaches the plane-wave limit");
+    check(abs(energyDensityElectromagnetic(1000.0, 1.0e-3,
+        VACUUM_PERMITTIVITY, VACUUM_PERMEABILITY) - 0.398) < 0.001,
+        "energy density for E=1000 V/m and B=1 mT");
+    check(abs(energyDensityElectromagnetic(0.0, 1.0, VACUUM_PERMITTIVITY,
+        VACUUM_PERMEABILITY) - 397887.0) < 1.0,
+        "magnetic-only energy density");
+    check(energyDensityElectromagnetic(0.0, 0.0, VACUUM_PERMITTIVITY,
+        VACUUM_PERMEABILITY) = 0.0, "empty field has zero energy density");
+    finishTests("maxwells_equations");
+  end func;

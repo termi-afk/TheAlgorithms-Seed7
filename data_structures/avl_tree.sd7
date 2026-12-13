@@ -1,0 +1,311 @@
+(********************************************************************)
+(*  AVL tree (self balancing binary search tree)                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/avl_tree.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: AVLTree is new struct
+    var array integer: data is 0 times 0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var array integer: height is 0 times 0;
+    var integer: root is 0;
+  end struct;
+
+const proc: clearTree (inout AVLTree: tree) is func
+  begin
+    tree.data := 0 times 0;
+    tree.left := 0 times 0;
+    tree.right := 0 times 0;
+    tree.height := 0 times 0;
+    tree.root := 0;
+  end func;
+
+const func integer: addNode (inout AVLTree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    tree.data &:= [] (value);
+    tree.left &:= [] (0);
+    tree.right &:= [] (0);
+    tree.height &:= [] (1);
+    node := length(tree.data);
+  end func;
+
+const func integer: nodeHeight (in AVLTree: tree, in integer: node) is func
+  result
+    var integer: height is 0;
+  begin
+    if node <> 0 then
+      height := tree.height[node];
+    end if;
+  end func;
+
+const proc: updateHeight (inout AVLTree: tree, in integer: node) is func
+  local
+    var integer: leftHeight is 0;
+    var integer: rightHeight is 0;
+  begin
+    leftHeight := nodeHeight(tree, tree.left[node]);
+    rightHeight := nodeHeight(tree, tree.right[node]);
+    tree.height[node] := 1 + max(leftHeight, rightHeight);
+  end func;
+
+(**
+ *          A                 B
+ *         / \               / \
+ *        B   C     -->     Bl  A
+ *       / \                   / \
+ *      Bl  Br                Br  C
+ *)
+const func integer: rightRotation (inout AVLTree: tree, in integer: node) is func
+  result
+    var integer: top is 0;
+  local
+    var integer: leftChild is 0;
+  begin
+    leftChild := tree.left[node];
+    tree.left[node] := tree.right[leftChild];
+    tree.right[leftChild] := node;
+    updateHeight(tree, node);
+    updateHeight(tree, leftChild);
+    top := leftChild;
+  end func;
+
+(**
+ *  Mirror image of ``rightRotation``.
+ *)
+const func integer: leftRotation (inout AVLTree: tree, in integer: node) is func
+  result
+    var integer: top is 0;
+  local
+    var integer: rightChild is 0;
+  begin
+    rightChild := tree.right[node];
+    tree.right[node] := tree.left[rightChild];
+    tree.left[rightChild] := node;
+    updateHeight(tree, node);
+    updateHeight(tree, rightChild);
+    top := rightChild;
+  end func;
+
+const func integer: lrRotation (inout AVLTree: tree, in integer: node) is func
+  result
+    var integer: top is 0;
+  local
+    var integer: newLeft is 0;
+  begin
+    newLeft := leftRotation(tree, tree.left[node]);
+    tree.left[node] := newLeft;
+    top := rightRotation(tree, node);
+  end func;
+
+const func integer: rlRotation (inout AVLTree: tree, in integer: node) is func
+  result
+    var integer: top is 0;
+  local
+    var integer: newRight is 0;
+  begin
+    newRight := rightRotation(tree, tree.right[node]);
+    tree.right[node] := newRight;
+    top := leftRotation(tree, node);
+  end func;
+
+(**
+ *  Insert ``value`` and return the (possibly new) root of the subtree.
+ *)
+const func integer: insertNode (inout AVLTree: tree, in integer: node,
+                                in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: child is 0;
+  begin
+    if node = 0 then
+      root := addNode(tree, value);
+    else
+      root := node;
+      if value < tree.data[node] then
+        child := insertNode(tree, tree.left[node], value);
+        tree.left[node] := child;
+        if nodeHeight(tree, tree.left[node]) -
+           nodeHeight(tree, tree.right[node]) = 2 then
+          if value < tree.data[tree.left[node]] then
+            root := rightRotation(tree, node);
+          else
+            root := lrRotation(tree, node);
+          end if;
+        end if;
+      else
+        child := insertNode(tree, tree.right[node], value);
+        tree.right[node] := child;
+        if nodeHeight(tree, tree.right[node]) -
+           nodeHeight(tree, tree.left[node]) = 2 then
+          if value < tree.data[tree.right[node]] then
+            root := rlRotation(tree, node);
+          else
+            root := leftRotation(tree, node);
+          end if;
+        end if;
+      end if;
+      updateHeight(tree, root);
+    end if;
+  end func;
+
+const proc: insert (inout AVLTree: tree, in integer: value) is func
+  begin
+    tree.root := insertNode(tree, tree.root, value);
+  end func;
+
+const func integer: leftMostValue (in AVLTree: tree, in integer: node) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: current is 0;
+  begin
+    current := node;
+    while tree.left[current] <> 0 do
+      current := tree.left[current];
+    end while;
+    value := tree.data[current];
+  end func;
+
+(**
+ *  Delete ``value`` and return the root of the rebalanced subtree.
+ *)
+const func integer: delNode (inout AVLTree: tree, in integer: node,
+                             in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: child is 0;
+    var integer: temp is 0;
+  begin
+    if node = 0 then
+      root := 0;
+    elsif tree.data[node] = value then
+      if tree.left[node] <> 0 and tree.right[node] <> 0 then
+        temp := leftMostValue(tree, tree.right[node]);
+        tree.data[node] := temp;
+        child := delNode(tree, tree.right[node], temp);
+        tree.right[node] := child;
+        root := node;
+      elsif tree.left[node] <> 0 then
+        root := tree.left[node];
+      elsif tree.right[node] <> 0 then
+        root := tree.right[node];
+      else
+        root := 0;
+      end if;
+    elsif tree.data[node] > value then
+      if tree.left[node] = 0 then
+        root := node;
+      else
+        child := delNode(tree, tree.left[node], value);
+        tree.left[node] := child;
+        root := node;
+      end if;
+    else
+      if tree.right[node] = 0 then
+        root := node;
+      else
+        child := delNode(tree, tree.right[node], value);
+        tree.right[node] := child;
+        root := node;
+      end if;
+    end if;
+
+    if root <> 0 then
+      if nodeHeight(tree, tree.right[root]) -
+         nodeHeight(tree, tree.left[root]) = 2 then
+        if nodeHeight(tree, tree.right[tree.right[root]]) >
+           nodeHeight(tree, tree.left[tree.right[root]]) then
+          root := leftRotation(tree, root);
+        else
+          root := rlRotation(tree, root);
+        end if;
+      elsif nodeHeight(tree, tree.right[root]) -
+            nodeHeight(tree, tree.left[root]) = -2 then
+        if nodeHeight(tree, tree.left[tree.left[root]]) >
+           nodeHeight(tree, tree.right[tree.left[root]]) then
+          root := rightRotation(tree, root);
+        else
+          root := lrRotation(tree, root);
+        end if;
+      end if;
+      updateHeight(tree, root);
+    end if;
+  end func;
+
+const proc: delete (inout AVLTree: tree, in integer: value) is func
+  begin
+    if tree.root <> 0 then
+      tree.root := delNode(tree, tree.root, value);
+    end if;
+  end func;
+
+const proc: inorder (in AVLTree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.data[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const func array integer: inorderList (in AVLTree: tree) is func
+  result
+    var array integer: values is 0 times 0;
+  begin
+    inorder(tree, tree.root, values);
+  end func;
+
+const func integer: treeHeight (in AVLTree: tree) is
+  return nodeHeight(tree, tree.root);
+
+const proc: main is func
+  local
+    var AVLTree: tree is AVLTree.value;
+    var integer: value is 0;
+  begin
+    clearTree(tree);
+    insert(tree, 4);
+    insert(tree, 2);
+    insert(tree, 3);
+    check(tree.data[tree.root] = 3, "left-right rotation makes 3 the root");
+    check(inorderList(tree) = [] (2, 3, 4), "in-order after insertions");
+    check(treeHeight(tree) = 2, "height of the balanced tree");
+
+    delete(tree, 3);
+    check(tree.data[tree.root] = 4, "deleting 3 leaves 4 at the root");
+    check(inorderList(tree) = [] (2, 4), "in-order after deletion");
+
+    clearTree(tree);
+    insert(tree, 10);
+    insert(tree, 20);
+    insert(tree, 30);
+    check(tree.data[tree.root] = 20, "single left rotation makes 20 root");
+    check(inorderList(tree) = [] (10, 20, 30), "in-order for 10, 20, 30");
+
+    clearTree(tree);
+    for value range 1 to 7 do
+      insert(tree, value);
+    end for;
+    check(inorderList(tree) = [] (1, 2, 3, 4, 5, 6, 7),
+          "sorted insertion keeps in-order");
+    check(treeHeight(tree) = 3, "balanced height of 7 sorted inserts");
+    check(tree.data[tree.root] = 4, "root of the balanced tree is 4");
+
+    delete(tree, 4);
+    check(inorderList(tree) = [] (1, 2, 3, 5, 6, 7),
+          "deleting the root with two children");
+    check(tree.data[tree.root] = 5, "leftmost right child replaces the root");
+    delete(tree, 99);
+    check(inorderList(tree) = [] (1, 2, 3, 5, 6, 7),
+          "deleting a missing value changes nothing");
+    finishTests("avl_tree");
+  end func;

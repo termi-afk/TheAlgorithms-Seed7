@@ -1,0 +1,131 @@
+(********************************************************************)
+(*  Julia sets of quadratic polynomials and exponential maps        *)
+(*  Ported from TheAlgorithms/Python: fractals/julia_sets.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+const type: complexGrid is array array complex;
+
+(**
+ *  Evaluate e^z + c.
+ *)
+const func complex: evalExponential (in complex: cParameter,
+                                     in complex: zValue) is func
+  result
+    var complex: value is complex.value;
+  local
+    var float: magnitude is 0.0;
+  begin
+    magnitude := exp(zValue.re);
+    value := complex(magnitude * cos(zValue.im),
+                     magnitude * sin(zValue.im)) + cParameter;
+  end func;
+
+(**
+ *  Evaluate z^2 + c.
+ *)
+const func complex: evalQuadraticPolynomial (in complex: cParameter,
+                                             in complex: zValue) is
+  return zValue * zValue + cParameter;
+
+(**
+ *  Iterate ``fn`` ``nbIterations`` times over every cell of the grid.
+ *  When ``infinity`` is positive, cells whose magnitude exceeds it are
+ *  replaced by that value.
+ *)
+const func complexGrid: iterateFunction (in complexGrid: z0,
+                                         in complex: functionParams,
+                                         in integer: nbIterations,
+                                         in float: infinity) is func
+  result
+    var complexGrid: zN is 0 times (0 times complex.value);
+  local
+    var integer: iteration is 1;
+    var integer: row is 1;
+    var integer: column is 1;
+    var complex: current is complex.value;
+  begin
+    zN := z0;
+    for iteration range 1 to nbIterations do
+      for row range 1 to length(zN) do
+        for column range 1 to length(zN[row]) do
+          current := evalQuadraticPolynomial(functionParams, zN[row][column]);
+          if infinity > 0.0 and (isNaN(current.re) or isNaN(current.im) or
+                                 abs(current) > infinity) then
+            current := complex(infinity, 0.0);
+          end if;
+          zN[row][column] := current;
+        end for;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Complex grid of size n x n covering [-window, window] in both
+ *  coordinates.
+ *)
+const func complexGrid: prepareGrid (in float: window, in integer: n) is func
+  result
+    var complexGrid: grid is 0 times (0 times complex.value);
+  local
+    var array float: coordinates is 0 times 0.0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to n do
+      coordinates &:= -window + 2.0 * window * float(row - 1) / float(n - 1);
+    end for;
+    for row range 1 to n do
+      grid &:= 0 times complex.value;
+      for column range 1 to n do
+        grid[row] &:= complex(coordinates[row], coordinates[column]);
+      end for;
+    end for;
+  end func;
+
+(**
+ *  True when the final iterate stays below the escape radius.
+ *)
+const func boolean: isBounded (in complex: zFinal, in float: escapeRadius) is
+  return abs(zFinal) < escapeRadius;
+
+const proc: main is func
+  local
+    var complexGrid: grid is 0 times (0 times complex.value);
+    var complex: value is complex.value;
+  begin
+    value := evalExponential(complex(0.0, 0.0), complex(0.0, 0.0));
+    check(abs(value.re - 1.0) < 1.0E-12 and abs(value.im) < 1.0E-12,
+          "e^0 + 0 = 1");
+    value := evalExponential(complex(1.0, 0.0), complex(0.0, PI));
+    check(abs(value.re) < 1.0E-12 and abs(value.im) < 1.0E-12,
+          "e^(i*pi) + 1 = 0");
+    value := evalQuadraticPolynomial(complex(0.0, 0.0), complex(2.0, 0.0));
+    check(value.re = 4.0, "z^2 with c=0 at z=2 is 4");
+    value := evalQuadraticPolynomial(complex(-1.0, 0.0), complex(1.0, 0.0));
+    check(value.re = 0.0, "z^2 - 1 at z=1 is 0");
+    value := evalQuadraticPolynomial(complex(0.0, 1.0), complex(0.0, 0.0));
+    check(abs(value.re) < 1.0E-12 and abs(value.im - 1.0) < 1.0E-12,
+          "z^2 + i at z=0 is i");
+    grid := prepareGrid(1.0, 3);
+    check(length(grid) = 3 and length(grid[1]) = 3,
+          "a 3x3 grid is prepared");
+    check(grid[1][1].re = -1.0 and grid[1][1].im = -1.0,
+          "the grid corner is -1 - i");
+    grid := [] ([] (complex(0.0, 0.0), complex(1.0, 0.0),
+                    complex(2.0, 0.0)));
+    grid := iterateFunction(grid, complex(0.0, 0.0), 3, 0.0);
+    check(grid[1][1].re = 0.0 and grid[1][2].re = 1.0 and
+          grid[1][3].re = 256.0,
+          "three quadratic iterations of 0, 1 and 2");
+    check(isBounded(complex(0.5, 0.5), 2.0) and
+          not isBounded(complex(3.0, 0.0), 2.0),
+          "escape radius classification");
+    finishTests("julia_sets");
+  end func;

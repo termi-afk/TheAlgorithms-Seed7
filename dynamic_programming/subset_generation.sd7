@@ -1,0 +1,67 @@
+(********************************************************************)
+(*  Subset generation (n-element combinations)                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/subset_generation.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: IntList is array integer;
+const type: IntTable is array IntList;
+
+(**
+ *  Recursively append all combinations of ``count`` elements starting
+ *  at ``start``.
+ *)
+const proc: combinationsRec (in IntList: elements, in integer: count,
+                             in integer: start, in IntList: chosen,
+                             inout IntTable: result) is func
+  local
+    var integer: index is 1;
+  begin
+    if length(chosen) = count then
+      result &:= [] (chosen);
+    else
+      for index range start to length(elements) do
+        combinationsRec(elements, count, index + 1,
+                        chosen & [] (elements[index]), result);
+      end for;
+    end if;
+  end func;
+
+(**
+ *  All combinations of ``count`` elements in lexicographic order.
+ *)
+const func IntTable: subsetCombinations (in IntList: elements,
+                                         in integer: count) is func
+  result
+    var IntTable: combinations is IntTable.value;
+  begin
+    if count <= length(elements) then
+      combinationsRec(elements, count, 1, IntList.value, combinations);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(subsetCombinations([] (10, 20, 30, 40), 2) =
+          [] ([] (10, 20), [] (10, 30), [] (10, 40), [] (20, 30),
+              [] (20, 40), [] (30, 40)), "four choose two");
+    check(subsetCombinations([] (1, 2, 3), 1) =
+          [] ([] (1), [] (2), [] (3)), "three choose one");
+    check(subsetCombinations([] (1, 2, 3), 3) = [] ([] (1, 2, 3)),
+          "three choose three");
+    check(subsetCombinations([] (42), 1) = [] ([] (42)), "one choose one");
+    check(subsetCombinations([] (6, 7, 8, 9), 4) = [] ([] (6, 7, 8, 9)),
+          "four choose four");
+    check(subsetCombinations([] (10, 20, 30, 40, 50), 0) =
+          [] (IntList.value), "choose zero");
+    check(subsetCombinations([] (1, 2, 3, 4), 2) =
+          [] ([] (1, 2), [] (1, 3), [] (1, 4), [] (2, 3), [] (2, 4),
+              [] (3, 4)), "four choose two again");
+    check(subsetCombinations(IntList.value, 9) = IntTable.value,
+          "empty input");
+    finishTests("subset_generation");
+  end func;

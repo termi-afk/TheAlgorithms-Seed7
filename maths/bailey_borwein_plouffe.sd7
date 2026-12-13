@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Bailey-Borwein-Plouffe pi digit extraction                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/bailey_borwein_plouffe.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := (power * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func float: subsum (in integer: digitPosToExtract,
+    in integer: denominatorAddend, in integer: precision) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: sumIndex is 0;
+    var integer: denominator is 0;
+    var integer: exponentialTerm is 0;
+  begin
+    for sumIndex range 0 to digitPosToExtract + precision - 1 do
+      denominator := 8 * sumIndex + denominatorAddend;
+      if sumIndex < digitPosToExtract then
+        exponentialTerm := modPow(16, digitPosToExtract - 1 - sumIndex,
+            denominator);
+        total +:= flt(exponentialTerm) / flt(denominator);
+      else
+        total +:= (16.0 ** flt(digitPosToExtract - 1 - sumIndex)) /
+            flt(denominator);
+      end if;
+    end for;
+  end func;
+
+const func string: baileyBorweinPlouffe (in integer: digitPosition,
+    in integer: precision) is func
+  result
+    var string: digit is "";
+  local
+    var float: sumResult is 0.0;
+    var float: fraction is 0.0;
+    var integer: digitValue is 0;
+    const string: hexDigits is "0123456789abcdef";
+  begin
+    sumResult := 4.0 * subsum(digitPosition, 1, precision)
+        - 2.0 * subsum(digitPosition, 4, precision)
+        - subsum(digitPosition, 5, precision)
+        - subsum(digitPosition, 6, precision);
+    fraction := sumResult - floor(sumResult);
+    digitValue := trunc(fraction * 16.0);
+    if digitValue < 0 then
+      digitValue := 0;
+    elsif digitValue > 15 then
+      digitValue := 15;
+    end if;
+    digit := hexDigits[digitValue + 1 .. digitValue + 1];
+  end func;
+
+const proc: main is func
+  local
+    var string: digits is "";
+    var integer: position is 1;
+  begin
+    for position range 1 to 10 do
+      digits &:= baileyBorweinPlouffe(position, 1000);
+    end for;
+    check(digits = "243f6a8885", "first ten hexadecimal digits of pi");
+    check(baileyBorweinPlouffe(5, 10000) = "6", "fifth digit with high precision");
+    check(length(baileyBorweinPlouffe(1, 1000)) = 1, "digit is one character");
+    check(baileyBorweinPlouffe(1, 1000) = "2", "first digit is 2");
+    finishTests("bailey_borwein_plouffe");
+  end func;

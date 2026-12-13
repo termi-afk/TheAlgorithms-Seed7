@@ -1,0 +1,48 @@
+(********************************************************************)
+(*  Jenkins one-at-a-time hash                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  hashes/jenkins_one_at_a_time.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: MASK is 16#FFFFFFFF;
+
+const func integer: bitAnd (in integer: a, in integer: b) is
+  return integer(bin64(a) & bin64(b));
+
+const func integer: bitXor (in integer: a, in integer: b) is
+  return integer(bin64(a) >< bin64(b));
+
+(**
+ *  Calculate the Jenkins one-at-a-time hash for ``key``.
+ *  Input is treated as UTF-8 bytes; this port handles ASCII input.
+ *)
+const func integer: jenkinsOneAtATime (in string: text) is func
+  result
+    var integer: hashValue is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      hashValue := (hashValue + ord(text[index])) mod (MASK + 1);
+      hashValue := (hashValue + (hashValue << 10)) mod (MASK + 1);
+      hashValue := bitXor(hashValue, hashValue >> 6) mod (MASK + 1);
+    end for;
+    hashValue := (hashValue + (hashValue << 3)) mod (MASK + 1);
+    hashValue := bitXor(hashValue, hashValue >> 11) mod (MASK + 1);
+    hashValue := (hashValue + (hashValue << 15)) mod (MASK + 1);
+  end func;
+
+const proc: main is func
+  begin
+    check(jenkinsOneAtATime("apple") = 2297466611, "hash of apple");
+    check(jenkinsOneAtATime("test") = 1064684737, "hash of test");
+    check(jenkinsOneAtATime("") = 0, "empty input hashes to zero");
+    check(jenkinsOneAtATime("a") = 3392050242, "hash of a");
+    check(jenkinsOneAtATime("The quick brown fox") = 1137659647,
+          "hash of the quick brown fox");
+    finishTests("jenkins_one_at_a_time");
+  end func;

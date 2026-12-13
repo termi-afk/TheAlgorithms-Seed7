@@ -1,0 +1,258 @@
+(********************************************************************)
+(*  Strassen matrix multiplication                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/strassen_matrix_multiplication.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: matrixList is array intMatrix;
+
+const func intMatrix: defaultMatrixMultiplication (in intMatrix: a,
+                                                    in intMatrix: b) is func
+  result
+    var intMatrix: product is 0 times 0 times 0;
+  begin
+    product := 2 times 2 times 0;
+    product[1][1] := a[1][1] * b[1][1] + a[1][2] * b[2][1];
+    product[1][2] := a[1][1] * b[1][2] + a[1][2] * b[2][2];
+    product[2][1] := a[2][1] * b[1][1] + a[2][2] * b[2][1];
+    product[2][2] := a[2][1] * b[1][2] + a[2][2] * b[2][2];
+  end func;
+
+const func intMatrix: matrixAddition (in intMatrix: a,
+                                      in intMatrix: b) is func
+  result
+    var intMatrix: sum is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    sum := length(a) times 0 times 0;
+    for row range 1 to length(a) do
+      sum[row] := length(a[row]) times 0;
+      for col range 1 to length(a[row]) do
+        sum[row][col] := a[row][col] + b[row][col];
+      end for;
+    end for;
+  end func;
+
+const func intMatrix: matrixSubtraction (in intMatrix: a,
+                                         in intMatrix: b) is func
+  result
+    var intMatrix: difference is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    difference := length(a) times 0 times 0;
+    for row range 1 to length(a) do
+      difference[row] := length(a[row]) times 0;
+      for col range 1 to length(a[row]) do
+        difference[row][col] := a[row][col] - b[row][col];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Split an even sized square matrix into its four quadrants.
+ *)
+const func matrixList: splitMatrix (in intMatrix: a) is func
+  result
+    var matrixList: quarters is 0 times (0 times 0 times 0);
+  local
+    var integer: mid is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: quadrant is 1;
+    var integer: rowStart is 1;
+    var integer: colStart is 1;
+    var intMatrix: part is 0 times 0 times 0;
+  begin
+    mid := length(a) div 2;
+    quarters := 4 times (0 times 0 times 0);
+    for quadrant range 1 to 4 do
+      if quadrant = 1 or quadrant = 2 then
+        rowStart := 1;
+      else
+        rowStart := mid + 1;
+      end if;
+      if quadrant = 1 or quadrant = 3 then
+        colStart := 1;
+      else
+        colStart := mid + 1;
+      end if;
+      part := mid times 0 times 0;
+      for row range 1 to mid do
+        part[row] := mid times 0;
+        for col range 1 to mid do
+          part[row][col] := a[rowStart + row - 1][colStart + col - 1];
+        end for;
+      end for;
+      quarters[quadrant] := part;
+    end for;
+  end func;
+
+const func intMatrix: actualStrassen (in intMatrix: matrixA,
+                                      in intMatrix: matrixB) is func
+  result
+    var intMatrix: newMatrix is 0 times 0 times 0;
+  local
+    var matrixList: qa is 0 times (0 times 0 times 0);
+    var matrixList: qb is 0 times (0 times 0 times 0);
+    var intMatrix: a is 0 times 0 times 0;
+    var intMatrix: b is 0 times 0 times 0;
+    var intMatrix: c is 0 times 0 times 0;
+    var intMatrix: d is 0 times 0 times 0;
+    var intMatrix: e is 0 times 0 times 0;
+    var intMatrix: f is 0 times 0 times 0;
+    var intMatrix: g is 0 times 0 times 0;
+    var intMatrix: h is 0 times 0 times 0;
+    var intMatrix: t1 is 0 times 0 times 0;
+    var intMatrix: t2 is 0 times 0 times 0;
+    var intMatrix: t3 is 0 times 0 times 0;
+    var intMatrix: t4 is 0 times 0 times 0;
+    var intMatrix: t5 is 0 times 0 times 0;
+    var intMatrix: t6 is 0 times 0 times 0;
+    var intMatrix: t7 is 0 times 0 times 0;
+    var intMatrix: topLeft is 0 times 0 times 0;
+    var intMatrix: topRight is 0 times 0 times 0;
+    var intMatrix: botLeft is 0 times 0 times 0;
+    var intMatrix: botRight is 0 times 0 times 0;
+    var integer: row is 1;
+    var integer: half is 0;
+  begin
+    if length(matrixA) = 2 and length(matrixA[1]) = 2 then
+      newMatrix := defaultMatrixMultiplication(matrixA, matrixB);
+    else
+      qa := splitMatrix(matrixA);
+      qb := splitMatrix(matrixB);
+      a := qa[1]; b := qa[2]; c := qa[3]; d := qa[4];
+      e := qb[1]; f := qb[2]; g := qb[3]; h := qb[4];
+      t1 := actualStrassen(a, matrixSubtraction(f, h));
+      t2 := actualStrassen(matrixAddition(a, b), h);
+      t3 := actualStrassen(matrixAddition(c, d), e);
+      t4 := actualStrassen(d, matrixSubtraction(g, e));
+      t5 := actualStrassen(matrixAddition(a, d), matrixAddition(e, h));
+      t6 := actualStrassen(matrixSubtraction(b, d), matrixAddition(g, h));
+      t7 := actualStrassen(matrixSubtraction(a, c), matrixAddition(e, f));
+      topLeft := matrixAddition(matrixSubtraction(matrixAddition(t5, t4), t2),
+                                t6);
+      topRight := matrixAddition(t1, t2);
+      botLeft := matrixAddition(t3, t4);
+      botRight := matrixSubtraction(matrixSubtraction(matrixAddition(t1, t5),
+                                                      t3), t7);
+      half := length(topRight);
+      newMatrix := 0 times 0 times 0;
+      for row range 1 to half do
+        newMatrix &:= topLeft[row] & topRight[row];
+      end for;
+      for row range 1 to length(botRight) do
+        newMatrix &:= botLeft[row] & botRight[row];
+      end for;
+    end if;
+  end func;
+
+const func intMatrix: strassen (in intMatrix: matrix1,
+                                in intMatrix: matrix2) is func
+  result
+    var intMatrix: finalMatrix is 0 times 0 times 0;
+  local
+    var integer: rows1 is 0;
+    var integer: cols1 is 0;
+    var integer: rows2 is 0;
+    var integer: maxDimension is 0;
+    var integer: maxim is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var intMatrix: newMatrix1 is 0 times 0 times 0;
+    var intMatrix: newMatrix2 is 0 times 0 times 0;
+    var intMatrix: product is 0 times 0 times 0;
+  begin
+    rows1 := length(matrix1);
+    cols1 := length(matrix1[1]);
+    rows2 := length(matrix2);
+    maxDimension := max(max(rows1, cols1), max(rows2, length(matrix2[1])));
+    while maxim < maxDimension do
+      maxim *:= 2;
+    end while;
+    newMatrix1 := maxim times 0 times 0;
+    newMatrix2 := maxim times 0 times 0;
+    for row range 1 to maxim do
+      newMatrix1[row] := maxim times 0;
+      newMatrix2[row] := maxim times 0;
+      for col range 1 to maxim do
+        if row <= rows1 and col <= cols1 then
+          newMatrix1[row][col] := matrix1[row][col];
+        end if;
+        if row <= rows2 and col <= length(matrix2[1]) then
+          newMatrix2[row][col] := matrix2[row][col];
+        end if;
+      end for;
+    end for;
+    product := actualStrassen(newMatrix1, newMatrix2);
+    finalMatrix := 0 times 0 times 0;
+    for row range 1 to rows1 do
+      finalMatrix &:= product[row][1 .. length(matrix2[1])];
+    end for;
+  end func;
+
+const func boolean: sameMatrix (in intMatrix: a, in intMatrix: b) is func
+  result
+    var boolean: same is TRUE;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    if length(a) <> length(b) then
+      same := FALSE;
+    else
+      for row range 1 to length(a) do
+        if length(a[row]) <> length(b[row]) then
+          same := FALSE;
+        else
+          for col range 1 to length(a[row]) do
+            if a[row][col] <> b[row][col] then
+              same := FALSE;
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: a is 0 times 0 times 0;
+    var intMatrix: b is 0 times 0 times 0;
+  begin
+    a := [] ([] (2, 1, 3), [] (3, 4, 6), [] (1, 4, 2), [] (7, 6, 7));
+    b := [] ([] (4, 2, 3, 4), [] (2, 1, 1, 1), [] (8, 6, 4, 2));
+    check(sameMatrix(strassen(a, b),
+                     [] ([] (34, 23, 19, 15), [] (68, 46, 37, 28),
+                         [] (28, 18, 15, 12), [] (96, 62, 55, 48))),
+          "4x3 times 3x4 reference product");
+    a := [] ([] (3, 7, 5, 6, 9), [] (1, 5, 3, 7, 8), [] (1, 4, 4, 5, 7));
+    b := [] ([] (2, 4), [] (5, 2), [] (1, 7), [] (5, 5), [] (7, 8));
+    check(sameMatrix(strassen(a, b),
+                     [] ([] (139, 163), [] (121, 134), [] (100, 121))),
+          "3x5 times 5x2 reference product");
+    a := [] ([] (1, 2), [] (3, 4));
+    b := [] ([] (5, 6), [] (7, 8));
+    check(sameMatrix(strassen(a, b), [] ([] (19, 22), [] (43, 50))),
+          "2x2 product");
+    a := 4 times 0 times 0;
+    a := [] ([] (1, 2, 3, 4), [] (5, 6, 7, 8),
+             [] (9, 10, 11, 12), [] (13, 14, 15, 16));
+    b := [] ([] (1, 0, 0, 0), [] (0, 1, 0, 0),
+             [] (0, 0, 1, 0), [] (0, 0, 0, 1));
+    check(sameMatrix(strassen(a, b), a), "4x4 times identity");
+    check(sameMatrix(matrixAddition([] ([] (0, 1), [] (2, 3)),
+                                    [] ([] (1, 2), [] (3, 4))),
+                     [] ([] (1, 3), [] (5, 7))),
+          "matrix addition");
+    finishTests("strassen_matrix_multiplication");
+  end func;

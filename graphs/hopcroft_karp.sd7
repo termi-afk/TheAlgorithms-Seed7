@@ -1,0 +1,101 @@
+(********************************************************************)
+(*  Hopcroft-Karp maximum bipartite matching                        *)
+(*  Ported from TheAlgorithms/Python: graphs/hopcroft_karp.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Attempt to find an augmenting path from ``left``.
+ *)
+const func boolean: tryKuhn (in intMatrix: graph, in integer: left,
+                             inout array integer: matchRight,
+                             inout array boolean: seen) is func
+  result
+    var boolean: augmented is FALSE;
+  local
+    var integer: index is 1;
+    var integer: right is 0;
+  begin
+    while index <= length(graph[left + 1]) and not augmented do
+      right := graph[left + 1][index];
+      if not seen[right + 1] then
+        seen[right + 1] := TRUE;
+        if matchRight[right + 1] = -1 or
+           tryKuhn(graph, matchRight[right + 1], matchRight, seen) then
+          matchRight[right + 1] := left;
+          augmented := TRUE;
+        end if;
+      end if;
+      index +:= 1;
+    end while;
+  end func;
+
+(**
+ *  Maximum cardinality matching; result maps right vertices to left
+ *  vertices, with -1 for unmatched right vertices.
+ *)
+const func array integer: maximumMatching (in intMatrix: graph,
+                                           in integer: rightCount) is func
+  result
+    var array integer: matchRight is 0 times -1;
+  local
+    var array boolean: seen is 0 times FALSE;
+    var integer: left is 0;
+    var boolean: augmented is FALSE;
+  begin
+    matchRight := rightCount times -1;
+    for left range 0 to length(graph) - 1 do
+      seen := rightCount times FALSE;
+      augmented := tryKuhn(graph, left, matchRight, seen);
+    end for;
+  end func;
+
+const func integer: matchingSize (in array integer: matchRight) is func
+  result
+    var integer: cardinality is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(matchRight) do
+      if matchRight[index] <> -1 then
+        cardinality +:= 1;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array integer: matching is 0 times -1;
+  begin
+    graph := [] ([] (0, 1), [] (0), [] (1, 2));
+    matching := maximumMatching(graph, 3);
+    check(matchingSize(matching) = 3, "sample matching has cardinality three");
+    check(matching[1] <> matching[2] and matching[2] <> matching[3] and
+          matching[1] <> matching[3],
+          "sample matching pairs three distinct left vertices");
+
+    graph := [] ([] (0), [] (0));
+    matching := maximumMatching(graph, 2);
+    check(matchingSize(matching) = 1, "two left vertices compete for one right");
+    check(matching[1] <> -1 and matching[2] = -1,
+          "exactly one competitor is matched");
+
+    graph := 0 times 0 times 0;
+    check(maximumMatching(graph, 0) = 0 times -1,
+          "empty graph has empty matching");
+
+    graph := [] (0 times 0);
+    check(matchingSize(maximumMatching(graph, 2)) = 0,
+          "isolated left vertex matches nothing");
+
+    graph := [] ([] (0, 1), [] (1, 2), [] (2, 0));
+    matching := maximumMatching(graph, 3);
+    check(matchingSize(matching) = 3, "six vertex cycle has perfect matching");
+    finishTests("hopcroft_karp");
+  end func;

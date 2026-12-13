@@ -1,0 +1,115 @@
+(********************************************************************)
+(*  Bellman-Ford shortest paths                                     *)
+(*  Ported from TheAlgorithms/Python: graphs/bellman_ford.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INF is 1000000;
+
+const type: edge is new struct
+    var integer: src is 0;
+    var integer: dst is 0;
+    var integer: weight is 0;
+  end struct;
+
+const proc: addEdge (inout array edge: edges, in integer: src,
+                     in integer: dst, in integer: weight) is func
+  begin
+    edges &:= edge.value;
+    edges[length(edges)].src := src;
+    edges[length(edges)].dst := dst;
+    edges[length(edges)].weight := weight;
+  end func;
+
+(**
+ *  Shortest distances from ``sourceVertex`` to every vertex, using
+ *  ``INF`` for unreachable vertices.
+ *)
+const func array integer: bellmanFord (in array edge: edges,
+                                       in integer: vertexCount,
+                                       in integer: sourceVertex) is func
+  result
+    var array integer: distance is 0 times 0;
+  local
+    var integer: round is 1;
+    var integer: index is 1;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: w is 0;
+  begin
+    distance := vertexCount times INF;
+    distance[sourceVertex + 1] := 0;
+    for round range 1 to vertexCount - 1 do
+      for index range 1 to length(edges) do
+        u := edges[index].src;
+        v := edges[index].dst;
+        w := edges[index].weight;
+        if distance[u + 1] <> INF and
+           distance[u + 1] + w < distance[v + 1] then
+          distance[v + 1] := distance[u + 1] + w;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Detect a negative cycle by checking whether one more relaxation
+ *  is still possible.
+ *)
+const func boolean: hasNegativeCycle (in array edge: edges,
+                                     in array integer: distance) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(edges) do
+      if distance[edges[index].src + 1] <> INF and
+         distance[edges[index].src + 1] + edges[index].weight <
+         distance[edges[index].dst + 1] then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array edge: edges is 0 times edge.value;
+    var array integer: distance is 0 times 0;
+  begin
+    addEdge(edges, 2, 1, -10);
+    addEdge(edges, 3, 2, 3);
+    addEdge(edges, 0, 3, 5);
+    addEdge(edges, 0, 1, 4);
+    distance := bellmanFord(edges, 4, 0);
+    check(distance = [] (0, -2, 8, 5),
+          "shortest distances are [0, -2, 8, 5]");
+    check(not hasNegativeCycle(edges, distance),
+          "the first graph has no negative cycle");
+
+    addEdge(edges, 1, 3, 5);
+    distance := bellmanFord(edges, 4, 0);
+    check(hasNegativeCycle(edges, distance),
+          "the extended graph has a negative cycle");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 2);
+    addEdge(edges, 1, 2, 3);
+    distance := bellmanFord(edges, 3, 0);
+    check(distance = [] (0, 2, 5),
+          "positive weights accumulate");
+    check(distance[2] = 2 and distance[3] = 5,
+          "individual distances match");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 2);
+    distance := bellmanFord(edges, 3, 0);
+    check(distance = [] (0, 2, INF),
+          "unreachable vertices stay at infinity");
+    check(not hasNegativeCycle(edges, distance),
+          "a single positive edge is acyclic");
+    finishTests("bellman_ford");
+  end func;

@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Rainfall intensity (Sherman IDF curve)                          *)
+(*  Ported from TheAlgorithms/Python: physics/rainfall_intensity.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Intensity ``I = k * T^a / (D + b)^c`` in mm/h.
+ *)
+const func float: rainfallIntensity (in float: coefficientK,
+    in float: coefficientA, in float: coefficientB, in float: coefficientC,
+    in float: returnPeriod, in float: duration) is
+  return coefficientK * returnPeriod ** coefficientA /
+         (duration + coefficientB) ** coefficientC;
+
+(**
+ *  TRUE when all six parameters are strictly positive.
+ *)
+const func boolean: rainfallParametersValid (in array float: values) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] <= 0.0 then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  begin
+    check(near(rainfallIntensity(1000.0, 0.2, 11.6, 0.81, 10.0, 60.0),
+          49.83339231138578, 1.0e-12), "10-year 60-minute intensity");
+    check(near(rainfallIntensity(1000.0, 0.2, 11.6, 0.81, 10.0, 30.0),
+          77.36319588106228, 1.0e-12), "10-year 30-minute intensity");
+    check(near(rainfallIntensity(1000.0, 0.2, 11.6, 0.81, 5.0, 60.0),
+          43.382487747633625, 1.0e-12), "5-year 60-minute intensity");
+    check(rainfallParametersValid(
+          [] (1000.0, 0.2, 11.6, 0.81, 10.0, 60.0)),
+          "valid parameters are accepted");
+    check(not rainfallParametersValid(
+          [] (0.0, 0.2, 11.6, 0.81, 10.0, 60.0)),
+          "zero coefficient k is rejected");
+    check(not rainfallParametersValid(
+          [] (1000.0, -0.2, 11.6, 0.81, 10.0, 60.0)),
+          "negative coefficient a is rejected");
+    check(not rainfallParametersValid(
+          [] (1000.0, 0.2, 11.6, 0.81, 10.0, 0.0)),
+          "zero duration is rejected");
+    finishTests("rainfall_intensity");
+  end func;

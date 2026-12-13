@@ -1,0 +1,208 @@
+(********************************************************************)
+(*  Lowest common ancestor (binary lifting / sparse table)          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/lowest_common_ancestor.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MAX_LOG is 19;
+
+const proc: swapValues (inout integer: first, inout integer: second) is func
+  local
+    var integer: temp is 0;
+  begin
+    temp := first;
+    first := second;
+    second := temp;
+  end func;
+
+(**
+ *  Rows are stored in a flat array.  Node n lives in slot n + 1 of its
+ *  row, so that the sentinel ancestor 0 also has a slot.
+ *)
+const func integer: parentOf (in array integer: parent, in integer: row,
+                              in integer: node, in integer: width) is
+  return parent[row * width + node + 1];
+
+const proc: setParent (inout array integer: parent, in integer: row,
+                       in integer: node, in integer: value,
+                       in integer: width) is func
+  begin
+    parent[row * width + node + 1] := value;
+  end func;
+
+(**
+ *  Build the sparse table of 2^i-th ancestors.  ``parent`` is a flat
+ *  array with ``width`` integers per row; node 0 is the sentinel root.
+ *)
+const proc: createSparse (inout array integer: parent, in integer: maxNode,
+                          in integer: width) is func
+  local
+    var integer: level is 1;
+    var integer: node is 0;
+  begin
+    level := 1;
+    while (1 << level) < maxNode do
+      for node range 1 to maxNode do
+        setParent(parent, level, node,
+                  parentOf(parent, level - 1,
+                           parentOf(parent, level - 1, node, width), width),
+                  width);
+      end for;
+      incr(level);
+    end while;
+  end func;
+
+(**
+ *  Breadth first search from ``root``: computes the level of every node
+ *  and the direct parent in row 0 of the sparse table.
+ *)
+const proc: breadthFirstSearch (inout array integer: level,
+                                inout array integer: parent,
+                                in integer: maxNode,
+                                in hash [integer] array integer: graph,
+                                in integer: root,
+                                in integer: width) is func
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: node is 0;
+    var integer: child is 0;
+    var array integer: neighbours is 0 times 0;
+  begin
+    level[root] := 0;
+    queue &:= [] (root);
+    while head <= length(queue) do
+      node := queue[head];
+      incr(head);
+      neighbours := graph[node];
+      for child range neighbours do
+        if level[child] = -1 then
+          level[child] := level[node] + 1;
+          queue &:= [] (child);
+          setParent(parent, 0, child, node, width);
+        end if;
+      end for;
+    end while;
+  end func;
+
+(**
+ *  Return the lowest common ancestor of ``u`` and ``v``.
+ *)
+const func integer: lowestCommonAncestor (in integer: uStart,
+                                          in integer: vStart,
+                                          in array integer: level,
+                                          in array integer: parent,
+                                          in integer: width) is func
+  result
+    var integer: ancestor is 0;
+  local
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: bit is 0;
+  begin
+    u := uStart;
+    v := vStart;
+    if level[u] < level[v] then
+      swapValues(u, v);
+    end if;
+    for bit range 18 downto 0 do
+      if level[u] - (1 << bit) >= level[v] then
+        u := parentOf(parent, bit, u, width);
+      end if;
+    end for;
+    if u = v then
+      ancestor := u;
+    else
+      for bit range 18 downto 0 do
+        if parentOf(parent, bit, u, width) <> 0 and
+           parentOf(parent, bit, u, width) <>
+           parentOf(parent, bit, v, width) then
+          u := parentOf(parent, bit, u, width);
+          v := parentOf(parent, bit, v, width);
+        end if;
+      end for;
+      ancestor := parentOf(parent, 0, u, width);
+    end if;
+  end func;
+
+(**
+ *  Graph of the upstream doctest: 1 -> 2,3; 2 -> 4,5; 3 -> 6.
+ *)
+const func hash [integer] array integer: smallGraph is func
+  result
+    var hash [integer] array integer: graph is (hash [integer] array integer).value;
+  begin
+    graph @:= [1] [] (2, 3);
+    graph @:= [2] [] (4, 5);
+    graph @:= [3] [] (6);
+    graph @:= [4] (0 times 0);
+    graph @:= [5] (0 times 0);
+    graph @:= [6] (0 times 0);
+  end func;
+
+const func hash [integer] array integer: mainGraph is func
+  result
+    var hash [integer] array integer: graph is (hash [integer] array integer).value;
+  local
+    var integer: node is 1;
+  begin
+    for node range 1 to 13 do
+      graph @:= [node] (0 times 0);
+    end for;
+    graph @:= [1] [] (2, 3, 4);
+    graph @:= [2] [] (5);
+    graph @:= [3] [] (6, 7);
+    graph @:= [4] [] (8);
+    graph @:= [5] [] (9, 10);
+    graph @:= [6] [] (11);
+    graph @:= [8] [] (12, 13);
+  end func;
+
+const proc: main is func
+  local
+    const integer: width is 8;
+    var array integer: level is width times -1;
+    var array integer: parent is (MAX_LOG + 1) * width times 0;
+    var hash [integer] array integer: graph is (hash [integer] array integer).value;
+    const integer: bigWidth is 15;
+    var array integer: bigLevel is bigWidth times -1;
+    var array integer: bigParent is (MAX_LOG + 1) * bigWidth times 0;
+  begin
+    graph := smallGraph;
+    breadthFirstSearch(level, parent, 6, graph, 1, width);
+    check(level[1 .. 6] = [] (0, 1, 1, 2, 2, 2),
+          "breadth first search levels");
+    check(parent[2 .. 7] = [] (0, 1, 1, 2, 2, 3),
+          "breadth first search parents");
+    createSparse(parent, 6, width);
+    check(parent[width + 2 .. width + 7] = [] (0, 0, 0, 1, 1, 1),
+          "sparse table row 1");
+    check(parent[2 * width + 2 .. 2 * width + 7] =
+          [] (0, 0, 0, 0, 0, 0), "sparse table row 2");
+    check(lowestCommonAncestor(4, 5, level, parent, width) = 2,
+          "lca of 4 and 5");
+    check(lowestCommonAncestor(4, 6, level, parent, width) = 1,
+          "lca of 4 and 6");
+    check(lowestCommonAncestor(2, 3, level, parent, width) = 1,
+          "lca of 2 and 3");
+    check(lowestCommonAncestor(6, 6, level, parent, width) = 6,
+          "lca of a node with itself");
+
+    graph := mainGraph;
+    breadthFirstSearch(bigLevel, bigParent, 13, graph, 1, bigWidth);
+    createSparse(bigParent, 13, bigWidth);
+    check(lowestCommonAncestor(5, 6, bigLevel, bigParent, bigWidth) = 1,
+          "lca of 5 and 6");
+    check(lowestCommonAncestor(7, 11, bigLevel, bigParent, bigWidth) = 3,
+          "lca of 7 and 11");
+    check(lowestCommonAncestor(6, 7, bigLevel, bigParent, bigWidth) = 3,
+          "lca of 6 and 7");
+    check(lowestCommonAncestor(4, 12, bigLevel, bigParent, bigWidth) = 4,
+          "lca of 4 and 12");
+    check(lowestCommonAncestor(8, 8, bigLevel, bigParent, bigWidth) = 8,
+          "lca of 8 and 8");
+    finishTests("lowest_common_ancestor");
+  end func;

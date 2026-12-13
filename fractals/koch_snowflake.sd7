@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Koch snowflake                                                  *)
+(*  Ported from TheAlgorithms/Python: fractals/koch_snowflake.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatPoints is array array float;
+
+(**
+ *  Rotate a 2D vector by an angle in degrees.
+ *)
+const func array float: rotate (in array float: vector,
+                                in float: angleInDegrees) is func
+  result
+    var array float: rotated is 0 times 0.0;
+  local
+    var float: theta is 0.0;
+    var float: c is 0.0;
+    var float: s is 0.0;
+  begin
+    theta := angleInDegrees * PI / 180.0;
+    c := cos(theta);
+    s := sin(theta);
+    rotated := [] (c * vector[1] - s * vector[2],
+                   s * vector[1] + c * vector[2]);
+  end func;
+
+(**
+ *  Replace every segment by four segments with an outward bump.
+ *)
+const func floatPoints: iterationStep (in floatPoints: vectors) is func
+  result
+    var floatPoints: newVectors is 0 times (0 times 0.0);
+  local
+    var integer: index is 1;
+    var array float: difference is 0 times 0.0;
+    var array float: startVector is 0 times 0.0;
+    var array float: endVector is 0 times 0.0;
+    var array float: third is 0 times 0.0;
+  begin
+    for index range 1 to length(vectors) - 1 do
+      startVector := vectors[index];
+      endVector := vectors[index + 1];
+      newVectors &:= startVector;
+      difference := [] (endVector[1] - startVector[1],
+                        endVector[2] - startVector[2]);
+      third := [] (difference[1] / 3.0, difference[2] / 3.0);
+      newVectors &:= [] (startVector[1] + third[1],
+                         startVector[2] + third[2]);
+      newVectors &:= [] (startVector[1] + third[1] + rotate(third, 60.0)[1],
+                         startVector[2] + third[2] + rotate(third, 60.0)[2]);
+      newVectors &:= [] (startVector[1] + difference[1] * 2.0 / 3.0,
+                         startVector[2] + difference[2] * 2.0 / 3.0);
+    end for;
+    newVectors &:= vectors[length(vectors)];
+  end func;
+
+(**
+ *  Apply ``steps`` Koch iterations.
+ *)
+const func floatPoints: iterate (in floatPoints: initialVectors,
+                                 in integer: steps) is func
+  result
+    var floatPoints: vectors is 0 times (0 times 0.0);
+  local
+    var integer: iteration is 1;
+  begin
+    vectors := initialVectors;
+    for iteration range 1 to steps do
+      vectors := iterationStep(vectors);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: rotated is 0 times 0.0;
+    var floatPoints: points is 0 times (0 times 0.0);
+    var floatPoints: triangle is 0 times (0 times 0.0);
+  begin
+    rotated := rotate([] (1.0, 0.0), 60.0);
+    check(abs(rotated[1] - 0.5) < 1.0E-9 and
+          abs(rotated[2] - 0.8660254) < 1.0E-7,
+          "rotate (1, 0) by 60 degrees");
+    rotated := rotate([] (1.0, 0.0), 90.0);
+    check(abs(rotated[1]) < 1.0E-15 and abs(rotated[2] - 1.0) < 1.0E-15,
+          "rotate (1, 0) by 90 degrees");
+    points := iterationStep([] ([] (0.0, 0.0), [] (1.0, 0.0)));
+    check(length(points) = 5, "one step turns a segment into five points");
+    check(abs(points[2][1] - 1.0 / 3.0) < 1.0E-12 and
+          abs(points[3][1] - 0.5) < 1.0E-12 and
+          abs(points[3][2] - 0.2886751345948129) < 1.0E-12,
+          "the bump reaches the expected apex");
+    triangle := [] ([] (0.0, 0.0), [] (0.5, 0.8660254), [] (1.0, 0.0),
+                    [] (0.0, 0.0));
+    check(length(iterate(triangle, 1)) = 13,
+          "one snowflake iteration has 13 vertices");
+    check(length(iterate(triangle, 2)) = 49,
+          "two snowflake iterations have 49 vertices");
+    check(abs(iterate(triangle, 1)[1][1]) < 1.0E-12 and
+          abs(iterate(triangle, 1)[1][2]) < 1.0E-12,
+          "the first vertex is unchanged");
+    finishTests("koch_snowflake");
+  end func;

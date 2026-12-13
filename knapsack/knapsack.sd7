@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  Knapsack with optional repetition                               *)
+(*  Ported from TheAlgorithms/Python: knapsack/knapsack.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: knapsackRecur (in integer: capacity, in integer: counter,
+                                   in array integer: weights,
+                                   in array integer: values,
+                                   in boolean: allowRepetition,
+                                   inout array array integer: memo) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: leftCapacity is 0;
+    var integer: included is 0;
+    var integer: excluded is 0;
+  begin
+    if counter = 0 or capacity = 0 then
+      best := 0;
+    elsif memo[capacity + 1][counter + 1] >= 0 then
+      best := memo[capacity + 1][counter + 1];
+    elsif weights[counter] > capacity then
+      best := knapsackRecur(capacity, counter - 1, weights, values,
+                            allowRepetition, memo);
+      memo[capacity + 1][counter + 1] := best;
+    else
+      leftCapacity := capacity - weights[counter];
+      if allowRepetition then
+        included := values[counter] +
+                    knapsackRecur(leftCapacity, counter, weights, values,
+                                  allowRepetition, memo);
+      else
+        included := values[counter] +
+                    knapsackRecur(leftCapacity, counter - 1, weights, values,
+                                  allowRepetition, memo);
+      end if;
+      excluded := knapsackRecur(capacity, counter - 1, weights, values,
+                                allowRepetition, memo);
+      best := max(included, excluded);
+      memo[capacity + 1][counter + 1] := best;
+    end if;
+  end func;
+
+const func integer: knapsackWith (in integer: capacity,
+                                  in array integer: weights,
+                                  in array integer: values,
+                                  in integer: counter,
+                                  in boolean: allowRepetition) is func
+  result
+    var integer: best is 0;
+  local
+    var array array integer: memo is 0 times [] (0);
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    memo := (capacity + 1) times [] (0);
+    for row range 1 to capacity + 1 do
+      memo[row] := (counter + 1) times -1;
+    end for;
+    best := knapsackRecur(capacity, counter, weights, values,
+                          allowRepetition, memo);
+  end func;
+
+(**
+ *  0-1 knapsack: every item may be selected at most once.
+ *)
+const func integer: knapsack (in integer: capacity, in array integer: weights,
+                              in array integer: values,
+                              in integer: counter) is func
+  result
+    var integer: best is 0;
+  begin
+    best := knapsackWith(capacity, weights, values, counter, FALSE);
+  end func;
+
+(**
+ *  0-N knapsack: items may be selected repeatedly.
+ *)
+const func integer: knapsackRepetition (in integer: capacity,
+                                        in array integer: weights,
+                                        in array integer: values,
+                                        in integer: counter) is func
+  result
+    var integer: best is 0;
+  begin
+    best := knapsackWith(capacity, weights, values, counter, TRUE);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: values is 0 times 0;
+    var array integer: weights is 0 times 0;
+  begin
+    values := [] (60, 100, 120);
+    weights := [] (10, 20, 30);
+    check(knapsack(50, weights, values, 3) = 220,
+          "0-1 knapsack selects 100 + 120");
+    check(knapsackRepetition(50, weights, values, 3) = 300,
+          "0-N knapsack selects 60 five times");
+    check(knapsack(10, [] (10), [] (42), 1) = 42,
+          "single item fits exactly");
+    check(knapsack(5, [] (10), [] (42), 1) = 0,
+          "single item does not fit");
+    check(knapsack(0, weights, values, 3) = 0, "zero capacity");
+    check(knapsackRepetition(20, [] (6, 10), [] (10, 30), 2) = 60,
+          "repetition prefers the higher value item");
+    check(knapsack(4, [] (1, 2, 3), [] (1, 3, 4), 3) = 5,
+          "classic small 0-1 instance");
+    finishTests("knapsack");
+  end func;

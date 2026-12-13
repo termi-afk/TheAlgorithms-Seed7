@@ -1,0 +1,211 @@
+(********************************************************************)
+(*  Hamming code                                                    *)
+(*  Ported from TheAlgorithms/Python: hashes/hamming_code.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isPowerOfTwo (in integer: value) is func
+  result
+    var boolean: power is FALSE;
+  local
+    var integer: rest is 0;
+  begin
+    if value >= 1 then
+      rest := value;
+      while rest > 1 and rest mod 2 = 0 do
+        rest := rest div 2;
+      end while;
+      power := rest = 1;
+    end if;
+  end func;
+
+(**
+ *  Convert ``text`` to a string of bits (eight bits per ASCII character).
+ *)
+const func string: textToBits (in string: text) is func
+  result
+    var string: bits is "";
+  local
+    var integer: index is 1;
+    var integer: bit is 7;
+  begin
+    for index range 1 to length(text) do
+      for bit range 7 downto 0 do
+        if (ord(text[index]) >> bit) mod 2 = 1 then
+          bits &:= "1";
+        else
+          bits &:= "0";
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Convert a string of bits back to text.
+ *)
+const func string: textFromBits (in string: bits) is func
+  result
+    var string: text is "";
+  local
+    var integer: index is 1;
+    var integer: byteValue is 0;
+    var integer: bit is 1;
+  begin
+    for index range 1 to length(bits) div 8 do
+      byteValue := 0;
+      for bit range 1 to 8 do
+        byteValue := byteValue * 2;
+        if bits[(index - 1) * 8 + bit] = '1' then
+          byteValue := byteValue + 1;
+        end if;
+      end for;
+      text &:= chr(byteValue);
+    end for;
+  end func;
+
+(**
+ *  Encode ``data`` (a bit string) with ``sizePar`` parity bits.
+ *  Returns the transmitted bits (parity and information interleaved).
+ *)
+const func array integer: emitterConverter (in integer: sizePar,
+                                           in string: data) is func
+  result
+    var array integer: dataOut is 0 times 0;
+  local
+    var integer: total is 0;
+    var integer: qtdBp is 0;
+    var integer: contData is 0;
+    var integer: position is 0;
+    var integer: bp is 0;
+    var integer: index is 0;
+    var integer: ones is 0;
+    var array integer: dataOrd is 0 times 0;
+    var array integer: parity is 0 times 0;
+  begin
+    total := sizePar + length(data);
+    for position range 1 to total do
+      if qtdBp < sizePar and isPowerOfTwo(position) then
+        qtdBp := qtdBp + 1;
+        dataOrd &:= -1;
+      else
+        contData := contData + 1;
+        if data[contData] = '1' then
+          dataOrd &:= 1;
+        else
+          dataOrd &:= 0;
+        end if;
+      end if;
+    end for;
+    for bp range 1 to sizePar do
+      ones := 0;
+      for index range 1 to total do
+        if dataOrd[index] = 1 and (index >> (bp - 1)) mod 2 = 1 then
+          ones := ones + 1;
+        end if;
+      end for;
+      parity &:= ones mod 2;
+    end for;
+    qtdBp := 0;
+    for position range 1 to total do
+      if dataOrd[position] = -1 then
+        qtdBp := qtdBp + 1;
+        dataOut &:= parity[qtdBp];
+      else
+        dataOut &:= dataOrd[position];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Decode a received bit string.  ``ack`` reports whether the
+ *  received parity bits match the parity recomputed from the data.
+ *)
+const func array integer: receptorConverter (in integer: sizePar,
+                                             in string: data,
+                                             inout boolean: ack) is func
+  result
+    var array integer: dataOutput is 0 times 0;
+  local
+    var integer: qtdBp is 0;
+    var integer: index is 0;
+    var integer: position is 0;
+    var integer: total is 0;
+    var integer: bp is 0;
+    var integer: ones is 0;
+    var integer: contData is 0;
+    var integer: contParity is 0;
+    var array integer: parityReceived is 0 times 0;
+    var array integer: dataOrd is 0 times 0;
+    var array integer: parity is 0 times 0;
+  begin
+    for index range 1 to length(data) do
+      if qtdBp < sizePar and isPowerOfTwo(index) then
+        qtdBp := qtdBp + 1;
+        if data[index] = '1' then
+          parityReceived &:= 1;
+        else
+          parityReceived &:= 0;
+        end if;
+      else
+        if data[index] = '1' then
+          dataOutput &:= 1;
+        else
+          dataOutput &:= 0;
+        end if;
+      end if;
+    end for;
+    total := sizePar + length(dataOutput);
+    qtdBp := 0;
+    contData := 0;
+    for position range 1 to total do
+      if qtdBp < sizePar and isPowerOfTwo(position) then
+        qtdBp := qtdBp + 1;
+        dataOrd &:= -1;
+      else
+        contData := contData + 1;
+        dataOrd &:= dataOutput[contData];
+      end if;
+    end for;
+    for bp range 1 to sizePar do
+      ones := 0;
+      for index range 1 to total do
+        if dataOrd[index] = 1 and (index >> (bp - 1)) mod 2 = 1 then
+          ones := ones + 1;
+        end if;
+      end for;
+      parity &:= ones mod 2;
+    end for;
+    ack := TRUE;
+    for position range 1 to length(parityReceived) do
+      contParity := position;
+      if parityReceived[contParity] <> parity[contParity] then
+        ack := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: encoded is 0 times 0;
+    var array integer: decoded is 0 times 0;
+    var boolean: ack is FALSE;
+  begin
+    check(textToBits("msg") = "011011010111001101100111", "bits of msg");
+    check(textFromBits("011011010111001101100111") = "msg",
+          "text of msg bits");
+    encoded := emitterConverter(4, "101010111111");
+    check(encoded = [] (1, 1, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 1, 1, 1, 1),
+          "emitter output");
+    decoded := receptorConverter(4, "1111010010111111", ack);
+    check(decoded = [] (1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1),
+          "receptor data output");
+    check(ack, "receptor acknowledges intact data");
+    decoded := receptorConverter(4, "0111010010111111", ack);
+    check(not ack, "receptor rejects corrupted parity");
+    decoded := receptorConverter(4, "1111010010111111", ack);
+    check(ack and decoded = [] (1, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1),
+          "intact data decodes again");
+    finishTests("hamming_code");
+  end func;

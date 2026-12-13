@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  Explicit Euler method                                           *)
+(*  Ported from TheAlgorithms/Python: maths/euler_method.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: odeValue (in integer: odeFunc, in float: x,
+    in float: y) is func
+  result
+    var float: value is 0.0;
+  begin
+    case odeFunc of
+      when {0}: value := y;
+      when {1}: value := -2.0 * x * y * y;
+      when {2}: value := -2.0 * y + x * x * x * exp(-2.0 * x);
+      otherwise: value := 0.0;
+    end case;
+  end func;
+
+const func array float: explicitEuler (in integer: odeFunc, in float: y0,
+    in float: x0, in float: stepSize, in float: xEnd) is func
+  result
+    var array float: y is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: k is 1;
+    var float: x is 0.0;
+  begin
+    n := trunc(ceil((xEnd - x0) / stepSize));
+    y := (n + 1) times 0.0;
+    y[1] := y0;
+    x := x0;
+    for k range 1 to n do
+      y[k + 1] := y[k] + stepSize * odeValue(odeFunc, x, y[k]);
+      x +:= stepSize;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: y is 0 times 0.0;
+  begin
+    y := explicitEuler(0, 1.0, 0.0, 0.01, 5.0);
+    check(length(y) = 501, "produces one value per step");
+    check(abs(y[length(y)] - 144.77277243257308) < 0.000001,
+        "approximates exp(5)");
+    check(y[1] = 1.0, "initial value is preserved");
+    check(abs(explicitEuler(0, 1.0, 0.0, 0.1, 1.0)[11] - 2.5937424601) < 0.001,
+        "approximates exp(1)");
+    check(explicitEuler(0, 3.0, 0.0, 0.5, 0.0)[1] = 3.0,
+        "zero interval keeps the initial value");
+    finishTests("euler_method");
+  end func;

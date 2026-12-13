@@ -1,0 +1,59 @@
+(********************************************************************)
+(*  Future value of an annuity due                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/annuity_due_future_value.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Payments are made at the beginning of each term, so every payment
+ *  earns one extra period of interest:
+ *  FV = payment * ((1+r)^n - 1)/r * (1+r).
+ *)
+const func float: annuityDueFutureValue (in float: termPayment,
+                                         in integer: numberOfPayments,
+                                         in float: termInterestRate) is func
+  result
+    var float: futureValue is 0.0;
+  local
+    var float: annuityFactor is 0.0;
+  begin
+    if termInterestRate = 0.0 then
+      futureValue := termPayment * float(numberOfPayments);
+    else
+      annuityFactor := ((1.0 + termInterestRate) ** numberOfPayments - 1.0) /
+                       termInterestRate;
+      futureValue := termPayment * annuityFactor * (1.0 + termInterestRate);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(roundTo(annuityDueFutureValue(500.0, 10, 0.05), 2) - 6603.39) <
+          1.0E-9, "500 per term for 10 terms at 5 percent");
+    check(abs(roundTo(annuityDueFutureValue(1000.0, 10, 0.05), 2) - 13206.79) <
+          1.0E-9, "1000 per term for 10 terms at 5 percent");
+    check(abs(roundTo(annuityDueFutureValue(1000.0, 10, 0.10), 2) - 17531.17) <
+          1.0E-9, "1000 per term for 10 terms at 10 percent");
+    check(abs(roundTo(annuityDueFutureValue(1000.0, 20, 0.10), 2) - 63002.5) <
+          1.0E-9, "1000 per term for 20 terms at 10 percent");
+    check(annuityDueFutureValue(0.0, 10, 0.05) = 0.0,
+          "no payment gives no future value");
+    check(abs(annuityDueFutureValue(100.0, 1, 0.05) - 105.0) < 1.0E-12,
+          "a single payment earns one period of interest");
+    check(annuityDueFutureValue(100.0, 10, 0.05) >
+          annuityDueFutureValue(100.0, 9, 0.05),
+          "more payments increase the future value");
+    finishTests("annuity_due_future_value");
+  end func;

@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Newton's law of universal gravitation                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  physics/newtons_law_of_gravitation.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: GRAVITATIONAL_CONSTANT is 6.6743e-11;
+
+(**
+ *  Return the number of parameters equal to zero.
+ *)
+const func integer: countZeros (in array float: values) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = 0.0 then
+        incr(count);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Validate the four parameters. Returns an empty string when valid,
+ *  otherwise the error message used by the Python original.
+ *)
+const func string: gravitationalLawError (in float: force, in float: mass1,
+    in float: mass2, in float: distance) is func
+  result
+    var string: message is "";
+  local
+    var integer: zeros is 0;
+  begin
+    zeros := countZeros([] (force, mass1, mass2, distance));
+    if zeros <> 1 then
+      message := "One and only one argument must be 0";
+    elsif force < 0.0 then
+      message := "Gravitational force can not be negative";
+    elsif distance < 0.0 then
+      message := "Distance can not be negative";
+    elsif mass1 < 0.0 or mass2 < 0.0 then
+      message := "Mass can not be negative";
+    end if;
+  end func;
+
+(**
+ *  Solve for the single parameter that is zero.
+ *  solved: 1=force, 2=mass_1, 3=mass_2, 4=distance.
+ *)
+const func float: gravitationalLaw (in float: force, in float: mass1,
+    in float: mass2, in float: distance, inout integer: solved) is func
+  result
+    var float: value is 0.0;
+  begin
+    if force = 0.0 then
+      value := GRAVITATIONAL_CONSTANT * mass1 * mass2 / distance ** 2;
+      solved := 1;
+    elsif mass1 = 0.0 then
+      value := force * distance ** 2 / (GRAVITATIONAL_CONSTANT * mass2);
+      solved := 2;
+    elsif mass2 = 0.0 then
+      value := force * distance ** 2 / (GRAVITATIONAL_CONSTANT * mass1);
+      solved := 3;
+    else
+      value := (GRAVITATIONAL_CONSTANT * mass1 * mass2 / force) ** 0.5;
+      solved := 4;
+    end if;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  local
+    var integer: solved is 0;
+    var float: value is 0.0;
+  begin
+    check(gravitationalLawError(0.0, 5.0, 10.0, 20.0) = "",
+          "force case is valid");
+    solved := 0;
+    value := gravitationalLaw(0.0, 5.0, 10.0, 20.0, solved);
+    check(solved = 1 and near(value, 8.342875e-12, 1.0e-12),
+          "computes gravitational force");
+
+    solved := 0;
+    value := gravitationalLaw(7367.382, 0.0, 74.0, 3048.0, solved);
+    check(solved = 2 and near(value, 1.385816317292268e19, 1.0e-12),
+          "computes first mass");
+
+    solved := 0;
+    value := gravitationalLaw(7367.382, 74.0, 0.0, 3048.0, solved);
+    check(solved = 3 and near(value, 1.385816317292268e19, 1.0e-12),
+          "computes second mass");
+
+    solved := 0;
+    value := gravitationalLaw(7367.382, 74.0, 5.0, 0.0, solved);
+    check(solved = 4 and near(value,
+          (GRAVITATIONAL_CONSTANT * 74.0 * 5.0 / 7367.382) ** 0.5, 1.0e-12),
+          "computes distance");
+
+    check(gravitationalLawError(36337.283, 0.0, 0.0, 35584.0)
+          = "One and only one argument must be 0",
+          "rejects two zero parameters");
+    check(gravitationalLawError(36337.283, -674.0, 0.0, 35584.0)
+          = "Mass can not be negative", "rejects negative mass");
+    check(gravitationalLawError(-847938.0e12, 674.0, 0.0, 9374.0)
+          = "Gravitational force can not be negative",
+          "rejects negative force");
+    finishTests("newtons_law_of_gravitation");
+  end func;

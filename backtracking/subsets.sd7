@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  All combinations (subsets)                                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/all_combinations.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Recursively build all combinations of ``level`` numbers chosen from
+ *  ``increment`` to ``totalNumber``.
+ *)
+const proc: createAllState (in integer: increment, in integer: totalNumber,
+                            in integer: level,
+                            inout array integer: currentList,
+                            inout array array integer: totalList) is func
+  local
+    var integer: i is 0;
+  begin
+    if level = 0 then
+      totalList &:= currentList[1 .. length(currentList)];
+    else
+      for i range increment to (totalNumber - level + 1) do
+        currentList &:= i;
+        createAllState(i + 1, totalNumber, level - 1, currentList, totalList);
+        currentList := currentList[1 .. (length(currentList) - 1)];
+      end for;
+    end if;
+  end func;
+
+(**
+ *  All combinations of ``k`` numbers out of ``1 ... n``.
+ *  Time complexity: O(C(n, k)).
+ *)
+const proc: generateAllCombinations (in integer: n, in integer: k,
+                                     inout array array integer: combinations) is func
+  local
+    var array integer: currentList is 0 times 0;
+  begin
+    combinations := 0 times [] (0);
+    if k >= 0 and n >= 0 then
+      createAllState(1, n, k, currentList, combinations);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: result is 0 times [] (0);
+  begin
+    generateAllCombinations(4, 2, result);
+    check(result = [] ([] (1, 2), [] (1, 3), [] (1, 4),
+                       [] (2, 3), [] (2, 4), [] (3, 4)),
+          "first doctest");
+
+    generateAllCombinations(0, 0, result);
+    check(result = [] (0 times 0), "empty combination");
+
+    generateAllCombinations(5, 4, result);
+    check(result = [] ([] (1, 2, 3, 4), [] (1, 2, 3, 5), [] (1, 2, 4, 5),
+                       [] (1, 3, 4, 5), [] (2, 3, 4, 5)),
+          "choose four out of five");
+
+    generateAllCombinations(3, 3, result);
+    check(result = [] ([] (1, 2, 3)), "choose all");
+
+    generateAllCombinations(3, 1, result);
+    check(result = [] ([] (1), [] (2), [] (3)), "choose one");
+
+    generateAllCombinations(1, 0, result);
+    check(result = [] (0 times 0), "choose none out of one");
+
+    generateAllCombinations(1, 1, result);
+    check(result = [] ([] (1)), "choose one out of one");
+    finishTests("subsets");
+  end func;

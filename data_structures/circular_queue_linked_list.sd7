@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Circular queue built from linked nodes                          *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  circular_queue_linked_list.py                                   *)
+(*                                                                  *)
+(*  The fixed capacity ring of nodes is modelled with index arrays; *)
+(*  an empty slot stores "" (the Python version stores None).       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array string: data is 0 times "";
+var array integer: nexts is 0 times 0;
+var array integer: prevs is 0 times 0;
+var integer: front is 0;
+var integer: rear is 0;
+
+const proc: createLinkedRing (in integer: capacity) is func
+  local
+    var integer: index is 1;
+  begin
+    data := capacity times "";
+    nexts := capacity times 0;
+    prevs := capacity times 0;
+    for index range 1 to capacity do
+      nexts[index] := index mod capacity + 1;
+      prevs[index] := (index + capacity - 2) mod capacity + 1;
+    end for;
+    front := 1;
+    rear := 1;
+  end func;
+
+const func boolean: isEmpty is
+  return front = rear and data[front] = "";
+
+const func boolean: isFull is
+  return nexts[rear] = front;
+
+const func string: firstValue is func
+  result
+    var string: value is "";
+  begin
+    if not isEmpty then
+      value := data[front];
+    end if;
+  end func;
+
+const func boolean: enqueue (in string: value) is func
+  result
+    var boolean: added is FALSE;
+  begin
+    if not isEmpty then
+      if not isFull then
+        rear := nexts[rear];
+        data[rear] := value;
+        added := TRUE;
+      end if;
+    else
+      data[rear] := value;
+      added := TRUE;
+    end if;
+  end func;
+
+const func string: dequeue is func
+  result
+    var string: value is "";
+  local
+    var integer: oldFront is 0;
+  begin
+    if not isEmpty then
+      if front = rear then
+        value := data[front];
+        data[front] := "";
+      else
+        oldFront := front;
+        front := nexts[front];
+        value := data[oldFront];
+        data[oldFront] := "";
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    createLinkedRing(2);
+    check(isEmpty, "new circular queue is empty");
+    check(firstValue = "", "first on empty queue is empty");
+    check(enqueue("a"), "enqueue a into slot one");
+    check(not isEmpty, "queue with one item is not empty");
+    check(enqueue("b"), "enqueue b into slot two");
+    check(not enqueue("c"), "third enqueue overflows a capacity two queue");
+    check(firstValue = "a", "first reports the front value");
+    check(dequeue = "a", "dequeue returns a");
+    check(firstValue = "b", "front advanced to b");
+    check(dequeue = "b", "dequeue returns b");
+    check(isEmpty, "queue is empty after two dequeues");
+    check(dequeue = "", "dequeue from an empty queue is safe");
+
+    createLinkedRing(3);
+    check(enqueue("x") and enqueue("y") and enqueue("z"),
+          "capacity three accepts three values");
+    check(not enqueue("w"), "capacity three rejects a fourth value");
+    check(dequeue = "x" and dequeue = "y", "two dequeues in FIFO order");
+    check(enqueue("w"), "space is reusable after dequeue");
+    check(dequeue = "z" and dequeue = "w", "remaining values stay in order");
+    check(isEmpty, "ring is empty after draining");
+    finishTests("circular_queue_linked_list");
+  end func;

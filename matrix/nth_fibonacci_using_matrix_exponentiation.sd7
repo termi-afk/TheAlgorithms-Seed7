@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  nth Fibonacci number with matrix exponentiation                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/nth_fibonacci_using_matrix_exponentiation.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const type: BigMatrix is array array bigInteger;
+
+const func BigMatrix: multiply (in BigMatrix: matrixA,
+                               in BigMatrix: matrixB) is func
+  result
+    var BigMatrix: product is 0 times 0 times 0_;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: inner is 1;
+  begin
+    product := 2 times (2 times 0_);
+    for row range 1 to 2 do
+      for column range 1 to 2 do
+        for inner range 1 to 2 do
+          product[row][column] := product[row][column] +
+                                  matrixA[row][inner] * matrixB[inner][column];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func BigMatrix: identity is func
+  result
+    var BigMatrix: identityMatrix is 0 times 0 times 0_;
+  begin
+    identityMatrix := [] ([] (1_, 0_), [] (0_, 1_));
+  end func;
+
+const func bigInteger: nthFibonacciMatrix (in integer: n) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var BigMatrix: resultMatrix is 0 times 0 times 0_;
+    var BigMatrix: fibonacciMatrix is 0 times 0 times 0_;
+    var integer: exponent is 0;
+  begin
+    if n <= 1 then
+      value := bigInteger(n);
+    else
+      resultMatrix := identity;
+      fibonacciMatrix := [] ([] (1_, 1_), [] (1_, 0_));
+      exponent := n - 1;
+      while exponent > 0 do
+        if exponent mod 2 = 1 then
+          resultMatrix := multiply(resultMatrix, fibonacciMatrix);
+        end if;
+        fibonacciMatrix := multiply(fibonacciMatrix, fibonacciMatrix);
+        exponent := exponent div 2;
+      end while;
+      value := resultMatrix[1][1];
+    end if;
+  end func;
+
+const func bigInteger: nthFibonacciBruteforce (in integer: n) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var bigInteger: fib0 is 0_;
+    var bigInteger: fib1 is 1_;
+    var bigInteger: temp is 0_;
+    var integer: index is 2;
+  begin
+    if n <= 1 then
+      value := bigInteger(n);
+    else
+      for index range 2 to n do
+        temp := fib0 + fib1;
+        fib0 := fib1;
+        fib1 := temp;
+      end for;
+      value := fib1;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(nthFibonacciMatrix(0) = 0_, "fibonacci 0");
+    check(nthFibonacciMatrix(1) = 1_, "fibonacci 1");
+    check(nthFibonacciMatrix(10) = 55_, "fibonacci 10");
+    check(nthFibonacciMatrix(100) = 354224848179261915075_, "fibonacci 100");
+    check(nthFibonacciBruteforce(100) = 354224848179261915075_,
+          "bruteforce fibonacci 100");
+    check(nthFibonacciMatrix(20) = nthFibonacciBruteforce(20),
+          "matrix and bruteforce agree at 20");
+    check(nthFibonacciMatrix(-100) = -100_, "negative index returns itself");
+    finishTests("nth_fibonacci_using_matrix_exponentiation");
+  end func;

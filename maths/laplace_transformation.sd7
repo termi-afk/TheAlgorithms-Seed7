@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Numerical Laplace transform                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/laplace_transformation.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: laplaceTransform (in array float: functionValues,
+    in float: sValue, in float: deltaT) is func
+  result
+    var float: area is 0.0;
+  local
+    var integer: index is 1;
+    var float: timeValue is 0.0;
+    var float: integrand is 0.0;
+    var float: previous is 0.0;
+  begin
+    for index range 1 to length(functionValues) do
+      timeValue := flt(index - 1) * deltaT;
+      integrand := functionValues[index] * exp(-sValue * timeValue);
+      if index > 1 then
+        area +:= (previous + integrand) * deltaT / 2.0;
+      end if;
+      previous := integrand;
+    end for;
+  end func;
+
+const func boolean: close (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var array float: values is 0 times 0.0;
+    var integer: index is 1;
+    var float: deltaT is 0.005;
+    var integer: sampleCount is 10000;
+  begin
+    deltaT := 50.0 / flt(sampleCount);
+    for index range 1 to sampleCount do
+      values &:= 1.0;
+    end for;
+    check(close(laplaceTransform(values, 2.0, deltaT), 0.5, 0.001),
+        "Laplace transform of one at s = 2");
+    values := 0 times 0.0;
+    for index range 1 to sampleCount do
+      values &:= exp(-flt(index - 1) * deltaT);
+    end for;
+    check(close(laplaceTransform(values, 1.0, deltaT), 0.5, 0.001),
+        "Laplace transform of exp(-t) at s = 1");
+    check(close(laplaceTransform([] (1.0), 0.0, 1.0), 0.0, 0.000001),
+        "single sample has zero trapezoid width");
+    check(close(laplaceTransform([] (1.0, 1.0), 0.0, 1.0), 1.0, 0.000001),
+        "trapezoid over one step");
+    check(close(laplaceTransform([] (2.0, 2.0, 2.0), 0.0, 1.0), 4.0, 0.000001),
+        "constant function integrates to its area");
+    finishTests("laplace_transformation");
+  end func;

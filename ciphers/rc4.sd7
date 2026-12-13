@@ -1,0 +1,136 @@
+(********************************************************************)
+(*  RC4 stream cipher                                                *)
+(*  Ported from TheAlgorithms/Python: ciphers/rc4.py                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: rc4Box is array [0 .. 255] integer;
+
+(**
+ *  Bitwise exclusive or of two bytes.
+ *)
+const func integer: xorByte (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: bitValue is 1;
+    var integer: index is 0;
+  begin
+    for index range 0 to 7 do
+      if (a div bitValue) mod 2 <> (b div bitValue) mod 2 then
+        result +:= bitValue;
+      end if;
+      bitValue *:= 2;
+    end for;
+  end func;
+
+(**
+ *  Key Scheduling Algorithm: permute the S-box with the key.
+ *)
+const func rc4Box: ksa (in string: rc4Key) is func
+  result
+    var rc4Box: sBox is rc4Box.value;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: swap is 0;
+  begin
+    if length(rc4Key) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for i range 0 to 255 do
+      sBox[i] := i;
+    end for;
+    j := 0;
+    for i range 0 to 255 do
+      j := (j + sBox[i] + ord(rc4Key[i mod length(rc4Key) + 1])) mod 256;
+      swap := sBox[i];
+      sBox[i] := sBox[j];
+      sBox[j] := swap;
+    end for;
+  end func;
+
+(**
+ *  The first count keystream bytes of RC4.
+ *)
+const func array integer: rc4Keystream (in rc4Box: sBox,
+                                        in integer: count) is func
+  result
+    var array integer: stream is 0 times 0;
+  local
+    var rc4Box: s is rc4Box.value;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: swap is 0;
+    var integer: counter is 0;
+  begin
+    s := sBox;
+    for counter range 1 to count do
+      i := (i + 1) mod 256;
+      j := (j + s[i]) mod 256;
+      swap := s[i];
+      s[i] := s[j];
+      s[j] := swap;
+      stream &:= s[(s[i] + s[j]) mod 256];
+    end for;
+  end func;
+
+(**
+ *  RC4 encryption (identical to decryption).
+ *)
+const func string: rc4Crypt (in string: data, in string: rc4Key) is func
+  result
+    var string: result is "";
+  local
+    var rc4Box: sBox is rc4Box.value;
+    var rc4Box: s is rc4Box.value;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: swap is 0;
+    var integer: index is 1;
+    var integer: byteValue is 0;
+  begin
+    sBox := ksa(rc4Key);
+    s := sBox;
+    for index range 1 to length(data) do
+      i := (i + 1) mod 256;
+      j := (j + s[i]) mod 256;
+      swap := s[i];
+      s[i] := s[j];
+      s[j] := swap;
+      byteValue := s[(s[i] + s[j]) mod 256];
+      result &:= str(chr(xorByte(ord(data[index]), byteValue)));
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var rc4Box: box is rc4Box.value;
+    var array integer: expected is [] (75, 51, 132, 157, 192);
+    var array integer: stream is 0 times 0;
+    var string: expectedCipher is "";
+    var integer: index is 1;
+  begin
+    box := ksa("Key");
+    for index range 0 to 4 do
+      check(box[index] = expected[index + 1], "KSA byte " & str(index));
+    end for;
+    stream := rc4Keystream(box, 5);
+    for index range 1 to 5 do
+      check(stream[index] = [] (235, 159, 119, 129, 183)[index],
+            "keystream byte " & str(index));
+    end for;
+    expectedCipher := str(chr(16#BB)) & str(chr(16#F3)) & str(chr(16#16)) &
+                     str(chr(16#E8)) & str(chr(16#D9)) & str(chr(16#40)) &
+                     str(chr(16#AF)) & str(chr(16#0A)) & str(chr(16#D3));
+    check(rc4Crypt("Plaintext", "Key") = expectedCipher,
+          "encrypt Plaintext with Key");
+    check(rc4Crypt("pedia", "Wiki") =
+          str(chr(16#10)) & "!" & str(chr(16#BF)) & str(chr(16#04)) & " ",
+          "encrypt pedia with Wiki");
+    check(rc4Crypt(rc4Crypt("the quick brown fox", "secret"), "secret") =
+          "the quick brown fox", "round trip");
+    finishTests("rc4");
+  end func;

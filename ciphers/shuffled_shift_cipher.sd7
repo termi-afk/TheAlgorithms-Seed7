@@ -1,0 +1,201 @@
+(********************************************************************)
+(*  Shuffled shift cipher                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/shuffled_shift_cipher.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: shuffledState is new struct
+    var string: passcode is "";
+    var string: keyList is "";
+    var integer: shiftKey is 0;
+  end struct;
+
+(**
+ *  All characters that may occur in messages: letters, digits,
+ *  punctuation, space, tab and newline.
+ *)
+const func string: keyListOptions is func
+  result
+    var string: options is "";
+  local
+    var integer: code is 0;
+  begin
+    for code range ord('a') to ord('z') do
+      options &:= str(chr(code));
+    end for;
+    for code range ord('A') to ord('Z') do
+      options &:= str(chr(code));
+    end for;
+    for code range ord('0') to ord('9') do
+      options &:= str(chr(code));
+    end for;
+    for code range 33 to 47 do
+      options &:= str(chr(code));
+    end for;
+    for code range 58 to 64 do
+      options &:= str(chr(code));
+    end for;
+    for code range 91 to 96 do
+      options &:= str(chr(code));
+    end for;
+    for code range 123 to 126 do
+      options &:= str(chr(code));
+    end for;
+    options &:= " \t\n";
+  end func;
+
+(**
+ *  Sorted unique characters of the passcode.
+ *)
+const func string: sortedUnique (in string: passcode) is func
+  result
+    var string: sorted is "";
+  local
+    var char: letter is ' ';
+    var integer: index is 1;
+    var integer: insertAt is 1;
+  begin
+    for letter range passcode do
+      if pos(sorted, str(letter)) = 0 then
+        insertAt := 1;
+        while insertAt <= length(sorted) and
+              ord(sorted[insertAt]) < ord(letter) do
+          incr(insertAt);
+        end while;
+        if insertAt > length(sorted) then
+          sorted &:= letter;
+        else
+          sorted := sorted[.. insertAt - 1] & str(letter) &
+                    sorted[insertAt ..];
+        end if;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Shuffle the character list by reversing the segments between the
+ *  sorted passcode characters.
+ *)
+const func string: makeKeyList (in string: passcode) is func
+  result
+    var string: keyList is "";
+  local
+    var string: options is "";
+    var string: breakpoints is "";
+    var string: tempList is "";
+    var integer: index is 1;
+  begin
+    options := keyListOptions;
+    breakpoints := sortedUnique(passcode);
+    for index range 1 to length(options) do
+      tempList &:= options[index];
+      if pos(breakpoints, str(options[index])) <> 0 or
+         index = length(options) then
+        keyList &:= reverse(tempList);
+        tempList := "";
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Alternating sum of the character codes; falls back to the passcode
+ *  length when the sum is not positive.
+ *)
+const func integer: makeShiftKey (in string: passcode) is func
+  result
+    var integer: shiftKey is 0;
+  local
+    var integer: index is 1;
+    var integer: total is 0;
+  begin
+    for index range 1 to length(passcode) do
+      if odd(index) then
+        total +:= ord(passcode[index]);
+      else
+        total -:= ord(passcode[index]);
+      end if;
+    end for;
+    if total > 0 then
+      shiftKey := total;
+    else
+      shiftKey := length(passcode);
+    end if;
+  end func;
+
+const func shuffledState: makeShuffledCipher (in string: passcode) is func
+  result
+    var shuffledState: state is shuffledState.value;
+  begin
+    state.passcode := passcode;
+    state.keyList := makeKeyList(passcode);
+    state.shiftKey := makeShiftKey(passcode);
+  end func;
+
+(**
+ *  Encrypt a plaintext with the shuffled character list.
+ *)
+const func string: shuffledEncrypt (in shuffledState: state,
+                                    in string: plaintext) is func
+  result
+    var string: encoded is "";
+  local
+    var char: symbol is ' ';
+    var integer: position is 0;
+  begin
+    for symbol range plaintext do
+      position := pos(state.keyList, str(symbol));
+      if position = 0 then
+        raise RANGE_ERROR;
+      end if;
+      encoded &:= state.keyList[
+          (position - 1 + state.shiftKey) mod length(state.keyList) + 1];
+    end for;
+  end func;
+
+(**
+ *  Decrypt a ciphertext with the shuffled character list.
+ *)
+const func string: shuffledDecrypt (in shuffledState: state,
+                                    in string: encoded) is func
+  result
+    var string: decoded is "";
+  local
+    var char: symbol is ' ';
+    var integer: position is 0;
+  begin
+    for symbol range encoded do
+      position := pos(state.keyList, str(symbol));
+      if position = 0 then
+        raise RANGE_ERROR;
+      end if;
+      decoded &:= state.keyList[
+          ((position - 1 - state.shiftKey) mod length(state.keyList) +
+           length(state.keyList)) mod length(state.keyList) + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var shuffledState: state is shuffledState.value;
+    var string: ciphertext is "";
+    const string: message is "Hello, this is a modified Caesar cipher";
+  begin
+    state := makeShuffledCipher("4PYIXyqeQZr44");
+    ciphertext := shuffledEncrypt(state, message);
+    check(ciphertext =
+          "d>**-1z6&'5z'5z:z+-='$'>=zp:>5:#z<'.&>#",
+          "encrypt with the documented passcode");
+    check(shuffledDecrypt(state,
+          "d>**-1z6&'5z'5z:z+-='$'>=zp:>5:#z<'.&>#") = message,
+          "decrypt with the documented passcode");
+    state := makeShuffledCipher("4PYIXyqeQZr44");
+    check(shuffledDecrypt(state, shuffledEncrypt(state, message)) = message,
+          "round trip");
+    check(length(state.keyList) = 97, "key list has 97 characters");
+    check(state.shiftKey > 0, "shift key is positive");
+    check(shuffledEncrypt(state, "ABC") <> "ABC", "shifts letters");
+    finishTests("shuffled_shift_cipher");
+  end func;

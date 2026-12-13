@@ -1,0 +1,219 @@
+(********************************************************************)
+(*  Polynomial through points                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/polynom_for_points.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Render a single coordinate: integral values lose their trailing .0,
+ *  matching Python's formatting of integer inputs.
+ *)
+const func string: coordinateText (in float: value) is func
+  result
+    var string: text is "";
+  begin
+    if value = float(trunc(value)) then
+      text := str(trunc(value));
+    else
+      text := str(value);
+    end if;
+  end func;
+
+(**
+ *  Interpolate the unique points in ``coordinates`` and return the
+ *  coefficients of the resulting polynomial in descending powers.
+ *  ``valid`` is FALSE when no unique fitting polynomial exists.
+ *)
+const func array float: pointsToCoefficients (
+    in array array float: coordinates, inout boolean: valid) is func
+  result
+    var array float: solution is 0 times 0.0;
+  local
+    var integer: count is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: number is 1;
+    var integer: pivotRow is 0;
+    var integer: index is 1;
+    var integer: lastRank is 0;
+    var boolean: uniqueX is TRUE;
+    var float: fraction is 0.0;
+    var float: largest is 0.0;
+    var float: tempValue is 0.0;
+    var array float: tempRow is 0 times 0.0;
+    var array array float: matrix is 0 times (0 times 0.0);
+    var array float: vector is 0 times 0.0;
+  begin
+    solution := 0 times 0.0;
+    valid := FALSE;
+    count := length(coordinates);
+    if count > 0 then
+      valid := TRUE;
+      for row range 1 to count do
+        if length(coordinates[row]) <> 2 then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+    if valid then
+      for row range 1 to count do
+        for column range row + 1 to count do
+          if coordinates[row][1] = coordinates[column][1] and
+              coordinates[row][2] = coordinates[column][2] then
+            valid := FALSE;
+          end if;
+        end for;
+      end for;
+    end if;
+    if valid then
+      uniqueX := TRUE;
+      for row range 2 to count do
+        if coordinates[row][1] <> coordinates[1][1] then
+          uniqueX := FALSE;
+        end if;
+      end for;
+      if not uniqueX then
+        for row range 2 to count do
+          for column range 1 to row - 1 do
+            if coordinates[row][1] = coordinates[column][1] then
+              valid := FALSE;
+            end if;
+          end for;
+        end for;
+      end if;
+    end if;
+      if valid then
+        if not uniqueX then
+          matrix := count times (count times 0.0);
+      vector := count times 0.0;
+      for row range 1 to count do
+        for column range 1 to count do
+          matrix[row][column] :=
+              coordinates[row][1] ** (count - column);
+        end for;
+        vector[row] := coordinates[row][2];
+      end for;
+      for count range 1 to length(vector) do
+        if matrix[count][count] = 0.0 then
+          pivotRow := 0;
+          largest := 0.0;
+          for row range count + 1 to length(vector) do
+            if abs(matrix[row][count]) > largest then
+              largest := abs(matrix[row][count]);
+              pivotRow := row;
+            end if;
+          end for;
+          if pivotRow = 0 then
+            valid := FALSE;
+          else
+            tempRow := matrix[count];
+            matrix[count] := matrix[pivotRow];
+            matrix[pivotRow] := tempRow;
+            tempValue := vector[count];
+            vector[count] := vector[pivotRow];
+            vector[pivotRow] := tempValue;
+          end if;
+        end if;
+        if valid then
+          for number range 1 to length(vector) do
+            if number <> count then
+              fraction := matrix[number][count] / matrix[count][count];
+              for column range 1 to length(vector) do
+                matrix[number][column] := matrix[number][column] -
+                    matrix[count][column] * fraction;
+              end for;
+              vector[number] := vector[number] -
+                  vector[count] * fraction;
+            end if;
+          end for;
+        end if;
+      end for;
+      if valid then
+        solution := length(vector) times 0.0;
+        for index range 1 to length(vector) do
+          solution[index] := vector[index] / matrix[index][index];
+        end for;
+      end if;
+    end if;
+    end if;
+  end func;
+
+(**
+ *  Interpolate the points and build the upstream ``f(x)=...`` string.
+ *)
+const func string: pointsToPolynomial (in array array float: coordinates,
+    inout boolean: valid) is func
+  result
+    var string: polynomial is "";
+  local
+    var array float: solution is 0 times 0.0;
+    var integer: count is 0;
+    var integer: index is 1;
+    var boolean: uniqueX is TRUE;
+  begin
+    solution := pointsToCoefficients(coordinates, valid);
+    if not valid then
+      polynomial := "";
+    elsif length(coordinates) > 0 then
+      uniqueX := TRUE;
+      for index range 2 to length(coordinates) do
+        if coordinates[index][1] <> coordinates[1][1] then
+          uniqueX := FALSE;
+        end if;
+      end for;
+      if uniqueX then
+        polynomial := "x=" & coordinateText(coordinates[1][1]);
+      else
+        count := length(solution);
+        polynomial := "f(x)=";
+        for index range 1 to count do
+          polynomial &:= "x^" & str(count - index) & "*" &
+              str(solution[index]);
+          if index <> count then
+            polynomial &:= "+";
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: valid is FALSE;
+    var string: polynomial is "";
+  begin
+    polynomial := pointsToPolynomial(0 times (0 times 0.0), valid);
+    check(not valid, "empty coordinate list is rejected");
+
+    polynomial := pointsToPolynomial([] (0 times 0.0), valid);
+    check(not valid, "malformed coordinate pair is rejected");
+
+    polynomial := pointsToPolynomial([] ([] (1.0, 1.0), [] (1.0, 2.0),
+        [] (1.0, 3.0)), valid);
+    check(valid and polynomial = "x=1",
+        "shared x coordinate yields the vertical line string");
+
+    polynomial := pointsToPolynomial([] ([] (0.0, 1.0), [] (1.0, 2.0),
+        [] (2.0, 5.0)), valid);
+    check(valid and polynomial = "f(x)=x^2*1.0+x^1*0.0+x^0*1.0",
+        "interpolates the x^2 + 1 doctest case");
+
+    polynomial := pointsToPolynomial([] ([] (1.0, 5.0), [] (2.0, 2.0),
+        [] (3.0, 9.0)), valid);
+    check(valid and polynomial = "f(x)=x^2*5.0+x^1*-18.0+x^0*18.0",
+        "interpolates the 5x^2 - 18x + 18 doctest case");
+
+    polynomial := pointsToPolynomial([] ([] (1.0, 1.0), [] (2.0, 2.0),
+        [] (2.0, 2.0)), valid);
+    check(not valid, "duplicate points are rejected");
+
+    polynomial := pointsToPolynomial([] ([] (1.0, 1.0), [] (2.0, 2.0),
+        [] (1.0, 3.0)), valid);
+    check(not valid, "repeated x coordinate with different y is rejected");
+    finishTests("polynom_for_points");
+  end func;

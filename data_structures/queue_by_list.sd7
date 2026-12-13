@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Queue represented by a list                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  queue_by_list.py                                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: entries is 0 times 0;
+
+const proc: resetQueue is func
+  begin
+    entries := 0 times 0;
+  end func;
+
+const func integer: queueLength is
+  return length(entries);
+
+const proc: put (in integer: item) is func
+  begin
+    entries &:= [] (item);
+  end func;
+
+const func integer: get is func
+  result
+    var integer: item is 0;
+  begin
+    if length(entries) <> 0 then
+      item := remove(entries, 1);
+    end if;
+  end func;
+
+const proc: rotate (in integer: rotation) is func
+  local
+    var integer: iteration is 1;
+    var integer: item is 0;
+  begin
+    for iteration range 1 to rotation do
+      if length(entries) <> 0 then
+        item := remove(entries, 1);
+        entries &:= [] (item);
+      end if;
+    end for;
+  end func;
+
+const func integer: getFront is func
+  result
+    var integer: item is 0;
+  begin
+    if length(entries) <> 0 then
+      item := entries[1];
+    end if;
+  end func;
+
+const func string: queueRepr is func
+  result
+    var string: rendered is "";
+  local
+    var integer: index is 1;
+  begin
+    rendered := "Queue((";
+    for index range 1 to length(entries) do
+      if index > 1 then
+        rendered &:= ", ";
+      end if;
+      rendered &:= str(entries[index]);
+    end for;
+    rendered &:= "))";
+  end func;
+
+const proc: main is func
+  begin
+    resetQueue;
+    check(queueLength = 0, "new queue is empty");
+    check(queueRepr = "Queue(())", "empty queue representation");
+    put(10);
+    check(queueRepr = "Queue((10))", "single item representation");
+    put(20);
+    put(30);
+    check(queueRepr = "Queue((10, 20, 30))", "three item representation");
+    check(queueLength = 3, "length after three puts");
+    check(get = 10, "first get returns 10");
+    put(40);
+    check(get = 20, "get returns 20");
+    check(get = 30, "get returns 30");
+    check(queueLength = 1, "one item remains");
+    check(get = 40, "get returns 40");
+    check(queueLength = 0, "queue is empty after draining");
+    check(get = 0, "get on an empty queue is safe");
+
+    resetQueue;
+    put(10);
+    put(20);
+    put(30);
+    put(40);
+    check(queueRepr = "Queue((10, 20, 30, 40))", "four items before rotation");
+    rotate(1);
+    check(queueRepr = "Queue((20, 30, 40, 10))", "rotate one position");
+    rotate(2);
+    check(queueRepr = "Queue((40, 10, 20, 30))", "rotate two more positions");
+    check(getFront = 40, "get_front returns the front");
+    check(queueRepr = "Queue((40, 10, 20, 30))", "get_front leaves the queue intact");
+    check(get = 40, "get removes the front");
+    check(getFront = 10, "front advances after get");
+    finishTests("queue_by_list");
+  end func;

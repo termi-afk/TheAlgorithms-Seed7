@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Kahn longest distance in a DAG                                  *)
+(*  Ported from TheAlgorithms/Python: graphs/kahns_algorithm_long.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Length of the longest path in a DAG, measured in vertices.
+ *)
+const func integer: longestDistance (in intMatrix: graph) is func
+  result
+    var integer: longest is 0;
+  local
+    var array integer: indegree is 0 times 0;
+    var array integer: longDist is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: vertex is 0;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    indegree := length(graph) times 0;
+    longDist := length(graph) times 1;
+    for vertex range 0 to length(graph) - 1 do
+      for index range 1 to length(graph[vertex + 1]) do
+        neighbour := graph[vertex + 1][index];
+        indegree[neighbour + 1] +:= 1;
+      end for;
+    end for;
+    for vertex range 0 to length(graph) - 1 do
+      if indegree[vertex + 1] = 0 then
+        queue &:= vertex;
+      end if;
+    end for;
+    while head <= length(queue) do
+      vertex := queue[head];
+      head +:= 1;
+      for index range 1 to length(graph[vertex + 1]) do
+        neighbour := graph[vertex + 1][index];
+        indegree[neighbour + 1] -:= 1;
+        if longDist[vertex + 1] + 1 > longDist[neighbour + 1] then
+          longDist[neighbour + 1] := longDist[vertex + 1] + 1;
+        end if;
+        if indegree[neighbour + 1] = 0 then
+          queue &:= neighbour;
+        end if;
+      end for;
+    end while;
+    for vertex range 0 to length(graph) - 1 do
+      if longDist[vertex + 1] > longest then
+        longest := longDist[vertex + 1];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    graph := [] ([] (2, 3, 4), [] (2, 7), [] (5), [] (5, 7),
+                 [] (7), [] (6), [] (7), 0 times 0);
+    check(longestDistance(graph) = 5, "sample DAG longest path is five vertices");
+
+    graph := [] ([] (1), [] (2), [] (3), 0 times 0);
+    check(longestDistance(graph) = 4, "a path of four vertices has length four");
+
+    graph := [] (0 times 0, 0 times 0, 0 times 0);
+    check(longestDistance(graph) = 1, "isolated vertices have longest path one");
+
+    graph := [] ([] (1, 2), [] (3), [] (3), 0 times 0);
+    check(longestDistance(graph) = 3, "diamond DAG longest path is three");
+
+    graph := [] ([] (1), [] (2), [] (0));
+    check(longestDistance(graph) = 1, "a cyclic graph leaves longest at one");
+    finishTests("kahns_algorithm_long");
+  end func;

@@ -1,0 +1,156 @@
+(********************************************************************)
+(*  Rotate a linked list to the right                               *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  rotate_to_the_right.py                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const func integer: insertNode (in integer: listHead, in integer: value) is func
+  result
+    var integer: newHead is 0;
+  local
+    var integer: node is 0;
+    var integer: current is 0;
+  begin
+    node := newNode(value);
+    if listHead = 0 then
+      newHead := node;
+    else
+      current := listHead;
+      while nexts[current] <> 0 do
+        current := nexts[current];
+      end while;
+      nexts[current] := node;
+      newHead := listHead;
+    end if;
+  end func;
+
+(**
+ *  Rotate right by ``places`` positions and return the new head.
+ *)
+const func integer: rotateToTheRight (in integer: listHead,
+                                      in integer: places) is func
+  result
+    var integer: newHead is 0;
+  local
+    var integer: lengthOfList is 1;
+    var integer: effectivePlaces is 0;
+    var integer: newHeadIndex is 0;
+    var integer: current is 0;
+    var integer: tail is 0;
+    var integer: index is 0;
+  begin
+    if listHead = 0 then
+      newHead := 0;
+    elsif nexts[listHead] = 0 then
+      newHead := listHead;
+    else
+      current := listHead;
+      while nexts[current] <> 0 do
+        incr(lengthOfList);
+        current := nexts[current];
+      end while;
+      effectivePlaces := places mod lengthOfList;
+      if effectivePlaces < 0 then
+        effectivePlaces +:= lengthOfList;
+      end if;
+      if effectivePlaces = 0 then
+        newHead := listHead;
+      else
+        newHeadIndex := lengthOfList - effectivePlaces + 1;
+        current := listHead;
+        for index range 1 to newHeadIndex - 2 do
+          current := nexts[current];
+        end for;
+        newHead := nexts[current];
+        nexts[current] := 0;
+        tail := newHead;
+        while nexts[tail] <> 0 do
+          tail := nexts[tail];
+        end while;
+        nexts[tail] := listHead;
+      end if;
+    end if;
+  end func;
+
+const func string: listString (in integer: listHead) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := listHead;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= "->";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func integer: buildList (in array integer: elements) is func
+  result
+    var integer: listHead is 0;
+  local
+    var integer: value is 0;
+  begin
+    for value range elements do
+      listHead := insertNode(listHead, value);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: listHead is 0;
+  begin
+    resetList;
+    check(rotateToTheRight(0, 1) = 0, "empty list cannot be rotated");
+
+    resetList;
+    listHead := buildList([] (1));
+    check(rotateToTheRight(listHead, 1) = listHead, "single element rotation is a no-op");
+
+    resetList;
+    listHead := buildList([] (1, 2, 3, 4, 5));
+    check(listString(listHead) = "1->2->3->4->5", "list before rotation");
+    listHead := rotateToTheRight(listHead, 2);
+    check(listString(listHead) = "4->5->1->2->3", "rotate right by two places");
+
+    resetList;
+    listHead := buildList([] (1, 2, 3, 4, 5));
+    listHead := rotateToTheRight(listHead, 0);
+    check(listString(listHead) = "1->2->3->4->5", "zero places keeps the order");
+
+    resetList;
+    listHead := buildList([] (1, 2, 3, 4, 5));
+    listHead := rotateToTheRight(listHead, 5);
+    check(listString(listHead) = "1->2->3->4->5", "full turn keeps the order");
+
+    resetList;
+    listHead := buildList([] (5, 1, 2, 4, 3));
+    listHead := rotateToTheRight(listHead, 3);
+    check(listString(listHead) = "2->4->3->5->1", "second documented rotation");
+    finishTests("rotate_to_the_right");
+  end func;

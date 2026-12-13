@@ -1,0 +1,121 @@
+(********************************************************************)
+(*  Stack tracking minimum and maximum                              *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  stack_tracking_min_max.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const float: negInfinity is -1.0e308;
+
+var array float: currentValues is 0 times 0.0;
+var array float: minValues is 0 times 0.0;
+var array float: maxValues is 0 times 0.0;
+var integer: maxSize is 10;
+
+const proc: initStack (in integer: capacity) is func
+  begin
+    currentValues := 0 times 0.0;
+    minValues := 0 times 0.0;
+    maxValues := 0 times 0.0;
+    maxSize := capacity;
+  end func;
+
+const func boolean: stackIsValid is
+  return length(currentValues) <> 0;
+
+const func boolean: pushValue (in float: value) is func
+  result
+    var boolean: pushed is FALSE;
+  local
+    var float: newMin is 0.0;
+    var float: newMax is 0.0;
+  begin
+    if length(currentValues) < maxSize then
+      if length(currentValues) = 0 then
+        currentValues &:= [] (value);
+        minValues &:= [] (value);
+        maxValues &:= [] (value);
+      else
+        newMin := min(minValues[length(minValues)], value);
+        newMax := max(maxValues[length(maxValues)], value);
+        currentValues &:= [] (value);
+        minValues &:= [] (newMin);
+        maxValues &:= [] (newMax);
+      end if;
+      pushed := TRUE;
+    end if;
+  end func;
+
+const func float: popValue is func
+  result
+    var float: value is negInfinity;
+  begin
+    if stackIsValid then
+      value := currentValues[length(currentValues)];
+      currentValues := currentValues[1 .. length(currentValues) - 1];
+      minValues := minValues[1 .. length(minValues) - 1];
+      maxValues := maxValues[1 .. length(maxValues) - 1];
+    end if;
+  end func;
+
+const func float: getCurrentMax is func
+  result
+    var float: value is negInfinity;
+  begin
+    if stackIsValid then
+      value := maxValues[length(maxValues)];
+    end if;
+  end func;
+
+const func float: getCurrentMin is func
+  result
+    var float: value is negInfinity;
+  begin
+    if stackIsValid then
+      value := minValues[length(minValues)];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    initStack(3);
+    check(not stackIsValid, "new stack is empty");
+    check(pushValue(1.0), "push 1");
+    check(pushValue(2.0), "push 2");
+    check(pushValue(3.0), "push 3");
+    check(not pushValue(4.0), "capacity three rejects a fourth push");
+    check(getCurrentMax = 3.0, "maximum of 1 2 3");
+    check(getCurrentMin = 1.0, "minimum of 1 2 3");
+    check(popValue = 3.0, "pop returns the top value");
+    check(getCurrentMax = 2.0, "maximum after popping 3");
+    check(popValue = 2.0, "pop returns 2");
+    check(getCurrentMin = 1.0, "minimum after popping 2");
+    check(popValue = 1.0, "pop returns 1");
+    check(not stackIsValid, "stack is empty after popping everything");
+    check(popValue = negInfinity, "pop from an empty stack is negative infinity");
+
+    initStack(3);
+    check(pushValue(-450.45) and pushValue(450.45) and pushValue(0.0),
+          "push mixed values");
+    check(getCurrentMax = 450.45, "maximum of mixed values");
+    check(getCurrentMin = -450.45, "minimum of mixed values");
+    check(popValue = 0.0, "pop zero");
+    check(getCurrentMax = 450.45, "maximum survives popping zero");
+    check(popValue = 450.45, "pop the maximum");
+    check(getCurrentMax = -450.45, "maximum drops to the last value");
+    check(getCurrentMin = -450.45, "minimum is unchanged");
+
+    initStack(3);
+    check(pushValue(123.0) and pushValue(-123.0) and pushValue(0.0),
+          "push for minimum tracking");
+    check(getCurrentMin = -123.0, "minimum is -123");
+    check(popValue = 0.0, "pop zero from minimum stack");
+    check(getCurrentMin = -123.0, "minimum stays -123");
+    check(popValue = -123.0, "pop the minimum");
+    check(getCurrentMin = 123.0, "minimum rises to 123");
+    finishTests("stack_tracking_min_max");
+  end func;

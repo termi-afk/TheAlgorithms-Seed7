@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  All combinations of k numbers from 1..n                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/all_combinations.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: IntList is array integer;
+const type: IntTable is array IntList;
+
+(**
+ *  Recursively append all combinations of ``level`` numbers taken
+ *  from ``increment`` .. ``totalNumber``.
+ *)
+const proc: createAllState (in integer: increment, in integer: totalNumber,
+                            in integer: level, in IntList: currentList,
+                            inout IntTable: totalList) is func
+  local
+    var integer: i is 1;
+  begin
+    if level = 0 then
+      totalList &:= [] (currentList);
+    else
+      for i range increment to totalNumber - level + 1 do
+        createAllState(i + 1, totalNumber, level - 1,
+                       currentList & [] (i), totalList);
+      end for;
+    end if;
+  end func;
+
+(**
+ *  All combinations of ``k`` numbers out of 1 .. n, in lexicographic
+ *  order.
+ *)
+const func IntTable: generateAllCombinations (in integer: n,
+                                              in integer: k) is func
+  result
+    var IntTable: result is IntTable.value;
+  begin
+    if k < 0 then
+      raise RANGE_ERROR;
+    end if;
+    if n < 0 then
+      raise RANGE_ERROR;
+    end if;
+    createAllState(1, n, k, IntList.value, result);
+  end func;
+
+const proc: main is func
+  begin
+    check(generateAllCombinations(4, 2) =
+          [] ([] (1, 2), [] (1, 3), [] (1, 4), [] (2, 3), [] (2, 4),
+              [] (3, 4)), "four choose two");
+    check(generateAllCombinations(0, 0) = [] (IntList.value),
+          "zero choose zero");
+    check(generateAllCombinations(5, 4) =
+          [] ([] (1, 2, 3, 4), [] (1, 2, 3, 5), [] (1, 2, 4, 5),
+              [] (1, 3, 4, 5), [] (2, 3, 4, 5)), "five choose four");
+    check(generateAllCombinations(3, 3) = [] ([] (1, 2, 3)),
+          "three choose three");
+    check(generateAllCombinations(3, 1) =
+          [] ([] (1), [] (2), [] (3)), "three choose one");
+    check(generateAllCombinations(1, 0) = [] (IntList.value),
+          "one choose zero");
+    check(generateAllCombinations(1, 1) = [] ([] (1)), "one choose one");
+    check(generateAllCombinations(4, 5) = IntTable.value,
+          "k larger than n");
+    finishTests("all_combinations");
+  end func;

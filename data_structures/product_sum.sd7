@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Product sum of a special array                                  *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  product_sum.py                                                  *)
+(*                                                                  *)
+(*  Seed7 has no heterogeneous nested lists, so the special array   *)
+(*  is written as a string such as "[5, 2, [-7, 1], 3]" and parsed  *)
+(*  recursively.  Each element contributes its value times its      *)
+(*  depth; nested lists add ``value * depth`` of their own sum.     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: parseProductList (in string: expression,
+                                      inout integer: position,
+                                      in integer: depth) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: sign is 1;
+    var integer: value is 0;
+  begin
+    # Skip the opening bracket.
+    incr(position);
+    while position <= length(expression) and expression[position] <> ']' do
+      if expression[position] = '[' then
+        total +:= parseProductList(expression, position, depth + 1);
+      elsif expression[position] = ',' or expression[position] = ' ' or
+            expression[position] = '\n' then
+        incr(position);
+      else
+        sign := 1;
+        if expression[position] = '-' then
+          sign := -1;
+          incr(position);
+        end if;
+        value := 0;
+        while position <= length(expression) and
+              expression[position] >= '0' and expression[position] <= '9' do
+          value := value * 10 + ord(expression[position]) - ord('0');
+          incr(position);
+        end while;
+        total +:= sign * value;
+      end if;
+    end while;
+    if position <= length(expression) then
+      incr(position);  # Skip the closing bracket.
+    end if;
+    total *:= depth;
+  end func;
+
+const func integer: productSumArray (in string: specialArray) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: position is 1;
+  begin
+    if length(specialArray) <> 0 then
+      total := parseProductList(specialArray, position, 1);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(productSumArray("[1, 2, 3]") = 6, "flat list sums normally");
+    check(productSumArray("[1, [2, 3]]") = 11, "nested list is weighted by depth");
+    check(productSumArray("[1, [2, [3, 4]]]") = 47, "deep nesting multiplies depth");
+    check(productSumArray("[0]") = 0, "single zero");
+    check(productSumArray("[1, -2]") = -1, "negative value");
+    check(productSumArray("[5, 2, [-7, 1], 3, [6, [-13, 8], 4]]") = -12,
+          "documented product sum example");
+    check(productSumArray("[[1, 2], [3, 4]]") = 20,
+          "two nested lists at depth two");
+    finishTests("product_sum");
+  end func;

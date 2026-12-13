@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Merge two binary trees                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/merge_two_binary_trees.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: value is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.value[node] := value;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: childLeft (in Tree: tree, in integer: node) is
+  return tree.left[node];
+
+const func integer: childRight (in Tree: tree, in integer: node) is
+  return tree.right[node];
+
+(**
+ *  Merge the overlapping nodes; a missing node contributes nothing.
+ *)
+const func integer: mergeTwoBinaryTrees (in Tree: first, in integer: firstNode,
+                                         in Tree: second, in integer: secondNode,
+                                         inout Tree: merged) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: value is 0;
+    var integer: firstLeft is 0;
+    var integer: firstRight is 0;
+    var integer: secondLeft is 0;
+    var integer: secondRight is 0;
+  begin
+    if firstNode = 0 and secondNode = 0 then
+      node := 0;
+    else
+      if firstNode <> 0 then
+        value +:= first.value[firstNode];
+        firstLeft := first.left[firstNode];
+        firstRight := first.right[firstNode];
+      end if;
+      if secondNode <> 0 then
+        value +:= second.value[secondNode];
+        secondLeft := second.left[secondNode];
+        secondRight := second.right[secondNode];
+      end if;
+      node := addNode(merged, value);
+      merged.left[node] := mergeTwoBinaryTrees(first, firstLeft, second,
+                                               secondLeft, merged);
+      merged.right[node] := mergeTwoBinaryTrees(first, firstRight, second,
+                                                secondRight, merged);
+    end if;
+  end func;
+
+const proc: preorder (in Tree: tree, in integer: node,
+                      inout array integer: values) is func
+  begin
+    if node <> 0 then
+      values &:= [] (tree.value[node]);
+      preorder(tree, tree.left[node], values);
+      preorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: first is Tree.value;
+    var Tree: second is Tree.value;
+    var Tree: merged is Tree.value;
+    var integer: root1 is 0;
+    var integer: root2 is 0;
+    var array integer: values is 0 times 0;
+    var integer: node is 0;
+  begin
+    root1 := addNode(first, 5);
+    first.left[root1] := addNode(first, 6);
+    first.right[root1] := addNode(first, 7);
+    first.left[first.left[root1]] := addNode(first, 2);
+
+    root2 := addNode(second, 4);
+    second.left[root2] := addNode(second, 5);
+    second.right[root2] := addNode(second, 8);
+    second.right[second.left[root2]] := addNode(second, 1);
+    second.right[second.right[root2]] := addNode(second, 4);
+
+    preorder(merged, mergeTwoBinaryTrees(first, root1, second, root2, merged),
+             values);
+    check(values = [] (9, 11, 2, 1, 15, 4),
+          "preorder of the merged sample trees");
+
+    check(mergeTwoBinaryTrees(first, 0, second, 0, merged) = 0,
+          "two empty trees merge to nothing");
+
+    merged := Tree.value;
+    node := mergeTwoBinaryTrees(first, root1, Tree.value, 0, merged);
+    check(merged.value[node] = 5, "missing second node keeps the first value");
+    check(childLeft(merged, node) <> 0 and childRight(merged, node) <> 0,
+          "single tree subtrees are copied");
+
+    merged := Tree.value;
+    check(merged.count = 0, "a fresh tree starts empty");
+    finishTests("merge_two_binary_trees");
+  end func;

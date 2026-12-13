@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  Minimum partition difference                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/minimum_partition.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Minimum difference between the sums of two partitions of
+ *  ``numbers``.  Empty input yields 0.
+ *)
+const func integer: findMin (in array integer: numbers) is func
+  result
+    var integer: difference is 0;
+  local
+    var integer: n is 0;
+    var integer: total is 0;
+    var array array boolean: dp is 0 times [] (FALSE);
+    var integer: i is 1;
+    var integer: j is 1;
+    var boolean: reachable is FALSE;
+    var boolean: found is FALSE;
+  begin
+    n := length(numbers);
+    total := 0;
+    for i range 1 to n do
+      total +:= numbers[i];
+    end for;
+    if n = 0 then
+      difference := 0;
+    else
+      dp := (n + 1) times ((total + 1) times FALSE);
+      for i range 1 to n + 1 do
+        dp[i][1] := TRUE;
+      end for;
+      for i range 1 to n do
+        for j range 1 to total do
+          dp[i + 1][j + 1] := dp[i][j + 1];
+          if numbers[i] <= j and dp[i][j - numbers[i] + 1] then
+            dp[i + 1][j + 1] := TRUE;
+          end if;
+        end for;
+      end for;
+      difference := total;
+      j := total div 2;
+      found := FALSE;
+      while j >= 0 and not found do
+        if dp[n + 1][j + 1] then
+          difference := total - 2 * j;
+          found := TRUE;
+        end if;
+        decr(j);
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(findMin([] (1, 2, 3, 4, 5)) = 1, "one to five");
+    check(findMin([] (5, 5, 5, 5, 5)) = 5, "five fives");
+    check(findMin([] (5, 5, 5, 5)) = 0, "four fives");
+    check(findMin([] (3)) = 3, "single element");
+    check(findMin(0 times 0) = 0, "empty array");
+    check(findMin([] (1, 2, 3, 4)) = 0, "one to four");
+    check(findMin([] (0, 0, 0, 0)) = 0, "all zeros");
+    check(findMin([] (9, 9, 9, 9, 9)) = 9, "five nines");
+    check(findMin([] (1, 5, 10, 3)) = 1, "mixed values");
+    finishTests("minimum_partition");
+  end func;

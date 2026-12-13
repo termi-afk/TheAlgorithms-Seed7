@@ -1,0 +1,158 @@
+(********************************************************************)
+(*  Deque implemented with a doubly linked list                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  deque_doubly.py                                                 *)
+(*                                                                  *)
+(*  Header and trailer sentinels are nodes 1 and 2 in a node pool;  *)
+(*  zero stands for "no node".                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array string: data is 0 times "";
+var array integer: prevs is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: dequeSize is 0;
+
+const func integer: newNode (in string: value) is func
+  result
+    var integer: node is 0;
+  begin
+    data &:= [] (value);
+    prevs &:= [] (0);
+    nexts &:= [] (0);
+    node := length(data);
+  end func;
+
+const proc: initDeque is func
+  local
+    var integer: header is 0;
+    var integer: trailer is 0;
+  begin
+    data := 0 times "";
+    prevs := 0 times 0;
+    nexts := 0 times 0;
+    dequeSize := 0;
+    header := newNode("");
+    trailer := newNode("");
+    nexts[header] := trailer;
+    prevs[trailer] := header;
+  end func;
+
+const func boolean: isEmpty is
+  return dequeSize = 0;
+
+const func string: firstValue (in integer: unused) is func
+  result
+    var string: value is "";
+  begin
+    value := data[nexts[1]];
+  end func;
+
+const func string: lastValue (in integer: unused) is func
+  result
+    var string: value is "";
+  begin
+    value := data[prevs[2]];
+  end func;
+
+const proc: addFirst (in string: value) is func
+  local
+    var integer: node is 0;
+    var integer: successor is 0;
+  begin
+    successor := nexts[1];
+    node := newNode(value);
+    prevs[node] := 1;
+    nexts[node] := successor;
+    nexts[1] := node;
+    prevs[successor] := node;
+    incr(dequeSize);
+  end func;
+
+const proc: addLast (in string: value) is func
+  local
+    var integer: node is 0;
+    var integer: predecessor is 0;
+  begin
+    predecessor := prevs[2];
+    node := newNode(value);
+    prevs[node] := predecessor;
+    nexts[node] := 2;
+    nexts[predecessor] := node;
+    prevs[2] := node;
+    incr(dequeSize);
+  end func;
+
+const func string: removeFirst is func
+  result
+    var string: value is "";
+  local
+    var integer: node is 0;
+  begin
+    if not isEmpty then
+      node := nexts[1];
+      value := data[node];
+      nexts[1] := nexts[node];
+      prevs[nexts[node]] := 1;
+      decr(dequeSize);
+    end if;
+  end func;
+
+const func string: removeLast is func
+  result
+    var string: value is "";
+  local
+    var integer: node is 0;
+  begin
+    if not isEmpty then
+      node := prevs[2];
+      value := data[node];
+      nexts[prevs[node]] := 2;
+      prevs[2] := prevs[node];
+      decr(dequeSize);
+    end if;
+  end func;
+
+const func string: dequeString (in integer: unused) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := nexts[1];
+    while node <> 2 do
+      if rendered <> "" then
+        rendered &:= ", ";
+      end if;
+      rendered &:= data[node];
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    initDeque;
+    check(isEmpty, "new deque is empty");
+    check(removeFirst = "", "removing from an empty deque does nothing");
+
+    addFirst("A");
+    check(firstValue(dequeSize) = "A", "add_first puts A at the front");
+    check(dequeSize = 1, "size after one insertion");
+    addFirst("B");
+    check(firstValue(dequeSize) = "B", "add_first puts B at the front");
+    addLast("C");
+    check(lastValue(dequeSize) = "C", "add_last puts C at the back");
+    check(dequeString(dequeSize) = "B, A, C", "deque order after mixed insertions");
+
+    check(removeFirst = "B", "remove_first returns the front");
+    check(removeLast = "C", "remove_last returns the back");
+    check(dequeString(dequeSize) = "A", "one element remains");
+    check(not isEmpty, "deque is not empty");
+    check(removeFirst = "A", "removing the last element");
+    check(isEmpty, "deque is empty again");
+    check(removeLast = "", "removing from an empty deque stays safe");
+    finishTests("deque_doubly");
+  end func;

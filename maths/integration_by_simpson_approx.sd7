@@ -1,0 +1,82 @@
+(********************************************************************)
+(*  Simpson integration approximation                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/integration_by_simpson_approx.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: N_STEPS is 1000;
+
+(**
+ *  The integrand of the upstream module: f(x) = x^2.
+ *)
+const func float: simpsonSquare (in float: x) is
+  return x * x;
+
+(**
+ *  Round a float to the given number of decimal places.
+ *)
+const func float: roundTo (in float: value, in integer: precision) is func
+  result
+    var float: rounded is 0.0;
+  local
+    var integer: scale is 1;
+    var integer: digit is 1;
+  begin
+    if precision > 0 then
+      for digit range 1 to precision do
+        scale *:= 10;
+      end for;
+      rounded := flt(round(value * flt(scale))) / flt(scale);
+    else
+      rounded := 0.0;
+    end if;
+  end func;
+
+(**
+ *  Simpson approximation of the integral of x^2 from a to b.
+ *  Invalid precision yields 0.0.
+ *)
+const func float: simpsonIntegration (in float: a, in float: b,
+    in integer: precision) is func
+  result
+    var float: resultValue is 0.0;
+  local
+    var float: h is 0.0;
+    var float: x is 0.0;
+    var integer: i is 1;
+    var integer: factor is 0;
+  begin
+    if precision > 0 then
+      h := (b - a) / flt(N_STEPS);
+      resultValue := simpsonSquare(a) + simpsonSquare(b);
+      for i range 1 to N_STEPS - 1 do
+        x := a + h * flt(i);
+        if i mod 2 = 0 then
+          factor := 2;
+        else
+          factor := 4;
+        end if;
+        resultValue +:= simpsonSquare(x) * flt(factor);
+      end for;
+      resultValue := resultValue * h / 3.0;
+      resultValue := roundTo(resultValue, precision);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(simpsonIntegration(1.0, 2.0, 3) - 2.333) < 1.0e-12,
+        "integral of x^2 on [1, 2] with precision 3");
+    check(abs(simpsonIntegration(3.45, 3.2, 1) + 2.8) < 1.0e-12,
+        "reversed limits on [3.2, 3.45] with precision 1");
+    check(abs(simpsonIntegration(0.0, 1.0, 4) - 0.3333) < 1.0e-12,
+        "integral of x^2 on [0, 1]");
+    check(abs(simpsonIntegration(0.0, 2.0, 4) - 2.6667) < 1.0e-12,
+        "integral of x^2 on [0, 2]");
+    check(simpsonIntegration(0.0, 1.0, 0) = 0.0, "zero precision is rejected");
+    finishTests("integration_by_simpson_approx");
+  end func;

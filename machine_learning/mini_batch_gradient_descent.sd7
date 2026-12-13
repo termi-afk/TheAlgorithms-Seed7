@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Mini-batch gradient descent for linear regression               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/mini_batch_gradient_descent.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+(**
+ *  Train ``weights`` and ``bias`` with mini-batch gradient descent.
+ *  Batches are formed by deterministic block shuffling of the samples.
+ *)
+const func vector: miniBatchGradientDescent (in matrix: features,
+                                             in vector: targets,
+                                             in float: learningRate,
+                                             in integer: batchSize,
+                                             in integer: epochs,
+                                             inout float: bias) is func
+  result
+    var vector: weights is 0 times 0.0;
+  local
+    var integer: epoch is 1;
+    var integer: startIndex is 1;
+    var integer: endIndex is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: index is 1;
+    var integer: current is 0;
+    var integer: dim is 1;
+    var float: prediction is 0.0;
+    var float: errorValue is 0.0;
+    var float: weightGradient is 0.0;
+    var float: biasGradient is 0.0;
+    var integer: batchLength is 1;
+    var array integer: order is 0 times 0;
+  begin
+    weights := length(features[1]) times 0.0;
+    bias := 0.0;
+    order := length(features) times 0;
+    for row range 1 to length(features) do
+      order[row] := row;
+    end for;
+    for epoch range 1 to epochs do
+      (* Deterministic shuffle: rotate the sample order by the epoch. *)
+      for row range 1 to length(order) do
+        order[row] := (row + epoch) mod length(order) + 1;
+      end for;
+      startIndex := 1;
+      while startIndex <= length(features) do
+        endIndex := startIndex + batchSize - 1;
+        if endIndex > length(features) then
+          endIndex := length(features);
+        end if;
+        batchLength := endIndex - startIndex + 1;
+        for col range 1 to length(weights) do
+          weightGradient := 0.0;
+          for index range startIndex to endIndex do
+            row := order[index];
+            prediction := bias;
+            for dim range 1 to length(weights) do
+              prediction +:= features[row][dim] * weights[dim];
+            end for;
+            errorValue := prediction - targets[row];
+            weightGradient +:= features[row][col] * errorValue;
+          end for;
+          weights[col] -:= learningRate * weightGradient / flt(batchLength);
+        end for;
+        biasGradient := 0.0;
+        for index range startIndex to endIndex do
+          row := order[index];
+          prediction := bias;
+          for dim range 1 to length(weights) do
+            prediction +:= features[row][dim] * weights[dim];
+          end for;
+          biasGradient +:= prediction - targets[row];
+        end for;
+        bias -:= learningRate * biasGradient / flt(batchLength);
+        startIndex := endIndex + 1;
+      end while;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: eps) is
+  return abs(a - b) < eps;
+
+const proc: main is func
+  local
+    var matrix: x is [] ([] (1.0), [] (2.0), [] (3.0), [] (4.0));
+    var vector: y is [] (2.0, 4.0, 6.0, 8.0);
+    var vector: weights is 0 times 0.0;
+    var float: bias is 0.0;
+  begin
+    weights := miniBatchGradientDescent(x, y, 0.1, 2, 100, bias);
+    check(near(weights[1], 2.0, 0.1), "slope close to two");
+    check(near(bias, 0.0, 0.2), "bias close to zero");
+    weights := miniBatchGradientDescent(x, y, 0.01, 2, 10, bias);
+    check(weights[1] > 0.0 and weights[1] < 2.0, "few epochs underfit");
+    weights := miniBatchGradientDescent(
+        [] ([] (1.0, 0.0), [] (1.0, 1.0), [] (1.0, 2.0)), [] (1.0, 3.0, 5.0),
+        0.05, 3, 1000, bias);
+    check(near(weights[1] + bias, 1.0, 0.1), "two-dim intercept");
+    check(near(weights[2], 2.0, 0.1), "two-dim slope");
+    weights := miniBatchGradientDescent(x, y, 0.1, 4, 0, bias);
+    check(weights = [] (0.0) and bias = 0.0, "zero epochs keeps zeros");
+    check(length(weights) = 1, "weight count");
+    bias := 0.0;
+    weights := miniBatchGradientDescent(x, y, 0.1, 1, 100, bias);
+    check(weights[1] > 1.9 and weights[1] < 2.1, "batch size one converges");
+    check(not near(weights[1], 0.0, 0.1), "weights moved from zero");
+    finishTests("mini_batch_gradient_descent");
+  end func;

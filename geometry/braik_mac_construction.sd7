@@ -1,0 +1,156 @@
+(********************************************************************)
+(*  Braikenridge-Maclaurin construction                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  geometry/braik_mac_construction.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: FloatMatrix is array array float;
+const type: Points is array array float;
+
+const func float: determinant (in FloatMatrix: matrix) is func
+  result
+    var float: value is 0.0;
+  local
+    var FloatMatrix: reduced is 0 times 0 times 0.0;
+    var integer: row is 2;
+    var integer: column is 1;
+    var integer: sourceColumn is 1;
+  begin
+    if length(matrix) = 1 then
+      value := matrix[1][1];
+    else
+      value := 0.0;
+      for column range 1 to length(matrix[1]) do
+        reduced := (length(matrix) - 1) times ((length(matrix[1]) - 1) times 0.0);
+        for row range 2 to length(matrix) do
+          for sourceColumn range 1 to length(matrix[1]) do
+            if sourceColumn < column then
+              reduced[row - 1][sourceColumn] := matrix[row][sourceColumn];
+            elsif sourceColumn > column then
+              reduced[row - 1][sourceColumn - 1] := matrix[row][sourceColumn];
+            end if;
+          end for;
+        end for;
+        if column mod 2 = 1 then
+          value := value + matrix[1][column] * determinant(reduced);
+        else
+          value := value - matrix[1][column] * determinant(reduced);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Coefficients ``[a, b, c, d, e, f]`` of the conic
+ *  a x^2 + b xy + c y^2 + d x + e y + f = 0 through five points.
+ *)
+const func array float: conicCoefficients (in Points: points) is func
+  result
+    var array float: coefficients is 0 times 0.0;
+  local
+    var FloatMatrix: matrix is 0 times 0 times 0.0;
+    var integer: row is 1;
+    var float: x is 0.0;
+    var float: y is 0.0;
+  begin
+    matrix := 5 times (5 times 0.0);
+    for row range 1 to 5 do
+      x := points[row][1];
+      y := points[row][2];
+      matrix[row][1] := x * y;
+      matrix[row][2] := y * y;
+      matrix[row][3] := x;
+      matrix[row][4] := y;
+      matrix[row][5] := 1.0;
+    end for;
+    coefficients &:= determinant(matrix);
+    for row range 1 to 5 do
+      x := points[row][1];
+      y := points[row][2];
+      matrix[row][1] := x * x;
+      matrix[row][2] := y * y;
+      matrix[row][3] := x;
+      matrix[row][4] := y;
+      matrix[row][5] := 1.0;
+    end for;
+    coefficients &:= -determinant(matrix);
+    for row range 1 to 5 do
+      x := points[row][1];
+      y := points[row][2];
+      matrix[row][1] := x * x;
+      matrix[row][2] := x * y;
+      matrix[row][3] := x;
+      matrix[row][4] := y;
+      matrix[row][5] := 1.0;
+    end for;
+    coefficients &:= determinant(matrix);
+    for row range 1 to 5 do
+      x := points[row][1];
+      y := points[row][2];
+      matrix[row][1] := x * x;
+      matrix[row][2] := x * y;
+      matrix[row][3] := y * y;
+      matrix[row][4] := y;
+      matrix[row][5] := 1.0;
+    end for;
+    coefficients &:= -determinant(matrix);
+    for row range 1 to 5 do
+      x := points[row][1];
+      y := points[row][2];
+      matrix[row][1] := x * x;
+      matrix[row][2] := x * y;
+      matrix[row][3] := y * y;
+      matrix[row][4] := x;
+      matrix[row][5] := 1.0;
+    end for;
+    coefficients &:= determinant(matrix);
+    for row range 1 to 5 do
+      x := points[row][1];
+      y := points[row][2];
+      matrix[row][1] := x * x;
+      matrix[row][2] := x * y;
+      matrix[row][3] := y * y;
+      matrix[row][4] := x;
+      matrix[row][5] := y;
+    end for;
+    coefficients &:= -determinant(matrix);
+  end func;
+
+const proc: main is func
+  local
+    var Points: points is 0 times [] (0.0);
+    var array float: coefficients is 0 times 0.0;
+    var integer: index is 1;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: residual is 0.0;
+    var boolean: allOnConic is TRUE;
+  begin
+    points := [] ([] (0.0, 0.0), [] (5.0, 0.0), [] (2.0, 3.0),
+                  [] (1.0, 10.0), [] (6.0, 7.0));
+    coefficients := conicCoefficients(points);
+    check(length(coefficients) = 6, "six conic coefficients");
+    for index range 1 to 5 do
+      x := points[index][1];
+      y := points[index][2];
+      residual := coefficients[1] * x * x + coefficients[2] * x * y +
+                  coefficients[3] * y * y + coefficients[4] * x +
+                  coefficients[5] * y + coefficients[6];
+      if abs(residual) > 1.0E-6 then
+        allOnConic := FALSE;
+      end if;
+    end for;
+    check(allOnConic, "all five points lie on the computed conic");
+    points := [] ([] (1.0, 0.0), [] (0.0, 1.0), [] (-1.0, 0.0),
+                  [] (0.0, -1.0), [] (0.7071067811865476, 0.7071067811865476));
+    coefficients := conicCoefficients(points);
+    check(abs(coefficients[2]) < 1.0E-9, "circle has no xy term");
+    check(abs(coefficients[1] - coefficients[3]) < 1.0E-9,
+          "circle has equal x^2 and y^2 coefficients");
+    check(abs(coefficients[1]) > 1.0E-9, "conic is not degenerate");
+    finishTests("braik_mac_construction");
+  end func;

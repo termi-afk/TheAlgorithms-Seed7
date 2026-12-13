@@ -1,0 +1,139 @@
+(********************************************************************)
+(*  Triangular fuzzy sets and their operations                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  fuzzy_logic/fuzzy_operations.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: FuzzySet is new struct
+    var string: name is "";
+    var float: leftBoundary is 0.0;
+    var float: peak is 0.0;
+    var float: rightBoundary is 0.0;
+  end struct;
+
+const func FuzzySet: createFuzzySet (in string: name, in float: leftBoundary,
+                                     in float: peak,
+                                     in float: rightBoundary) is func
+  result
+    var FuzzySet: fuzzySet is FuzzySet.value;
+  begin
+    fuzzySet.name := name;
+    fuzzySet.leftBoundary := leftBoundary;
+    fuzzySet.peak := peak;
+    fuzzySet.rightBoundary := rightBoundary;
+  end func;
+
+const func string: fuzzySetImage (in FuzzySet: fuzzySet) is func
+  result
+    var string: image is "";
+  begin
+    image := fuzzySet.name & ": [" & str(fuzzySet.leftBoundary) & ", " &
+             str(fuzzySet.peak) & ", " & str(fuzzySet.rightBoundary) & "]";
+  end func;
+
+(**
+ *  Complement (negation), matching upstream's field mapping.
+ *)
+const func FuzzySet: complement (in FuzzySet: fuzzySet) is
+  return createFuzzySet("not " & fuzzySet.name,
+                        1.0 - fuzzySet.rightBoundary,
+                        1.0 - fuzzySet.leftBoundary,
+                        1.0 - fuzzySet.peak);
+
+(**
+ *  Intersection, matching upstream's (unusual) peak and right-boundary
+ *  choice so that the documented examples hold.
+ *)
+const func FuzzySet: intersection (in FuzzySet: fuzzySet,
+                                   in FuzzySet: other) is func
+  result
+    var FuzzySet: result is FuzzySet.value;
+  local
+    var float: left is 0.0;
+    var float: peak is 0.0;
+  begin
+    left := fuzzySet.leftBoundary;
+    if other.leftBoundary > left then
+      left := other.leftBoundary;
+    end if;
+    peak := fuzzySet.rightBoundary;
+    if other.rightBoundary < peak then
+      peak := other.rightBoundary;
+    end if;
+    result := createFuzzySet(fuzzySet.name & " intersect " & other.name,
+                             left, peak,
+                             (fuzzySet.peak + other.peak) / 2.0);
+  end func;
+
+const func FuzzySet: unionSet (in FuzzySet: fuzzySet,
+                               in FuzzySet: other) is func
+  result
+    var FuzzySet: result is FuzzySet.value;
+  local
+    var float: left is 0.0;
+    var float: right is 0.0;
+  begin
+    left := fuzzySet.leftBoundary;
+    if other.leftBoundary < left then
+      left := other.leftBoundary;
+    end if;
+    right := fuzzySet.rightBoundary;
+    if other.rightBoundary > right then
+      right := other.rightBoundary;
+    end if;
+    result := createFuzzySet(fuzzySet.name & " union " & other.name,
+                             left, (fuzzySet.peak + other.peak) / 2.0, right);
+  end func;
+
+(**
+ *  Membership degree of ``x`` in a triangular fuzzy set.
+ *)
+const func float: membership (in FuzzySet: fuzzySet, in float: x) is func
+  result
+    var float: degree is 0.0;
+  begin
+    if x <= fuzzySet.leftBoundary or x >= fuzzySet.rightBoundary then
+      degree := 0.0;
+    elsif fuzzySet.leftBoundary < x and x <= fuzzySet.peak then
+      degree := (x - fuzzySet.leftBoundary) /
+                (fuzzySet.peak - fuzzySet.leftBoundary);
+    elsif fuzzySet.peak < x and x < fuzzySet.rightBoundary then
+      degree := (fuzzySet.rightBoundary - x) /
+                (fuzzySet.rightBoundary - fuzzySet.peak);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var FuzzySet: sheru is createFuzzySet("Sheru", 0.4, 1.0, 0.6);
+    var FuzzySet: siya is createFuzzySet("Siya", 0.5, 1.0, 0.7);
+    var FuzzySet: a is createFuzzySet("a", 0.1, 0.2, 0.3);
+    var FuzzySet: b is createFuzzySet("b", 0.4, 0.5, 0.6);
+    var FuzzySet: result is FuzzySet.value;
+  begin
+    check(abs(membership(sheru, 0.5) - 0.16666666666666663) < 1.0E-12,
+          "membership at 0.5");
+    check(membership(sheru, 0.6) = 0.0, "membership at the right boundary");
+    check(abs(membership(a, 0.11) - 0.09999999999999995) < 1.0E-12,
+          "membership just above the left boundary");
+    check(membership(createFuzzySet("A", 0.0, 0.5, 1.0), 0.1) = 0.2,
+          "rising slope reaches 0.2");
+    check(abs(membership(createFuzzySet("B", 0.2, 0.7, 1.0), 0.6) - 0.8) < 1.0E-12,
+          "falling slope reaches 0.8");
+    result := complement(a);
+    check(result.leftBoundary = 0.7 and result.peak = 0.9 and
+          result.rightBoundary = 0.8 and result.name = "not a",
+          "complement fields");
+    result := intersection(a, b);
+    check(result.leftBoundary = 0.4 and result.peak = 0.3 and
+          abs(result.rightBoundary - 0.35) < 1.0E-12, "intersection fields");
+    result := unionSet(a, b);
+    check(result.leftBoundary = 0.1 and abs(result.peak - 0.35) < 1.0E-12 and
+          result.rightBoundary = 0.6, "union fields");
+    check(fuzzySetImage(a) = "a: [0.1, 0.2, 0.3]", "string rendering");
+    finishTests("fuzzy_operations");
+  end func;

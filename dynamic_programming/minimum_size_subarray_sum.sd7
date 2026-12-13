@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Minimum size subarray sum                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/minimum_size_subarray_sum.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Length of the shortest contiguous subarray whose sum is at least
+ *  ``target``.  Returns 0 when no such subarray exists.
+ *)
+const func integer: minimumSubarraySum (in integer: target,
+                                        in array integer: numbers) is func
+  result
+    var integer: minLength is 0;
+  local
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: currentSum is 0;
+    var integer: best is 0;
+    var integer: candidate is 0;
+  begin
+    if length(numbers) = 0 then
+      minLength := 0;
+    else
+      best := length(numbers) + 1;
+      left := 1;
+      currentSum := 0;
+      for right range 1 to length(numbers) do
+        currentSum +:= numbers[right];
+        while currentSum >= target and left <= right do
+          candidate := right - left + 1;
+          if candidate < best then
+            best := candidate;
+          end if;
+          currentSum -:= numbers[left];
+          incr(left);
+        end while;
+      end for;
+      if best > length(numbers) then
+        minLength := 0;
+      else
+        minLength := best;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(minimumSubarraySum(7, [] (2, 3, 1, 2, 4, 3)) = 2, "first example");
+    check(minimumSubarraySum(7, [] (2, 3, -1, 2, 4, -3)) = 4,
+          "with negative numbers");
+    check(minimumSubarraySum(11, [] (1, 1, 1, 1, 1, 1, 1, 1)) = 0,
+          "target unreachable");
+    check(minimumSubarraySum(10, [] (1, 2, 3, 4, 5, 6, 7)) = 2,
+          "sum of two");
+    check(minimumSubarraySum(5, [] (1, 1, 1, 1, 1, 5)) = 1, "single element");
+    check(minimumSubarraySum(0, 0 times 0) = 0, "empty array");
+    check(minimumSubarraySum(10, [] (10, 20, 30)) = 1, "first element");
+    check(minimumSubarraySum(6, 0 times 0) = 0, "empty array again");
+    finishTests("minimum_size_subarray_sum");
+  end func;

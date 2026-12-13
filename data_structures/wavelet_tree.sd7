@@ -1,0 +1,221 @@
+(********************************************************************)
+(*  Wavelet tree with range ranking and quantile queries            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/wavelet_tree.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: WaveletTree is new struct
+    var array integer: minimum is 256 times 0;
+    var array integer: maximum is 256 times 0;
+    var array integer: left is 256 times 0;
+    var array integer: right is 256 times 0;
+    var array array integer: mapLeft is 256 times (0 times 0);
+    var integer: count is 0;
+  end struct;
+
+const func integer: newNode (inout WaveletTree: tree, in integer: length) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.minimum[node] := -1;
+    tree.maximum[node] := -1;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+    tree.mapLeft[node] := length times -1;
+  end func;
+
+const func integer: arrayMin (in array integer: values) is func
+  result
+    var integer: minimum is 0;
+  local
+    var integer: index is 1;
+  begin
+    minimum := values[1];
+    for index range 2 to length(values) do
+      minimum := min(minimum, values[index]);
+    end for;
+  end func;
+
+const func integer: arrayMax (in array integer: values) is func
+  result
+    var integer: maximum is 0;
+  local
+    var integer: index is 1;
+  begin
+    maximum := values[1];
+    for index range 2 to length(values) do
+      maximum := max(maximum, values[index]);
+    end for;
+  end func;
+
+(**
+ *  Build the tree for ``values``; the root is returned.
+ *)
+const func integer: buildTree (inout WaveletTree: tree,
+                               in array integer: values) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: pivot is 0;
+    var array integer: leftValues is 0 times 0;
+    var array integer: rightValues is 0 times 0;
+    var integer: index is 1;
+  begin
+    node := newNode(tree, length(values));
+    tree.minimum[node] := arrayMin(values);
+    tree.maximum[node] := arrayMax(values);
+    if tree.minimum[node] <> tree.maximum[node] then
+      pivot := (tree.minimum[node] + tree.maximum[node]) div 2;
+      for index range 1 to length(values) do
+        if values[index] <= pivot then
+          leftValues &:= [] (values[index]);
+        else
+          rightValues &:= [] (values[index]);
+        end if;
+        tree.mapLeft[node][index] := length(leftValues);
+      end for;
+      tree.left[node] := buildTree(tree, leftValues);
+      tree.right[node] := buildTree(tree, rightValues);
+    end if;
+  end func;
+
+(**
+ *  Number of occurrences of ``number`` in positions 1 .. ``index``.
+ *)
+const func integer: rankTillIndex (in WaveletTree: tree, in integer: node,
+                                   in integer: number,
+                                   in integer: index) is func
+  result
+    var integer: occurrences is 0;
+  local
+    var integer: pivot is 0;
+  begin
+    if index > 0 and node <> 0 then
+      if tree.minimum[node] = tree.maximum[node] then
+        if tree.minimum[node] = number then
+          occurrences := index;
+        end if;
+      else
+        pivot := (tree.minimum[node] + tree.maximum[node]) div 2;
+        if number <= pivot then
+          occurrences := rankTillIndex(tree, tree.left[node], number,
+                                        tree.mapLeft[node][index]);
+        else
+          occurrences := rankTillIndex(tree, tree.right[node], number,
+                                        index - tree.mapLeft[node][index]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: rankRange (in WaveletTree: tree, in integer: node,
+                               in integer: number, in integer: start,
+                               in integer: endPos) is func
+  result
+    var integer: occurrences is 0;
+  begin
+    if start <= endPos then
+      occurrences := rankTillIndex(tree, node, number, endPos) -
+                     rankTillIndex(tree, node, number, start - 1);
+    end if;
+  end func;
+
+(**
+ *  The ``index``-th smallest element (zero based) in [start, endPos].
+ *)
+const func integer: quantile (in WaveletTree: tree, in integer: node,
+                              in integer: index, in integer: start,
+                              in integer: endPos) is func
+  result
+    var integer: value is -1;
+  local
+    var integer: inLeft is 0;
+    var integer: beforeStart is 0;
+  begin
+    if index <= endPos - start and start <= endPos and node <> 0 then
+      if tree.minimum[node] = tree.maximum[node] then
+        value := tree.minimum[node];
+      else
+        if start > 1 then
+          beforeStart := tree.mapLeft[node][start - 1];
+        else
+          beforeStart := 0;
+        end if;
+        inLeft := tree.mapLeft[node][endPos] - beforeStart;
+        if inLeft > index then
+          value := quantile(tree, tree.left[node], index, beforeStart + 1,
+                            tree.mapLeft[node][endPos]);
+        else
+          value := quantile(tree, tree.right[node], index - inLeft,
+                            start - beforeStart,
+                            endPos - tree.mapLeft[node][endPos]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: rangeCounting (in WaveletTree: tree, in integer: node,
+                                   in integer: start, in integer: endPos,
+                                   in integer: startNumber,
+                                   in integer: endNumber) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: beforeStart is 0;
+  begin
+    if start > endPos or node = 0 or startNumber > endNumber or
+       tree.minimum[node] > endNumber or tree.maximum[node] < startNumber then
+      total := 0;
+    elsif startNumber <= tree.minimum[node] and
+          tree.maximum[node] <= endNumber then
+      total := endPos - start + 1;
+    else
+      if start > 1 then
+        beforeStart := tree.mapLeft[node][start - 1];
+      else
+        beforeStart := 0;
+      end if;
+      total := rangeCounting(tree, tree.left[node], beforeStart + 1,
+                             tree.mapLeft[node][endPos], startNumber, endNumber) +
+               rangeCounting(tree, tree.right[node], start - beforeStart,
+                             endPos - tree.mapLeft[node][endPos],
+                             startNumber, endNumber);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var WaveletTree: tree is WaveletTree.value;
+    var array integer: values is [] (2, 1, 4, 5, 6, 0, 8, 9, 1, 2, 0,
+                                     6, 4, 2, 0, 6, 5, 3, 2, 7);
+    var integer: root is 0;
+  begin
+    root := buildTree(tree, values);
+    check(tree.minimum[root] = 0 and tree.maximum[root] = 9,
+          "root covers the full value range");
+    check(rankTillIndex(tree, root, 6, 7) = 1, "rank of 6 up to position 7");
+    check(rankTillIndex(tree, root, 2, 1) = 1, "rank of 2 at position 1");
+    check(rankTillIndex(tree, root, 1, 11) = 2, "rank of 1 up to position 11");
+    check(rankTillIndex(tree, root, 17, 8) = 0, "absent value has rank zero");
+    check(rankRange(tree, root, 6, 4, 14) = 2, "rank of 6 in [4, 14]");
+    check(rankRange(tree, root, 2, 1, 20) = 4, "rank of 2 in the whole array");
+    check(rankRange(tree, root, 0, 6, 11) = 2, "rank of 0 in [6, 11]");
+
+    check(quantile(tree, root, 2, 3, 6) = 5, "third smallest in [3, 6]");
+    check(quantile(tree, root, 5, 3, 14) = 4, "sixth smallest in [3, 14]");
+    check(quantile(tree, root, 0, 7, 7) = 8, "smallest in a single slot");
+    check(quantile(tree, root, 4, 3, 6) = -1, "out of range quantile");
+
+    check(rangeCounting(tree, root, 2, 11, 3, 7) = 3,
+          "three values in [3, 7] over [2, 11]");
+    check(rangeCounting(tree, root, 1, 20, 0, 100) = 20,
+          "all values lie in [0, 100]");
+    check(rangeCounting(tree, root, 1, 0, 1, 100) = 0,
+          "empty interval counts nothing");
+    finishTests("wavelet_tree");
+  end func;

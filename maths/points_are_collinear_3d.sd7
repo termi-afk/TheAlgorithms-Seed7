@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Collinearity of three points in 3D                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/points_are_collinear_3d.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Vector from endPoint1 to endPoint2 as an array (x, y, z).
+ *)
+const func array float: createVector (in array float: endPoint1,
+                                      in array float: endPoint2) is func
+  result
+    var array float: vector is 0 times 0.0;
+  begin
+    vector := [] (endPoint2[1] - endPoint1[1],
+                  endPoint2[2] - endPoint1[2],
+                  endPoint2[3] - endPoint1[3]);
+  end func;
+
+(**
+ *  Cross product of the two vectors ab and ac.
+ *)
+const func array float: get3dVectorsCross (in array float: ab,
+                                           in array float: ac) is func
+  result
+    var array float: cross is 0 times 0.0;
+  begin
+    cross := [] (ab[2] * ac[3] - ab[3] * ac[2],
+                 (ab[1] * ac[3] - ab[3] * ac[1]) * -1.0,
+                 ab[1] * ac[2] - ab[2] * ac[1]);
+  end func;
+
+(**
+ *  Check whether vector is (0, 0, 0) up to the given accuracy.
+ *)
+const func boolean: isZeroVector (in array float: vector, in integer: accuracy) is func
+  result
+    var boolean: isZero is TRUE;
+  local
+    var float: tolerance is 0.0;
+    var integer: index is 1;
+  begin
+    tolerance := 0.5 * 10.0 ** (-accuracy);
+    for index range 1 to 3 do
+      if abs(vector[index]) > tolerance then
+        isZero := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Check whether the three points are collinear.
+ *)
+const func boolean: areCollinear (in array float: a, in array float: b,
+                                  in array float: c) is func
+  result
+    var boolean: collinear is FALSE;
+  local
+    var array float: ab is 0 times 0.0;
+    var array float: ac is 0 times 0.0;
+  begin
+    ab := createVector(a, b);
+    ac := createVector(a, c);
+    collinear := isZeroVector(get3dVectorsCross(ab, ac), 10);
+  end func;
+
+const proc: main is func
+  begin
+    check(createVector([] (0.0, 0.0, 0.0), [] (1.0, 1.0, 1.0)) =
+          [] (1.0, 1.0, 1.0), "vector from origin to (1,1,1)");
+    check(createVector([] (45.0, 70.0, 24.0), [] (47.0, 32.0, 1.0)) =
+          [] (2.0, -38.0, -23.0), "vector from (45,70,24) to (47,32,1)");
+    check(get3dVectorsCross([] (3.0, 4.0, 7.0), [] (4.0, 9.0, 2.0)) =
+          [] (-55.0, 22.0, 11.0), "cross product");
+    check(get3dVectorsCross([] (1.0, 1.0, 1.0), [] (1.0, 1.0, 1.0)) =
+          [] (0.0, 0.0, 0.0), "parallel vectors have zero cross");
+    check(isZeroVector([] (0.0, 0.0, 0.0), 10), "zero vector detected");
+    check(not isZeroVector([] (15.0, 74.0, 32.0), 10), "non-zero vector");
+    check(areCollinear([] (4.802293498137402, 3.536233125455244, 0.0),
+                       [] (-2.186788107953106, -9.24561398001649, 7.141509524846482),
+                       [] (1.530169574640268, -2.447927606600034, 3.343487096469054)),
+          "collinear float points");
+    check(not areCollinear([] (2.399001826862445, -2.452009976680793, 4.464656666157666),
+                           [] (-3.682816335934376, 5.753788986533145, 9.490993909044244),
+                           [] (1.962903518985307, 3.741415730125627, 7.0)),
+          "non-collinear float points");
+    finishTests("points_are_collinear_3d");
+  end func;

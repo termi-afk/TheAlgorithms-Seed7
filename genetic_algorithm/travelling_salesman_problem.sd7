@@ -1,0 +1,405 @@
+(********************************************************************)
+(*  Travelling salesman problem with a genetic algorithm            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  genetic_algorithm/travelling_salesman_problem.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: Point2D is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const type: chromosome is array integer;
+const type: populationType is array chromosome;
+
+const type: InitResult is new struct
+    var populationType: chromosomes is 0 times (0 times 0);
+    var array integer: citiesList is 0 times 0;
+  end struct;
+
+const type: FitnessResult is new struct
+    var array float: fitnessMatrix is 0 times 0.0;
+    var chromosome: bestPath is 0 times 0;
+    var float: bestDistance is 0.0;
+  end struct;
+
+const func Point2D: point (in integer: x, in integer: y) is func
+  result
+    var Point2D: coordinate is Point2D.value;
+  begin
+    coordinate.x := x;
+    coordinate.y := y;
+  end func;
+
+(**
+ *  The fixed eight-city example from upstream.
+ *)
+const func array Point2D: defaultCities is func
+  result
+    var array Point2D: cities is 0 times Point2D.value;
+  begin
+    cities := [] (point(0, 0), point(0, 5), point(3, 8), point(8, 10),
+                  point(12, 8), point(12, 4), point(8, 0), point(6, 2));
+  end func;
+
+const func float: distance (in Point2D: city1, in Point2D: city2) is func
+  result
+    var float: length is 0.0;
+  local
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+  begin
+    dx := float(city1.x - city2.x);
+    dy := float(city1.y - city2.y);
+    length := sqrt(dx * dx + dy * dy);
+  end func;
+
+const proc: shuffleIntegers (inout array integer: values) is func
+  local
+    var integer: index is 1;
+    var integer: other is 1;
+    var integer: temporary is 0;
+  begin
+    for index range length(values) downto 2 do
+      other := rand(1, index);
+      temporary := values[index];
+      values[index] := values[other];
+      values[other] := temporary;
+    end for;
+  end func;
+
+(**
+ *  Build ``populationSize`` random tours that start and end at city 0.
+ *)
+const func InitResult: init (in array Point2D: cities,
+                             in integer: populationSize) is func
+  result
+    var InitResult: outcome is InitResult.value;
+  local
+    var integer: cityId is 1;
+    var integer: index is 1;
+    var chromosome: individual is 0 times 0;
+    var array integer: shuffled is 0 times 0;
+  begin
+    for cityId range 1 to length(cities) - 1 do
+      outcome.citiesList &:= cityId;
+    end for;
+    for index range 1 to populationSize do
+      shuffled := outcome.citiesList;
+      shuffleIntegers(shuffled);
+      individual := 0 times 0;
+      individual &:= 0;
+      individual &:= shuffled;
+      individual &:= 0;
+      outcome.chromosomes &:= individual;
+    end for;
+  end func;
+
+(**
+ *  Evaluate every chromosome, keeping the best tour seen so far.
+ *)
+const func FitnessResult: fitness (in array Point2D: cities,
+    in populationType: chromosomes, in chromosome: bestPath,
+    in float: bestDistance) is func
+  result
+    var FitnessResult: outcome is FitnessResult.value;
+  local
+    var float: totalDistance is 0.0;
+    var chromosome: current is 0 times 0;
+    var integer: index is 1;
+    var integer: leg is 1;
+  begin
+    outcome.bestPath := bestPath;
+    outcome.bestDistance := bestDistance;
+    for index range 1 to length(chromosomes) do
+      current := chromosomes[index];
+      totalDistance := 0.0;
+      for leg range 1 to length(current) - 1 do
+        totalDistance +:= distance(cities[current[leg] + 1],
+                                   cities[current[leg + 1] + 1]);
+      end for;
+      if totalDistance > 0.0 then
+        outcome.fitnessMatrix &:= 1.0 / totalDistance;
+      else
+        outcome.fitnessMatrix &:= 0.0;
+      end if;
+      if totalDistance < outcome.bestDistance then
+        outcome.bestPath := current;
+        outcome.bestDistance := totalDistance;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Tournament selection.
+ *)
+const func populationType: choseTs (in array float: fitnessMatrix,
+    in populationType: chromosomes, in integer: populationSize) is func
+  result
+    var populationType: selected is 0 times (0 times 0);
+  local
+    var integer: index is 1;
+    var integer: first is 1;
+    var integer: second is 1;
+  begin
+    if populationSize > 0 then
+      for index range 1 to populationSize do
+        first := rand(1, populationSize);
+        second := rand(1, populationSize);
+        if fitnessMatrix[first] >= fitnessMatrix[second] then
+          selected &:= chromosomes[first];
+        else
+          selected &:= chromosomes[second];
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Roulette-wheel selection.
+ *)
+const func populationType: choseRws (in array float: fitnessMatrix,
+    in populationType: chromosomes, in integer: populationSize) is func
+  result
+    var populationType: selected is 0 times (0 times 0);
+  local
+    var array float: probabilities is 0 times 0.0;
+    var float: totalProbability is 0.0;
+    var float: partial is 0.0;
+    var float: spin is 0.0;
+    var integer: index is 1;
+    var integer: other is 1;
+    var boolean: found is FALSE;
+  begin
+    if populationSize > 0 then
+      probabilities := length(fitnessMatrix) times 0.0;
+      for index range 1 to length(fitnessMatrix) do
+        totalProbability +:= fitnessMatrix[index];
+      end for;
+      for index range 1 to length(fitnessMatrix) do
+        if totalProbability <> 0.0 then
+          probabilities[index] := fitnessMatrix[index] / totalProbability;
+        end if;
+      end for;
+      selected := chromosomes;
+      for index range 1 to populationSize do
+        partial := 0.0;
+        spin := rand(0.0, 1.0);
+        found := FALSE;
+        other := 1;
+        while other <= populationSize and not found do
+          partial +:= probabilities[other];
+          if spin <= partial then
+            selected[index] := chromosomes[other];
+            found := TRUE;
+          end if;
+          incr(other);
+        end while;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Replace duplicate cities created by crossover with unused cities.
+ *)
+const proc: repairDuplicates (inout chromosome: tour, in integer: segmentStart,
+                              in integer: segmentEnd,
+                              in array integer: citiesList) is func
+  local
+    var integer: segmentIndex is 1;
+    var integer: targetIndex is 0;
+    var integer: tourIndex is 1;
+    var integer: cityIndex is 1;
+    var array integer: unused is 0 times 0;
+    var array integer: filtered is 0 times 0;
+    var integer: candidate is 0;
+  begin
+    for segmentIndex range segmentStart to segmentEnd do
+      targetIndex := 0;
+      for tourIndex range 2 to length(tour) - 1 do
+        if tourIndex <> segmentIndex and tour[tourIndex] = tour[segmentIndex] then
+          targetIndex := tourIndex;
+        end if;
+      end for;
+      if targetIndex <> 0 then
+        unused := citiesList;
+        for tourIndex range 1 to length(tour) do
+          filtered := 0 times 0;
+          for cityIndex range 1 to length(unused) do
+            if unused[cityIndex] <> tour[tourIndex] then
+              filtered &:= unused[cityIndex];
+            end if;
+          end for;
+          unused := filtered;
+        end for;
+        if length(unused) > 0 then
+          candidate := unused[rand(1, length(unused))];
+          tour[targetIndex] := candidate;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func array chromosome: crossing (in chromosome: chromosomeA,
+    in chromosome: chromosomeB, in float: crossoverProbability,
+    in array integer: citiesList) is func
+  result
+    var array chromosome: children is 0 times (0 times 0);
+  local
+    var chromosome: newA is 0 times 0;
+    var chromosome: newB is 0 times 0;
+    var integer: segmentStart is 0;
+    var integer: segmentEnd is 0;
+    var integer: temporaryFirst is 0;
+    var integer: temporarySecond is 0;
+    var integer: index is 1;
+  begin
+    newA := chromosomeA;
+    newB := chromosomeB;
+    if rand(0.0, 1.0) <= crossoverProbability and length(newA) > 0 then
+      segmentStart := rand(1, length(newA));
+      segmentEnd := rand(1, length(newA));
+      if segmentStart > segmentEnd then
+        index := segmentStart;
+        segmentStart := segmentEnd;
+        segmentEnd := index;
+      end if;
+      for index range segmentStart to segmentEnd do
+        temporaryFirst := newA[index];
+        temporarySecond := newB[index];
+        newA[index] := temporarySecond;
+        newB[index] := temporaryFirst;
+      end for;
+      repairDuplicates(newA, segmentStart, segmentEnd, citiesList);
+      repairDuplicates(newB, segmentStart, segmentEnd, citiesList);
+    end if;
+    children &:= newA;
+    children &:= newB;
+  end func;
+
+(**
+ *  Swap two interior cities.  Endpoints stay at city 0.
+ *)
+const func chromosome: mutate (in chromosome: tour,
+                               in float: mutationProbability) is func
+  result
+    var chromosome: mutated is 0 times 0;
+  local
+    var integer: firstLocation is 0;
+    var integer: secondLocation is 0;
+    var integer: temporary is 0;
+  begin
+    mutated := tour;
+    if rand(0.0, 1.0) <= mutationProbability and length(mutated) >= 3 then
+      firstLocation := rand(2, length(mutated) - 1);
+      secondLocation := rand(2, length(mutated) - 1);
+      temporary := mutated[firstLocation];
+      mutated[firstLocation] := mutated[secondLocation];
+      mutated[secondLocation] := temporary;
+    end if;
+  end func;
+
+(**
+ *  Run the genetic algorithm and return the best tour found.
+ *)
+const func FitnessResult: solveTSP (in array Point2D: cities,
+    in integer: populationSize, in integer: iterationsNum,
+    in float: crossoverProbability, in float: mutationProbability) is func
+  result
+    var FitnessResult: outcome is FitnessResult.value;
+  local
+    var InitResult: start is InitResult.value;
+    var array chromosome: children is 0 times (0 times 0);
+    var integer: iteration is 1;
+    var integer: index is 1;
+    var integer: half is 1;
+  begin
+    half := populationSize div 2;
+    start := init(cities, populationSize);
+    outcome := fitness(cities, start.chromosomes, 0 times 0, 1.0E300);
+    for iteration range 1 to iterationsNum do
+      start.chromosomes := choseRws(outcome.fitnessMatrix,
+                                    start.chromosomes, populationSize);
+      for index range 1 to half do
+        children := crossing(start.chromosomes[index],
+                             start.chromosomes[index + half],
+                             crossoverProbability, start.citiesList);
+        start.chromosomes[index] := children[1];
+        start.chromosomes[index + half] := children[2];
+      end for;
+      for index range 1 to populationSize do
+        start.chromosomes[index] := mutate(start.chromosomes[index],
+                                           mutationProbability);
+      end for;
+      outcome := fitness(cities, start.chromosomes, outcome.bestPath,
+                         outcome.bestDistance);
+    end for;
+  end func;
+
+const func boolean: validTour (in chromosome: tour, in integer: cityCount) is func
+  result
+    var boolean: valid is length(tour) = cityCount + 1 and
+                                length(tour) >= 2 and tour[1] = 0 and
+                                tour[length(tour)] = 0;
+  local
+    var array boolean: seen is 0 times FALSE;
+    var integer: index is 1;
+  begin
+    seen := cityCount times FALSE;
+    for index range 2 to length(tour) - 1 do
+      if tour[index] >= 0 and tour[index] < cityCount then
+        if seen[tour[index] + 1] then
+          valid := FALSE;
+        end if;
+        seen[tour[index] + 1] := TRUE;
+      else
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array Point2D: cities is defaultCities();
+    var array Point2D: twoCities is [] (point(0, 0), point(2, 2));
+    var InitResult: start is InitResult.value;
+    var FitnessResult: outcome is FitnessResult.value;
+    var array chromosome: children is 0 times (0 times 0);
+    var chromosome: tour is 0 times 0;
+  begin
+    check(distance(point(0, 0), point(3, 4)) = 5.0 and
+          distance(point(0, 0), point(-3, 4)) = 5.0 and
+          distance(point(0, 0), point(-3, -4)) = 5.0, "euclidean distance");
+
+    start := init(twoCities, 2);
+    check(start.chromosomes = [] ([] (0, 1, 0), [] (0, 1, 0)) and
+          start.citiesList = [] (1), "initialisation with two cities");
+
+    outcome := fitness(twoCities, [] ([] (0, 1, 0)), 0 times 0, 1.0E300);
+    check(abs(outcome.fitnessMatrix[1] - 0.17677669529663687) < 1.0E-12 and
+          outcome.bestPath = [] (0, 1, 0) and
+          abs(outcome.bestDistance - 5.656854249492381) < 1.0E-12,
+          "fitness of a two-city tour");
+
+    tour := [] (0, 1, 2, 3, 0);
+    check(mutate(tour, 0.0) = tour, "zero mutation keeps the tour");
+    children := crossing(tour, tour, 0.0, [] (1, 2, 3));
+    check(children[1] = tour and children[2] = tour,
+          "zero crossover keeps both parents");
+
+    outcome := solveTSP(twoCities, 10, 10, 0.6, 0.2);
+    check(outcome.bestPath = [] (0, 1, 0) and
+          abs(outcome.bestDistance - 5.656854249492381) < 1.0E-12,
+          "solves the two-city instance");
+
+    outcome := solveTSP(cities, 100, 100, 0.6, 0.2);
+    check(validTour(outcome.bestPath, 8), "eight-city tour is a permutation");
+    check(outcome.bestDistance > 0.0 and outcome.bestDistance < 100.0,
+          "eight-city tour has a plausible length");
+    finishTests("travelling_salesman_problem");
+  end func;

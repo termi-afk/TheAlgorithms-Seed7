@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  Charging of a capacitor through a resistor (RC circuit)         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/charging_capacitor.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Round a float to the given number of decimal places.
+ *)
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Capacitor voltage t seconds after charging starts:
+ *  V(t) = Vs * (1 - exp(-t / (R*C))).
+ *)
+const func float: chargingCapacitor (in float: sourceVoltage, in float: resistance,
+                                     in float: capacitance,
+                                     in float: timeSec) is func
+  result
+    var float: voltage is 0.0;
+  begin
+    if sourceVoltage <= 0.0 or resistance <= 0.0 or capacitance <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    voltage := roundTo(sourceVoltage *
+                       (1.0 - exp(-timeSec / (resistance * capacitance))), 3);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(chargingCapacitor(0.2, 0.9, 8.4, 0.5) - 0.013) < 1.0E-12,
+          "0.2 V source with 0.9 ohm and 8.4 F");
+    check(abs(chargingCapacitor(2.2, 3.5, 2.4, 9.0) - 1.446) < 1.0E-12,
+          "2.2 V source after 9 seconds");
+    check(abs(chargingCapacitor(15.0, 200.0, 20.0, 2.0) - 0.007) < 1.0E-12,
+          "15 V source with a large time constant");
+    check(abs(chargingCapacitor(20.0, 2000.0, 30.0E-5, 4.0) - 19.975) < 1.0E-12,
+          "four seconds is about one time constant short of full charge");
+    check(chargingCapacitor(10.0, 1.0, 1.0, 0.0) = 0.0,
+          "the capacitor starts uncharged");
+    check(chargingCapacitor(10.0, 1.0, 1.0, 100.0) > 9.999,
+          "the capacitor approaches the source voltage");
+    check(chargingCapacitor(10.0, 1.0, 2.0, 1.0) <
+          chargingCapacitor(10.0, 1.0, 1.0, 1.0),
+          "a larger capacitance charges more slowly");
+    finishTests("charging_capacitor");
+  end func;

@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Base32 encoding and decoding (RFC 4648)                          *)
+(*  Ported from TheAlgorithms/Python: ciphers/base32.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: B32_CHARSET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+(**
+ *  Encode a byte string as Base32 with '=' padding.
+ *)
+const func string: base32Encode (in string: data) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var integer: buffer is 0;
+    var integer: bits is 0;
+  begin
+    while index <= length(data) do
+      buffer := buffer * 256 + ord(data[index]);
+      bits +:= 8;
+      while bits >= 5 do
+        bits -:= 5;
+        encoded &:= B32_CHARSET[(buffer >> bits) mod 32 + 1];
+      end while;
+      buffer := buffer mod (1 << bits);
+      incr(index);
+    end while;
+    if bits > 0 then
+      encoded &:= B32_CHARSET[(buffer << (5 - bits)) mod 32 + 1];
+    end if;
+    while length(encoded) mod 8 <> 0 do
+      encoded &:= "=";
+    end while;
+  end func;
+
+(**
+ *  Decode Base32 data, ignoring the trailing '=' padding.
+ *)
+const func string: base32Decode (in string: data) is func
+  result
+    var string: decoded is "";
+  local
+    var string: stripped is "";
+    var integer: index is 1;
+    var integer: buffer is 0;
+    var integer: bits is 0;
+    var integer: value is 0;
+  begin
+    stripped := data;
+    while length(stripped) > 0 and stripped[length(stripped)] = '=' do
+      stripped := stripped[1 .. length(stripped) - 1];
+    end while;
+    while index <= length(stripped) do
+      value := pos(B32_CHARSET, str(stripped[index]));
+      if value = 0 then
+        raise RANGE_ERROR;
+      end if;
+      buffer := buffer * 32 + value - 1;
+      bits +:= 5;
+      while bits >= 8 do
+        bits -:= 8;
+        decoded &:= chr((buffer >> bits) mod 256);
+      end while;
+      buffer := buffer mod (1 << bits);
+      incr(index);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(base32Encode("Hello World!") = "JBSWY3DPEBLW64TMMQQQ====",
+          "encode Hello World!");
+    check(base32Encode("123456") = "GEZDGNBVGY======", "encode 123456");
+    check(base32Encode("some long complex string") =
+          "ONXW2ZJANRXW4ZZAMNXW24DMMV4CA43UOJUW4ZY=",
+          "encode long string");
+    check(base32Encode("") = "", "encode empty string");
+    check(base32Decode("JBSWY3DPEBLW64TMMQQQ====") = "Hello World!",
+          "decode Hello World!");
+    check(base32Decode("GEZDGNBVGY======") = "123456", "decode 123456");
+    check(base32Decode("ONXW2ZJANRXW4ZZAMNXW24DMMV4CA43UOJUW4ZY=") =
+          "some long complex string", "decode long string");
+    check(base32Decode(base32Encode("round trip!")) = "round trip!",
+          "round trip");
+    finishTests("base32");
+  end func;

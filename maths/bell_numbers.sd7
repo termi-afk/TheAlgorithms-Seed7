@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Bell numbers                                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/special_numbers/bell_numbers.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Binomial coefficient C(totalElements, elementsToChoose).
+ *)
+const func integer: binomialCoefficient (in integer: totalElements,
+    in integer: elementsToChoose) is func
+  result
+    var integer: coefficient is 1;
+  local
+    var integer: choose is 0;
+    var integer: index is 1;
+  begin
+    if elementsToChoose = 0 or elementsToChoose = totalElements then
+      coefficient := 1;
+    else
+      choose := elementsToChoose;
+      if totalElements - elementsToChoose < choose then
+        choose := totalElements - elementsToChoose;
+      end if;
+      for index range 1 to choose do
+        coefficient := coefficient * (totalElements - index + 1) div index;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  The Bell numbers for set lengths 0 to maxSetLength.
+ *)
+const func array integer: bellNumbers (in integer: maxSetLength) is func
+  result
+    var array integer: bell is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 0;
+  begin
+    if maxSetLength >= 0 then
+      bell := (maxSetLength + 1) times 0;
+      bell[1] := 1;
+      for i range 1 to maxSetLength do
+        for j range 0 to i - 1 do
+          bell[i + 1] +:= binomialCoefficient(i - 1, j) * bell[j + 1];
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(bellNumbers(0) = [] (1), "first Bell number is 1");
+    check(bellNumbers(1) = [] (1, 1), "first two Bell numbers");
+    check(bellNumbers(5) = [] (1, 1, 2, 5, 15, 52), "first six Bell numbers");
+    check(bellNumbers(-2) = (0 times 0), "negative length is rejected");
+    check(binomialCoefficient(5, 2) = 10, "C(5, 2) = 10");
+    check(binomialCoefficient(6, 3) = 20, "C(6, 3) = 20");
+    finishTests("bell_numbers");
+  end func;

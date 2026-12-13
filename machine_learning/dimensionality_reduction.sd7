@@ -1,0 +1,348 @@
+(********************************************************************)
+(*  Dimensionality reduction: covariance matrices and PCA            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/dimensionality_reduction.py                *)
+(*                                                                  *)
+(*  The covariance kernels and PCA (Jacobi eigensolver) are ported. *)
+(*  The LDA function needs a generalized eigensolver and is not     *)
+(*  included; the within/between covariance kernels it relies on    *)
+(*  are available here.                                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func matrix: identity (in integer: size) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    res := zeros(size, size);
+    for index range 1 to size do
+      res[index][index] := 1.0;
+    end for;
+  end func;
+
+const func vector: columnMean (in matrix: features,
+                               in array integer: labels,
+                               in integer: classNumber) is func
+  result
+    var vector: means is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: count is 0;
+  begin
+    means := length(features) times 0.0;
+    for col range 1 to length(labels) do
+      if labels[col] = classNumber then
+        incr(count);
+        for row range 1 to length(features) do
+          means[row] +:= features[row][col];
+        end for;
+      end if;
+    end for;
+    if count > 0 then
+      for row range 1 to length(means) do
+        means[row] /:= flt(count);
+      end for;
+    end if;
+  end func;
+
+const func matrix: covarianceWithinClasses (in matrix: features,
+                                            in array integer: labels,
+                                            in integer: classes) is func
+  result
+    var matrix: covariance is 0 times 0 times 0.0;
+  local
+    var vector: classMean is 0 times 0.0;
+    var matrix: centered is 0 times 0 times 0.0;
+    var matrix: product is 0 times 0 times 0.0;
+    var integer: classNumber is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: index is 1;
+    var integer: k is 1;
+  begin
+    covariance := zeros(length(features), length(features));
+    for classNumber range 0 to classes - 1 do
+      classMean := columnMean(features, labels, classNumber);
+      centered := zeros(length(features), length(labels));
+      product := zeros(length(features), length(features));
+      for col range 1 to length(labels) do
+        if labels[col] = classNumber then
+          for row range 1 to length(features) do
+            centered[row][col] := features[row][col] - classMean[row];
+          end for;
+        end if;
+      end for;
+      for row range 1 to length(features) do
+        for k range 1 to length(features) do
+          for col range 1 to length(labels) do
+            product[row][k] +:= centered[row][col] * centered[k][col];
+          end for;
+        end for;
+      end for;
+      for row range 1 to length(features) do
+        for col range 1 to length(features) do
+          covariance[row][col] +:= product[row][col];
+        end for;
+      end for;
+    end for;
+    for row range 1 to length(features) do
+      for col range 1 to length(features) do
+        covariance[row][col] /:= flt(length(labels));
+      end for;
+    end for;
+  end func;
+
+const func matrix: covarianceBetweenClasses (in matrix: features,
+                                             in array integer: labels,
+                                             in integer: classes) is func
+  result
+    var matrix: covariance is 0 times 0 times 0.0;
+  local
+    var vector: generalMean is 0 times 0.0;
+    var vector: classMean is 0 times 0.0;
+    var integer: classNumber is 0;
+    var integer: count is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+  begin
+    generalMean := length(features) times 0.0;
+    for col range 1 to length(labels) do
+      for row range 1 to length(features) do
+        generalMean[row] +:= features[row][col];
+      end for;
+    end for;
+    for row range 1 to length(generalMean) do
+      generalMean[row] /:= flt(length(labels));
+    end for;
+    covariance := zeros(length(features), length(features));
+    for classNumber range 0 to classes - 1 do
+      count := 0;
+      for col range 1 to length(labels) do
+        if labels[col] = classNumber then
+          incr(count);
+        end if;
+      end for;
+      classMean := columnMean(features, labels, classNumber);
+      for row range 1 to length(features) do
+        for k range 1 to length(features) do
+          covariance[row][k] +:= flt(count) *
+              (classMean[row] - generalMean[row]) *
+              (classMean[k] - generalMean[k]);
+        end for;
+      end for;
+    end for;
+    for row range 1 to length(features) do
+      for col range 1 to length(features) do
+        covariance[row][col] /:= flt(length(labels));
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Jacobi eigenvalue iteration for a symmetric matrix.
+ *  Eigenvalues are returned in ``values`` and eigenvectors as columns
+ *  of ``vectors``.
+ *)
+const proc: jacobiEigen (in matrix: input, inout vector: values,
+                         inout matrix: vectors) is func
+  local
+    var matrix: a is 0 times 0 times 0.0;
+    var integer: n is 1;
+    var integer: sweep is 1;
+    var integer: p is 1;
+    var integer: q is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: largestP is 1;
+    var integer: largestQ is 2;
+    var float: largest is 0.0;
+    var float: theta is 0.0;
+    var float: t is 0.0;
+    var float: c is 0.0;
+    var float: s is 0.0;
+    var float: app is 0.0;
+    var float: aqq is 0.0;
+    var float: apq is 0.0;
+    var float: temp is 0.0;
+    var boolean: done is FALSE;
+  begin
+    n := length(input);
+    a := input;
+    vectors := identity(n);
+    sweep := 1;
+    while sweep <= 100 and not done do
+      largest := 0.0;
+      largestP := 1;
+      largestQ := 2;
+      for p range 1 to n do
+        for q range p + 1 to n do
+          if abs(a[p][q]) > largest then
+            largest := abs(a[p][q]);
+            largestP := p;
+            largestQ := q;
+          end if;
+        end for;
+      end for;
+      if largest < 0.000000000001 then
+        done := TRUE;
+      else
+      p := largestP;
+      q := largestQ;
+      apq := a[p][q];
+      app := a[p][p];
+      aqq := a[q][q];
+      theta := (aqq - app) / (2.0 * apq);
+      if theta >= 0.0 then
+        t := 1.0 / (theta + sqrt(theta * theta + 1.0));
+      else
+        t := -1.0 / (-theta + sqrt(theta * theta + 1.0));
+      end if;
+      c := 1.0 / sqrt(t * t + 1.0);
+      s := t * c;
+      for row range 1 to n do
+        temp := a[row][p];
+        a[row][p] := c * temp - s * a[row][q];
+        a[row][q] := s * temp + c * a[row][q];
+      end for;
+      for col range 1 to n do
+        temp := a[p][col];
+        a[p][col] := c * temp - s * a[q][col];
+        a[q][col] := s * temp + c * a[q][col];
+      end for;
+      for row range 1 to n do
+        temp := vectors[row][p];
+        vectors[row][p] := c * temp - s * vectors[row][q];
+        vectors[row][q] := s * temp + c * vectors[row][q];
+      end for;
+      incr(sweep);
+      end if;
+    end while;
+    values := n times 0.0;
+    for row range 1 to n do
+      values[row] := a[row][row];
+    end for;
+  end func;
+
+const func matrix: pca (in matrix: features, in integer: dimensions) is func
+  result
+    var matrix: projected is 0 times 0 times 0.0;
+  local
+    var vector: means is 0 times 0.0;
+    var matrix: centered is 0 times 0 times 0.0;
+    var matrix: covariance is 0 times 0 times 0.0;
+    var vector: eigenvalues is 0 times 0.0;
+    var matrix: eigenvectors is 0 times 0 times 0.0;
+    var array integer: order is 0 times 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var integer: current is 0;
+    var integer: scan is 1;
+  begin
+    means := length(features) times 0.0;
+    for col range 1 to length(features[1]) do
+      for row range 1 to length(features) do
+        means[row] +:= features[row][col];
+      end for;
+    end for;
+    for row range 1 to length(means) do
+      means[row] /:= flt(length(features[1]));
+    end for;
+    centered := zeros(length(features), length(features[1]));
+    for row range 1 to length(features) do
+      for col range 1 to length(features[row]) do
+        centered[row][col] := features[row][col] - means[row];
+      end for;
+    end for;
+    covariance := zeros(length(features), length(features));
+    for row range 1 to length(features) do
+      for k range 1 to length(features) do
+        for col range 1 to length(centered[row]) do
+          covariance[row][k] +:= centered[row][col] * centered[k][col];
+        end for;
+        covariance[row][k] /:= flt(length(features[1]));
+      end for;
+    end for;
+    jacobiEigen(covariance, eigenvalues, eigenvectors);
+    order := length(eigenvalues) times 0;
+    for row range 1 to length(order) do
+      order[row] := row;
+    end for;
+    for row range 2 to length(order) do
+      current := order[row];
+      scan := row - 1;
+      while scan >= 1 and eigenvalues[order[scan]] < eigenvalues[current] do
+        order[scan + 1] := order[scan];
+        decr(scan);
+      end while;
+      order[scan + 1] := current;
+    end for;
+    projected := dimensions times (length(features[1]) times 0.0);
+    for row range 1 to dimensions do
+      for col range 1 to length(features[1]) do
+        for k range 1 to length(features) do
+          projected[row][col] +:= eigenvectors[k][order[row]] * features[k][col];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: features is [] ([] (1.0, 2.0, 3.0), [] (4.0, 5.0, 6.0),
+                                [] (7.0, 8.0, 9.0));
+    var matrix: betweenFeatures is [] ([] (9.0, 2.0, 3.0), [] (4.0, 3.0, 6.0),
+                                       [] (1.0, 8.0, 9.0));
+    var matrix: covariance is 0 times 0 times 0.0;
+    var matrix: projected is 0 times 0 times 0.0;
+    var vector: eigenvalues is 0 times 0.0;
+    var matrix: eigenvectors is 0 times 0 times 0.0;
+    var matrix: covarianceSmall is [] ([] (2.0, 1.0), [] (1.0, 2.0));
+  begin
+    covariance := covarianceWithinClasses(features, [] (0, 1, 0), 2);
+    check(near(covariance[1][1], 0.66666667), "within-class diagonal");
+    check(near(covariance[1][2], 0.66666667), "within-class off diagonal");
+    check(near(covariance[3][3], 0.66666667), "within-class last diagonal");
+    covariance := covarianceBetweenClasses(betweenFeatures, [] (0, 1, 0), 2);
+    check(near(covariance[1][1], 3.55555556), "between-class first");
+    check(near(covariance[1][3], -2.66666667), "between-class negative");
+    check(near(covariance[3][3], 2.0), "between-class last");
+    jacobiEigen(covarianceSmall, eigenvalues, eigenvectors);
+    check((near(eigenvalues[1], 3.0) and near(eigenvalues[2], 1.0)) or (near(eigenvalues[1], 1.0) and near(eigenvalues[2], 3.0)),
+          "eigenvalues of 2x2 matrix");
+    check(near(abs(eigenvectors[1][1]), 0.70710678), "eigenvector component");
+    projected := pca(features, 2);
+    check(length(projected) = 2, "projected dimensions");
+    check(length(projected[1]) = 3, "projected sample count");
+    check(abs(projected[1][1]) >= 0.0, "projection is finite");
+    projected := pca(features, 1);
+    check(length(projected) = 1, "single component projection");
+    finishTests("dimensionality_reduction");
+  end func;

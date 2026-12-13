@@ -1,0 +1,146 @@
+(********************************************************************)
+(*  Boruvka minimum spanning tree                                   *)
+(*  Ported from TheAlgorithms/Python: graphs/boruvka.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: edge is new struct
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: weight is 0;
+  end struct;
+
+const proc: addEdge (inout array edge: edges, in integer: u,
+                     in integer: v, in integer: weight) is func
+  begin
+    edges &:= edge.value;
+    edges[length(edges)].u := u;
+    edges[length(edges)].v := v;
+    edges[length(edges)].weight := weight;
+  end func;
+
+const func integer: findRoot (inout array integer: parent,
+                              in integer: vertex) is func
+  result
+    var integer: root is 0;
+  begin
+    root := vertex;
+    while parent[root + 1] <> root do
+      root := parent[root + 1];
+    end while;
+  end func;
+
+const proc: unite (inout array integer: parent, inout array integer: size,
+                   in integer: left, in integer: right) is func
+  local
+    var integer: leftRoot is 0;
+    var integer: rightRoot is 0;
+  begin
+    leftRoot := findRoot(parent, left);
+    rightRoot := findRoot(parent, right);
+    if leftRoot <> rightRoot then
+      if size[leftRoot + 1] < size[rightRoot + 1] then
+        parent[leftRoot + 1] := rightRoot;
+        size[rightRoot + 1] +:= size[leftRoot + 1];
+      else
+        parent[rightRoot + 1] := leftRoot;
+        size[leftRoot + 1] +:= size[rightRoot + 1];
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Boruvka MST weight.  Every component contributes its cheapest
+ *  outgoing edge in each round.
+ *)
+const func integer: boruvkaWeight (in integer: numNodes,
+                                   in array edge: edges) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: parent is 0 times 0;
+    var array integer: size is 0 times 0;
+    var array integer: cheapest is 0 times 0;
+    var integer: node is 0;
+    var integer: edgeIndex is 1;
+    var integer: rootU is 0;
+    var integer: rootV is 0;
+    var integer: component is 0;
+    var boolean: merged is TRUE;
+  begin
+    parent := numNodes times 0;
+    size := numNodes times 1;
+    for node range 0 to numNodes - 1 do
+      parent[node + 1] := node;
+    end for;
+    while merged do
+      merged := FALSE;
+      cheapest := numNodes times -1;
+      for edgeIndex range 1 to length(edges) do
+        rootU := findRoot(parent, edges[edgeIndex].u);
+        rootV := findRoot(parent, edges[edgeIndex].v);
+        if rootU <> rootV then
+          if cheapest[rootU + 1] = -1 or
+             edges[cheapest[rootU + 1]].weight > edges[edgeIndex].weight then
+            cheapest[rootU + 1] := edgeIndex;
+          end if;
+          if cheapest[rootV + 1] = -1 or
+             edges[cheapest[rootV + 1]].weight > edges[edgeIndex].weight then
+            cheapest[rootV + 1] := edgeIndex;
+          end if;
+        end if;
+      end for;
+      for component range 0 to numNodes - 1 do
+        if cheapest[component + 1] <> -1 then
+          rootU := findRoot(parent, edges[cheapest[component + 1]].u);
+          rootV := findRoot(parent, edges[cheapest[component + 1]].v);
+          if rootU <> rootV then
+            total +:= edges[cheapest[component + 1]].weight;
+            unite(parent, size, rootU, rootV);
+            merged := TRUE;
+          end if;
+        end if;
+      end for;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array edge: edges is 0 times edge.value;
+  begin
+    addEdge(edges, 0, 1, 10);
+    addEdge(edges, 0, 2, 6);
+    addEdge(edges, 0, 3, 5);
+    addEdge(edges, 1, 3, 15);
+    addEdge(edges, 2, 3, 4);
+    addEdge(edges, 3, 4, 8);
+    addEdge(edges, 4, 5, 10);
+    addEdge(edges, 4, 6, 6);
+    addEdge(edges, 4, 7, 5);
+    addEdge(edges, 5, 7, 15);
+    addEdge(edges, 6, 7, 4);
+    check(boruvkaWeight(8, edges) = 46, "sample MST weight is 46");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 1);
+    addEdge(edges, 1, 2, 2);
+    addEdge(edges, 2, 0, 3);
+    check(boruvkaWeight(3, edges) = 3, "triangle MST weight is 3");
+
+    edges := 0 times edge.value;
+    check(boruvkaWeight(3, edges) = 0, "an edgeless graph has zero weight");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 5);
+    check(boruvkaWeight(2, edges) = 5, "single edge MST weight is 5");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1, 2);
+    addEdge(edges, 2, 3, 7);
+    addEdge(edges, 1, 2, 1);
+    check(boruvkaWeight(4, edges) = 10, "path MST weight is 10");
+    finishTests("boruvka");
+  end func;

@@ -1,0 +1,105 @@
+(********************************************************************)
+(*  Burrows-Wheeler transform                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/burrows_wheeler.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: BWTTransform is new struct
+    var string: bwtString is "";
+    var integer: idxOriginalString is 0;
+  end struct;
+
+(**
+ *  All cyclic rotations of ``s``.
+ *)
+const func array string: allRotations (in string: s) is func
+  result
+    var array string: rotations is 0 times "";
+  local
+    var integer: index is 1;
+    var string: prefix is "";
+  begin
+    for index range 1 to length(s) do
+      if index = 1 then
+        prefix := "";
+      else
+        prefix := s[1 .. index - 1];
+      end if;
+      rotations &:= s[index ..] & prefix;
+    end for;
+  end func;
+
+(**
+ *  Sort the rotations, take their last column and remember where the
+ *  original string ended up (0-based index, as upstream).
+ *)
+const func BWTTransform: bwtTransform (in string: s) is func
+  result
+    var BWTTransform: response is BWTTransform.value;
+  local
+    var array string: rotations is 0 times "";
+    var integer: index is 1;
+  begin
+    rotations := sort(allRotations(s));
+    for index range 1 to length(rotations) do
+      response.bwtString &:= str(rotations[index][length(rotations[index])]);
+      if rotations[index] = s then
+        response.idxOriginalString := index - 1;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Invert the transform given the BWT string and the 0-based index of
+ *  the original rotation.
+ *)
+const func string: reverseBwt (in string: bwtString,
+                               in integer: idxOriginalString) is func
+  result
+    var string: original is "";
+  local
+    var array string: orderedRotations is 0 times "";
+    var integer: round is 1;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(bwtString) do
+      orderedRotations &:= "";
+    end for;
+    for round range 1 to length(bwtString) do
+      for index range 1 to length(bwtString) do
+        orderedRotations[index] := str(bwtString[index]) & orderedRotations[index];
+      end for;
+      orderedRotations := sort(orderedRotations);
+    end for;
+    original := orderedRotations[idxOriginalString + 1];
+  end func;
+
+const proc: main is func
+  local
+    var BWTTransform: result is BWTTransform.value;
+    var string: restored is "";
+  begin
+    check(allRotations("abc") = [] ("abc", "bca", "cab"),
+          "all rotations of abc");
+    check(length(allRotations("^BANANA|")) = 8,
+          "one rotation per character");
+    result := bwtTransform("^BANANA");
+    check(result.bwtString = "BNN^AAA", "BWT of ^BANANA");
+    check(result.idxOriginalString = 6, "original rotation index is six");
+    check(reverseBwt("BNN^AAA", 6) = "^BANANA", "inverse BWT of ^BANANA");
+    result := bwtTransform("a_asa_da_casa");
+    check(result.bwtString = "aaaadss_c__aa" and result.idxOriginalString = 3,
+          "BWT of a_asa_da_casa");
+    check(reverseBwt(result.bwtString, result.idxOriginalString) = "a_asa_da_casa",
+          "round trip a_asa_da_casa");
+    result := bwtTransform("panamabanana");
+    check(result.bwtString = "mnpbnnaaaaaa" and result.idxOriginalString = 11,
+          "BWT of panamabanana");
+    check(reverseBwt(result.bwtString, result.idxOriginalString) = "panamabanana",
+          "round trip panamabanana");
+    finishTests("burrows_wheeler");
+  end func;

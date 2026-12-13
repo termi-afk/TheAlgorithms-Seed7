@@ -1,0 +1,172 @@
+(********************************************************************)
+(*  Nagel-Schreckenberg traffic model                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  cellular_automata/nagel_schrekenberg.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: highwayHistory is array array integer;
+
+(**
+ *  Build a highway with cars every ``frequency`` cells at ``initialSpeed``.
+ *)
+const func highwayHistory: constructHighway (in integer: numberOfCells,
+    in integer: frequency, in integer: initialSpeed,
+    in boolean: randomFrequency, in boolean: randomSpeed,
+    in integer: maxSpeed) is func
+  result
+    var highwayHistory: highway is 0 times 0 times 0;
+  local
+    var array integer: lane is 0 times 0;
+    var integer: position is 1;
+    var integer: speed is 0;
+    var integer: stride is 1;
+  begin
+    for position range 1 to numberOfCells do
+      lane &:= -1;
+    end for;
+    highway &:= lane;
+    speed := initialSpeed;
+    if speed < 0 then
+      speed := 0;
+    end if;
+    position := 1;
+    while position <= numberOfCells do
+      if randomSpeed then
+        highway[1][position] := rand(0, maxSpeed);
+      else
+        highway[1][position] := speed;
+      end if;
+      if randomFrequency then
+        stride := rand(1, maxSpeed * 2);
+      else
+        stride := frequency;
+      end if;
+      position +:= stride;
+    end while;
+  end func;
+
+const func highwayHistory: constructHighway (in integer: numberOfCells,
+    in integer: frequency, in integer: initialSpeed) is
+  return constructHighway(numberOfCells, frequency, initialSpeed,
+                          FALSE, FALSE, 5);
+
+(**
+ *  Distance from the car at 0-based ``carIndex`` to the next car,
+ *  wrapping around the loop.
+ *)
+const func integer: getDistance (in array integer: highway,
+                                 in integer: carIndex) is func
+  result
+    var integer: distance is 0;
+  local
+    var integer: stride is 1;
+    var integer: position is 1;
+    var boolean: found is FALSE;
+  begin
+    while stride <= length(highway) and not found do
+      position := ((carIndex + stride) mod length(highway)) + 1;
+      if highway[position] <> -1 then
+        found := TRUE;
+      else
+        incr(distance);
+      end if;
+      incr(stride);
+    end while;
+  end func;
+
+(**
+ *  Compute the speeds of the next tick.
+ *)
+const func array integer: update (in array integer: highwayNow,
+    in float: probability, in integer: maxSpeed) is func
+  result
+    var array integer: nextHighway is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: speed is 0;
+    var integer: distance is 0;
+  begin
+    nextHighway := length(highwayNow) times -1;
+    for index range 1 to length(highwayNow) do
+      if highwayNow[index] <> -1 then
+        speed := highwayNow[index] + 1;
+        if speed > maxSpeed then
+          speed := maxSpeed;
+        end if;
+        distance := getDistance(highwayNow, index - 1) - 1;
+        if speed > distance then
+          speed := distance;
+        end if;
+        if rand(0.0, 1.0) < probability then
+          decr(speed);
+          if speed < 0 then
+            speed := 0;
+          end if;
+        end if;
+        nextHighway[index] := speed;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Advance traffic for ``numberOfUpdates`` ticks.
+ *)
+const func highwayHistory: simulate (in highwayHistory: highway,
+    in integer: numberOfUpdates, in float: probability,
+    in integer: maxSpeed) is func
+  result
+    var highwayHistory: history is 0 times 0 times 0;
+  local
+    var integer: tick is 1;
+    var integer: index is 1;
+    var integer: nextPos is 0;
+    var array integer: nextSpeeds is 0 times 0;
+    var array integer: moved is 0 times 0;
+  begin
+    history := highway;
+    for tick range 1 to numberOfUpdates do
+      nextSpeeds := update(history[tick], probability, maxSpeed);
+      moved := length(nextSpeeds) times -1;
+      for index range 1 to length(nextSpeeds) do
+        if nextSpeeds[index] <> -1 then
+          nextPos := (index - 1 + nextSpeeds[index]) mod length(nextSpeeds) + 1;
+          moved[nextPos] := nextSpeeds[index];
+        end if;
+      end for;
+      history &:= moved;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(constructHighway(10, 2, 6) =
+          [] ([] (6, -1, 6, -1, 6, -1, 6, -1, 6, -1)),
+          "cars every other cell");
+    check(constructHighway(10, 10, 2) =
+          [] ([] (2, -1, -1, -1, -1, -1, -1, -1, -1, -1)),
+          "single car on the highway");
+    check(getDistance([] (6, -1, 6, -1, 6), 2) = 1, "distance one");
+    check(getDistance([] (2, -1, -1, -1, 3, 1, 0, 1, 3, 2), 0) = 3,
+          "distance three");
+    check(getDistance([] (-1, -1, -1, -1, 2, -1, -1, -1, 3), 8) = 4,
+          "distance wraps around");
+    check(update([] (-1, -1, -1, -1, -1, 2, -1, -1, -1, -1, 3), 0.0, 5) =
+          [] (-1, -1, -1, -1, -1, 3, -1, -1, -1, -1, 4),
+          "speeds increase without slowing");
+    check(update([] (-1, -1, 2, -1, -1, -1, -1, 3), 0.0, 5) =
+          [] (-1, -1, 3, -1, -1, -1, -1, 1),
+          "following car stays one cell behind");
+    check(simulate([] ([] (-1, 2, -1, -1, -1, 3)), 2, 0.0, 3) =
+          [] ([] (-1, 2, -1, -1, -1, 3), [] (-1, -1, -1, 2, -1, 0),
+           [] (1, -1, -1, 0, -1, -1)),
+          "simulate two updates");
+    check(simulate([] ([] (-1, 2, -1, 3)), 4, 0.0, 3) =
+          [] ([] (-1, 2, -1, 3), [] (-1, 0, -1, 0), [] (-1, 0, -1, 0),
+           [] (-1, 0, -1, 0), [] (-1, 0, -1, 0)),
+          "simulate four updates");
+    finishTests("nagel_schrekenberg");
+  end func;

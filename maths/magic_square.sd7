@@ -1,0 +1,157 @@
+(********************************************************************)
+(*  Magic square                                                    *)
+(*  No dedicated upstream file exists; this is the classic         *)
+(*  Siamese construction of odd-order magic squares.                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Build a magic square of odd order n with the Siamese method.
+ *  Every row, column and both diagonals sum to n * (n * n + 1) / 2.
+ *)
+const func intMatrix: generateMagicSquare (in integer: n) is func
+  result
+    var intMatrix: square is intMatrix.value;
+  local
+    var array integer: row is 0 times 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: number is 1;
+    var integer: nextRow is 0;
+    var integer: nextCol is 0;
+  begin
+    if n > 0 and n mod 2 = 1 then
+      for rowIndex range 1 to n do
+        row := n times 0;
+        square &:= [] (row);
+      end for;
+      rowIndex := 1;
+      colIndex := (n + 1) div 2;
+      for number range 1 to n * n do
+        square[rowIndex][colIndex] := number;
+        nextRow := rowIndex - 1;
+        if nextRow < 1 then
+          nextRow := n;
+        end if;
+        nextCol := colIndex + 1;
+        if nextCol > n then
+          nextCol := 1;
+        end if;
+        if square[nextRow][nextCol] <> 0 then
+          nextRow := rowIndex + 1;
+          nextCol := colIndex;
+        end if;
+        rowIndex := nextRow;
+        colIndex := nextCol;
+      end for;
+    end if;
+  end func;
+
+const func integer: magicConstant (in integer: n) is func
+  result
+    var integer: constant is 0;
+  begin
+    constant := n * (n * n + 1) div 2;
+  end func;
+
+const func boolean: rowsAreMagic (in intMatrix: square, in integer: n) is func
+  result
+    var boolean: magic is TRUE;
+  local
+    var integer: rowIdx is 1;
+    var integer: colIdx is 1;
+    var integer: total is 0;
+  begin
+    for rowIdx range 1 to n do
+      total := 0;
+      for colIdx range 1 to n do
+        total +:= square[rowIdx][colIdx];
+      end for;
+      if total <> magicConstant(n) then
+        magic := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: columnsAreMagic (in intMatrix: square, in integer: n) is func
+  result
+    var boolean: magic is TRUE;
+  local
+    var integer: rowIdx is 1;
+    var integer: colIdx is 1;
+    var integer: total is 0;
+  begin
+    for colIdx range 1 to n do
+      total := 0;
+      for rowIdx range 1 to n do
+        total +:= square[rowIdx][colIdx];
+      end for;
+      if total <> magicConstant(n) then
+        magic := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: diagonalsAreMagic (in intMatrix: square,
+    in integer: n) is func
+  result
+    var boolean: magic is FALSE;
+  local
+    var integer: index is 1;
+    var integer: mainTotal is 0;
+    var integer: antiTotal is 0;
+  begin
+    for index range 1 to n do
+      mainTotal +:= square[index][index];
+      antiTotal +:= square[index][n - index + 1];
+    end for;
+    magic := mainTotal = magicConstant(n) and
+             antiTotal = magicConstant(n);
+  end func;
+
+const func boolean: containsAllNumbers (in intMatrix: square,
+    in integer: n) is func
+  result
+    var boolean: complete is TRUE;
+  local
+    var array boolean: seen is 0 times FALSE;
+    var integer: rowIdx is 1;
+    var integer: colIdx is 1;
+    var integer: value is 0;
+  begin
+    seen := n * n + 1 times FALSE;
+    for rowIdx range 1 to n do
+      for colIdx range 1 to n do
+        value := square[rowIdx][colIdx];
+        if value < 1 or value > n * n or seen[value] then
+          complete := FALSE;
+        else
+          seen[value] := TRUE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: square3 is intMatrix.value;
+    var intMatrix: square5 is intMatrix.value;
+  begin
+    square3 := generateMagicSquare(3);
+    check(square3 = [] ([] (8, 1, 6), [] (3, 5, 7), [] (4, 9, 2)),
+          "the 3 x 3 magic square is the Lo Shu square");
+    check(rowsAreMagic(square3, 3), "3 x 3 rows sum to 15");
+    check(columnsAreMagic(square3, 3), "3 x 3 columns sum to 15");
+    check(diagonalsAreMagic(square3, 3), "3 x 3 diagonals sum to 15");
+    square5 := generateMagicSquare(5);
+    check(rowsAreMagic(square5, 5), "5 x 5 rows sum to 65");
+    check(columnsAreMagic(square5, 5), "5 x 5 columns sum to 65");
+    check(diagonalsAreMagic(square5, 5), "5 x 5 diagonals sum to 65");
+    check(containsAllNumbers(square5, 5), "5 x 5 square uses 1 .. 25 once");
+    finishTests("magic_square");
+  end func;

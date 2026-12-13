@@ -1,0 +1,245 @@
+(********************************************************************)
+(*  Gaussian mixture model with EM                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/gaussian_mixture_model.py                  *)
+(*                                                                  *)
+(*  A full-covariance EM for two-dimensional data is ported;        *)
+(*  plotting and scipy multivariate_normal are not.                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const float: PI2 is 6.283185307179586;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+(**
+ *  Density of a bivariate normal at ``point``.
+ *)
+const func float: bivariatePdf (in array float: point, in array float: meanValue,
+                                in matrix: covariance) is func
+  result
+    var float: density is 0.0;
+  local
+    var float: determinant is 0.0;
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+    var float: inverse00 is 0.0;
+    var float: inverse01 is 0.0;
+    var float: inverse11 is 0.0;
+    var float: exponent is 0.0;
+  begin
+    dx := point[1] - meanValue[1];
+    dy := point[2] - meanValue[2];
+    determinant := covariance[1][1] * covariance[2][2] -
+                   covariance[1][2] * covariance[2][1];
+    inverse00 := covariance[2][2] / determinant;
+    inverse01 := -covariance[1][2] / determinant;
+    inverse11 := covariance[1][1] / determinant;
+    exponent := -0.5 * (dx * (inverse00 * dx + inverse01 * dy) +
+                        dy * (inverse01 * dx + inverse11 * dy));
+    density := exp(exponent) / (PI2 * sqrt(determinant));
+  end func;
+
+(**
+ *  E-step: responsibilities[n][k].
+ *)
+const func matrix: eStep (in matrix: data, in vector: weights,
+                          in matrix: means, in array matrix: covariances) is func
+  result
+    var matrix: responsibilities is 0 times 0 times 0.0;
+  local
+    var integer: sample is 1;
+    var integer: component is 1;
+    var float: rowSum is 0.0;
+  begin
+    responsibilities := zeros(length(data), length(weights));
+    for sample range 1 to length(data) do
+      rowSum := 0.0;
+      for component range 1 to length(weights) do
+        responsibilities[sample][component] :=
+            weights[component] * bivariatePdf(data[sample], means[component],
+                                              covariances[component]);
+        rowSum +:= responsibilities[sample][component];
+      end for;
+      if rowSum > 0.0 then
+        for component range 1 to length(weights) do
+          responsibilities[sample][component] /:= rowSum;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: mStep (in matrix: data, in matrix: responsibilities,
+                   inout vector: weights, inout matrix: means,
+                   inout array matrix: covariances) is func
+  local
+    var vector: counts is 0 times 0.0;
+    var integer: sample is 1;
+    var integer: component is 1;
+    var integer: dimension is 1;
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+  begin
+    counts := length(weights) times 0.0;
+    for sample range 1 to length(data) do
+      for component range 1 to length(weights) do
+        counts[component] +:= responsibilities[sample][component];
+      end for;
+    end for;
+    for component range 1 to length(weights) do
+      weights[component] := counts[component] / flt(length(data));
+      means[component] := length(data[1]) times 0.0;
+      for sample range 1 to length(data) do
+        for dimension range 1 to length(data[sample]) do
+          means[component][dimension] +:=
+              responsibilities[sample][component] * data[sample][dimension];
+        end for;
+      end for;
+      for dimension range 1 to length(means[component]) do
+        if counts[component] > 0.0 then
+          means[component][dimension] /:= counts[component];
+        end if;
+      end for;
+    end for;
+    for component range 1 to length(weights) do
+      covariances[component] := zeros(2, 2);
+      for sample range 1 to length(data) do
+        dx := data[sample][1] - means[component][1];
+        dy := data[sample][2] - means[component][2];
+        covariances[component][1][1] +:= responsibilities[sample][component] * dx * dx;
+        covariances[component][1][2] +:= responsibilities[sample][component] * dx * dy;
+        covariances[component][2][1] +:= responsibilities[sample][component] * dy * dx;
+        covariances[component][2][2] +:= responsibilities[sample][component] * dy * dy;
+      end for;
+      if counts[component] > 0.0 then
+        for dimension range 1 to 2 do
+          covariances[component][dimension][1] /:= counts[component];
+          covariances[component][dimension][2] /:= counts[component];
+        end for;
+      end if;
+      covariances[component][1][1] +:= 0.000001;
+      covariances[component][2][2] +:= 0.000001;
+    end for;
+  end func;
+
+const func float: logLikelihood (in matrix: data, in vector: weights,
+                                 in matrix: means,
+                                 in array matrix: covariances) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: sample is 1;
+    var integer: component is 1;
+    var float: probability is 0.0;
+  begin
+    for sample range 1 to length(data) do
+      probability := 0.0;
+      for component range 1 to length(weights) do
+        probability +:= weights[component] *
+                       bivariatePdf(data[sample], means[component],
+                                    covariances[component]);
+      end for;
+      if probability > 0.0 then
+        value +:= log(probability);
+      end if;
+    end for;
+  end func;
+
+const func array integer: predictComponents (in matrix: data, in vector: weights,
+                                             in matrix: means,
+                                             in array matrix: covariances) is func
+  result
+    var array integer: predictions is 0 times 0;
+  local
+    var matrix: responsibilities is 0 times 0 times 0.0;
+    var integer: sample is 1;
+    var integer: component is 1;
+    var integer: best is 1;
+  begin
+    responsibilities := eStep(data, weights, means, covariances);
+    predictions := length(data) times 0;
+    for sample range 1 to length(data) do
+      best := 1;
+      for component range 2 to length(weights) do
+        if responsibilities[sample][component] > responsibilities[sample][best] then
+          best := component;
+        end if;
+      end for;
+      predictions[sample] := best - 1;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: data is [] ([] (0.0, 0.0), [] (0.0, 1.0), [] (5.0, 5.0),
+                            [] (5.0, 6.0));
+    var vector: weights is [] (0.5, 0.5);
+    var matrix: means is [] ([] (0.0, 0.0), [] (5.0, 5.0));
+    var array matrix: covariances is 0 times (0 times (0 times 0.0));
+    var matrix: responsibilities is 0 times 0 times 0.0;
+    var array integer: labels is 0 times 0;
+    var float: likelihood is 0.0;
+    var float: previous is 0.0;
+    var integer: iteration is 1;
+    var integer: sample is 1;
+    var integer: component is 1;
+    var float: rowSum is 0.0;
+  begin
+    covariances := [] ([] ([] (1.0, 0.0), [] (0.0, 1.0)),
+                       [] ([] (1.0, 0.0), [] (0.0, 1.0)));
+    check(near(bivariatePdf([] (0.0, 0.0), [] (0.0, 0.0),
+                            [] ([] (1.0, 0.0), [] (0.0, 1.0))),
+               0.159154943), "normal density at the mean");
+    check(bivariatePdf([] (3.0, 3.0), [] (0.0, 0.0),
+                       [] ([] (1.0, 0.0), [] (0.0, 1.0))) <
+          bivariatePdf([] (0.0, 0.0), [] (0.0, 0.0),
+                       [] ([] (1.0, 0.0), [] (0.0, 1.0))), "density decays");
+    responsibilities := eStep(data, weights, means, covariances);
+    check(length(responsibilities) = 4 and length(responsibilities[1]) = 2,
+          "responsibility shape");
+    for sample range 1 to length(data) do
+      rowSum := 0.0;
+      for component range 1 to length(weights) do
+        rowSum +:= responsibilities[sample][component];
+      end for;
+      check(near(rowSum, 1.0), "row responsibilities sum to one");
+    end for;
+    check(near(weights[1] + weights[2], 1.0), "weights sum to one");
+    likelihood := logLikelihood(data, weights, means, covariances);
+    check(likelihood < 0.0, "log likelihood is finite and negative");
+    previous := likelihood;
+    for iteration range 1 to 100 do
+      responsibilities := eStep(data, weights, means, covariances);
+      mStep(data, responsibilities, weights, means, covariances);
+    end for;
+    likelihood := logLikelihood(data, weights, means, covariances);
+    check(likelihood > previous, "EM improves the likelihood");
+    check(near(weights[1] + weights[2], 1.0), "weights stay normalized");
+    labels := predictComponents(data, weights, means, covariances);
+    check(labels[1] = labels[2], "first cluster shares a label");
+    check(labels[3] = labels[4], "second cluster shares a label");
+    check(labels[1] <> labels[3], "clusters are distinct");
+    check(abs(means[1][1] - means[2][1]) > 1.0, "means are separated");
+    finishTests("gaussian_mixture_model");
+  end func;

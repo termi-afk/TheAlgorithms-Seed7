@@ -1,0 +1,241 @@
+(********************************************************************)
+(*  Horn-Schunck optical flow                                       *)
+(*  Ported from TheAlgorithms/Python: computer_vision/horn_schunck.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Bilinearly independent warp: move every pixel by the flow and set
+ *  pixels coming from outside the image to zero.
+ *)
+const func floatMatrix: warp (in floatMatrix: image,
+                              in floatMatrix: horizontalFlow,
+                              in floatMatrix: verticalFlow) is func
+  result
+    var floatMatrix: warped is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: targetX is 0;
+    var integer: targetY is 0;
+    var integer: height is 0;
+    var integer: width is 0;
+  begin
+    height := length(image);
+    width := length(image[1]);
+    for row range 1 to height do
+      warped &:= 0 times 0.0;
+      for col range 1 to width do
+        targetX := round(float(col) - horizontalFlow[row][col]);
+        targetY := round(float(row) - verticalFlow[row][col]);
+        if targetX < 1 or targetX > width or
+           targetY < 1 or targetY > height then
+          warped[row] &:= 0.0;
+        else
+          warped[row] &:= image[targetY][targetX];
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Convolution with zero padding at the borders.
+ *)
+const func floatMatrix: convolve2d (in floatMatrix: image,
+                                    in floatMatrix: kernel) is func
+  result
+    var floatMatrix: convolved is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: kernelRows is 0;
+    var integer: kernelCols is 0;
+    var integer: sourceRow is 0;
+    var integer: sourceCol is 0;
+    var float: total is 0.0;
+  begin
+    kernelRows := length(kernel);
+    kernelCols := length(kernel[1]);
+    for row range 1 to length(image) do
+      convolved &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        total := 0.0;
+        for i range 1 to kernelRows do
+          for j range 1 to kernelCols do
+            sourceRow := row + i - 2;
+            sourceCol := col + j - 2;
+            if sourceRow >= 1 and sourceRow <= length(image) and
+               sourceCol >= 1 and sourceCol <= length(image[row]) then
+              total +:= kernel[i][j] * image[sourceRow][sourceCol];
+            end if;
+          end for;
+        end for;
+        convolved[row] &:= total;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Elementwise sum of two equally shaped matrices.
+ *)
+const func floatMatrix: addMatrices (in floatMatrix: left,
+                                     in floatMatrix: right) is func
+  result
+    var floatMatrix: sum is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(left) do
+      sum &:= 0 times 0.0;
+      for col range 1 to length(left[row]) do
+        sum[row] &:= left[row][col] + right[row][col];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Elementwise difference of two equally shaped matrices.
+ *)
+const func floatMatrix: subtractMatrices (in floatMatrix: left,
+                                          in floatMatrix: right) is func
+  result
+    var floatMatrix: difference is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(left) do
+      difference &:= 0 times 0.0;
+      for col range 1 to length(left[row]) do
+        difference[row] &:= left[row][col] - right[row][col];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Estimate the optical flow between two frames normalized to [0, 1].
+ *)
+const func array floatMatrix: hornSchunck (in floatMatrix: image0,
+                                           in floatMatrix: image1,
+                                           in integer: numIter,
+                                           in float: alpha) is func
+  result
+    var array floatMatrix: flows is 0 times (0 times (0 times 0.0));
+  local
+    var floatMatrix: horizontalFlow is 0 times (0 times 0.0);
+    var floatMatrix: verticalFlow is 0 times (0 times 0.0);
+    var floatMatrix: warped is 0 times (0 times 0.0);
+    var floatMatrix: derivativeX is 0 times (0 times 0.0);
+    var floatMatrix: derivativeY is 0 times (0 times 0.0);
+    var floatMatrix: derivativeT is 0 times (0 times 0.0);
+    var floatMatrix: averageHorizontal is 0 times (0 times 0.0);
+    var floatMatrix: averageVertical is 0 times (0 times 0.0);
+    var floatMatrix: kernelX is 0 times (0 times 0.0);
+    var floatMatrix: kernelY is 0 times (0 times 0.0);
+    var floatMatrix: kernelT is 0 times (0 times 0.0);
+    var floatMatrix: kernelLaplacian is 0 times (0 times 0.0);
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: iteration is 1;
+    var float: update is 0.0;
+  begin
+    for row range 1 to length(image0) do
+      horizontalFlow &:= 0 times 0.0;
+      verticalFlow &:= 0 times 0.0;
+      for col range 1 to length(image0[row]) do
+        horizontalFlow[row] &:= 0.0;
+        verticalFlow[row] &:= 0.0;
+      end for;
+    end for;
+    kernelX := [] ([] (-0.25, 0.25), [] (-0.25, 0.25));
+    kernelY := [] ([] (-0.25, -0.25), [] (0.25, 0.25));
+    kernelT := [] ([] (0.25, 0.25), [] (0.25, 0.25));
+    kernelLaplacian := [] ([] (1.0 / 12.0, 1.0 / 6.0, 1.0 / 12.0),
+                           [] (1.0 / 6.0, 0.0, 1.0 / 6.0),
+                           [] (1.0 / 12.0, 1.0 / 6.0, 1.0 / 12.0));
+    for iteration range 1 to numIter do
+      warped := warp(image0, horizontalFlow, verticalFlow);
+      derivativeX := addMatrices(convolve2d(warped, kernelX),
+                                 convolve2d(image1, kernelX));
+      derivativeY := addMatrices(convolve2d(warped, kernelY),
+                                 convolve2d(image1, kernelY));
+      derivativeT := subtractMatrices(convolve2d(warped, kernelT),
+                                      convolve2d(image1, kernelT));
+      averageHorizontal := convolve2d(horizontalFlow, kernelLaplacian);
+      averageVertical := convolve2d(verticalFlow, kernelLaplacian);
+      for row range 1 to length(image0) do
+        for col range 1 to length(image0[row]) do
+          update := (derivativeX[row][col] * averageHorizontal[row][col] +
+                     derivativeY[row][col] * averageVertical[row][col] +
+                     derivativeT[row][col]) /
+                    (alpha * alpha + derivativeX[row][col] ** 2 +
+                     derivativeY[row][col] ** 2);
+          horizontalFlow[row][col] := averageHorizontal[row][col] -
+                                      derivativeX[row][col] * update;
+          verticalFlow[row][col] := averageVertical[row][col] -
+                                    derivativeY[row][col] * update;
+        end for;
+      end for;
+    end for;
+    flows := [] (horizontalFlow, verticalFlow);
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: image is 0 times (0 times 0.0);
+    var floatMatrix: horizontal is 0 times (0 times 0.0);
+    var floatMatrix: vertical is 0 times (0 times 0.0);
+    var array floatMatrix: flows is 0 times (0 times (0 times 0.0));
+    var floatMatrix: warped is 0 times (0 times 0.0);
+    var float: maximum is 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    image := [] ([] (0.0, 1.0, 2.0), [] (0.0, 3.0, 0.0),
+                 [] (2.0, 2.0, 2.0));
+    horizontal := [] ([] (0.0, 1.0, -1.0), [] (-1.0, 0.0, 0.0),
+                      [] (1.0, 1.0, 1.0));
+    vertical := [] ([] (0.0, 0.0, 0.0), [] (0.0, 1.0, 0.0),
+                    [] (0.0, 0.0, 1.0));
+    warped := warp(image, horizontal, vertical);
+    check(warped = [] ([] (0.0, 0.0, 0.0), [] (3.0, 1.0, 0.0),
+                       [] (0.0, 2.0, 3.0)),
+          "the warp matches the doctest");
+    warped := warp(image, 3 times (3 times 0.0), 3 times (3 times 0.0));
+    check(warped = image, "a zero flow leaves the image unchanged");
+    flows := hornSchunck(image, image, 20, 0.1);
+    check(flows[1] = 3 times (3 times 0.0) and
+          flows[2] = 3 times (3 times 0.0),
+          "identical frames produce zero flow");
+    image := [] ([] (0.0, 0.0, 2.0), [] (0.0, 0.0, 2.0));
+    flows := hornSchunck(image,
+                         [] ([] (0.0, 2.0, 0.0), [] (0.0, 2.0, 0.0)),
+                         110, 0.1);
+    check(length(flows) = 2 and length(flows[1]) = 2 and
+          length(flows[1][1]) = 3, "two flow fields of the image size");
+    maximum := 0.0;
+    for row range 1 to 2 do
+      for col range 1 to 3 do
+        if abs(flows[1][row][col]) > maximum then
+          maximum := abs(flows[1][row][col]);
+        end if;
+      end for;
+    end for;
+    check(maximum > 0.001, "a moving edge produces non-zero flow");
+    flows := hornSchunck(image,
+                         [] ([] (0.0, 2.0, 0.0), [] (0.0, 2.0, 0.0)),
+                         110, 10.0);
+    check(abs(flows[1][1][1]) < maximum,
+          "a larger alpha regularizes the flow more strongly");
+    finishTests("horn_schunck");
+  end func;

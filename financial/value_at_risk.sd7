@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Value at Risk (historical simulation)                           *)
+(*  Ported from TheAlgorithms/Python: financial/value_at_risk.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Return a sorted copy of the returns (insertion sort, ascending).
+ *)
+const func array float: sortedReturns (in array float: returns) is func
+  result
+    var array float: sorted is 0 times 0.0;
+  local
+    var float: current is 0.0;
+    var integer: index is 1;
+  begin
+    sorted := returns;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      while index > 1 and sorted[index - 1] > current do
+        sorted[index] := sorted[index - 1];
+        decr(index);
+      end while;
+      sorted[index] := current;
+    end for;
+  end func;
+
+(**
+ *  Linear interpolation between the closest ranks (NumPy type 7).
+ *)
+const func float: linearInterpolatedQuantile (in array float: sortedValues,
+                                              in float: quantile) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: position is 0.0;
+    var integer: lowerIndex is 0;
+    var float: fraction is 0.0;
+  begin
+    position := float(length(sortedValues) - 1) * quantile;
+    lowerIndex := trunc(position);
+    fraction := position - float(lowerIndex);
+    if lowerIndex = length(sortedValues) - 1 then
+      value := sortedValues[length(sortedValues)];
+    else
+      value := sortedValues[lowerIndex + 1] * (1.0 - fraction) +
+               sortedValues[lowerIndex + 2] * fraction;
+    end if;
+  end func;
+
+(**
+ *  Historical Value at Risk as the negative return quantile.
+ *)
+const func float: valueAtRisk (in array float: returns,
+                               in float: confidenceLevel) is func
+  result
+    var float: risk is 0.0;
+  local
+    var array float: sortedValues is 0 times 0.0;
+  begin
+    if length(returns) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if confidenceLevel <= 0.0 or confidenceLevel >= 1.0 then
+      raise RANGE_ERROR;
+    end if;
+    sortedValues := sortedReturns(returns);
+    risk := -linearInterpolatedQuantile(sortedValues, 1.0 - confidenceLevel);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(valueAtRisk([] (-10.0, -5.0, -2.0, 1.0, 4.0), 0.95) - 9.0) <
+          1.0E-12, "95 percent VaR interpolates between the two worst returns");
+    check(abs(valueAtRisk([] (-2.0, -1.0, 0.0, 1.0, 2.0, 3.0), 0.90) - 1.5) <
+          1.0E-12, "90 percent VaR of six returns");
+    check(abs(valueAtRisk([] (5.0, 10.0, 15.0), 0.75) - (-7.5)) < 1.0E-12,
+          "an all-positive sample gives a negative loss");
+    check(abs(valueAtRisk([] (-1.0, 0.0, 1.0), 0.5) - 0.0) < 1.0E-12,
+          "the median of a symmetric sample is zero");
+    check(abs(linearInterpolatedQuantile([] (-10.0, -5.0, -2.0, 1.0, 4.0),
+              0.05) - (-9.0)) < 1.0E-12,
+          "the interpolated quantile at rank 0.05");
+    check(valueAtRisk([] (-5.0, -4.0, -3.0, -2.0, -1.0), 0.99) >
+          valueAtRisk([] (-5.0, -4.0, -3.0, -2.0, -1.0), 0.80),
+          "a higher confidence reports a larger loss");
+    finishTests("value_at_risk");
+  end func;

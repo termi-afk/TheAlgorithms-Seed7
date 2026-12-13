@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Binary to hexadecimal                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/binary_to_hexadecimal.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: hexChars is "0123456789abcdef";
+
+(**
+ *  Convert a binary string into hexadecimal using the grouping method.
+ *)
+const func string: binToHexadecimal (in string: binaryStr) is func
+  result
+    var string: hexadecimal is "";
+  local
+    var string: padded is "";
+    var boolean: isNegative is FALSE;
+    var integer: index is 1;
+    var integer: value is 0;
+  begin
+    padded := trim(binaryStr);
+    if padded[1] = '-' then
+      isNegative := TRUE;
+      padded := padded[2 ..];
+    end if;
+    for index range 1 to 4 * (length(padded) div 4 + 1) - length(padded) do
+      padded := "0" & padded;
+    end for;
+    index := 1;
+    while index <= length(padded) do
+      value := 0;
+      if padded[index] = '1' then
+        value +:= 8;
+      end if;
+      if padded[index + 1] = '1' then
+        value +:= 4;
+      end if;
+      if padded[index + 2] = '1' then
+        value +:= 2;
+      end if;
+      if padded[index + 3] = '1' then
+        incr(value);
+      end if;
+      hexadecimal &:= str(hexChars[value + 1]);
+      index +:= 4;
+    end while;
+    hexadecimal := "0x" & hexadecimal;
+    if isNegative then
+      hexadecimal := "-" & hexadecimal;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(binToHexadecimal("101011111") = "0x15f", "101011111 becomes 0x15f");
+    check(binToHexadecimal("1010") = "0x0a", "1010 becomes 0x0a");
+    check(binToHexadecimal("-11101") = "-0x1d", "-11101 becomes -0x1d");
+    check(binToHexadecimal("0") = "0x0", "zero is 0x0");
+    check(binToHexadecimal("11111111") = "0x0ff", "11111111 is 0x0ff");
+    check(binToHexadecimal(" 10000 ") = "0x10", "whitespace is trimmed");
+    finishTests("binary_to_hexadecimal");
+  end func;

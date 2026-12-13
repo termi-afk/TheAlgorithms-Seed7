@@ -1,0 +1,201 @@
+(********************************************************************)
+(*  Skip list                                                       *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  skip_list.py                                                    *)
+(*                                                                  *)
+(*  Nodes live in an index-addressed pool.  Each node owns one      *)
+(*  forward index per level (0 means "no node").  A small LCG makes  *)
+(*  the level choices reproducible while keeping the probabilistic  *)
+(*  behaviour.                                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: maxLevel is 16;
+
+var array string: skipKeys is 0 times "";
+var array string: skipValues is 0 times "";
+var array array integer: forwards is 0 times (0 times 0);
+var array integer: nodeLevels is 0 times 0;
+var integer: levelCount is 0;
+var integer: randomState is 12345;
+
+const proc: initSkipList is func
+  begin
+    skipKeys := [] ("");
+    skipValues := [] ("");
+    forwards := [] (maxLevel times 0);
+    nodeLevels := [] (maxLevel);
+    levelCount := 0;
+    randomState := 12345;
+  end func;
+
+const func integer: randomLevel is func
+  result
+    var integer: level is 1;
+  begin
+    randomState := (randomState * 1103515245 + 12345) mod 2147483648;
+    while level < maxLevel and randomState mod 1000 < 500 do
+      incr(level);
+      randomState := (randomState * 1103515245 + 12345) mod 2147483648;
+    end while;
+  end func;
+
+(**
+ *  Find ``key`` and fill ``update`` with the rightmost node at each
+ *  level whose forward key is smaller than ``key``.  Returns the node
+ *  holding the key, or 0 when the key is absent.
+ *)
+const func integer: locateNode (in string: searchKey,
+                                inout array integer: update) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: node is 1;
+    var integer: level is 0;
+    var integer: candidate is 0;
+  begin
+    update := levelCount times 0;
+    for level range levelCount downto 1 do
+      while forwards[node][level] <> 0 and
+            skipKeys[forwards[node][level]] < searchKey do
+        node := forwards[node][level];
+      end while;
+      update[level] := node;
+    end for;
+    candidate := forwards[node][1];
+    if candidate <> 0 and skipKeys[candidate] = searchKey then
+      found := candidate;
+    end if;
+  end func;
+
+const func string: findValue (in string: searchKey) is func
+  result
+    var string: value is "";
+  local
+    var array integer: update is 0 times 0;
+    var integer: node is 0;
+  begin
+    node := locateNode(searchKey, update);
+    if node <> 0 then
+      value := skipValues[node];
+    end if;
+  end func;
+
+const proc: insertKey (in string: searchKey, in string: value) is func
+  local
+    var array integer: update is 0 times 0;
+    var integer: node is 0;
+    var integer: newLevel is 1;
+    var integer: level is 0;
+  begin
+    node := locateNode(searchKey, update);
+    if node <> 0 then
+      skipValues[node] := value;
+    else
+      newLevel := randomLevel;
+      if newLevel > levelCount then
+        for level range levelCount + 1 to newLevel do
+          update &:= [] (1);
+        end for;
+        levelCount := newLevel;
+      end if;
+      skipKeys &:= [] (searchKey);
+      skipValues &:= [] (value);
+      forwards &:= [] (maxLevel times 0);
+      nodeLevels &:= [] (newLevel);
+      node := length(skipKeys);
+      for level range 1 to newLevel do
+        forwards[node][level] := forwards[update[level]][level];
+        forwards[update[level]][level] := node;
+      end for;
+    end if;
+  end func;
+
+const proc: deleteKey (in string: searchKey) is func
+  local
+    var array integer: update is 0 times 0;
+    var integer: node is 0;
+    var integer: level is 0;
+  begin
+    node := locateNode(searchKey, update);
+    if node <> 0 then
+      for level range 1 to nodeLevels[node] do
+        if forwards[update[level]][level] = node then
+          forwards[update[level]][level] := forwards[node][level];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func string: keysString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := forwards[1][1];
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= ", ";
+      end if;
+      rendered &:= skipKeys[node];
+      node := forwards[node][1];
+    end while;
+  end func;
+
+const func integer: keyCount is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := forwards[1][1];
+    while node <> 0 do
+      incr(count);
+      node := forwards[node][1];
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    initSkipList;
+    check(findValue("missing") = "", "search on an empty skip list returns nothing");
+    check(keyCount = 0, "new skip list is empty");
+
+    insertKey("2", "Two");
+    check(findValue("2") = "Two", "insert then find two");
+    check(keysString = "2", "one key is listed");
+    insertKey("1", "One");
+    insertKey("3", "Three");
+    check(keysString = "1, 2, 3", "iterations are sorted");
+    deleteKey("2");
+    check(keysString = "1, 3", "deleted key disappears from iteration");
+    check(findValue("2") = "", "deleted key is not found");
+
+    insertKey("2", "Two");
+    insertKey("2", "Three");
+    check(findValue("2") = "Three", "inserting an existing key overrides the value");
+    check(keyCount = 3, "override does not add a key");
+    deleteKey("missing");
+    check(keyCount = 3, "deleting a missing key is a no-op");
+
+    insertKey("Key1", "12");
+    insertKey("V", "13");
+    insertKey("X", "14");
+    insertKey("Key2", "15");
+    deleteKey("V");
+    deleteKey("Key2");
+    check(findValue("V") = "", "V was deleted");
+    check(findValue("Key2") = "", "Key2 was deleted");
+    check(findValue("Key1") = "12" and findValue("X") = "14",
+          "other keys survive deletions");
+
+    insertKey("0", "zero");
+    deleteKey("0");
+    insertKey("9", "nine");
+    check(keysString = "1, 2, 3, 9, Key1, X", "keys stay sorted");
+    finishTests("skip_list");
+  end func;

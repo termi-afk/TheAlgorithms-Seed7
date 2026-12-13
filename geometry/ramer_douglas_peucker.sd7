@@ -1,0 +1,159 @@
+(********************************************************************)
+(*  Ramer-Douglas-Peucker polyline simplification                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  geometry/ramer_douglas_peucker.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: Points is array array float;
+
+const func float: euclideanDistance (in array float: pointA,
+                                     in array float: pointB) is
+  return sqrt((pointB[1] - pointA[1]) ** 2 +
+              (pointB[2] - pointA[2]) ** 2);
+
+const func float: perpendicularDistance (in array float: point,
+                                         in array float: lineStart,
+                                         in array float: lineEnd) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+    var float: segmentLengthSquared is 0.0;
+    var float: t is 0.0;
+    var float: nearestX is 0.0;
+    var float: nearestY is 0.0;
+  begin
+    dx := lineEnd[1] - lineStart[1];
+    dy := lineEnd[2] - lineStart[2];
+    segmentLengthSquared := dx * dx + dy * dy;
+    if segmentLengthSquared = 0.0 then
+      distance := euclideanDistance(point, lineStart);
+    else
+      t := ((point[1] - lineStart[1]) * dx +
+            (point[2] - lineStart[2]) * dy) / segmentLengthSquared;
+      if t < 0.0 then
+        t := 0.0;
+      elsif t > 1.0 then
+        t := 1.0;
+      end if;
+      nearestX := lineStart[1] + t * dx;
+      nearestY := lineStart[2] + t * dy;
+      distance := sqrt((point[1] - nearestX) ** 2 +
+                       (point[2] - nearestY) ** 2);
+    end if;
+  end func;
+
+(**
+ *  Simplify a polyline with the Ramer-Douglas-Peucker algorithm.
+ *  Returns an empty array for a negative epsilon.
+ *)
+const func Points: ramerDouglasPeucker (in Points: points,
+                                        in float: epsilon) is func
+  result
+    var Points: simplified is 0 times [] (0.0);
+  local
+    var array boolean: keep is 0 times FALSE;
+    var array integer: stackStart is 0 times 0;
+    var array integer: stackEnd is 0 times 0;
+    var integer: start is 0;
+    var integer: finish is 0;
+    var integer: index is 0;
+    var float: maxDistance is 0.0;
+    var integer: maxIndex is 0;
+    var float: distance is 0.0;
+  begin
+    simplified := 0 times [] (0.0);
+    if epsilon >= 0.0 then
+      if length(points) < 3 then
+        simplified := points;
+      else
+        keep := length(points) times FALSE;
+        keep[1] := TRUE;
+        keep[length(points)] := TRUE;
+        stackStart := [] (1);
+        stackEnd := [] (length(points));
+        while length(stackStart) > 0 do
+          start := stackStart[length(stackStart)];
+          finish := stackEnd[length(stackEnd)];
+          stackStart := stackStart[1 .. length(stackStart) - 1];
+          stackEnd := stackEnd[1 .. length(stackEnd) - 1];
+          if finish - start >= 2 then
+            maxDistance := 0.0;
+            maxIndex := start;
+            for index range start + 1 to finish - 1 do
+              distance := perpendicularDistance(points[index], points[start],
+                                                points[finish]);
+              if distance > maxDistance then
+                maxDistance := distance;
+                maxIndex := index;
+              end if;
+            end for;
+            if maxDistance > epsilon then
+              keep[maxIndex] := TRUE;
+              stackStart &:= start;
+              stackEnd &:= maxIndex;
+              stackStart &:= maxIndex;
+              stackEnd &:= finish;
+            end if;
+          end if;
+        end while;
+        for index range 1 to length(points) do
+          if keep[index] then
+            simplified &:= points[index];
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func boolean: samePoints (in Points: a, in Points: b) is func
+  result
+    var boolean: equal is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) <> length(b) then
+      equal := FALSE;
+    else
+      for index range 1 to length(a) do
+        if a[index][1] <> b[index][1] or a[index][2] <> b[index][2] then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(euclideanDistance([] (0.0, 0.0), [] (3.0, 4.0)) - 5.0) < 1.0E-9,
+          "euclidean distance");
+    check(abs(perpendicularDistance([] (4.0, 0.0), [] (0.0, 0.0),
+                                    [] (0.0, 3.0)) - 4.0) < 1.0E-9,
+          "perpendicular distance");
+    check(abs(perpendicularDistance([] (0.0, 2.0), [] (1.0, 0.0),
+                                    [] (3.0, 0.0)) - 2.2360679) < 1.0E-6,
+          "distance clamps to segment endpoint");
+    check(samePoints(ramerDouglasPeucker(0 times [] (0.0), 1.0), 0 times [] (0.0)),
+          "empty polyline");
+    check(samePoints(ramerDouglasPeucker([] ([] (0.0, 0.0)), 1.0),
+                     [] ([] (0.0, 0.0))), "single point");
+    check(samePoints(ramerDouglasPeucker([] ([] (0.0, 0.0), [] (1.0, 1.0)), 1.0),
+                     [] ([] (0.0, 0.0), [] (1.0, 1.0))), "two points");
+    check(samePoints(ramerDouglasPeucker([] ([] (0.0, 0.0), [] (1.0, 0.1),
+                                            [] (2.0, 0.0)), 0.5),
+                     [] ([] (0.0, 0.0), [] (2.0, 0.0))),
+          "middle point within epsilon is discarded");
+    check(samePoints(ramerDouglasPeucker([] ([] (0.0, 0.0), [] (1.0, 1.0),
+                                            [] (2.0, 0.0)), 0.5),
+                     [] ([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 0.0))),
+          "middle point beyond epsilon is kept");
+    check(length(ramerDouglasPeucker([] ([] (0.0, 0.0), [] (1.0, 1.0)), -1.0)) = 0,
+          "negative epsilon is rejected");
+    finishTests("ramer_douglas_peucker");
+  end func;

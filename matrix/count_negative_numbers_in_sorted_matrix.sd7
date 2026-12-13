@@ -1,0 +1,115 @@
+(********************************************************************)
+(*  Count negative numbers in a sorted matrix                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/count_negative_numbers_in_sorted_matrix.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the number of leading non-negative entries, i.e. the
+ *  0-based index of the first negative value (or the length when
+ *  there is no negative value).
+ *)
+const func integer: findNegativeIndex (in array integer: values) is func
+  result
+    var integer: boundary is 0;
+  local
+    var integer: left is 1;
+    var integer: right is 0;
+    var integer: middle is 0;
+  begin
+    if length(values) = 0 or values[1] < 0 then
+      boundary := 0;
+    else
+      left := 1;
+      right := length(values);
+      boundary := length(values);
+      while left <= right do
+        middle := (left + right) div 2;
+        if values[middle] < 0 and values[middle - 1] >= 0 then
+          boundary := middle - 1;
+          left := right + 1;
+        elsif values[middle] >= 0 then
+          left := middle + 1;
+        else
+          right := middle - 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: countNegativesBinarySearch (in array array integer: grid) is func
+  result
+    var integer: negatives is 0;
+  local
+    var integer: row is 1;
+    var integer: bound is 0;
+    var integer: total is 0;
+  begin
+    bound := length(grid[1]);
+    for row range 1 to length(grid) do
+      bound := findNegativeIndex(grid[row][1 .. bound]);
+      total := total + bound;
+    end for;
+    negatives := length(grid) * length(grid[1]) - total;
+  end func;
+
+const func integer: countNegativesBruteForce (in array array integer: grid) is func
+  result
+    var integer: negatives is 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(grid) do
+      for column range 1 to length(grid[1]) do
+        if grid[row][column] < 0 then
+          negatives := negatives + 1;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: countNegativesWithBreak (in array array integer: grid) is func
+  result
+    var integer: negatives is 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(grid) do
+      column := 1;
+      while column <= length(grid[1]) do
+        if grid[row][column] < 0 then
+          negatives := negatives + length(grid[1]) - column + 1;
+          column := length(grid[1]) + 1;
+        else
+          column := column + 1;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const array array integer: GRID1 is [] (
+      [] (4, 3, 2, -1), [] (3, 2, 1, -1),
+      [] (1, 1, -1, -2), [] (-1, -1, -2, -3));
+    const array array integer: GRID2 is [] ([] (3, 2), [] (1, 0));
+    const array array integer: GRID3 is [] ([] (7, 7, 6));
+    const array array integer: GRID4 is [] ([] (7, 7, 6), [] (-1, -2, -3));
+  begin
+    check(findNegativeIndex([] (0, 0, 0, 0)) = 4, "no negatives");
+    check(findNegativeIndex([] (4, 3, 2, -1)) = 3, "one negative");
+    check(findNegativeIndex([] (-1, -1, -2, -3)) = 0, "all negative");
+    check(findNegativeIndex(0 times 0) = 0, "empty array");
+    check(countNegativesBinarySearch(GRID1) = 8, "grid1 binary search");
+    check(countNegativesBinarySearch(GRID2) = 0, "grid2 binary search");
+    check(countNegativesBinarySearch(GRID3) = 0, "grid3 binary search");
+    check(countNegativesBinarySearch(GRID4) = 3, "grid4 binary search");
+    check(countNegativesBruteForce(GRID1) = 8, "grid1 brute force");
+    check(countNegativesWithBreak(GRID4) = 3, "grid4 with break");
+    finishTests("count_negative_numbers_in_sorted_matrix");
+  end func;

@@ -1,0 +1,153 @@
+(********************************************************************)
+(*  Brent's method                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/brent_method.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  1: x^3 - x - 2
+ *  2: x^2 + 1
+ *  3: x^2 - 2
+ *)
+const func float: brentFunction (in integer: which, in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    if which = 1 then
+      y := x ** 3.0 - x - 2.0;
+    elsif which = 2 then
+      y := x * x + 1.0;
+    else
+      y := x * x - 2.0;
+    end if;
+  end func;
+
+(**
+ *  Find a root in [left, right] with Brent's method.
+ *)
+const proc: brentMethod (in integer: which, in float: leftBound,
+    in float: rightBound, in float: tolerance, in integer: maxIterations,
+    inout float: root, inout boolean: found) is func
+  local
+    var float: left is 0.0;
+    var float: right is 0.0;
+    var float: fl is 0.0;
+    var float: fr is 0.0;
+    var float: c is 0.0;
+    var float: fc is 0.0;
+    var float: d is 0.0;
+    var float: s is 0.0;
+    var float: fs is 0.0;
+    var float: swapValue is 0.0;
+    var integer: iteration is 1;
+    var boolean: useBisection is FALSE;
+    var boolean: finished is FALSE;
+  begin
+    root := 0.0;
+    found := FALSE;
+    left := leftBound;
+    right := rightBound;
+    fl := brentFunction(which, left);
+    fr := brentFunction(which, right);
+    if fl * fr >= 0.0 then
+      found := FALSE;
+    else
+      if abs(fl) < abs(fr) then
+        swapValue := left; left := right; right := swapValue;
+        swapValue := fl; fl := fr; fr := swapValue;
+      end if;
+      c := left;
+      fc := fl;
+      d := right - left;
+      while iteration <= maxIterations and not finished do
+        if fr = 0.0 then
+          root := right;
+          found := TRUE;
+          finished := TRUE;
+        else
+          if fc <> fl and fc <> fr then
+            s := left * fr * fc / ((fl - fr) * (fl - fc)) +
+                 right * fl * fc / ((fr - fl) * (fr - fc)) +
+                 c * fl * fr / ((fc - fl) * (fc - fr));
+          else
+            s := right - fr * (right - left) / (fr - fl);
+          end if;
+          useBisection := FALSE;
+          if right > left then
+            if not ((3.0 * left + right) / 4.0 < s and s < right) then
+              useBisection := TRUE;
+            end if;
+          else
+            if not (right < s and s < (3.0 * left + right) / 4.0) then
+              useBisection := TRUE;
+            end if;
+          end if;
+          if iteration > 1 then
+            if abs(s - right) >= abs(right - c) / 2.0 then
+              useBisection := TRUE;
+            end if;
+            if abs(right - c) < tolerance then
+              useBisection := TRUE;
+            end if;
+          else
+            if abs(s - right) >= abs(c - d) / 2.0 then
+              useBisection := TRUE;
+            end if;
+            if abs(c - d) < tolerance then
+              useBisection := TRUE;
+            end if;
+          end if;
+          if useBisection then
+            s := (left + right) / 2.0;
+            d := right - left;
+          end if;
+          fs := brentFunction(which, s);
+          d := c;
+          c := right;
+          fc := fr;
+          if fl * fs < 0.0 then
+            right := s;
+            fr := fs;
+          else
+            left := s;
+            fl := fs;
+          end if;
+          if abs(fl) < abs(fr) then
+            swapValue := left; left := right; right := swapValue;
+            swapValue := fl; fl := fr; fr := swapValue;
+          end if;
+          if abs(right - left) < tolerance then
+            root := right;
+            found := TRUE;
+            finished := TRUE;
+          end if;
+          iteration +:= 1;
+        end if;
+      end while;
+      if not finished then
+        root := right;
+        found := TRUE;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var float: root is 0.0;
+    var boolean: found is FALSE;
+  begin
+    brentMethod(1, 1.0, 2.0, 1.0e-8, 100, root, found);
+    check(found, "cubic is bracketed on [1, 2]");
+    check(abs(root - 1.52138) < 1.0e-4, "cubic root matches doctest");
+    check(abs(brentFunction(1, root)) < 1.0e-10, "cubic root is accurate");
+    brentMethod(3, 0.0, 2.0, 1.0e-10, 200, root, found);
+    check(found and abs(root - sqrt(2.0)) < 1.0e-8, "square root of 2");
+    brentMethod(2, 0.0, 1.0, 1.0e-8, 100, root, found);
+    check(not found, "same-sign interval is rejected");
+    finishTests("brent_method");
+  end func;

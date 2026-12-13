@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Simple substitution cipher                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/simple_substitution_cipher.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: LETTERS is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Check that the key is a permutation of the alphabet; raises
+ *  RANGE_ERROR otherwise.
+ *)
+const func boolean: checkValidKey (in string: keyword) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var integer: index is 0;
+    var integer: other is 0;
+    var integer: matches is 0;
+  begin
+    valid := length(keyword) = 26;
+    if valid then
+      for index range 1 to 26 do
+        matches := 0;
+        for other range 1 to 26 do
+          if keyword[other] = LETTERS[index] then
+            incr(matches);
+          end if;
+        end for;
+        if matches <> 1 then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+    if not valid then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Translate a message with a substitution key, preserving case.
+ *)
+const func string: translateMessage (in string: keyword, in string: message,
+                                     in boolean: encrypting) is func
+  result
+    var string: translated is "";
+  local
+    var string: charsA is "";
+    var string: charsB is "";
+    var integer: index is 1;
+    var char: symbol is ' ';
+    var integer: position is 0;
+    var char: mapped is ' ';
+  begin
+    if encrypting then
+      charsA := LETTERS;
+      charsB := keyword;
+    else
+      charsA := keyword;
+      charsB := LETTERS;
+    end if;
+    for index range 1 to length(message) do
+      symbol := message[index];
+      position := pos(charsA, str(upper(symbol)));
+      if position = 0 then
+        translated &:= symbol;
+      else
+        mapped := charsB[position];
+        if symbol >= 'a' and symbol <= 'z' then
+          translated &:= lower(str(mapped));
+        else
+          translated &:= upper(str(mapped));
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func string: encryptMessage (in string: keyword,
+                                   in string: message) is
+  return translateMessage(keyword, message, TRUE);
+
+const func string: decryptMessage (in string: keyword,
+                                   in string: message) is
+  return translateMessage(keyword, message, FALSE);
+
+(**
+ *  Deterministic stand-in for the random key generator: the reversed
+ *  alphabet.
+ *)
+const func string: getRandomKey is func
+  result
+    var string: scrambled is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to 26 do
+      scrambled &:= LETTERS[27 - index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: keyword is "LFWOAYUISVKMNXPBDCRJTQEGHZ";
+    var string: randomKey is "";
+    var boolean: raised is FALSE;
+  begin
+    check(checkValidKey(keyword), "accepts a valid key");
+    block
+      ignore(checkValidKey("INVALIDKEY"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects an invalid key");
+    check(encryptMessage(keyword, "Harshil Darji") = "Ilcrism Olcvs",
+          "encrypt Harshil Darji");
+    check(decryptMessage(keyword, "Ilcrism Olcvs") = "Harshil Darji",
+          "decrypt Ilcrism Olcvs");
+    check(decryptMessage(keyword, encryptMessage(keyword, "Hello, World!")) =
+          "Hello, World!", "round trip keeps case and punctuation");
+    randomKey := getRandomKey;
+    check(length(randomKey) = 26 and checkValidKey(randomKey),
+          "random key is a valid permutation");
+    finishTests("simple_substitution_cipher");
+  end func;

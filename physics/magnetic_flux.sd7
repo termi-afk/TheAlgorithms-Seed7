@@ -1,0 +1,45 @@
+(********************************************************************)
+(*  Magnetic flux                                                   *)
+(*  Ported from TheAlgorithms/Python: physics/magnetic_flux.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func boolean: validFluxInput (in float: magneticField, in float: area,
+    in float: angle) is
+  return magneticField >= 0.0 and area >= 0.0 and
+      angle >= 0.0 and angle <= 180.0;
+
+(**
+ *  Magnetic flux Phi = B * A * cos(theta) through an area, with the
+ *  angle given in degrees and the result rounded to one decimal.
+ *)
+const func float: magneticFlux (in float: magneticField, in float: area,
+    in float: angle) is func
+  result
+    var float: flux is 0.0;
+  begin
+    if not validFluxInput(magneticField, area, angle) then
+      raise RANGE_ERROR;
+    end if;
+    flux := round10(magneticField * area * cos(angle * PI / 180.0), 1);
+  end func;
+
+const proc: main is func
+  begin
+    check(magneticFlux(50.0, 2.0, 0.0) = 100.0,
+        "field along the normal gives maximum flux");
+    check(magneticFlux(50.0, 2.0, 60.0) = 50.0, "60 degrees halves the flux");
+    check(magneticFlux(0.5, 4.0, 90.0) = 0.0, "field parallel to the area");
+    check(magneticFlux(1.0, 2.0, 180.0) = -2.0,
+        "opposite field reverses the flux");
+    check(magneticFlux(2.0, 3.0, 45.0) = 4.2, "45 degrees at 2 T over 3 m^2");
+    check(not validFluxInput(-1.0, 2.0, 30.0),
+        "negative magnetic field is rejected");
+    check(not validFluxInput(1.0, -2.0, 30.0), "negative area is rejected");
+    check(not validFluxInput(1.0, 2.0, 190.0), "angle above 180 is rejected");
+    finishTests("magnetic_flux");
+  end func;

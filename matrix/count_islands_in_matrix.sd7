@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Count islands in a matrix                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/count_islands_in_matrix.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: BoolMatrix is array array boolean;
+
+const func boolean: isSafe (in array array integer: graph,
+                            in integer: row, in integer: column,
+                            in BoolMatrix: visited) is
+  return row >= 1 and row <= length(graph) and
+         column >= 1 and column <= length(graph[1]) and
+         not visited[row][column] and graph[row][column] = 1;
+
+const proc: diffs (in array array integer: graph,
+                   in integer: row, in integer: column,
+                   inout BoolMatrix: visited) is func
+  local
+    const array integer: ROW_NBR is [] (-1, -1, -1, 0, 0, 1, 1, 1);
+    const array integer: COL_NBR is [] (-1, 0, 1, -1, 1, -1, 0, 1);
+    var integer: direction is 1;
+  begin
+    visited[row][column] := TRUE;
+    for direction range 1 to 8 do
+      if isSafe(graph, row + ROW_NBR[direction], column + COL_NBR[direction], visited) then
+        diffs(graph, row + ROW_NBR[direction], column + COL_NBR[direction], visited);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Count the groups of connected 1-cells, including diagonal links.
+ *)
+const func integer: countIslands (in array array integer: graph) is func
+  result
+    var integer: islands is 0;
+  local
+    var BoolMatrix: visited is 0 times [] (FALSE);
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    visited := length(graph) times (length(graph[1]) times FALSE);
+    for row range 1 to length(graph) do
+      for column range 1 to length(graph[1]) do
+        if not visited[row][column] and graph[row][column] = 1 then
+          diffs(graph, row, column, visited);
+          islands := islands + 1;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(countIslands([] ([] (1, 1, 0, 0),
+                           [] (0, 1, 0, 1),
+                           [] (1, 0, 0, 1))) = 2,
+          "two islands with diagonal links");
+    check(countIslands([] ([] (1, 1, 0),
+                           [] (1, 0, 0),
+                           [] (0, 0, 1))) = 2,
+          "connected and isolated islands");
+    check(countIslands([] ([] (0, 0), [] (0, 0))) = 0,
+          "no land means no islands");
+    check(countIslands([] ([] (1))) = 1, "single cell island");
+    check(countIslands([] ([] (1, 0), [] (0, 1))) = 1,
+          "diagonal cells form one island");
+    check(countIslands([] ([] (1, 1, 1))) = 1, "one row island");
+    finishTests("count_islands_in_matrix");
+  end func;

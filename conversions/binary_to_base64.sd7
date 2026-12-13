@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Binary to base64                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/binary_to_base64.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: base64Chars is "ABCDEFGHIJKLMNOPQRSTUVWXYZ" &
+                             "abcdefghijklmnopqrstuvwxyz" &
+                             "0123456789+/";
+
+(**
+ *  Convert a binary string to its base64 equivalent.  The input is
+ *  padded with leading zeros up to the next multiple of six bits.
+ *)
+const func string: binToBase64 (in string: binStr) is func
+  result
+    var string: base64Str is "";
+  local
+    var string: stripped is "";
+    var boolean: isNegative is FALSE;
+    var integer: index is 1;
+    var integer: value is 0;
+  begin
+    stripped := trim(binStr);
+    if stripped[1] = '-' then
+      isNegative := TRUE;
+      stripped := stripped[2 ..];
+    end if;
+    for index range 1 to 6 * (length(stripped) div 6 + 1) - length(stripped) do
+      stripped := "0" & stripped;
+    end for;
+    index := 1;
+    while index <= length(stripped) do
+      value := 0;
+      if stripped[index] = '1' then
+        value +:= 32;
+      end if;
+      if stripped[index + 1] = '1' then
+        value +:= 16;
+      end if;
+      if stripped[index + 2] = '1' then
+        value +:= 8;
+      end if;
+      if stripped[index + 3] = '1' then
+        value +:= 4;
+      end if;
+      if stripped[index + 4] = '1' then
+        value +:= 2;
+      end if;
+      if stripped[index + 5] = '1' then
+        incr(value);
+      end if;
+      base64Str &:= str(base64Chars[value + 1]);
+      index +:= 6;
+    end while;
+    if isNegative then
+      base64Str := "-" & base64Str;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(binToBase64("000001") = "AB", "000001 becomes AB");
+    check(binToBase64("0") = "A", "0 becomes A");
+    check(binToBase64("1") = "B", "1 becomes B");
+    check(binToBase64("-1") = "-B", "-1 becomes -B");
+    check(binToBase64(" -000001 ") = "-AB", "whitespace and sign");
+    check(binToBase64("111111") = "A/", "111111 becomes A/");
+    finishTests("binary_to_base64");
+  end func;

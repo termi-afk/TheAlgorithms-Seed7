@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  SI and binary prefix conversion                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/prefix_conversions.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const array string: siNames is [] ("yotta", "zetta", "exa", "peta", "tera",
+                                   "giga", "mega", "kilo", "hecto", "deca",
+                                   "deci", "centi", "milli", "micro", "nano",
+                                   "pico", "femto", "atto", "zepto", "yocto");
+const array integer: siValues is [] (24, 21, 18, 15, 12, 9, 6, 3, 2, 1,
+                                     -1, -2, -3, -6, -9, -12, -15, -18,
+                                     -21, -24);
+const array string: binaryNames is [] ("yotta", "zetta", "exa", "peta", "tera",
+                                       "giga", "mega", "kilo");
+const array integer: binaryValues is [] (8, 7, 6, 5, 4, 3, 2, 1);
+
+const func integer: siExponent (in string: prefix) is func
+  result
+    var integer: exponent is -1000;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(siNames) do
+      if lower(prefix) = siNames[index] then
+        exponent := siValues[index];
+      end if;
+    end for;
+  end func;
+
+const func integer: binaryExponent (in string: prefix) is func
+  result
+    var integer: exponent is -1000;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(binaryNames) do
+      if lower(prefix) = binaryNames[index] then
+        exponent := binaryValues[index];
+      end if;
+    end for;
+  end func;
+
+const func float: powerOf (in float: base, in integer: exponent) is func
+  result
+    var float: value is 1.0;
+  local
+    var integer: iteration is 1;
+  begin
+    for iteration range 1 to abs(exponent) do
+      value *:= base;
+    end for;
+    if exponent < 0 then
+      value := 1.0 / value;
+    end if;
+  end func;
+
+(**
+ *  Convert an amount from one SI prefix to another.
+ *)
+const func float: convertSiPrefix (in float: knownAmount, in string: knownPrefix,
+                                   in string: unknownPrefix) is func
+  result
+    var float: unknownAmount is 0.0;
+  begin
+    unknownAmount := knownAmount * powerOf(10.0,
+        siExponent(knownPrefix) - siExponent(unknownPrefix));
+  end func;
+
+(**
+ *  Convert an amount from one binary prefix to another.
+ *)
+const func float: convertBinaryPrefix (in float: knownAmount,
+                                       in string: knownPrefix,
+                                       in string: unknownPrefix) is func
+  result
+    var float: unknownAmount is 0.0;
+  begin
+    unknownAmount := knownAmount * powerOf(2.0,
+        (binaryExponent(knownPrefix) - binaryExponent(unknownPrefix)) * 10);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(convertSiPrefix(1.0, "kilo", "hecto"), 10.0), "kilo to hecto");
+    check(near(convertSiPrefix(1.0, "hecto", "kilo"), 0.1), "hecto to kilo");
+    check(near(convertSiPrefix(1.0, "kilo", "kilo"), 1.0), "kilo to kilo");
+    check(near(convertSiPrefix(1.0, "mega", "kilo"), 1000.0), "mega to kilo");
+    check(near(convertSiPrefix(1.0, "micro", "nano"), 1000.0), "micro to nano");
+    check(near(convertBinaryPrefix(1.0, "mega", "kilo"), 1024.0), "mebi to kibi");
+    check(near(convertBinaryPrefix(1.0, "kilo", "mega"), 0.0009765625), "kibi to mebi");
+    check(near(convertBinaryPrefix(1.0, "kilo", "kilo"), 1.0), "kilo to kilo binary");
+    finishTests("prefix_conversions");
+  end func;

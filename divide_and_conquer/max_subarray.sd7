@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Maximum subarray (divide and conquer)                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/max_subarray.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: subarrayResult is new struct
+    var integer: low is -1;
+    var integer: high is -1;
+    var float: sum is 0.0;
+  end struct;
+
+const func float: maxCrossSum (in array float: arr, in integer: low,
+                               in integer: mid, in integer: high,
+                               inout integer: maxLeft,
+                               inout integer: maxRight) is func
+  result
+    var float: crossSum is 0.0;
+  local
+    var float: leftSum is -1.0e30;
+    var float: rightSum is -1.0e30;
+    var float: sum is 0.0;
+    var integer: index is 1;
+  begin
+    maxLeft := low;
+    maxRight := mid + 1;
+    sum := 0.0;
+    for index range mid downto low do
+      sum +:= arr[index];
+      if sum > leftSum then
+        leftSum := sum;
+        maxLeft := index;
+      end if;
+    end for;
+    sum := 0.0;
+    for index range mid + 1 to high do
+      sum +:= arr[index];
+      if sum > rightSum then
+        rightSum := sum;
+        maxRight := index;
+      end if;
+    end for;
+    crossSum := leftSum + rightSum;
+  end func;
+
+const func subarrayResult: maxSubarray (in array float: arr, in integer: low,
+                                        in integer: high) is func
+  result
+    var subarrayResult: res is subarrayResult.value;
+  local
+    var integer: mid is 0;
+    var subarrayResult: leftRes is subarrayResult.value;
+    var subarrayResult: rightRes is subarrayResult.value;
+    var integer: crossLeft is 1;
+    var integer: crossRight is 1;
+    var float: crossSum is 0.0;
+  begin
+    if low = high then
+      res.low := low;
+      res.high := high;
+      res.sum := arr[low];
+    else
+      mid := (low + high) div 2;
+      leftRes := maxSubarray(arr, low, mid);
+      rightRes := maxSubarray(arr, mid + 1, high);
+      crossSum := maxCrossSum(arr, low, mid, high, crossLeft, crossRight);
+      if leftRes.sum >= rightRes.sum and leftRes.sum >= crossSum then
+        res := leftRes;
+      elsif rightRes.sum >= leftRes.sum and rightRes.sum >= crossSum then
+        res := rightRes;
+      else
+        res.low := crossLeft;
+        res.high := crossRight;
+        res.sum := crossSum;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Solve the maximum subarray problem.  The returned low/high values are
+ *  0-based indices, like the reference implementation; an empty input
+ *  yields ``low = high = -1`` and sum 0.
+ *)
+const func subarrayResult: solveMaxSubarray (in array float: arr) is func
+  result
+    var subarrayResult: res is subarrayResult.value;
+  begin
+    if length(arr) = 0 then
+      res.low := -1;
+      res.high := -1;
+      res.sum := 0.0;
+    else
+      res := maxSubarray(arr, 1, length(arr));
+      res.low -:= 1;
+      res.high -:= 1;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var subarrayResult: result is subarrayResult.value;
+  begin
+    result := solveMaxSubarray([] (-2.0, 1.0, -3.0, 4.0, -1.0, 2.0, 1.0,
+                                   -5.0, 4.0));
+    check(result.low = 3 and result.high = 6 and result.sum = 6.0,
+          "classic sample returns (3, 6, 6)");
+    result := solveMaxSubarray([] (2.0, 8.0, 9.0));
+    check(result.low = 0 and result.high = 2 and result.sum = 19.0,
+          "all positive values are taken");
+    result := solveMaxSubarray([] (0.0, 0.0));
+    check(result.low = 0 and result.high = 0 and result.sum = 0.0,
+          "zeros return a single zero");
+    result := solveMaxSubarray([] (-1.0, 0.0, 1.0));
+    check(result.low = 2 and result.high = 2 and result.sum = 1.0,
+          "negative prefix is skipped");
+    result := solveMaxSubarray([] (-2.0, -3.0, -1.0, -4.0, -6.0));
+    check(result.low = 2 and result.high = 2 and result.sum = -1.0,
+          "all negative values return the largest one");
+    result := solveMaxSubarray(0 times 0.0);
+    check(result.low = -1 and result.high = -1 and result.sum = 0.0,
+          "empty array returns (None, None, 0)");
+    finishTests("max_subarray");
+  end func;

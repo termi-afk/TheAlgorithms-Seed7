@@ -1,0 +1,132 @@
+(********************************************************************)
+(*  Bilateral filter                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/filters/bilateral_filter.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Gaussian function applied elementwise.
+ *)
+const func float: vecGaussian (in float: value, in float: variance) is func
+  result
+    var float: weight is 0.0;
+  local
+    var float: sigma is 0.0;
+  begin
+    sigma := sqrt(variance);
+    weight := 1.0 / (sigma * sqrt(2.0 * PI)) *
+              exp(-((value / sigma) ** 2) * 0.5);
+  end func;
+
+(**
+ *  Spatial Gaussian kernel based on the distance from the centre.
+ *)
+const func floatMatrix: getGaussKernel (in integer: kernelSize,
+                                        in float: spatialVariance) is func
+  result
+    var floatMatrix: kernel is 0 times (0 times 0.0);
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: distance is 0.0;
+  begin
+    for i range 1 to kernelSize do
+      kernel &:= 0 times 0.0;
+      for j range 1 to kernelSize do
+        distance := sqrt(float(abs(i - kernelSize div 2 - 1) ** 2 +
+                               abs(j - kernelSize div 2 - 1) ** 2));
+        kernel[i] &:= vecGaussian(distance, spatialVariance);
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Bilateral filter over the interior pixels. The border stays zero.
+ *)
+const func floatMatrix: bilateralFilter (in floatMatrix: image,
+                                         in float: spatialVariance,
+                                         in float: intensityVariance,
+                                         in integer: kernelSize) is func
+  result
+    var floatMatrix: filtered is 0 times (0 times 0.0);
+  local
+    var floatMatrix: gaussKernel is 0 times (0 times 0.0);
+    var integer: rows is 0;
+    var integer: cols is 0;
+    var integer: half is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var float: center is 0.0;
+    var float: weight is 0.0;
+    var float: weightSum is 0.0;
+    var float: valueSum is 0.0;
+  begin
+    rows := length(image);
+    cols := length(image[1]);
+    for row range 1 to rows do
+      filtered &:= cols times 0.0;
+    end for;
+    if kernelSize mod 2 = 0 then
+      raise RANGE_ERROR;
+    end if;
+    gaussKernel := getGaussKernel(kernelSize, spatialVariance);
+    half := kernelSize div 2;
+    for row range half + 1 to rows - half do
+      for col range half + 1 to cols - half do
+        center := image[row][col];
+        weightSum := 0.0;
+        valueSum := 0.0;
+        for i range 1 to kernelSize do
+          for j range 1 to kernelSize do
+            weight := gaussKernel[i][j] *
+                      vecGaussian(image[row + i - 1 - half]
+                                       [col + j - 1 - half] - center,
+                                  intensityVariance);
+            weightSum +:= weight;
+            valueSum +:= image[row + i - 1 - half]
+                              [col + j - 1 - half] * weight;
+          end for;
+        end for;
+        filtered[row][col] := valueSum / weightSum;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: image is 0 times (0 times 0.0);
+    var floatMatrix: filtered is 0 times (0 times 0.0);
+    var floatMatrix: kernel is 0 times (0 times 0.0);
+  begin
+    kernel := getGaussKernel(3, 1.0);
+    check(kernel[2][2] > kernel[1][1],
+          "the spatial kernel peaks at its centre");
+    check(abs(kernel[1][2] - kernel[2][1]) < 1.0E-15,
+          "the spatial kernel is symmetric");
+    image := 5 times (5 times 0.5);
+    filtered := bilateralFilter(image, 1.0, 1.0, 3);
+    check(abs(filtered[3][3] - 0.5) < 1.0E-12,
+          "a constant image is unchanged in the interior");
+    image := 5 times (5 times 0.5);
+    image[3][3] := 1.0;
+    filtered := bilateralFilter(image, 1.0, 1.0, 3);
+    check(filtered[3][3] < 1.0,
+          "a bright spike is smoothed towards its neighbours");
+    check(filtered[3][3] > 0.5,
+          "the bilateral weight keeps the spike above the background");
+    check(filtered[1][1] = 0.0,
+          "the border is zero padded");
+    check(abs(bilateralFilter(7 times (7 times 0.2), 1.0, 1.0, 5)[4][4] - 0.2) < 1.0E-12,
+          "a larger kernel also preserves a constant image");
+    finishTests("bilateral_filter");
+  end func;

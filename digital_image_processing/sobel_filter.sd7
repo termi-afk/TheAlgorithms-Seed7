@@ -1,0 +1,169 @@
+(********************************************************************)
+(*  Sobel edge detection                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/filters/sobel_filter.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: floatMatrix is array array float;
+
+const func intMatrix: kernelX is
+  return [] ([] (-1, 0, 1), [] (-2, 0, 2), [] (-1, 0, 1));
+
+const func intMatrix: kernelY is
+  return [] ([] (1, 2, 1), [] (0, 0, 0), [] (-1, -2, -1));
+
+(**
+ *  Convolve with edge padding.
+ *)
+const func intMatrix: convolveImage (in intMatrix: image,
+                                     in intMatrix: kernel) is func
+  result
+    var intMatrix: convolved is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: center is 1;
+    var integer: sourceRow is 0;
+    var integer: sourceCol is 0;
+    var integer: total is 0;
+  begin
+    center := length(kernel) div 2;
+    for row range 1 to length(image) do
+      convolved &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        total := 0;
+        for i range 1 to length(kernel) do
+          for j range 1 to length(kernel[i]) do
+            sourceRow := row + i - 1 - center;
+            sourceCol := col + j - 1 - center;
+            if sourceRow < 1 then sourceRow := 1; end if;
+            if sourceRow > length(image) then sourceRow := length(image); end if;
+            if sourceCol < 1 then sourceCol := 1; end if;
+            if sourceCol > length(image[row]) then
+              sourceCol := length(image[row]);
+            end if;
+            total +:= kernel[i][j] * image[sourceRow][sourceCol];
+          end for;
+        end for;
+        convolved[row] &:= total;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Gradient magnitude and direction (in radians).
+ *)
+const func array floatMatrix: sobelFilter (in intMatrix: image) is func
+  result
+    var array floatMatrix: result is 0 times (0 times (0 times 0.0));
+  local
+    var intMatrix: dstXInt is 0 times (0 times 0);
+    var intMatrix: dstYInt is 0 times (0 times 0);
+    var floatMatrix: dstX is 0 times (0 times 0.0);
+    var floatMatrix: dstY is 0 times (0 times 0.0);
+    var floatMatrix: magnitude is 0 times (0 times 0.0);
+    var floatMatrix: theta is 0 times (0 times 0.0);
+    var integer: maxX is 0;
+    var integer: maxY is 0;
+    var float: maxMagnitude is 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: value is 0.0;
+  begin
+    dstXInt := convolveImage(image, kernelX);
+    dstYInt := convolveImage(image, kernelY);
+    for row range 1 to length(image) do
+      dstX &:= 0 times 0.0;
+      dstY &:= 0 times 0.0;
+      magnitude &:= 0 times 0.0;
+      theta &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        if abs(dstXInt[row][col]) > maxX then maxX := abs(dstXInt[row][col]); end if;
+        if abs(dstYInt[row][col]) > maxY then maxY := abs(dstYInt[row][col]); end if;
+        dstX[row] &:= float(abs(dstXInt[row][col]));
+        dstY[row] &:= float(abs(dstYInt[row][col]));
+        magnitude[row] &:= 0.0;
+        theta[row] &:= 0.0;
+      end for;
+    end for;
+    if maxX = 0 then
+      for row range 1 to length(image) do
+        for col range 1 to length(image[row]) do
+          dstX[row][col] := 0.0;
+        end for;
+      end for;
+    else
+      for row range 1 to length(image) do
+        for col range 1 to length(image[row]) do
+          dstX[row][col] := dstX[row][col] * 255.0 / float(maxX);
+        end for;
+      end for;
+    end if;
+    if maxY = 0 then
+      for row range 1 to length(image) do
+        for col range 1 to length(image[row]) do
+          dstY[row][col] := 0.0;
+        end for;
+      end for;
+    else
+      for row range 1 to length(image) do
+        for col range 1 to length(image[row]) do
+          dstY[row][col] := dstY[row][col] * 255.0 / float(maxY);
+        end for;
+      end for;
+    end if;
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        value := sqrt(dstX[row][col] ** 2 + dstY[row][col] ** 2);
+        if value > maxMagnitude then maxMagnitude := value; end if;
+        magnitude[row][col] := value;
+        theta[row][col] := atan2(dstY[row][col], dstX[row][col]);
+      end for;
+    end for;
+    if maxMagnitude > 0.0 then
+      for row range 1 to length(image) do
+        for col range 1 to length(image[row]) do
+          magnitude[row][col] := magnitude[row][col] * 255.0 / maxMagnitude;
+        end for;
+      end for;
+    end if;
+    result := [] (magnitude, theta);
+  end func;
+
+const proc: main is func
+  local
+    var array floatMatrix: result is 0 times (0 times (0 times 0.0));
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    check(kernelX = [] ([] (-1, 0, 1), [] (-2, 0, 2), [] (-1, 0, 1)),
+          "the Sobel x kernel");
+    check(kernelY = [] ([] (1, 2, 1), [] (0, 0, 0), [] (-1, -2, -1)),
+          "the Sobel y kernel");
+    result := sobelFilter([] ([] (5, 5), [] (5, 5)));
+    check(result[1] = [] ([] (0.0, 0.0), [] (0.0, 0.0)),
+          "a flat image has zero gradient magnitude");
+    result := sobelFilter([] ([] (5, 5), [] (5, 5)));
+    check(result[2] = [] ([] (0.0, 0.0), [] (0.0, 0.0)),
+          "a flat image has zero gradient direction");
+    image := [] ([] (0, 0, 100), [] (0, 0, 100), [] (0, 0, 100));
+    result := sobelFilter(image);
+    check(result[1][2][2] > 0.0,
+          "a vertical edge produces a gradient at its centre");
+    check(abs(result[2][2][2] - 0.0) < 1.0E-12 or
+          abs(result[2][2][2] - PI / 2.0) < 1.0E-12,
+          "the vertical edge direction is along x");
+    image := [] ([] (0, 0, 0), [] (0, 0, 0), [] (100, 100, 100));
+    result := sobelFilter(image);
+    check(result[1][2][2] > 0.0,
+          "a horizontal edge also produces a gradient");
+    finishTests("sobel_filter");
+  end func;

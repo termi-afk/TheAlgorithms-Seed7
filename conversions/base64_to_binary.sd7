@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Base64 to binary                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/base64_to_binary.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: upperChars is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const string: lowerChars is "abcdefghijklmnopqrstuvwxyz";
+const string: digitChars is "0123456789";
+
+(**
+ *  Return the six-bit binary encoding of one base64 character.
+ *)
+const func string: bitsOfBase64 (in char: symbol) is func
+  result
+    var string: bits is "";
+  local
+    var integer: value is -1;
+    var integer: bit is 0;
+  begin
+    if pos(upperChars, str(symbol)) <> 0 then
+      value := pos(upperChars, str(symbol)) - 1;
+    elsif pos(lowerChars, str(symbol)) <> 0 then
+      value := pos(lowerChars, str(symbol)) - 1 + 26;
+    elsif pos(digitChars, str(symbol)) <> 0 then
+      value := pos(digitChars, str(symbol)) - 1 + 52;
+    elsif symbol = '+' then
+      value := 62;
+    elsif symbol = '/' then
+      value := 63;
+    end if;
+    for bit range 5 downto 0 do
+      if (value >> bit) rem 2 = 1 then
+        bits &:= "1";
+      else
+        bits &:= "0";
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Convert a base64 string to its binary equivalent.
+ *)
+const func string: base64ToBin (in string: base64Str) is func
+  result
+    var string: binStr is "";
+  local
+    var string: stripped is "";
+    var boolean: isNegative is FALSE;
+    var integer: index is 1;
+  begin
+    stripped := trim(base64Str);
+    if stripped[1] = '-' then
+      isNegative := TRUE;
+      stripped := stripped[2 ..];
+    end if;
+    for index range 1 to length(stripped) do
+      binStr &:= bitsOfBase64(stripped[index]);
+    end for;
+    if isNegative then
+      binStr := "-" & binStr;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(base64ToBin("ABC") = "000000000001000010", "ABC decodes to 18 bits");
+    check(base64ToBin("    -abc    ") = "-011010011011011100",
+          "leading minus and whitespace");
+    check(base64ToBin("A") = "000000", "A is 000000");
+    check(base64ToBin("/") = "111111", "/ is 111111");
+    check(base64ToBin("0") = "110100", "0 is 110100");
+    check(base64ToBin("z") = "110011", "z is 110011");
+    finishTests("base64_to_binary");
+  end func;

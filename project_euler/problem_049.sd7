@@ -1,0 +1,86 @@
+(********************************************************************)
+(*  Prime permutations                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_049      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 9999;
+
+const func array boolean: primeSieve (in integer: limit) is func
+  result
+    var array boolean: prime is 0 times FALSE;
+  local
+    var integer: number is 2;
+    var integer: multiple is 0;
+  begin
+    prime := (limit + 1) times TRUE;
+    prime[1] := FALSE;
+    while number * number <= limit do
+      if prime[number] then
+        multiple := number * number;
+        while multiple <= limit do
+          prime[multiple] := FALSE;
+          multiple +:= number;
+        end while;
+      end if;
+      number +:= 1;
+    end while;
+  end func;
+
+const func string: sortedDigits (in integer: number) is func
+  result
+    var string: digits is "";
+  local
+    var array string: chars is 0 times "";
+    var string: text is "";
+    var integer: index is 1;
+  begin
+    text := str(number);
+    for index range 1 to length(text) do
+      chars &:= [] (str(text[index]));
+    end for;
+    chars := sort(chars);
+    for index range 1 to length(chars) do
+      digits &:= chars[index];
+    end for;
+  end func;
+
+const func string: solve is func
+  result
+    var string: answer is "";
+  local
+    var array boolean: prime is 0 times FALSE;
+    var integer: first is 1000;
+    var integer: increment is 1;
+    var integer: second is 0;
+    var integer: third is 0;
+    var string: signature is "";
+  begin
+    prime := primeSieve(LIMIT);
+    for first range 1000 to LIMIT - 2 * 3330 do
+      if prime[first] and first <> 1487 then
+        signature := sortedDigits(first);
+        for increment range 1 to (LIMIT - first) div 2 do
+          second := first + increment;
+          third := first + 2 * increment;
+          if prime[second] and prime[third] and
+              sortedDigits(second) = signature and
+              sortedDigits(third) = signature then
+            answer := str(first) & str(second) & str(third);
+            first := LIMIT;
+            increment := LIMIT;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(sortedDigits(2969) = sortedDigits(9629), "permutation check");
+    check(solve = "296962999629", "problem 49");
+    finishTests("problem_049");
+  end func;

@@ -1,0 +1,120 @@
+(********************************************************************)
+(*  Eulerian path and circuit for undirected graphs                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/eulerian_path_and_circuit_for_undirected_graph.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: boolMatrix is array array boolean;
+
+(**
+ *  Depth first walk that consumes every edge once, appending the
+ *  visited vertices to ``path``.
+ *)
+const proc: dfsEuler (in intMatrix: graph, in integer: vertex,
+                      inout boolMatrix: visitedEdge,
+                      inout array integer: path) is func
+  local
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    path &:= vertex;
+    for index range 1 to length(graph[vertex]) do
+      neighbour := graph[vertex][index];
+      if not visitedEdge[vertex][neighbour] then
+        visitedEdge[vertex][neighbour] := TRUE;
+        visitedEdge[neighbour][vertex] := TRUE;
+        dfsEuler(graph, neighbour, visitedEdge, path);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return 1 for an Eulerian circuit, 2 for an Eulerian path, 3 when the
+ *  graph is not Eulerian; the second value is the odd-degree vertex (or -1).
+ *)
+const func array integer: classifyEuler (in intMatrix: graph,
+                                         in integer: maxNode) is func
+  result
+    var array integer: classification is 0 times 0;
+  local
+    var integer: vertex is 1;
+    var integer: oddEdgeNodes is 0;
+    var integer: oddNode is -1;
+  begin
+    for vertex range 1 to maxNode do
+      if vertex <= length(graph) then
+        if length(graph[vertex]) mod 2 = 1 then
+          oddEdgeNodes +:= 1;
+          oddNode := vertex;
+        end if;
+      end if;
+    end for;
+    if oddEdgeNodes = 0 then
+      classification := [] (1, oddNode);
+    elsif oddEdgeNodes = 2 then
+      classification := [] (2, oddNode);
+    else
+      classification := [] (3, oddNode);
+    end if;
+  end func;
+
+(**
+ *  Euler path/circuit; empty array when the graph is not Eulerian.
+ *)
+const func array integer: eulerPath (in intMatrix: graph,
+                                     in integer: maxNode) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var array integer: classification is 0 times 0;
+    var boolMatrix: visitedEdge is 0 times 0 times FALSE;
+    var integer: startNode is 1;
+    var integer: row is 1;
+  begin
+    classification := classifyEuler(graph, maxNode);
+    if classification[1] <> 3 then
+      if classification[1] = 2 then
+        startNode := classification[2];
+      end if;
+      visitedEdge := (maxNode + 1) times ((maxNode + 1) times FALSE);
+      path := 0 times 0;
+      dfsEuler(graph, startNode, visitedEdge, path);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    graph := [] ([] (2, 3, 4), [] (1, 3), [] (1, 2),
+                 [] (1, 5), [] (4));
+    check(classifyEuler(graph, 10) = [] (2, 5),
+          "sample graph has an Euler path starting at 5");
+    check(eulerPath(graph, 10) = [] (5, 4, 1, 2, 3, 1),
+          "Euler path is 5-4-1-2-3-1");
+
+    graph := [] ([] (2, 3), [] (1, 3), [] (1, 2));
+    check(classifyEuler(graph, 10) = [] (1, -1),
+          "a triangle is an Eulerian circuit");
+    check(eulerPath(graph, 10) = [] (1, 2, 3, 1),
+          "Euler circuit is 1-2-3-1");
+
+    graph := [] ([] (2, 3, 4), [] (1, 3, 4), [] (1, 2),
+                 [] (1, 2, 5), [] (4));
+    check(classifyEuler(graph, 10) = [] (3, 5),
+          "four odd degree vertices mean no Euler path");
+    check(eulerPath(graph, 10) = 0 times 0,
+          "non-Eulerian graph has no path");
+
+    graph := [] (0 times 0);
+    check(classifyEuler(graph, 10) = [] (1, -1),
+          "isolated vertices form an Eulerian circuit");
+    check(eulerPath(graph, 10) = [] (1),
+          "isolated graph yields a single vertex path");
+    finishTests("eulerian_path_and_circuit_for_undirected_graph");
+  end func;

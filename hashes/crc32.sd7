@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  CRC32                                                           *)
+(*  Ported from TheAlgorithms/Python: hashes/crc32.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: POLYNOMIAL is 16#EDB88320;
+
+const func integer: bitAnd (in integer: a, in integer: b) is
+  return integer(bin64(a) & bin64(b));
+
+const func integer: bitXor (in integer: a, in integer: b) is
+  return integer(bin64(a) >< bin64(b));
+
+(**
+ *  Generate the CRC32 lookup table for the IEEE 802.3 polynomial.
+ *)
+const func array integer: generateCrc32Table is func
+  result
+    var array integer: table is 0 times 0;
+  local
+    var integer: index is 0;
+    var integer: crc is 0;
+    var integer: bit is 0;
+  begin
+    for index range 0 to 255 do
+      crc := index;
+      for bit range 1 to 8 do
+        if crc mod 2 = 1 then
+          crc := bitXor(crc >> 1, POLYNOMIAL);
+        else
+          crc := crc >> 1;
+        end if;
+      end for;
+      table &:= crc;
+    end for;
+  end func;
+
+(**
+ *  Calculate the CRC32 hash of the bytes of ``data``.
+ *)
+const func integer: crc32 (in string: data) is func
+  result
+    var integer: checksum is 0;
+  local
+    var array integer: table is 0 times 0;
+    var integer: crc is 0;
+    var integer: index is 1;
+    var integer: tableIndex is 0;
+  begin
+    table := generateCrc32Table;
+    crc := 16#FFFFFFFF;
+    for index range 1 to length(data) do
+      tableIndex := bitAnd(bitXor(crc, ord(data[index])), 16#FF);
+      crc := bitXor(crc >> 8, table[tableIndex + 1]);
+    end for;
+    checksum := bitXor(crc, 16#FFFFFFFF);
+  end func;
+
+const proc: main is func
+  begin
+    check(length(generateCrc32Table) = 256, "table has 256 entries");
+    check(generateCrc32Table[1] = 0, "table entry zero is zero");
+    check(generateCrc32Table[129] = 16#EDB88320,
+          "table entry 128 is the polynomial");
+    check(crc32("") = 0, "empty input has zero crc");
+    check(crc32("Hello World") = 1243066710, "crc of Hello World");
+    check(crc32("a") = 3904355907, "crc of a");
+    check(crc32("abc") = 891568578, "crc of abc");
+    check(crc32("123456789") = 3421780262, "crc of 123456789");
+    check(crc32("Algorithms") = 3866870335, "crc of Algorithms");
+    finishTests("crc32");
+  end func;

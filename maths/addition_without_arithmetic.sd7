@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Addition without arithmetic                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/addition_without_arithmetic.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bitset.s7i";
+  include "test.s7i";
+
+(* Bitwise XOR of two non-negative integers, using bit sets. *)
+const func integer: xorBits (in integer: a, in integer: b) is
+  return integer(bitset(a) >< bitset(b));
+
+(* Bitwise AND of two non-negative integers, using bit sets. *)
+const func integer: andBits (in integer: a, in integer: b) is
+  return integer(bitset(a) & bitset(b));
+
+(* Add two non-negative integers with the carry algorithm. *)
+const func integer: addNonNegative (in integer: first, in integer: second) is func
+  result
+    var integer: sum is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: carry is 0;
+  begin
+    a := first;
+    b := second;
+    while b <> 0 do
+      carry := andBits(a, b);
+      a := xorBits(a, b);
+      b := carry << 1;
+    end while;
+    sum := a;
+  end func;
+
+(* Subtract second from first, where first >= second >= 0. *)
+const func integer: subNonNegative (in integer: first, in integer: second) is func
+  result
+    var integer: difference is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: bit is 1;
+    var integer: abit is 0;
+    var integer: bbit is 0;
+    var integer: borrow is 0;
+    var integer: digit is 0;
+  begin
+    a := first;
+    b := second;
+    while a > 0 or b > 0 or borrow <> 0 do
+      abit := a mod 2;
+      bbit := b mod 2;
+      digit := abit - bbit - borrow;
+      if digit < 0 then
+        digit +:= 2;
+        borrow := 1;
+      else
+        borrow := 0;
+      end if;
+      difference +:= digit * bit;
+      a := a div 2;
+      b := b div 2;
+      bit *:= 2;
+    end while;
+  end func;
+
+const func integer: add (in integer: first, in integer: second) is func
+  result
+    var integer: value is 0;
+  begin
+    if first >= 0 and second >= 0 then
+      value := addNonNegative(first, second);
+    elsif first < 0 and second < 0 then
+      value := -addNonNegative(-first, -second);
+    elsif first < 0 then
+      if -first > second then
+        value := -subNonNegative(-first, second);
+      else
+        value := subNonNegative(second, -first);
+      end if;
+    else
+      if -second > first then
+        value := -subNonNegative(-second, first);
+      else
+        value := subNonNegative(first, -second);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(add(3, 5) = 8, "3 + 5 = 8");
+    check(add(13, 5) = 18, "13 + 5 = 18");
+    check(add(-7, 2) = -5, "-7 + 2 = -5");
+    check(add(0, -7) = -7, "0 + -7 = -7");
+    check(add(-321, 1) = -320, "-321 + 1 = -320");
+    check(add(0, 0) = 0, "0 + 0 = 0");
+    check(add(-5, -9) = -14, "-5 + -9 = -14");
+    finishTests("addition_without_arithmetic");
+  end func;

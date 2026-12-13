@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Wildcard matching with '?' and '*'                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/wildcard_matching.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  TRUE when the whole ``text`` matches ``pattern``, where '?' matches
+ *  one character and '*' matches any sequence.
+ *)
+const func boolean: isMatch (in string: text, in string: pattern) is func
+  result
+    var boolean: matches is FALSE;
+  local
+    var integer: textLength is 0;
+    var integer: patternLength is 0;
+    var array array boolean: dp is 0 times [] (FALSE);
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    textLength := length(text);
+    patternLength := length(pattern);
+    dp := (textLength + 1) times ((patternLength + 1) times FALSE);
+    dp[1][1] := TRUE;
+    for j range 1 to patternLength do
+      if pattern[j] = '*' and dp[1][j] then
+        dp[1][j + 1] := TRUE;
+      end if;
+    end for;
+    for i range 1 to textLength do
+      for j range 1 to patternLength do
+        if pattern[j] = text[i] or pattern[j] = '?' then
+          dp[i + 1][j + 1] := dp[i][j];
+        elsif pattern[j] = '*' then
+          dp[i + 1][j + 1] := dp[i][j + 1] or dp[i + 1][j];
+        end if;
+      end for;
+    end for;
+    matches := dp[textLength + 1][patternLength + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(isMatch("", ""), "both empty");
+    check(not isMatch("aa", "a"), "unmatched character");
+    check(isMatch("abc", "abc"), "identical strings");
+    check(isMatch("abc", "*c"), "star prefix");
+    check(isMatch("abc", "a*"), "star suffix");
+    check(isMatch("abc", "*a*"), "star both sides");
+    check(isMatch("abc", "?b?"), "question marks");
+    check(isMatch("abc", "*?"), "star with question mark");
+    check(not isMatch("abc", "a*d"), "wrong last character");
+    check(not isMatch("abc", "a*c?"), "too short pattern");
+    check(not isMatch("baaabab", "*****ba*****ba"), "long false case");
+    check(isMatch("baaabab", "*****ba*****ab"), "long true case");
+    check(isMatch("aa", "*"), "star matches all");
+    finishTests("wildcard_matching");
+  end func;

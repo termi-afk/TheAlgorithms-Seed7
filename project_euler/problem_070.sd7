@@ -1,0 +1,59 @@
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: digitSignature (in integer: n) is func
+  result
+    var integer: signature is 0;
+  local
+    var integer: remaining is 0;
+    var integer: digit is 0;
+  begin
+    remaining := n;
+    while remaining > 0 do
+      digit := remaining mod 10;
+      signature +:= 1 << (3 * digit);
+      remaining := remaining div 10;
+    end while;
+  end func;
+
+const func integer: totientPermutationMinimum (in integer: limit) is func
+  result
+    var integer: answer is 1;
+  local
+    var array integer: phi is 0 times 0;
+    var integer: n is 0;
+    var integer: multiple is 0;
+    var integer: bestNumerator is 1;
+    var integer: bestDenominator is 0;
+  begin
+    phi := (limit + 1) times 0;
+    for n range 1 to limit do
+      phi[n] := n;
+    end for;
+    for n range 2 to limit do
+      if phi[n] = n then
+        phi[n] := n - 1;
+        multiple := 2 * n;
+        while multiple <= limit do
+          phi[multiple] := (phi[multiple] div n) * (n - 1);
+          multiple +:= n;
+        end while;
+      end if;
+    end for;
+    for n range 2 to limit do
+      if n * bestDenominator < bestNumerator * phi[n] and
+         digitSignature(n) = digitSignature(phi[n]) then
+        bestNumerator := n;
+        bestDenominator := phi[n];
+      end if;
+    end for;
+    answer := bestNumerator;
+  end func;
+
+const proc: main is func
+  begin
+    check(totientPermutationMinimum(100) = 21, "up to 100");
+    check(totientPermutationMinimum(10000) = 4435, "up to 10000");
+    check(totientPermutationMinimum(10000000) = 8319823, "problem 70");
+    finishTests("problem_070");
+  end func;

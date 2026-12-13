@@ -1,0 +1,139 @@
+(********************************************************************)
+(*  Sum of digits sequence                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_551/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const func integer: digitSum (in var integer: number) is func
+  result
+    var integer: total is 0;
+  begin
+    while number > 0 do
+      total +:= number mod 10;
+      number := number div 10;
+    end while;
+  end func;
+
+(*  Cached jumps for the recurrence a(n + 1) = a(n) + digitSum(a(n)).
+    A jump is indexed by the low part c, the digit sum s of the high
+    part, and the number of low digits k.                             *)
+var hash [string] integer: memoDiff is (hash [string] integer).value;
+var hash [string] integer: memoSteps is (hash [string] integer).value;
+
+(**
+ *  Advance c until it first reaches 10^k, adding s + digitSum(c) at
+ *  every step.  Returns [total increment, number of steps].
+ *)
+const func array integer: jumpToBoundary (in integer: c,
+                                          in integer: s,
+                                          in integer: k) is func
+  result
+    var array integer: jump is 0 times 0;
+  local
+    var string: stateKey is "";
+    var integer: current is 0;
+    var integer: base is 0;
+    var integer: half is 0;
+    var integer: high is 0;
+    var integer: low is 0;
+    var integer: highSum is 0;
+    var integer: totalDiff is 0;
+    var integer: totalSteps is 0;
+    var integer: subDiff is 0;
+    var integer: subSteps is 0;
+    var array integer: subJump is 0 times 0;
+  begin
+    stateKey := str(k) & ":" & str(s) & ":" & str(c);
+    if stateKey in memoDiff then
+      jump := [] (memoDiff[stateKey], memoSteps[stateKey]);
+    else
+      if k <= 3 then
+        base := 10 ** k;
+        current := c;
+        while current < base do
+          current +:= s + digitSum(current);
+          totalSteps +:= 1;
+        end while;
+        totalDiff := current - c;
+      else
+        half := 10 ** (k - 1);
+        high := c div half;
+        low := c mod half;
+        while high < 10 do
+          highSum := s + digitSum(high);
+          subJump := jumpToBoundary(low, highSum, k - 1);
+          subDiff := subJump[1];
+          subSteps := subJump[2];
+          totalDiff +:= subDiff;
+          totalSteps +:= subSteps;
+          low +:= subDiff;
+          high +:= low div half;
+          low := low mod half;
+        end while;
+      end if;
+      memoDiff @:= [stateKey] totalDiff;
+      memoSteps @:= [stateKey] totalSteps;
+      jump := [] (totalDiff, totalSteps);
+    end if;
+  end func;
+
+(**
+ *  The n-th term of the sequence, where a(0) = 1 and a(n + 1) is
+ *  a(n) plus the sum of the digits of a(n).
+ *)
+const func integer: solution (in integer: n) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: remaining is 0;
+    var integer: bestDiff is 0;
+    var integer: bestSteps is 0;
+    var boolean: found is FALSE;
+    var integer: k is 0;
+    var integer: base is 0;
+    var integer: c is 0;
+    var integer: high is 0;
+    var integer: highSum is 0;
+    var array integer: jump is 0 times 0;
+  begin
+    remaining := n - 1;
+    while remaining > 0 do
+      bestSteps := 0;
+      bestDiff := 0;
+      found := FALSE;
+      for k range 0 to 18 do
+        base := 10 ** k;
+        c := value mod base;
+        high := value div base;
+        highSum := digitSum(high);
+        jump := jumpToBoundary(c, highSum, k);
+        if jump[2] <= remaining and jump[2] > bestSteps then
+          bestSteps := jump[2];
+          bestDiff := jump[1];
+          found := TRUE;
+        end if;
+      end for;
+      if found then
+        value +:= bestDiff;
+        remaining -:= bestSteps;
+      else
+        value +:= digitSum(value);
+        remaining -:= 1;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(1) = 1, "a(1) = 1");
+    check(solution(2) = 2, "a(2) = 2");
+    check(solution(10) = 62, "a(10) = 62");
+    check(solution(100) = 1205, "a(100) = 1205");
+    check(solution(1000000) = 31054319, "given a(10^6)");
+    check(solution(1000000000000000) = 73597483551591773, "problem 551");
+    finishTests("problem_551");
+  end func;

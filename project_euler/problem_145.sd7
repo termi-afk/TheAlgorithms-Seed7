@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  How many reversible numbers are there below one-billion?        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_145/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Count reversible numbers of the given length by filling digit pairs
+ *  from the outside in and tracking the parity of the current addition
+ *  remainder.
+ *)
+const func integer: slowReversible (in integer: remaining,
+                                    in integer: remainder,
+                                    inout array integer: digits,
+                                    in integer: length) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: index is 0;
+    var integer: digit is 0;
+    var integer: digit1 is 0;
+    var integer: digit2 is 0;
+    var integer: rest is 0;
+    var boolean: evenParity is FALSE;
+  begin
+    if remaining = 0 then
+      if digits[1] <> 0 and digits[length] <> 0 then
+        total := 1;
+        rest := remainder;
+        index := length div 2 - 1;
+        while index >= 0 and total = 1 do
+          rest +:= digits[index + 1] + digits[length - index];
+          if rest mod 2 = 0 then
+            total := 0;
+          end if;
+          rest := rest div 10;
+          decr(index);
+        end while;
+      end if;
+    elsif remaining = 1 then
+      if remainder mod 2 <> 0 then
+        for digit range 0 to 9 do
+          digits[length div 2 + 1] := digit;
+          total +:= slowReversible(0,
+                                   (remainder + 2 * digit) div 10,
+                                   digits, length);
+        end for;
+      end if;
+    else
+      for digit1 range 0 to 9 do
+        digits[(length + remaining) div 2] := digit1;
+        evenParity := (remainder + digit1) mod 2 = 0;
+        for digit2 range 0 to 9 do
+          if (evenParity and digit2 mod 2 = 1) or
+             (not evenParity and digit2 mod 2 = 0) then
+            digits[(length - remaining) div 2 + 1] := digit2;
+            total +:= slowReversible(remaining - 2,
+                                     (remainder + digit1 + digit2) div 10,
+                                     digits, length);
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: length is 1;
+    var array integer: digits is 0 times 0;
+  begin
+    for length range 1 to 9 do
+      if (length - 1) mod 4 <> 0 then
+        digits := length times 0;
+        answer +:= slowReversible(length, 0, digits, length);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution = 608720, "problem 145");
+    finishTests("problem_145");
+  end func;

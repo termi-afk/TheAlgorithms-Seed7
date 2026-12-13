@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Elementary cellular automaton - Rule 30                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  cellular_automata/elementary_cellular_automaton.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: cellGrid is array array integer;
+
+(**
+ *  One step of Wolfram's Rule 30.  Missing neighbours count as zero.
+ *)
+const func array integer: rule30Step (in array integer: current) is func
+  result
+    var array integer: nextGen is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: left is 0;
+    var integer: center is 0;
+    var integer: right is 0;
+    var integer: pattern is 0;
+  begin
+    for index range 1 to length(current) do
+      left := 0;
+      right := 0;
+      if index > 1 then
+        left := current[index - 1];
+      end if;
+      center := current[index];
+      if index < length(current) then
+        right := current[index + 1];
+      end if;
+      pattern := left * 4 + center * 2 + right;
+      nextGen &:= (30 >> pattern) mod 2;
+    end for;
+  end func;
+
+(**
+ *  Run Rule 30 for ``generations`` steps over ``size`` cells, starting
+ *  with one live cell in the middle of the first row.
+ *)
+const func cellGrid: generateRule30 (in integer: size,
+                                    in integer: generations) is func
+  result
+    var cellGrid: grid is 0 times 0 times 0;
+  local
+    var array integer: row is 0 times 0;
+    var integer: generation is 2;
+  begin
+    row := 0 times 0;
+    for generation range 1 to size do
+      row &:= 0;
+    end for;
+    row[(size div 2) + 1] := 1;
+    grid &:= row;
+    for generation range 2 to generations do
+      grid &:= rule30Step(grid[generation - 1]);
+    end for;
+  end func;
+
+const func integer: rowSum (in array integer: row) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(row) do
+      total +:= row[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var cellGrid: grid is 0 times 0 times 0;
+  begin
+    check(rule30Step([] (0, 0, 1, 0, 0)) = [] (0, 1, 1, 1, 0),
+          "single one expands to three");
+    check(rule30Step([] (0, 0, 0, 0, 0)) = [] (0, 0, 0, 0, 0),
+          "all dead stays dead");
+    check(length(generateRule30(15, 5)) = 5, "five requested generations");
+    grid := generateRule30(15, 5);
+    check(length(grid[1]) = 15 and grid[1][8] = 1,
+          "first row has a centred live cell");
+    check(rowSum(grid[2]) = 3, "second row has three live cells");
+    check(grid[2][7] = 1 and grid[2][8] = 1 and grid[2][9] = 1,
+          "second row is three adjacent cells");
+    grid := generateRule30(31, 15);
+    check(length(grid) = 15 and length(grid[15]) = 31,
+          "long simulation dimensions");
+    finishTests("elementary_cellular_automaton");
+  end func;

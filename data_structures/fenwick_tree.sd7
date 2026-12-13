@@ -1,0 +1,221 @@
+(********************************************************************)
+(*  Fenwick tree (binary indexed tree)                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/fenwick_tree.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  A Fenwick tree over ``size`` integer elements.  ``tree`` is one
+ *  based (index 0 is unused), element k of the array is the one based
+ *  position k + 1.
+ *)
+const type: FenwickTree is new struct
+    var array integer: tree is 0 times 0;
+    var integer: size is 0;
+  end struct;
+
+const func integer: lowBit (in integer: value) is
+  return 1 << lowestSetBit(value);
+
+(**
+ *  Build the tree from an array in O(n).
+ *)
+const func FenwickTree: createFenwickTree (in array integer: values) is func
+  result
+    var FenwickTree: fenwick is FenwickTree.value;
+  local
+    var integer: index is 1;
+    var integer: next is 0;
+  begin
+    fenwick.size := length(values);
+    fenwick.tree := values;
+    for index range 1 to fenwick.size do
+      next := index + lowBit(index);
+      if next <= fenwick.size then
+        fenwick.tree[next] +:= fenwick.tree[index];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Create an empty tree able to hold ``size`` elements.
+ *)
+const func FenwickTree: createEmptyFenwickTree (in integer: size) is func
+  result
+    var FenwickTree: fenwick is FenwickTree.value;
+  begin
+    fenwick.size := size;
+    fenwick.tree := size times 0;
+  end func;
+
+const proc: add (inout FenwickTree: fenwick, in integer: index,
+                 in integer: value) is func
+  local
+    var integer: position is 1;
+  begin
+    position := index + 1;
+    while position <= fenwick.size do
+      fenwick.tree[position] +:= value;
+      position +:= lowBit(position);
+    end while;
+  end func;
+
+(**
+ *  Prefix sum of all elements in [0, right).
+ *)
+const func integer: prefix (in FenwickTree: fenwick, in integer: right) is func
+  result
+    var integer: sum is 0;
+  local
+    var integer: position is 0;
+  begin
+    position := right;
+    while position > 0 do
+      sum +:= fenwick.tree[position];
+      position -:= lowBit(position);
+    end while;
+  end func;
+
+const func integer: query (in FenwickTree: fenwick, in integer: left,
+                           in integer: right) is
+  return prefix(fenwick, right) - prefix(fenwick, left);
+
+const func integer: get (in FenwickTree: fenwick, in integer: index) is
+  return query(fenwick, index, index + 1);
+
+const proc: update (inout FenwickTree: fenwick, in integer: index,
+                    in integer: value) is func
+  begin
+    add(fenwick, index, value - get(fenwick, index));
+  end func;
+
+(**
+ *  Recover the original array from the tree in O(n).
+ *)
+const func array integer: getArray (in FenwickTree: fenwick) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: next is 0;
+    var array integer: copy is 0 times 0;
+  begin
+    if fenwick.size > 0 then
+      copy := fenwick.tree[1 .. fenwick.size];
+      for index range fenwick.size downto 1 do
+        next := index + lowBit(index);
+        if next <= fenwick.size then
+          copy[next] -:= copy[index];
+        end if;
+      end for;
+      values := copy;
+    end if;
+  end func;
+
+(**
+ *  Largest index i such that the sum of the first i + 1 elements is
+ *  at most ``value``; returns -1 when the first element exceeds it.
+ *)
+const func integer: rankQuery (in FenwickTree: fenwick, in integer: value) is func
+  result
+    var integer: rank is 0;
+  local
+    var integer: position is 0;
+    var integer: sum is 0;
+    var integer: stride is 0;
+  begin
+    stride := 1;
+    while stride * 2 <= fenwick.size do
+      stride *:= 2;
+    end while;
+    while stride >= 1 do
+      if position + stride <= fenwick.size and
+         sum + fenwick.tree[position + stride] <= value then
+        position +:= stride;
+        sum +:= fenwick.tree[position];
+      end if;
+      stride := stride div 2;
+    end while;
+    rank := position - 1;
+  end func;
+
+const proc: main is func
+  local
+    var FenwickTree: built is FenwickTree.value;
+    var FenwickTree: added is FenwickTree.value;
+    var array integer: values is [] (1, 2, 3, 4, 5);
+    var array integer: large is 0 times 0;
+    var integer: index is 1;
+    var integer: other is 1;
+    var boolean: same is TRUE;
+    var integer: total is 0;
+    var integer: stop is 0;
+  begin
+    built := createFenwickTree(values);
+    added := createEmptyFenwickTree(length(values));
+    for index range 1 to length(values) do
+      add(added, index - 1, values[index]);
+    end for;
+    check(getArray(built) = [] (1, 2, 3, 4, 5),
+          "in-order construction recovers the array");
+    check(getArray(built) = getArray(added),
+          "construction equals adding every element");
+    check(prefix(built, 3) = 6 and query(built, 1, 4) = 9,
+          "prefix and range queries");
+
+    large := 0 times 0;
+    for index range 0 to 127 do
+      large &:= [] (index);
+    end for;
+    built := createFenwickTree(large);
+    check(getArray(built) = large, "getArray recovers 0 .. 127");
+
+    values := [] (1, 2, 3, 4, 5);
+    built := createFenwickTree(values);
+    for index range 1 to 5 do
+      add(built, index - 1, index);
+    end for;
+    check(getArray(built) = [] (2, 4, 6, 8, 10), "adding values to indices");
+
+    values := [] (5, 4, 3, 2, 1);
+    built := createFenwickTree(values);
+    for index range 1 to 5 do
+      update(built, index - 1, index);
+    end for;
+    check(getArray(built) = [] (1, 2, 3, 4, 5), "updating every index");
+
+    values := [] (1, 2, 3, 4, 5);
+    same := TRUE;
+    total := 0;
+    for index range 1 to length(values) do
+      total +:= values[index];
+      same := same and prefix(built, index) = total;
+    end for;
+    check(same, "prefix sums match the original array");
+
+    same := TRUE;
+    for index range 1 to length(values) do
+      for other range index to length(values) do
+        total := 0;
+        for stop range index to other do
+          total +:= values[stop];
+        end for;
+        same := same and query(built, index - 1, other) = total;
+      end for;
+    end for;
+    check(same, "range queries match the original array");
+    check(get(built, 0) = 1 and get(built, 4) = 5,
+          "point reads return single elements");
+
+    values := [] (1, 2, 0, 3, 0, 5);
+    built := createFenwickTree(values);
+    check(rankQuery(built, 0) = -1 and rankQuery(built, 2) = 0 and
+          rankQuery(built, 1) = 0, "rank queries for small values");
+    check(rankQuery(built, 3) = 2 and rankQuery(built, 5) = 2 and
+          rankQuery(built, 6) = 4 and rankQuery(built, 11) = 5,
+          "rank queries up to the total sum");
+    finishTests("fenwick_tree");
+  end func;

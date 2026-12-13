@@ -1,0 +1,86 @@
+(********************************************************************)
+(*  Longest common subsequence                                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/longest_common_subsequence.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Length and one longest common subsequence of ``x`` and ``y``.
+ *)
+const proc: longestCommonSubsequence (in string: x, in string: y,
+                                      inout integer: commonLength,
+                                      inout string: sequence) is func
+  local
+    var array array integer: dp is 0 times [] (0);
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: match is 0;
+    var integer: best is 0;
+  begin
+    dp := (length(x) + 1) times ((length(y) + 1) times 0);
+    for i range 1 to length(x) do
+      for j range 1 to length(y) do
+        if x[i] = y[j] then
+          match := 1;
+        else
+          match := 0;
+        end if;
+        best := dp[i][j + 1];
+        if dp[i + 1][j] > best then
+          best := dp[i + 1][j];
+        end if;
+        if dp[i][j] + match > best then
+          best := dp[i][j] + match;
+        end if;
+        dp[i + 1][j + 1] := best;
+      end for;
+    end for;
+    commonLength := dp[length(x) + 1][length(y) + 1];
+    sequence := "";
+    i := length(x);
+    j := length(y);
+    while i > 0 and j > 0 do
+      if x[i] = y[j] then
+        match := 1;
+      else
+        match := 0;
+      end if;
+      if dp[i + 1][j + 1] = dp[i][j] + match then
+        if match = 1 then
+          sequence := str(x[i]) & sequence;
+        end if;
+        decr(i);
+        decr(j);
+      elsif dp[i + 1][j + 1] = dp[i][j + 1] then
+        decr(i);
+      else
+        decr(j);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: commonLength is 0;
+    var string: sequence is "";
+  begin
+    longestCommonSubsequence("programming", "gaming", commonLength, sequence);
+    check(commonLength = 6 and sequence = "gaming", "programming and gaming");
+    longestCommonSubsequence("physics", "smartphone", commonLength, sequence);
+    check(commonLength = 2 and sequence = "ph", "physics and smartphone");
+    longestCommonSubsequence("computer", "food", commonLength, sequence);
+    check(commonLength = 1 and sequence = "o", "computer and food");
+    longestCommonSubsequence("", "abc", commonLength, sequence);
+    check(commonLength = 0 and sequence = "", "empty first string");
+    longestCommonSubsequence("abc", "def", commonLength, sequence);
+    check(commonLength = 0 and sequence = "", "no common subsequence");
+    longestCommonSubsequence("abcdef", "ace", commonLength, sequence);
+    check(commonLength = 3 and sequence = "ace", "interleaved subsequence");
+    longestCommonSubsequence("AGGTAB", "GXTXAYB", commonLength, sequence);
+    check(commonLength = 4 and sequence = "GTAB", "classic example");
+    finishTests("longest_common_subsequence");
+  end func;

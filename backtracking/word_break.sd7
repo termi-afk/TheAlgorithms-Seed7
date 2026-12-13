@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Word break with backtracking                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/word_break.py                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  TRUE when ``candidate`` is one of ``dictionary``.
+ *)
+const func boolean: inDictionary (in array string: dictionary,
+                                  in string: candidate) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(dictionary) do
+      if dictionary[index] = candidate then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Can ``inputString`` be segmented from ``start`` (0-based offset)?
+ *)
+const func boolean: backtrack (in string: inputString,
+                               in array string: dictionary,
+                               in integer: start) is func
+  result
+    var boolean: possible is FALSE;
+  local
+    var integer: endPos is 0;
+  begin
+    if start = length(inputString) then
+      possible := TRUE;
+    else
+      for endPos range start + 1 to length(inputString) do
+        if inDictionary(dictionary, inputString[start + 1 .. endPos]) and
+           backtrack(inputString, dictionary, endPos) then
+          possible := TRUE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  TRUE when the whole string is a sequence of dictionary words.
+ *)
+const func boolean: wordBreak (in string: inputString,
+                               in array string: dictionary) is func
+  result
+    var boolean: possible is FALSE;
+  begin
+    possible := backtrack(inputString, dictionary, 0);
+  end func;
+
+const proc: main is func
+  begin
+    check(wordBreak("leetcode", [] ("leet", "code")), "leetcode");
+    check(wordBreak("applepenapple", [] ("apple", "pen")), "apple pen apple");
+    check(not wordBreak("catsandog", [] ("cats", "dog", "sand", "and", "cat")),
+          "catsandog is not breakable");
+    check(not wordBreak("applepenapple", 0 times ""), "empty dictionary");
+    check(wordBreak("a", [] ("a")), "single character word");
+    check(not wordBreak("ab", [] ("a")), "unfinished suffix");
+    check(wordBreak("aaaa", [] ("a", "aa")), "repeated words");
+    finishTests("word_break");
+  end func;

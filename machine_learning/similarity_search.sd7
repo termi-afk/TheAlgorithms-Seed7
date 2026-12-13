@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Similarity search and cosine similarity                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/similarity_search.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: euclidean (in array float: a, in array float: b) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      distance +:= (a[index] - b[index]) ** 2;
+    end for;
+    distance := sqrt(distance);
+  end func;
+
+(**
+ *  For every query vector, find the nearest dataset vector and its distance.
+ *  ``nearestIndex[index]`` and ``nearestDistance[index]`` hold the answer.
+ *)
+const func array integer: similaritySearch (in array array float: dataset,
+                                            in array array float: queries,
+                                            inout array float: nearestDistance) is func
+  result
+    var array integer: nearestIndex is 0 times 0;
+  local
+    var integer: query is 1;
+    var integer: candidate is 1;
+    var float: distance is 0.0;
+    var float: best is 0.0;
+    var integer: bestIndex is 1;
+  begin
+    nearestIndex := length(queries) times 0;
+    nearestDistance := length(queries) times 0.0;
+    for query range 1 to length(queries) do
+      best := euclidean(queries[query], dataset[1]);
+      bestIndex := 1;
+      for candidate range 2 to length(dataset) do
+        distance := euclidean(queries[query], dataset[candidate]);
+        if distance < best then
+          best := distance;
+          bestIndex := candidate;
+        end if;
+      end for;
+      nearestIndex[query] := bestIndex;
+      nearestDistance[query] := best;
+    end for;
+  end func;
+
+const func float: cosineSimilarity (in array float: a,
+                                    in array float: b) is func
+  result
+    var float: similarity is 0.0;
+  local
+    var float: dot is 0.0;
+    var float: normA is 0.0;
+    var float: normB is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      dot +:= a[index] * b[index];
+      normA +:= a[index] ** 2;
+      normB +:= b[index] ** 2;
+    end for;
+    similarity := dot / (sqrt(normA) * sqrt(normB));
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array integer: indices is 0 times 0;
+    var array float: distances is 0 times 0.0;
+  begin
+    check(euclidean([] (0.0), [] (1.0)) = 1.0, "distance one dimension");
+    check(euclidean([] (0.0, 1.0), [] (1.0, 1.0)) = 1.0, "distance two dimensions");
+    check(euclidean([] (0.0, 0.0, 0.0), [] (0.0, 0.0, 1.0)) = 1.0,
+          "distance three dimensions");
+    indices := similaritySearch([] ([] (0.0), [] (1.0), [] (2.0)),
+                                [] ([] (0.0)), distances);
+    check(indices[1] = 1, "nearest to zero");
+    check(distances[1] = 0.0, "distance to zero");
+    indices := similaritySearch([] ([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 2.0)),
+                                [] ([] (0.0, 1.0)), distances);
+    check(indices[1] = 1, "nearest to (0,1)");
+    check(near(distances[1], 1.0), "distance to (0,1)");
+    indices := similaritySearch([] ([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 2.0)),
+                                [] ([] (0.0, 0.0), [] (0.0, 1.0)), distances);
+    check(indices[1] = 1 and indices[2] = 1, "multiple queries");
+    check(near(cosineSimilarity([] (1.0), [] (1.0)), 1.0), "cosine identical");
+    check(near(cosineSimilarity([] (1.0, 2.0), [] (6.0, 32.0)), 0.9615239476),
+          "cosine example");
+    finishTests("similarity_search");
+  end func;

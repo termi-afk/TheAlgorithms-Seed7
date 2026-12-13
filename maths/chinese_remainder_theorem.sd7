@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Chinese remainder theorem                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/chinese_remainder_theorem.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array integer: extendedEuclid (in integer: a, in integer: b) is func
+  result
+    var array integer: coefficients is [] (0, 0);
+  local
+    var array integer: next is [] (0, 0);
+    var integer: k is 0;
+  begin
+    if b = 0 then
+      coefficients := [] (1, 0);
+    else
+      next := extendedEuclid(b, a mod b);
+      k := a div b;
+      coefficients := [] (next[2], next[1] - k * next[2]);
+    end if;
+  end func;
+
+const func integer: chineseRemainderTheorem (in integer: n1, in integer: r1,
+    in integer: n2, in integer: r2) is func
+  result
+    var integer: n is 0;
+  local
+    var array integer: coefficients is [] (0, 0);
+    var integer: m is 0;
+  begin
+    coefficients := extendedEuclid(n1, n2);
+    m := n1 * n2;
+    n := r2 * coefficients[1] * n1 + r1 * coefficients[2] * n2;
+    n := (n mod m + m) mod m;
+  end func;
+
+const func integer: invertModulo (in integer: a, in integer: n) is func
+  result
+    var integer: b is 0;
+  local
+    var array integer: coefficients is [] (0, 0);
+  begin
+    coefficients := extendedEuclid(a, n);
+    b := coefficients[1];
+    if b < 0 then
+      b := (b mod n + n) mod n;
+    end if;
+  end func;
+
+const func integer: chineseRemainderTheorem2 (in integer: n1, in integer: r1,
+    in integer: n2, in integer: r2) is func
+  result
+    var integer: n is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: m is 0;
+  begin
+    x := invertModulo(n1, n2);
+    y := invertModulo(n2, n1);
+    m := n1 * n2;
+    n := r2 * x * n1 + r1 * y * n2;
+    n := (n mod m + m) mod m;
+  end func;
+
+const proc: main is func
+  begin
+    check(extendedEuclid(10, 6) = [] (-1, 2), "extended Euclid of 10 and 6");
+    check(extendedEuclid(7, 5) = [] (-2, 3), "extended Euclid of 7 and 5");
+    check(chineseRemainderTheorem(5, 1, 7, 3) = 31, "CRT 5,1,7,3");
+    check(chineseRemainderTheorem(6, 1, 4, 3) = 14, "CRT 6,1,4,3");
+    check(chineseRemainderTheorem2(5, 1, 7, 3) = 31, "CRT via inverses");
+    check(chineseRemainderTheorem2(6, 1, 4, 3) = 14, "CRT via inverses 6,4");
+    check(invertModulo(2, 5) = 3, "inverse of 2 modulo 5");
+    check(invertModulo(8, 7) = 1, "inverse of 8 modulo 7");
+    finishTests("chinese_remainder_theorem");
+  end func;

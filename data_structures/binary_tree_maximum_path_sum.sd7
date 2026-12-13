@@ -1,0 +1,119 @@
+(********************************************************************)
+(*  Maximum path sum in a binary tree                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/binary_tree_maximum_path_sum.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: value is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.value[node] := value;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const proc: setLeft (inout Tree: tree, in integer: node,
+                     in integer: value) is func
+  local
+    var integer: child is 0;
+  begin
+    child := addNode(tree, value);
+    tree.left[node] := child;
+  end func;
+
+const proc: setRight (inout Tree: tree, in integer: node,
+                      in integer: value) is func
+  local
+    var integer: child is 0;
+  begin
+    child := addNode(tree, value);
+    tree.right[node] := child;
+  end func;
+
+(**
+ *  Return the best downward path starting at ``node`` while recording
+ *  the best complete (possibly bent) path in ``best``.
+ *)
+const func integer: traverse (in Tree: tree, in integer: node,
+                              inout integer: best) is func
+  result
+    var integer: downward is 0;
+  local
+    var integer: rightSum is 0;
+    var integer: leftSum is 0;
+    var integer: bend is 0;
+  begin
+    if node = 0 then
+      downward := 0;
+    else
+      rightSum := traverse(tree, tree.right[node], best);
+      leftSum := traverse(tree, tree.left[node], best);
+      if rightSum < 0 then
+        rightSum := 0;
+      end if;
+      if leftSum < 0 then
+        leftSum := 0;
+      end if;
+      bend := tree.value[node] + rightSum + leftSum;
+      if bend > best then
+        best := bend;
+      end if;
+      downward := tree.value[node] + max(rightSum, leftSum);
+    end if;
+  end func;
+
+const func integer: maxPathSum (in Tree: tree, in integer: root) is func
+  result
+    var integer: best is -999999999;
+  begin
+    if root <> 0 then
+      ignore(traverse(tree, root, best));
+    else
+      best := 0;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+  begin
+    root := addNode(tree, 10);
+    setLeft(tree, root, 5);
+    setRight(tree, root, -3);
+    setLeft(tree, tree.left[root], 3);
+    setRight(tree, tree.left[root], 2);
+    setRight(tree, tree.right[root], 11);
+    setLeft(tree, tree.left[tree.left[root]], 3);
+    setRight(tree, tree.left[tree.left[root]], -2);
+    setRight(tree, tree.right[tree.left[root]], 1);
+    check(maxPathSum(tree, root) = 29, "maximum path sum of the sample tree");
+
+    tree := Tree.value;
+    root := addNode(tree, -10);
+    setLeft(tree, root, 9);
+    setRight(tree, root, 20);
+    setLeft(tree, tree.right[root], 15);
+    setRight(tree, tree.right[root], 7);
+    check(maxPathSum(tree, root) = 42, "path through the right subtree");
+
+    tree := Tree.value;
+    root := addNode(tree, 2);
+    setLeft(tree, root, -1);
+    check(maxPathSum(tree, root) = 2, "negative child is ignored");
+    check(maxPathSum(Tree.value, 0) = 0, "empty tree has no path");
+    finishTests("binary_tree_maximum_path_sum");
+  end func;

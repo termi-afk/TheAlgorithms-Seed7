@@ -1,0 +1,56 @@
+(********************************************************************)
+(*  Luhn algorithm                                                  *)
+(*  Ported from TheAlgorithms/Python: hashes/luhn.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Perform Luhn validation on ``number``:
+ *  double every other digit starting from the second last one,
+ *  subtract 9 when the doubled value exceeds 9, and sum the result.
+ *)
+const func boolean: isLuhn (in string: number) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var integer: checkDigit is 0;
+    var integer: index is 1;
+    var integer: digit is 0;
+    var integer: position is 0;
+  begin
+    if length(number) < 1 then
+      valid := FALSE;
+    else
+      checkDigit := ord(number[length(number)]) - ord('0');
+      position := 0;
+      for index range length(number) - 1 downto 1 do
+        digit := ord(number[index]) - ord('0');
+        if position mod 2 = 0 then
+          digit := digit * 2;
+          if digit > 9 then
+            digit := digit - 9;
+          end if;
+        end if;
+        checkDigit := checkDigit + digit;
+        position := position + 1;
+      end for;
+      valid := checkDigit mod 10 = 0;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: suffix is 0;
+    var array boolean: expected is [] (FALSE, FALSE, FALSE, TRUE, FALSE,
+                                       FALSE, FALSE, FALSE, FALSE, FALSE);
+  begin
+    for suffix range 0 to 9 do
+      check(isLuhn("7992739871" & str(suffix)) = expected[suffix + 1],
+            "7992739871" & str(suffix));
+    end for;
+    check(isLuhn("79927398713"), "known valid card number");
+    check(not isLuhn("79927398714"), "known invalid card number");
+    finishTests("luhn");
+  end func;

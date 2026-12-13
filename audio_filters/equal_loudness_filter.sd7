@@ -1,0 +1,772 @@
+(********************************************************************)
+(*  Equal loudness filter                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      audio_filters/equal_loudness_filter.py                      *)
+(*                                                                  *)
+(*  A Yule-Walker filter designed for the Robinson-Dadson equal     *)
+(*  loudness contours is cascaded with a Butterworth high-pass.     *)
+(*  The numpy/scipy helpers of the original are replaced by a       *)
+(*  radix-2 FFT, a least-squares solver and Durand-Kerner root      *)
+(*  reflection written in plain Seed7.                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+const type: vector is array float;
+const type: matrix is array array float;
+
+(**
+ *  Robinson and Dadson (1956) equal loudness contour, as stored in
+ *  ``audio_filters/loudness_curve.json`` upstream.
+ *)
+const vector: LOUDNESS_FREQUENCIES is [] (0.0, 20.0, 30.0, 40.0, 50.0,
+  60.0, 70.0, 80.0, 90.0, 100.0, 200.0, 300.0, 400.0, 500.0, 600.0, 700.0,
+  800.0, 900.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0, 3700.0, 4000.0,
+  5000.0, 6000.0, 7000.0, 8000.0, 9000.0, 10000.0, 12000.0, 15000.0,
+  20000.0);
+
+const vector: LOUDNESS_GAINS is [] (120.0, 113.0, 103.0, 97.0, 93.0,
+  91.0, 89.0, 87.0, 86.0, 85.0, 78.0, 76.0, 76.0, 76.0, 76.0, 77.0, 78.0,
+  79.5, 80.0, 79.0, 77.0, 74.0, 71.5, 70.0, 70.5, 74.0, 79.0, 84.0, 86.0,
+  86.0, 85.0, 95.0, 110.0, 125.0);
+
+const func matrix: zeroMatrix (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+(**
+ *  Linear interpolation with constant extensions, like ``numpy.interp``.
+ *)
+const func float: interpValue (in float: x, in vector: xs,
+                               in vector: ys) is func
+  result
+    var float: y is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if x <= xs[1] then
+      y := ys[1];
+    elsif x >= xs[length(xs)] then
+      y := ys[length(ys)];
+    else
+      while index < length(xs) and xs[index + 1] < x do
+        incr(index);
+      end while;
+      y := ys[index] +
+           (ys[index + 1] - ys[index]) * (x - xs[index]) /
+           (xs[index + 1] - xs[index]);
+    end if;
+  end func;
+
+(**
+ *  Interpolate the target response onto ``npt`` points and mirror it to
+ *  obtain the full symmetric spectrum expected by the Yule-Walker step.
+ *)
+const func vector: mirroredResponse (in vector: frequencies,
+                                          in vector: magnitudes,
+                                          in integer: npt) is func
+  result
+    var vector: response is 0 times 0.0;
+  local
+    var integer: point is 1;
+    var integer: mirror is 1;
+  begin
+    for point range 1 to npt do
+      response &:= interpValue(flt(point - 1) / flt(npt - 1),
+                               frequencies, magnitudes);
+    end for;
+    for mirror range 1 to npt - 2 do
+      response &:= response[npt - mirror];
+    end for;
+  end func;
+
+(**
+ *  First ``windowLen`` autocorrelation lags of the power spectrum,
+ *  tapered with a Hamming window.
+ *)
+const func vector: autocorrelation (in vector: response,
+                                         in integer: windowLen) is func
+  result
+    var vector: correlation is 0 times 0.0;
+  local
+    var integer: lag is 0;
+    var integer: point is 1;
+    var float: sum is 0.0;
+  begin
+    for lag range 0 to windowLen - 1 do
+      sum := 0.0;
+      for point range 1 to length(response) do
+        sum +:= response[point] * response[point] *
+                cos(2.0 * PI * flt(lag * (point - 1)) /
+                    flt(length(response)));
+      end for;
+      correlation &:= (sum / flt(length(response))) *
+                      (0.54 + 0.46 * cos(PI * flt(lag) /
+                                         flt(windowLen - 1)));
+    end for;
+  end func;
+
+(**
+ *  Solve ``a * x = b`` in the least-squares sense via the normal
+ *  equations and Gaussian elimination with partial pivoting.
+ *)
+const func vector: solveLeastSquares (in matrix: a,
+                                           in vector: b) is func
+  result
+    var vector: x is 0 times 0.0;
+  local
+    var integer: rows is 0;
+    var integer: cols is 0;
+    var matrix: augmented is 0 times 0 times 0.0;
+    var vector: swapRow is 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: other is 1;
+    var integer: pivot is 1;
+    var float: sum is 0.0;
+    var float: largest is 0.0;
+    var float: factor is 0.0;
+  begin
+    rows := length(a);
+    cols := length(a[1]);
+    augmented := zeroMatrix(cols, cols + 1);
+    for row range 1 to cols do
+      for col range 1 to cols do
+        sum := 0.0;
+        for other range 1 to rows do
+          sum +:= a[other][row] * a[other][col];
+        end for;
+        augmented[row][col] := sum;
+      end for;
+      sum := 0.0;
+      for other range 1 to rows do
+        sum +:= a[other][row] * b[other];
+      end for;
+      augmented[row][cols + 1] := sum;
+    end for;
+    (* Forward elimination. *)
+    for row range 1 to cols do
+      largest := abs(augmented[row][row]);
+      pivot := row;
+      for other range row + 1 to cols do
+        if abs(augmented[other][row]) > largest then
+          largest := abs(augmented[other][row]);
+          pivot := other;
+        end if;
+      end for;
+      if pivot <> row then
+        swapRow := augmented[row];
+        augmented[row] := augmented[pivot];
+        augmented[pivot] := swapRow;
+      end if;
+      if augmented[row][row] = 0.0 then
+        raise RANGE_ERROR;
+      end if;
+      for other range row + 1 to cols do
+        factor := augmented[other][row] / augmented[row][row];
+        for col range row to cols + 1 do
+          augmented[other][col] -:= factor * augmented[row][col];
+        end for;
+      end for;
+    end for;
+    (* Back substitution. *)
+    x := cols times 0.0;
+    for row range cols downto 1 do
+      sum := augmented[row][cols + 1];
+      for col range row + 1 to cols do
+        sum -:= augmented[row][col] * x[col];
+      end for;
+      x[row] := sum / augmented[row][row];
+    end for;
+  end func;
+
+(**
+ *  Roots of the polynomial whose coefficients are given in decreasing
+ *  powers, computed with the Durand-Kerner iteration.
+ *)
+const func array complex: polynomialRoots (in vector: coefficients) is func
+  result
+    var array complex: roots is 0 times complex(0.0);
+  local
+    var integer: degree is 0;
+    var integer: index is 1;
+    var integer: other is 1;
+    var integer: iteration is 0;
+    var complex: seed is complex(0.4, 0.9);
+    var complex: start is complex(1.0, 0.0);
+    var complex: value is complex(0.0);
+    var complex: product is complex(0.0);
+    var array complex: nextRoots is 0 times complex(0.0);
+    var float: delta is 0.0;
+    var float: largestDelta is 0.0;
+  begin
+    degree := length(coefficients) - 1;
+    if degree <= 0 then
+      roots := 0 times complex(0.0);
+    else
+      for index range 1 to degree do
+        roots &:= start;
+        start := start * seed;
+      end for;
+      while iteration < 2000 do
+        nextRoots := degree times complex(0.0);
+        largestDelta := 0.0;
+        for index range 1 to degree do
+          value := complex(coefficients[1], 0.0);
+          for other range 2 to length(coefficients) do
+            value := value * roots[index] +
+                     complex(coefficients[other], 0.0);
+          end for;
+          product := complex(1.0, 0.0);
+          for other range 1 to degree do
+            if other <> index then
+              product := product * (roots[index] - roots[other]);
+            end if;
+          end for;
+          nextRoots[index] := roots[index] - value / product;
+          delta := abs(nextRoots[index] - roots[index]);
+          if delta > largestDelta then
+            largestDelta := delta;
+          end if;
+        end for;
+        roots := nextRoots;
+        incr(iteration);
+        if largestDelta < 1.0E-13 then
+          iteration := 2000;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Coefficients of the monic polynomial with the given roots.
+ *)
+const func vector: polyFromRoots (in array complex: roots) is func
+  result
+    var vector: coefficients is 0 times 0.0;
+  local
+    var array complex: current is [] (complex(1.0, 0.0));
+    var array complex: next is 0 times complex(0.0);
+    var integer: root is 1;
+    var integer: index is 1;
+  begin
+    for root range 1 to length(roots) do
+      next := (length(current) + 1) times complex(0.0);
+      next[1] := current[1];
+      for index range 2 to length(current) do
+        next[index] := current[index] - roots[root] * current[index - 1];
+      end for;
+      next[length(current) + 1] := -roots[root] * current[length(current)];
+      current := next;
+    end for;
+    for index range 1 to length(current) do
+      coefficients &:= current[index].re;
+    end for;
+  end func;
+
+(**
+ *  Reflect roots that lie outside the unit circle back inside, as
+ *  MATLAB's ``polystab`` does.
+ *)
+const func vector: polystab (in vector: poly) is func
+  result
+    var vector: stabilized is 0 times 0.0;
+  local
+    var array complex: roots is 0 times complex(0.0);
+    var complex: root is complex(0.0);
+    var float: magnitude is 0.0;
+    var float: outside is 0.0;
+    var integer: index is 1;
+  begin
+    if length(poly) <= 1 then
+      stabilized := poly;
+    else
+      roots := polynomialRoots(poly);
+      for index range 1 to length(roots) do
+        root := roots[index];
+        magnitude := abs(root);
+        if magnitude <> 0.0 then
+          if magnitude > 1.0 then
+            outside := 1.0;
+          elsif magnitude = 1.0 then
+            outside := 0.5;
+          else
+            outside := 0.0;
+          end if;
+          if outside <> 0.0 then
+            roots[index] := root *
+              complex((1.0 - outside) + outside / sqrAbs(root), 0.0);
+          end if;
+        end if;
+      end for;
+      stabilized := polyFromRoots(roots);
+    end if;
+  end func;
+
+(**
+ *  Impulse response of the all-pole filter 1 / ``denominator``.
+ *)
+const func vector: filterImpulse (in vector: denominator,
+                                       in integer: lengthResp) is func
+  result
+    var vector: impulse is 0 times 0.0;
+  local
+    var integer: sample is 0;
+    var integer: tap is 1;
+    var float: value is 0.0;
+  begin
+    for sample range 0 to lengthResp - 1 do
+      value := 0.0;
+      if sample = 0 then
+        value := 1.0;
+      end if;
+      for tap range 1 to length(denominator) - 1 do
+        if sample - tap >= 0 then
+          value -:= denominator[tap + 1] * impulse[sample - tap + 1];
+        end if;
+      end for;
+      impulse &:= value / denominator[1];
+    end for;
+  end func;
+
+(**
+ *  Numerator of the filter that best matches ``impulseResponse`` for the
+ *  given denominator, by least squares on the lower-triangular Toeplitz
+ *  system of the all-pole impulse response.
+ *)
+const func vector: numeratorFromResponse (in vector: impulseResponse,
+                                               in vector: denominator,
+                                               in integer: numeratorOrder) is func
+  result
+    var vector: numerator is 0 times 0.0;
+  local
+    var integer: lengthResp is 0;
+    var vector: impulse is 0 times 0.0;
+    var matrix: toeplitzMatrix is 0 times 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    lengthResp := length(impulseResponse);
+    impulse := filterImpulse(denominator, lengthResp);
+    toeplitzMatrix := zeroMatrix(lengthResp, numeratorOrder + 1);
+    for row range 1 to lengthResp do
+      for col range 1 to numeratorOrder + 1 do
+        if row >= col then
+          toeplitzMatrix[row][col] := impulse[row - col + 1];
+        else
+          toeplitzMatrix[row][col] := 0.0;
+        end if;
+      end for;
+    end for;
+    numerator := solveLeastSquares(toeplitzMatrix, impulseResponse);
+  end func;
+
+const func boolean: isPowerOfTwo (in integer: number) is func
+  result
+    var boolean: power is FALSE;
+  local
+    var integer: rest is 0;
+  begin
+    rest := number;
+    power := number > 0;
+    while rest > 1 do
+      if rest mod 2 <> 0 then
+        power := FALSE;
+      end if;
+      rest := rest div 2;
+    end while;
+  end func;
+
+(**
+ *  Discrete Fourier transform. A radix-2 Cooley-Tukey FFT is used for
+ *  power-of-two lengths and a direct DFT otherwise. With ``inverse``
+ *  set the transform is scaled by 1/n, matching ``numpy.fft.ifft``.
+ *)
+const func array complex: fft (in array complex: values,
+                               in boolean: inverse) is func
+  result
+    var array complex: transformed is 0 times complex(0.0);
+  local
+    var integer: n is 0;
+    var integer: index is 0;
+    var integer: reversed is 0;
+    var integer: rest is 0;
+    var integer: bitCount is 0;
+    var integer: bit is 0;
+    var integer: half is 0;
+    var integer: startBlock is 0;
+    var integer: offset is 0;
+    var integer: lengthBlock is 0;
+    var float: angle is 0.0;
+    var float: direction is 0.0;
+    var complex: even is complex(0.0);
+    var complex: odd is complex(0.0);
+    var complex: sum is complex(0.0);
+  begin
+    n := length(values);
+    if n = 0 then
+      transformed := 0 times complex(0.0);
+    elsif not isPowerOfTwo(n) then
+      for index range 1 to n do
+        sum := complex(0.0);
+        for rest range 1 to n do
+          if inverse then
+            direction := 1.0;
+          else
+            direction := -1.0;
+          end if;
+          angle := direction * 2.0 * PI * flt((index - 1) * (rest - 1)) /
+                   flt(n);
+          sum := sum + values[rest] * polar(1.0, angle);
+        end for;
+        if inverse then
+          sum := sum / complex(flt(n), 0.0);
+        end if;
+        transformed &:= sum;
+      end for;
+    else
+      rest := n;
+      while rest > 1 do
+        incr(bitCount);
+        rest := rest div 2;
+      end while;
+      transformed := n times complex(0.0);
+      for index range 0 to n - 1 do
+        reversed := 0;
+        rest := index;
+        for bit range 1 to bitCount do
+          reversed := reversed * 2 + rest mod 2;
+          rest := rest div 2;
+        end for;
+        transformed[reversed + 1] := values[index + 1];
+      end for;
+      lengthBlock := 2;
+      while lengthBlock <= n do
+        half := lengthBlock div 2;
+        if inverse then
+          direction := 2.0;
+        else
+          direction := -2.0;
+        end if;
+        angle := direction * PI / flt(lengthBlock);
+        for startBlock range 0 to n - 1 step lengthBlock do
+          for offset range 0 to half - 1 do
+            even := transformed[startBlock + offset + 1];
+            odd := polar(1.0, angle * flt(offset)) *
+                   transformed[startBlock + offset + half + 1];
+            transformed[startBlock + offset + 1] := even + odd;
+            transformed[startBlock + offset + half + 1] := even - odd;
+          end for;
+        end for;
+        lengthBlock := lengthBlock * 2;
+      end while;
+      if inverse then
+        for index range 1 to n do
+          transformed[index] := transformed[index] / complex(flt(n), 0.0);
+        end for;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Design a recursive filter approximating an arbitrary magnitude
+ *  response with the modified Yule-Walker method. Returns
+ *  ``[denominator, numerator]``.
+ *)
+const func matrix: yulewalk (in integer: order,
+                                        in vector: frequencies,
+                                        in vector: magnitudes,
+                                        in integer: npt) is func
+  result
+    var matrix: coefficients is 2 times (0 times 0.0);
+  local
+    var vector: response is 0 times 0.0;
+    var vector: correlation is 0 times 0.0;
+    var vector: halfCorrelation is 0 times 0.0;
+    var vector: rhs is 0 times 0.0;
+    var vector: denominator is 0 times 0.0;
+    var vector: numerator is 0 times 0.0;
+    var vector: cepstralWindow is 0 times 0.0;
+    var matrix: matrix is 0 times 0 times 0.0;
+    var array complex: paddedNumerator is 0 times complex(0.0);
+    var array complex: paddedDenominator is 0 times complex(0.0);
+    var array complex: spectrum is 0 times complex(0.0);
+    var array complex: logSpectrum is 0 times complex(0.0);
+    var array complex: cepstrum is 0 times complex(0.0);
+    var integer: windowLen is 0;
+    var integer: total is 0;
+    var integer: half is 0;
+    var integer: index is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: magnitude is 0.0;
+    var complex: ratio is complex(0.0);
+  begin
+    if length(frequencies) <> length(magnitudes) then
+      raise RANGE_ERROR;
+    end if;
+    for index range 2 to length(frequencies) do
+      if frequencies[index] < frequencies[index - 1] then
+        raise RANGE_ERROR;
+      end if;
+    end for;
+    windowLen := 4 * order;
+    response := mirroredResponse(frequencies, magnitudes, npt + 1);
+    correlation := autocorrelation(response, windowLen);
+    (* Denominator from the Yule-Walker normal equations. *)
+    matrix := zeroMatrix(windowLen - order - 1, order);
+    for row range 1 to windowLen - order - 1 do
+      for col range 1 to order do
+        if row >= col then
+          matrix[row][col] := correlation[order + row - col + 1];
+        else
+          matrix[row][col] := correlation[order - (col - row) + 1];
+        end if;
+      end for;
+    end for;
+    rhs := 0 times 0.0;
+    for row range 1 to windowLen - order - 1 do
+      rhs &:= -correlation[order + row + 1];
+    end for;
+    denominator := [] (1.0) & solveLeastSquares(matrix, rhs);
+    denominator := polystab(denominator);
+    (* First numerator estimate. *)
+    halfCorrelation := correlation;
+    halfCorrelation[1] := correlation[1] / 2.0;
+    numerator := numeratorFromResponse(halfCorrelation, denominator, order);
+    (* Cepstral smoothing of the designed response. *)
+    total := length(response);
+    half := (total + 1) div 2;
+    cepstralWindow := [] (0.5) & ((half - 1) times 1.0) &
+                      ((total - half) times 0.0);
+    paddedNumerator := total times complex(0.0);
+    paddedDenominator := total times complex(0.0);
+    for index range 1 to order + 1 do
+      paddedNumerator[index] := complex(numerator[index], 0.0);
+      paddedDenominator[index] := complex(denominator[index], 0.0);
+    end for;
+    spectrum := 0 times complex(0.0);
+    paddedNumerator := fft(paddedNumerator, FALSE);
+    paddedDenominator := fft(paddedDenominator, FALSE);
+    for index range 1 to total do
+      ratio := paddedNumerator[index] / paddedDenominator[index];
+      spectrum &:= complex(2.0 * ratio.re, 0.0);
+    end for;
+    logSpectrum := 0 times complex(0.0);
+    for index range 1 to total do
+      magnitude := abs(spectrum[index]);
+      if magnitude < 1.0E-300 then
+        magnitude := 1.0E-300;
+      end if;
+      logSpectrum &:= complex(log(magnitude), arg(spectrum[index]));
+    end for;
+    cepstrum := fft(logSpectrum, TRUE);
+    for index range 1 to total do
+      cepstrum[index] := cepstrum[index] *
+                         complex(cepstralWindow[index], 0.0);
+    end for;
+    cepstrum := fft(cepstrum, FALSE);
+    for index range 1 to total do
+      cepstrum[index] := polar(exp(cepstrum[index].re), cepstrum[index].im);
+    end for;
+    cepstrum := fft(cepstrum, TRUE);
+    (* Re-estimate the numerator from the smoothed cepstrum. *)
+    halfCorrelation := 0 times 0.0;
+    for index range 1 to windowLen do
+      halfCorrelation &:= cepstrum[index].re;
+    end for;
+    numerator := numeratorFromResponse(halfCorrelation, denominator, order);
+    coefficients[1] := denominator;
+    coefficients[2] := numerator;
+  end func;
+
+(**
+ *  Cascade of the designed Yule-Walker filter and a 150 Hz Butterworth
+ *  high-pass, as in ``EqualLoudnessFilter``.
+ *)
+const type: equalLoudnessFilter is new struct
+    var vector: yulewalkA is 0 times 0.0;
+    var vector: yulewalkB is 0 times 0.0;
+    var vector: highpassA is 0 times 0.0;
+    var vector: highpassB is 0 times 0.0;
+  end struct;
+
+const func equalLoudnessFilter: makeEqualLoudnessFilter (in integer: samplerate) is func
+  result
+    var equalLoudnessFilter: filter is equalLoudnessFilter.value;
+  local
+    var vector: curveFreqs is 0 times 0.0;
+    var vector: curveGains is 0 times 0.0;
+    var vector: freqsNormalized is 0 times 0.0;
+    var vector: gainsNormalized is 0 times 0.0;
+    var matrix: yulewalkCoefficients is 0 times 0 times 0.0;
+    var integer: index is 1;
+    var integer: nyquist is 0;
+    var float: w0 is 0.0;
+    var float: sinW is 0.0;
+    var float: cosW is 0.0;
+    var float: alpha is 0.0;
+  begin
+    curveFreqs := LOUDNESS_FREQUENCIES;
+    curveGains := LOUDNESS_GAINS;
+    nyquist := samplerate div 2;
+    if nyquist < 20000 then
+      nyquist := 20000;
+    end if;
+    curveFreqs &:= flt(nyquist);
+    curveGains &:= 140.0;
+    for index range 1 to length(curveFreqs) do
+      freqsNormalized &:= curveFreqs[index] / flt(samplerate) * 2.0;
+      gainsNormalized &:= 10.0 ** ((70.0 - curveGains[index]) / 20.0);
+    end for;
+    yulewalkCoefficients := yulewalk(10, freqsNormalized, gainsNormalized, 512);
+    filter.yulewalkA := yulewalkCoefficients[1];
+    filter.yulewalkB := yulewalkCoefficients[2];
+    (* Butterworth high-pass at 150 Hz, q = 1/sqrt(2). *)
+    w0 := 2.0 * PI * 150.0 / flt(samplerate);
+    sinW := sin(w0);
+    cosW := cos(w0);
+    alpha := sinW / (2.0 * 0.7071067811865476);
+    filter.highpassA := [] (1.0 + alpha, -2.0 * cosW, 1.0 - alpha);
+    filter.highpassB := [] ((1.0 + cosW) / 2.0, -1.0 - cosW,
+                            (1.0 + cosW) / 2.0);
+  end func;
+
+(**
+ *  Process a buffer through the cascade. Both stages use the direct
+ *  form I recurrence of ``IIRFilter.process``.
+ *)
+const func vector: equalLoudnessProcess (in equalLoudnessFilter: filter,
+                                              in vector: samples) is func
+  result
+    var vector: output is 0 times 0.0;
+  local
+    var vector: yulewalkInput is 0 times 0.0;
+    var vector: yulewalkOutput is 0 times 0.0;
+    var vector: highpassInput is 0 times 0.0;
+    var vector: highpassOutput is 0 times 0.0;
+    var vector: temporary is 0 times 0.0;
+    var integer: sample is 1;
+    var integer: tap is 1;
+    var integer: index is 1;
+    var float: value is 0.0;
+  begin
+    yulewalkInput := (length(filter.yulewalkA) - 1) times 0.0;
+    yulewalkOutput := (length(filter.yulewalkA) - 1) times 0.0;
+    highpassInput := (length(filter.highpassA) - 1) times 0.0;
+    highpassOutput := (length(filter.highpassA) - 1) times 0.0;
+    for sample range 1 to length(samples) do
+      value := filter.yulewalkB[1] * samples[sample];
+      for tap range 1 to length(yulewalkInput) do
+        value +:= filter.yulewalkB[tap + 1] * yulewalkInput[tap] -
+                  filter.yulewalkA[tap + 1] * yulewalkOutput[tap];
+      end for;
+      value := value / filter.yulewalkA[1];
+      for index range length(yulewalkInput) downto 2 do
+        yulewalkInput[index] := yulewalkInput[index - 1];
+        yulewalkOutput[index] := yulewalkOutput[index - 1];
+      end for;
+      if length(yulewalkInput) >= 1 then
+        yulewalkInput[1] := samples[sample];
+        yulewalkOutput[1] := value;
+      end if;
+      temporary &:= value;
+    end for;
+    for sample range 1 to length(temporary) do
+      value := filter.highpassB[1] * temporary[sample];
+      for tap range 1 to length(highpassInput) do
+        value +:= filter.highpassB[tap + 1] * highpassInput[tap] -
+                  filter.highpassA[tap + 1] * highpassOutput[tap];
+      end for;
+      value := value / filter.highpassA[1];
+      for index range length(highpassInput) downto 2 do
+        highpassInput[index] := highpassInput[index - 1];
+        highpassOutput[index] := highpassOutput[index - 1];
+      end for;
+      if length(highpassInput) >= 1 then
+        highpassInput[1] := temporary[sample];
+        highpassOutput[1] := value;
+      end if;
+      output &:= value;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var vector: response is 0 times 0.0;
+    var vector: input is 0 times 0.0;
+    var vector: output is 0 times 0.0;
+    var matrix: coefficients is 2 times (0 times 0.0);
+    var equalLoudnessFilter: filter is equalLoudnessFilter.value;
+    var array complex: impulse is 0 times complex(0.0);
+    var array complex: spectrum is 0 times complex(0.0);
+    var integer: index is 1;
+    var float: peak is 0.0;
+    var float: maxMagnitude is 0.0;
+    var array complex: roots is 0 times complex(0.0);
+  begin
+    check(abs(10.0 ** ((70.0 - 120.0) / 20.0) - 0.0031622776601683794) <
+          1.0E-15,
+          "the curve is normalized to 0 dB at its minimum of 70 phon");
+    response := mirroredResponse([] (0.0, 0.5, 1.0), [] (1.0, 0.5, 0.0), 5);
+    check(length(response) = 8 and response[1] = 1.0 and
+          response[3] = 0.5 and response[5] = 0.0,
+          "interpolation and mirroring of the target response");
+    coefficients := yulewalk(2, [] (0.0, 0.5, 1.0), [] (1.0, 0.5, 0.0), 512);
+    check(length(coefficients[1]) = 3 and length(coefficients[2]) = 3 and
+          coefficients[1][1] = 1.0,
+          "a second order design has three denominator coefficients");
+    coefficients := yulewalk(4, [] (0.0, 0.5, 1.0), [] (1.0, 0.5, 0.0), 512);
+    (* Upstream doctest: len(a) == len(b) == order + 1 and every root of
+       the denominator lies inside the unit circle (a stable design). *)
+    roots := polynomialRoots(coefficients[1]);
+    maxMagnitude := 0.0;
+    for index range 1 to length(roots) do
+      if abs(roots[index]) > maxMagnitude then
+        maxMagnitude := abs(roots[index]);
+      end if;
+    end for;
+    check(length(coefficients[1]) = 5 and length(coefficients[2]) = 5 and
+          maxMagnitude < 1.0,
+          "a fourth order design is stable with five coefficients");
+    (* The FFT agrees with a direct DFT on a small vector. *)
+    impulse := [] (complex(1.0, 0.0), complex(2.0, 0.0),
+                   complex(3.0, 0.0), complex(4.0, 0.0));
+    spectrum := fft(impulse, FALSE);
+    check(abs(spectrum[1].re - 10.0) < 1.0E-12 and
+          abs(spectrum[2].re + 2.0) < 1.0E-12 and
+          abs(spectrum[2].im - 2.0) < 1.0E-12,
+          "the radix-2 FFT matches the direct DFT");
+    filter := makeEqualLoudnessFilter(44100);
+    check(length(filter.yulewalkA) = 11 and
+          length(filter.yulewalkB) = 11 and
+          filter.yulewalkA[1] = 1.0,
+          "the equal loudness filter uses a tenth order Yule-Walker design");
+    output := equalLoudnessProcess(filter, [] (0.0));
+    check(length(output) = 1 and output[1] = 0.0,
+          "a zero sample stays zero through the cascade");
+    input := [] (1.0) & (999 times 0.0);
+    output := equalLoudnessProcess(filter, input);
+    peak := 0.0;
+    for index range 1 to length(output) do
+      if abs(output[index]) > peak then
+        peak := abs(output[index]);
+      end if;
+    end for;
+    check(peak > 0.0 and peak < 10.0 and abs(output[1000]) < 1.0E-6,
+          "the impulse response is bounded and decays");
+    finishTests("equal_loudness_filter");
+  end func;

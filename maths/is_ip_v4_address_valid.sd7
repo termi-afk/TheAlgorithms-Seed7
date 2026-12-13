@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  IPv4 address validation                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/is_ip_v4_address_valid.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: allDigits (in string: octet) is func
+  result
+    var boolean: digits is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    if length(octet) = 0 then
+      digits := FALSE;
+    else
+      for index range 1 to length(octet) do
+        if octet[index] < '0' or octet[index] > '9' then
+          digits := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: isIpV4AddressValid (in string: ip) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var array string: octets is 0 times "";
+    var integer: index is 1;
+    var integer: number is 0;
+  begin
+    octets := split(ip, ".");
+    if length(octets) <> 4 then
+      valid := FALSE;
+    else
+      for index range 1 to 4 do
+        if not allDigits(octets[index]) then
+          valid := FALSE;
+        else
+          number := integer(octets[index]);
+          if length(str(number)) <> length(octets[index]) then
+            valid := FALSE;
+          elsif number < 0 or number > 255 then
+            valid := FALSE;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isIpV4AddressValid("192.168.0.23"), "valid private address");
+    check(not isIpV4AddressValid("192.256.15.8"), "octet above 255 is invalid");
+    check(isIpV4AddressValid("172.100.0.8"), "valid 172 address");
+    check(not isIpV4AddressValid("255.256.0.256"), "two out of range octets");
+    check(not isIpV4AddressValid("1.2.33333333.4"), "large octet is invalid");
+    check(not isIpV4AddressValid("1.2.-3.4"), "negative octet is invalid");
+    check(not isIpV4AddressValid("1.2.3"), "three octets are invalid");
+    check(not isIpV4AddressValid("1.2.3.4.5"), "five octets are invalid");
+    check(not isIpV4AddressValid("1.2.A.4"), "letters are invalid");
+    check(isIpV4AddressValid("0.0.0.0"), "all zeroes is valid");
+    check(not isIpV4AddressValid("1.2.3."), "trailing dot is invalid");
+    check(not isIpV4AddressValid("1.2.3.05"), "leading zero is invalid");
+    finishTests("is_ip_v4_address_valid");
+  end func;

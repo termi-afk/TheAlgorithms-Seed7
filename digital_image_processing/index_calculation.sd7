@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Vegetation index calculation                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/index_calculation.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Calculate a vegetation index from the spectral channels.
+ *  Supported names: ARVI2, CCCI, CVI, GLI, NDVI, BNDVI, redEdgeNDVI,
+ *  GNDVI, GBNDVI, GRNDVI, RBNDVI, PNDVI, BWDRVI, CIgreen,
+ *  CIrededge, CI, GDVI, EVI, GOSAVI, GSAVI, RVI, MRVI, MSAVI,
+ *  NormG, NormNIR, NormR, NGRDI, RI, DVI, NDRE.
+ *)
+const func float: calculation (in string: index, in float: red,
+                               in float: green, in float: blue,
+                               in float: redEdge, in float: nir) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: ndviValue is 0.0;
+  begin
+    ndviValue := (nir - red) / (nir + red);
+    case index of
+      when {"ARVI2"}: value := -0.18 + 1.17 * (nir - red) / (nir + red);
+      when {"CCCI"}: value := ((nir - redEdge) / (nir + redEdge)) /
+                              ((nir - red) / (nir + red));
+      when {"CVI"}: value := nir * (red / green ** 2);
+      when {"GLI"}: value := (2.0 * green - red - blue) /
+                             (2.0 * green + red + blue);
+      when {"NDVI"}: value := ndviValue;
+      when {"BNDVI"}: value := (nir - blue) / (nir + blue);
+      when {"redEdgeNDVI"}: value := (redEdge - red) / (redEdge + red);
+      when {"GNDVI"}: value := (nir - green) / (nir + green);
+      when {"GBNDVI"}: value := (nir - (green + blue)) /
+                                (nir + green + blue);
+      when {"GRNDVI"}: value := (nir - (green + red)) / (nir + green + red);
+      when {"RBNDVI"}: value := (nir - (blue + red)) / (nir + blue + red);
+      when {"PNDVI"}: value := (nir - (green + red + blue)) /
+                               (nir + green + red + blue);
+      when {"BWDRVI"}: value := (0.1 * nir - blue) / (0.1 * nir + blue);
+      when {"CIgreen"}: value := nir / green - 1.0;
+      when {"CIrededge"}: value := nir / redEdge - 1.0;
+      when {"CI"}: value := (red - blue) / red;
+      when {"GDVI"}: value := nir - green;
+      when {"EVI"}: value := 2.5 * (nir - red) /
+                             (nir + 6.0 * red - 7.5 * blue + 1.0);
+      when {"GOSAVI"}: value := (nir - green) / (nir + green + 0.16);
+      when {"GSAVI"}: value := ((nir - green) / (nir + green + 0.5)) * 1.5;
+      when {"RVI", "DVI"}: value := nir / red;
+      when {"MRVI"}: value := (nir / red - 1.0) / (nir / red + 1.0);
+      when {"MSAVI"}: value := ((2.0 * nir + 1.0) -
+                                sqrt((2.0 * nir + 1.0) ** 2 -
+                                     8.0 * (nir - red))) / 2.0;
+      when {"NormG"}: value := green / (nir + red + green);
+      when {"NormNIR"}: value := nir / (nir + red + green);
+      when {"NormR"}: value := red / (nir + red + green);
+      when {"NGRDI"}: value := (green - red) / (green + red);
+      when {"RI"}: value := (red - green) / (red + green);
+      when {"NDRE"}: value := (nir - redEdge) / (nir + redEdge);
+      otherwise: raise RANGE_ERROR;
+    end case;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(calculation("NDVI", 50.0, 40.0, 30.0, 45.0, 100.0) -
+              0.3333333333333333) < 1.0E-15,
+          "NDVI of red 50 and NIR 100");
+    check(abs(calculation("ARVI2", 50.0, 40.0, 30.0, 45.0, 100.0) -
+              0.21) < 1.0E-12,
+          "ARVI2 of the same channels");
+    check(abs(calculation("RVI", 50.0, 40.0, 30.0, 45.0, 100.0) - 2.0) <
+          1.0E-15, "RVI is the NIR/red ratio");
+    check(abs(calculation("DVI", 50.0, 40.0, 30.0, 45.0, 100.0) - 2.0) <
+          1.0E-15, "DVI equals RVI in this implementation");
+    check(abs(calculation("CIgreen", 50.0, 40.0, 30.0, 45.0, 100.0) - 1.5) <
+          1.0E-15, "chlorophyll index green");
+    check(abs(calculation("NDRE", 50.0, 40.0, 30.0, 45.0, 100.0) -
+              0.3793103448275862) < 1.0E-15,
+          "normalized difference red edge");
+    check(abs(calculation("NGRDI", 50.0, 40.0, 30.0, 45.0, 100.0) -
+              (-0.1111111111111111)) < 1.0E-12,
+          "normalized green-red difference index");
+    check(abs(calculation("GLI", 50.0, 40.0, 30.0, 45.0, 100.0)) < 1.0E-15,
+          "GLI of these channels is zero");
+    finishTests("index_calculation");
+  end func;

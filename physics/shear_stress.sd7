@@ -1,0 +1,101 @@
+(********************************************************************)
+(*  Shear stress                                                    *)
+(*  Ported from TheAlgorithms/Python: physics/shear_stress.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func integer: countZeros (in array float: values) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = 0.0 then
+        incr(count);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Validate the three parameters. Returns an empty string when valid.
+ *)
+const func string: shearStressError (in float: stress,
+    in float: tangentialForce, in float: area) is func
+  result
+    var string: message is "";
+  local
+    var integer: zeros is 0;
+  begin
+    zeros := countZeros([] (stress, tangentialForce, area));
+    if zeros <> 1 then
+      message := "You cannot supply more or less than 2 values";
+    elsif stress < 0.0 then
+      message := "Stress cannot be negative";
+    elsif tangentialForce < 0.0 then
+      message := "Tangential Force cannot be negative";
+    elsif area < 0.0 then
+      message := "Area cannot be negative";
+    end if;
+  end func;
+
+(**
+ *  Compute the unknown among stress, tangential force and area.
+ *  solved: 1=stress, 2=tangential_force, 3=area.
+ *)
+const func float: shearStress (in float: stress, in float: tangentialForce,
+    in float: area, inout integer: solved) is func
+  result
+    var float: value is 0.0;
+  begin
+    if stress = 0.0 then
+      value := tangentialForce / area;
+      solved := 1;
+    elsif tangentialForce = 0.0 then
+      value := stress * area;
+      solved := 2;
+    else
+      value := tangentialForce / stress;
+      solved := 3;
+    end if;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  local
+    var integer: solved is 0;
+    var float: value is 0.0;
+  begin
+    solved := 0;
+    value := shearStress(25.0, 100.0, 0.0, solved);
+    check(solved = 3 and near(value, 4.0, 1.0e-12), "computes area");
+
+    solved := 0;
+    value := shearStress(0.0, 1600.0, 200.0, solved);
+    check(solved = 1 and near(value, 8.0, 1.0e-12), "computes stress");
+
+    solved := 0;
+    value := shearStress(1000.0, 0.0, 1200.0, solved);
+    check(solved = 2 and near(value, 1200000.0, 1.0e-12),
+          "computes tangential force");
+
+    check(shearStressError(25.0, 100.0, 0.0) = "",
+          "two supplied values are valid");
+    check(shearStressError(0.0, 0.0, 100.0)
+          = "You cannot supply more or less than 2 values",
+          "rejects two zero values");
+    check(shearStressError(-1.0, 100.0, 0.0) = "Stress cannot be negative",
+          "rejects negative stress");
+    check(shearStressError(0.0, -100.0, 50.0)
+          = "Tangential Force cannot be negative",
+          "rejects negative tangential force");
+    check(shearStressError(0.0, 100.0, -50.0) = "Area cannot be negative",
+          "rejects negative area");
+    finishTests("shear_stress");
+  end func;

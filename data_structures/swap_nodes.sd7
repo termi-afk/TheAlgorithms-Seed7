@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Swap two nodes in a linked list                                 *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  swap_nodes.py                                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+var integer: head is 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+    head := 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+const proc: push (in integer: value) is func
+  local
+    var integer: node is 0;
+  begin
+    node := newNode(value);
+    nexts[node] := head;
+    head := node;
+  end func;
+
+(**
+ *  Swap the data of the two nodes carrying the given values.  When
+ *  either value is absent, or both are equal, nothing happens.
+ *)
+const proc: swapNodes (in integer: firstValue, in integer: secondValue) is func
+  local
+    var integer: firstNode is 0;
+    var integer: secondNode is 0;
+    var integer: current is 0;
+    var integer: temp is 0;
+  begin
+    if firstValue <> secondValue then
+      current := head;
+      while current <> 0 and firstNode = 0 do
+        if values[current] = firstValue then
+          firstNode := current;
+        else
+          current := nexts[current];
+        end if;
+      end while;
+      current := head;
+      while current <> 0 and secondNode = 0 do
+        if values[current] = secondValue then
+          secondNode := current;
+        else
+          current := nexts[current];
+        end if;
+      end while;
+      if firstNode <> 0 and secondNode <> 0 then
+        temp := values[firstNode];
+        values[firstNode] := values[secondNode];
+        values[secondNode] := temp;
+      end if;
+    end if;
+  end func;
+
+const func string: listString is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      if rendered <> "" then
+        rendered &:= ", ";
+      end if;
+      rendered &:= str(values[node]);
+      node := nexts[node];
+    end while;
+  end func;
+
+const func integer: listLength is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := head;
+    while node <> 0 do
+      incr(count);
+      node := nexts[node];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+  begin
+    resetList;
+    check(listLength = 0, "new list is empty");
+    for i range 5 downto 1 do
+      push(i);
+    end for;
+    check(listString = "1, 2, 3, 4, 5", "pushing 5..1 builds 1..5");
+    swapNodes(1, 5);
+    check(listString = "5, 2, 3, 4, 1", "swapping the ends");
+    swapNodes(2, 4);
+    check(listString = "5, 4, 3, 2, 1", "swapping inner values");
+    swapNodes(3, 3);
+    check(listString = "5, 4, 3, 2, 1", "swapping equal values is a no-op");
+
+    resetList;
+    for i range 6 to 9 do
+      push(i);
+    end for;
+    swapNodes(1, 6);
+    check(listString = "9, 8, 7, 6", "missing value leaves the list unchanged");
+    swapNodes(1, 3);
+    check(listString = "9, 8, 7, 6", "two missing values leave the list unchanged");
+
+    resetList;
+    push(10);
+    push(20);
+    check(listString = "20, 10", "two node list");
+    swapNodes(10, 20);
+    check(listString = "10, 20", "swap reverses the two node list");
+    finishTests("swap_nodes");
+  end func;

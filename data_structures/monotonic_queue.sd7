@@ -1,0 +1,51 @@
+(********************************************************************)
+(*  Monotonic queue (sliding window maximum)                        *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  monotonic_queue.py                                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the maximum of every window of ``windowSize`` consecutive
+ *  values.  The deque of indices is kept monotonically decreasing.
+ *)
+const func array integer: maxSlidingWindow (in array integer: arr,
+                                            in integer: windowSize) is func
+  result
+    var array integer: maxima is 0 times 0;
+  local
+    var array integer: monoQueue is 0 times 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(arr) do
+      # Drop indices that fell out of the window.
+      if length(monoQueue) <> 0 and
+         index - monoQueue[1] >= windowSize then
+        ignore(remove(monoQueue, 1));
+      end if;
+      # Keep the queue decreasing so the front is the maximum.
+      while length(monoQueue) <> 0 and
+            arr[index] >= arr[monoQueue[length(monoQueue)]] do
+        ignore(remove(monoQueue, length(monoQueue)));
+      end while;
+      monoQueue &:= [] (index);
+      if index >= windowSize then
+        maxima &:= [] (arr[monoQueue[1]]);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(maxSlidingWindow([] (1, 3, -1, -3, 5, 3, 6, 7), 3) =
+          [] (3, 3, 5, 5, 6, 7), "documented sliding window maxima");
+    check(maxSlidingWindow([] (1), 1) = [] (1), "single element window");
+    check(maxSlidingWindow([] (9, 8, 7), 3) = [] (9), "window equals the array");
+    check(maxSlidingWindow([] (4, 2, 12), 2) = [] (4, 12), "two element windows");
+    check(maxSlidingWindow([] (5, 5, 5, 5), 2) = [] (5, 5, 5), "equal values");
+    check(maxSlidingWindow(0 times 0, 3) = (0 times 0), "empty array has no windows");
+    finishTests("monotonic_queue");
+  end func;

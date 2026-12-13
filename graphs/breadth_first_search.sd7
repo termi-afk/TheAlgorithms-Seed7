@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Breadth first search                                            *)
+(*  Ported from TheAlgorithms/Python: graphs/breadth_first_search.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Create an adjacency list for the vertices ``0 .. vertexCount - 1``.
+ *)
+const func intMatrix: newAdjacency (in integer: vertexCount) is func
+  result
+    var intMatrix: graph is 0 times 0 times 0;
+  local
+    var integer: vertex is 1;
+  begin
+    graph := vertexCount times (0 times 0);
+    for vertex range 1 to vertexCount do
+      graph[vertex] := 0 times 0;
+    end for;
+  end func;
+
+const proc: addDirectedEdge (inout array array integer: graph,
+                             in integer: fromVertex, in integer: toVertex) is func
+  begin
+    graph[fromVertex + 1] &:= toVertex;
+  end func;
+
+(**
+ *  Breadth first traversal of ``graph`` starting at ``startVertex``.
+ *  Returns the vertices in the order in which they are dequeued.
+ *)
+const func array integer: bfs (in array array integer: graph,
+                               in integer: startVertex) is func
+  result
+    var array integer: visited is 0 times 0;
+  local
+    var array boolean: seen is 0 times FALSE;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: vertex is 0;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    seen := length(graph) times FALSE;
+    queue := 0 times 0;
+    queue &:= startVertex;
+    seen[startVertex + 1] := TRUE;
+    while head <= length(queue) do
+      vertex := queue[head];
+      head +:= 1;
+      visited &:= vertex;
+      for index range 1 to length(graph[vertex + 1]) do
+        neighbour := graph[vertex + 1][index];
+        if not seen[neighbour + 1] then
+          seen[neighbour + 1] := TRUE;
+          queue &:= neighbour;
+        end if;
+      end for;
+    end while;
+  end func;
+
+(**
+ *  Render the adjacency list in the ``print_graph`` format of the
+ *  reference implementation.
+ *)
+const func string: renderGraph (in array array integer: graph) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: vertex is 1;
+    var integer: index is 1;
+  begin
+    for vertex range 1 to length(graph) do
+      rendered &:= str(vertex - 1) & "  :  ";
+      for index range 1 to length(graph[vertex]) do
+        if index > 1 then
+          rendered &:= " -> ";
+        end if;
+        rendered &:= str(graph[vertex][index]);
+      end for;
+      if vertex < length(graph) then
+        rendered &:= "\n";
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+    var array array integer: other is 0 times (0 times 0);
+  begin
+    graph := newAdjacency(1);
+    addDirectedEdge(graph, 0, 1);
+    check(renderGraph(graph) = "0  :  1",
+          "print_graph renders a single edge");
+
+    graph := newAdjacency(4);
+    addDirectedEdge(graph, 0, 1);
+    addDirectedEdge(graph, 0, 2);
+    addDirectedEdge(graph, 1, 2);
+    addDirectedEdge(graph, 2, 0);
+    addDirectedEdge(graph, 2, 3);
+    addDirectedEdge(graph, 3, 3);
+    check(renderGraph(graph) = "0  :  1 -> 2\n1  :  2\n2  :  0 -> 3\n3  :  3",
+          "print_graph renders the sample graph");
+    check(sort(bfs(graph, 2)) = [] (0, 1, 2, 3),
+          "bfs from 2 reaches every vertex");
+    check(sort(bfs(graph, 0)) = [] (0, 1, 2, 3),
+          "bfs from 0 reaches every vertex");
+    check(bfs(graph, 3) = [] (3),
+          "bfs from a self-looping leaf stays local");
+
+    other := newAdjacency(3);
+    addDirectedEdge(other, 1, 2);
+    check(sort(bfs(other, 1)) = [] (1, 2),
+          "bfs does not leave its component");
+    check(sort(bfs(other, 0)) = [] (0),
+          "bfs from an isolated vertex visits only itself");
+
+    other := newAdjacency(2);
+    addDirectedEdge(other, 0, 1);
+    addDirectedEdge(other, 0, 1);
+    check(bfs(other, 0) = [] (0, 1),
+          "duplicate edges are visited once");
+    finishTests("breadth_first_search");
+  end func;

@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Generalized Bresenham line drawing                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphics/bresenham_line_generalized.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intPoints is array array integer;
+
+(**
+ *  Integer-only line rasterisation for every slope and direction.
+ *)
+const func intPoints: generalizedBresenhamLine (in integer: x1,
+                                                          in integer: y1,
+                                                          in integer: x2,
+                                                          in integer: y2) is func
+  result
+    var intPoints: points is 0 times (0 times 0);
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: sx is 0;
+    var integer: sy is 0;
+    var integer: error is 0;
+    var integer: e2 is 0;
+    var boolean: finished is FALSE;
+  begin
+    x := x1;
+    y := y1;
+    dx := abs(x2 - x1);
+    dy := abs(y2 - y1);
+    if x1 < x2 then
+      sx := 1;
+    else
+      sx := -1;
+    end if;
+    if y1 < y2 then
+      sy := 1;
+    else
+      sy := -1;
+    end if;
+    error := dx - dy;
+    while not finished do
+      points &:= [] (x, y);
+      if x = x2 and y = y2 then
+        finished := TRUE;
+      else
+        e2 := 2 * error;
+        if e2 > -dy then
+          error -:= dy;
+          x +:= sx;
+        end if;
+        if e2 < dx then
+          error +:= dx;
+          y +:= sy;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(generalizedBresenhamLine(0, 0, 5, 3) =
+          [] ([] (0, 0), [] (1, 1), [] (2, 1), [] (3, 2),
+              [] (4, 2), [] (5, 3)),
+          "shallow positive slope");
+    check(generalizedBresenhamLine(5, 5, 2, 3) =
+          [] ([] (5, 5), [] (4, 4), [] (3, 4), [] (2, 3)),
+          "reversed diagonal direction");
+    check(generalizedBresenhamLine(0, 0, -4, 0) =
+          [] ([] (0, 0), [] (-1, 0), [] (-2, 0), [] (-3, 0), [] (-4, 0)),
+          "a line going left");
+    check(generalizedBresenhamLine(0, 0, 0, 3) =
+          [] ([] (0, 0), [] (0, 1), [] (0, 2), [] (0, 3)),
+          "a vertical line");
+    check(generalizedBresenhamLine(2, 2, 2, 2) = [] ([] (2, 2)),
+          "a single point");
+    check(generalizedBresenhamLine(0, 0, 3, -3) =
+          [] ([] (0, 0), [] (1, -1), [] (2, -2), [] (3, -3)),
+          "a line with slope -1");
+    finishTests("bresenham_line_generalized");
+  end func;

@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  Binary and Gray code conversion                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/binary_to_gray_code.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert a non-negative integer to its Gray code integer.
+ *)
+const func integer: binaryToGray (in integer: binaryNumber) is
+  return integer(bin64(binaryNumber) >< (bin64(binaryNumber) >> 1));
+
+(**
+ *  Convert a Gray code integer back to a binary integer.
+ *)
+const func integer: grayToBinary (in integer: grayNumber) is func
+  result
+    var integer: binaryNumber is 0;
+  local
+    var integer: gray is 0;
+  begin
+    binaryNumber := grayNumber;
+    gray := grayNumber >> 1;
+    while gray > 0 do
+      binaryNumber := integer(bin64(binaryNumber) >< bin64(gray));
+      gray := gray >> 1;
+    end while;
+  end func;
+
+(**
+ *  Convert a decimal integer to its Gray code binary string.
+ *)
+const func string: decimalToGray (in integer: decimalNumber) is func
+  result
+    var string: grayCode is "";
+  local
+    var integer: value is 0;
+    var integer: bit is 0;
+  begin
+    value := binaryToGray(decimalNumber);
+    bit := 0;
+    while (1 << bit) <= value do
+      incr(bit);
+    end while;
+    if bit = 0 then
+      bit := 1;
+    end if;
+    for bit range (bit - 1) downto 0 do
+      if (value >> bit) rem 2 = 1 then
+        grayCode &:= "1";
+      else
+        grayCode &:= "0";
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Convert a Gray code binary string to its decimal value.
+ *)
+const func integer: grayToDecimal (in string: grayString) is func
+  result
+    var integer: decimalValue is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(grayString) do
+      decimalValue := decimalValue * 2;
+      if grayString[index] = '1' then
+        incr(decimalValue);
+      end if;
+    end for;
+    decimalValue := grayToBinary(decimalValue);
+  end func;
+
+const proc: main is func
+  begin
+    check(binaryToGray(0) = 0, "gray of 0");
+    check(binaryToGray(1) = 1, "gray of 1");
+    check(binaryToGray(2) = 3, "gray of 2");
+    check(binaryToGray(3) = 2, "gray of 3");
+    check(binaryToGray(10) = 15, "gray of 10");
+    check(binaryToGray(255) = 128, "gray of 255");
+    check(grayToBinary(0) = 0, "binary of gray 0");
+    check(grayToBinary(3) = 2, "binary of gray 3");
+    check(grayToBinary(6) = 4, "binary of gray 6");
+    check(grayToBinary(128) = 255, "binary of gray 128");
+    check(decimalToGray(0) = "0", "decimal 0 as gray string");
+    check(decimalToGray(2) = "11", "decimal 2 as gray string");
+    check(decimalToGray(4) = "110", "decimal 4 as gray string");
+    check(decimalToGray(15) = "1000", "decimal 15 as gray string");
+    check(grayToDecimal("0") = 0, "gray 0 as decimal");
+    check(grayToDecimal("11") = 2, "gray 11 as decimal");
+    check(grayToDecimal("1111") = 10, "gray 1111 as decimal");
+    check(grayToDecimal("1000") = 15, "gray 1000 as decimal");
+    finishTests("binary_to_gray_code");
+  end func;

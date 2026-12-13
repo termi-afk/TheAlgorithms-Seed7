@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  Flatten a binary tree into a right-linked list                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/flatten_binarytree_to_linkedlist.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: data is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: data) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.data[node] := data;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Rewire the subtree in place so that the preorder becomes a chain
+ *  followed through the right pointers.
+ *)
+const proc: flatten (inout Tree: tree, in integer: root) is func
+  local
+    var integer: rightSubtree is 0;
+    var integer: current is 0;
+  begin
+    if root <> 0 then
+      flatten(tree, tree.left[root]);
+      rightSubtree := tree.right[root];
+      tree.right[root] := tree.left[root];
+      tree.left[root] := 0;
+      current := root;
+      while tree.right[current] <> 0 do
+        current := tree.right[current];
+      end while;
+      tree.right[current] := rightSubtree;
+      flatten(tree, rightSubtree);
+    end if;
+  end func;
+
+const proc: linkedValues (in Tree: tree, in integer: root,
+                          inout array integer: values) is func
+  local
+    var integer: current is 0;
+  begin
+    current := root;
+    while current <> 0 do
+      values &:= [] (tree.data[current]);
+      current := tree.right[current];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var Tree: emptyTree is Tree.value;
+    var integer: root is 0;
+    var array integer: values is 0 times 0;
+  begin
+    root := addNode(tree, 1);
+    tree.left[root] := addNode(tree, 2);
+    tree.right[root] := addNode(tree, 5);
+    tree.left[tree.left[root]] := addNode(tree, 3);
+    tree.right[tree.left[root]] := addNode(tree, 4);
+    tree.right[tree.right[root]] := addNode(tree, 6);
+    check(tree.data[root] = 1 and tree.data[tree.left[root]] = 2 and
+          tree.data[tree.right[root]] = 5,
+          "sample tree root and children");
+
+    flatten(tree, root);
+    linkedValues(tree, root, values);
+    check(values = [] (1, 2, 3, 4, 5, 6), "flattened preorder chain");
+    check(tree.left[root] = 0, "root left pointer is cleared");
+    check(tree.data[tree.right[tree.right[root]]] = 3,
+          "chain follows the right pointers");
+    check(tree.left[tree.right[root]] = 0, "flattened nodes have no left child");
+
+    tree := Tree.value;
+    root := addNode(tree, 42);
+    flatten(tree, root);
+    values := 0 times 0;
+    linkedValues(tree, root, values);
+    check(values = [] (42), "single node stays a single node");
+
+    values := 0 times 0;
+    flatten(emptyTree, 0);
+    linkedValues(emptyTree, 0, values);
+    check(values = (0 times 0), "empty tree flattens to nothing");
+    finishTests("flatten_binarytree_to_linkedlist");
+  end func;

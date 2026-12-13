@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  NOR gate and its truth table                                    *)
+(*  Ported from TheAlgorithms/Python: boolean_algebra/nor_gate.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  NOR gate: true only when both inputs are 0.
+ *)
+const func integer: norGate (in integer: input1, in integer: input2) is func
+  result
+    var integer: output is 0;
+  begin
+    if input1 = 0 and input2 = 0 then
+      output := 1;
+    end if;
+  end func;
+
+(**
+ *  Centre ``item`` in a field of ``width`` characters, matching Python's
+ *  ``f"{item:^width}"``.
+ *)
+const func string: centered (in string: item, in integer: width) is func
+  result
+    var string: padded is "";
+  local
+    var integer: padding is 0;
+    var integer: leftPadding is 0;
+  begin
+    if length(item) < width then
+      padding := width - length(item);
+      leftPadding := padding div 2;
+      padded := " " mult leftPadding & item & " " mult (padding - leftPadding);
+    else
+      padded := item;
+    end if;
+  end func;
+
+(**
+ *  Render one ``| a | b | c |`` row with eight-character cells.
+ *)
+const func string: makeTableRow (in array string: items) is func
+  result
+    var string: row is "|";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(items) do
+      row &:= " " & centered(items[index], 8);
+      if index < length(items) then
+        row &:= " |";
+      end if;
+    end for;
+    row &:= " |";
+  end func;
+
+(**
+ *  The complete NOR truth table as a string.
+ *)
+const func string: truthTable is func
+  result
+    var string: table is "";
+  local
+    var integer: row1 is 0;
+    var integer: row2 is 0;
+  begin
+    table := "Truth Table of NOR Gate:" & "\n";
+    table &:= makeTableRow([] ("Input 1", "Input 2", "Output")) & "\n";
+    for row1 range 0 to 1 do
+      for row2 range 0 to 1 do
+        table &:= makeTableRow([] (str(row1), str(row2), str(norGate(row1, row2))));
+        if row1 * 2 + row2 < 3 then
+          table &:= "\n";
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: table is "";
+  begin
+    check(norGate(0, 0) = 1, "0 NOR 0 is 1");
+    check(norGate(0, 1) = 0, "0 NOR 1 is 0");
+    check(norGate(1, 0) = 0, "1 NOR 0 is 0");
+    check(norGate(1, 1) = 0, "1 NOR 1 is 0");
+    table := truthTable();
+    check(table[1 .. 24] = "Truth Table of NOR Gate:", "truth table title");
+    check(pos(table, "|    0     |    0     |    1     |") <> 0,
+          "truth table shows 0 NOR 0 as 1");
+    check(pos(table, "|    1     |    1     |    0     |") <> 0,
+          "truth table shows 1 NOR 1 as 0");
+    finishTests("nor_gate");
+  end func;

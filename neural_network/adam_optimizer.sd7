@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Adam optimizer                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/optimizers/adam_optimizer.py                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func array float: adamUpdate (in array float: params,
+                                    in array float: gradients,
+                                    inout array float: m,
+                                    inout array float: v,
+                                    inout integer: t,
+                                    in float: learningRate,
+                                    in float: beta1,
+                                    in float: beta2,
+                                    in float: epsilon) is func
+  result
+    var array float: updated is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var float: mHat is 0.0;
+    var float: vHat is 0.0;
+  begin
+    if length(m) <> length(params) then
+      m := length(params) times 0.0;
+      v := length(params) times 0.0;
+      t := 0;
+    end if;
+    incr(t);
+    updated := length(params) times 0.0;
+    for index range 1 to length(params) do
+      m[index] := beta1 * m[index] + (1.0 - beta1) * gradients[index];
+      v[index] := beta2 * v[index] + (1.0 - beta2) *
+                  gradients[index] * gradients[index];
+      mHat := m[index] / (1.0 - beta1 ** t);
+      vHat := v[index] / (1.0 - beta2 ** t);
+      updated[index] := params[index] -
+          learningRate * mHat / (sqrt(vHat) + epsilon);
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: params is [] (1.0, 2.0);
+    var array float: grads is [] (0.1, 0.2);
+    var array float: m is 0 times 0.0;
+    var array float: v is 0 times 0.0;
+    var integer: t is 0;
+    var array float: updated is 0 times 0.0;
+    var integer: iteration is 1;
+  begin
+    updated := adamUpdate(params, grads, m, v, t, 0.1, 0.9, 0.999, 0.00000001);
+    check(near(updated[1], 0.9), "first parameter moves by lr");
+    check(near(updated[2], 1.9), "second parameter moves by lr");
+    check(t = 1, "timestep incremented");
+    check(near(m[1], 0.01), "first moment");
+    check(near(v[1], 0.00001), "second moment");
+    params := [] (5.0);
+    m := 0 times 0.0;
+    v := 0 times 0.0;
+    t := 0;
+    for iteration range 1 to 100 do
+      params[1] := adamUpdate(params, [] (2.0 * params[1]), m, v, t,
+                              0.1, 0.9, 0.999, 0.00000001)[1];
+    end for;
+    check(params[1] < 0.5, "converges on x^2");
+    finishTests("adam_optimizer");
+  end func;

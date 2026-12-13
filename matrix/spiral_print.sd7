@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  Spiral traversal of a matrix                                    *)
+(*  Ported from TheAlgorithms/Python: matrix/spiral_print.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+const func IntMatrix: transpose (in IntMatrix: matrix) is func
+  result
+    var IntMatrix: transposed is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    transposed := length(matrix[1]) times (length(matrix) times 0);
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[1]) do
+        transposed[column][row] := matrix[row][column];
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: withoutFirstRowReversed (in IntMatrix: matrix) is func
+  result
+    var IntMatrix: rotated is 0 times 0 times 0;
+  local
+    var IntMatrix: withoutFirst is 0 times 0 times 0;
+    var IntMatrix: transposed is 0 times 0 times 0;
+    var integer: row is 2;
+  begin
+    withoutFirst := 0 times 0 times 0;
+    for row range 2 to length(matrix) do
+      withoutFirst &:= matrix[row];
+    end for;
+    if length(withoutFirst) = 0 then
+      rotated := 0 times 0 times 0;
+    else
+      transposed := transpose(withoutFirst);
+      rotated := 0 times 0 times 0;
+      for row range length(transposed) downto 1 do
+        rotated &:= transposed[row];
+      end for;
+    end if;
+  end func;
+
+const proc: spiralHelper (in IntMatrix: matrix,
+                          inout array integer: result) is func
+  local
+    var integer: column is 1;
+  begin
+    if length(matrix) > 0 then
+      for column range 1 to length(matrix[1]) do
+        result &:= matrix[1][column];
+      end for;
+      spiralHelper(withoutFirstRowReversed(matrix), result);
+    end if;
+  end func;
+
+(**
+ *  Return the matrix elements in clockwise spiral order.
+ *)
+const func array integer: spiralTraversal (in IntMatrix: matrix) is func
+  result
+    var array integer: result is 0 times 0;
+  begin
+    result := 0 times 0;
+    spiralHelper(matrix, result);
+  end func;
+
+const proc: main is func
+  begin
+    check(spiralTraversal([] ([] (1, 2, 3, 4),
+                              [] (5, 6, 7, 8),
+                              [] (9, 10, 11, 12))) =
+          [] (1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7),
+          "spiral of 3x4 matrix");
+    check(spiralTraversal(0 times 0 times 0) = (0 times 0),
+          "spiral of empty matrix");
+    check(spiralTraversal([] ([] (7))) = [] (7), "spiral of 1x1 matrix");
+    check(spiralTraversal([] ([] (1, 2, 3))) = [] (1, 2, 3),
+          "spiral of single row");
+    check(spiralTraversal([] ([] (1), [] (2), [] (3))) = [] (1, 2, 3),
+          "spiral of single column");
+    check(spiralTraversal([] ([] (1, 2), [] (3, 4))) = [] (1, 2, 4, 3),
+          "spiral of 2x2 matrix");
+    finishTests("spiral_print");
+  end func;

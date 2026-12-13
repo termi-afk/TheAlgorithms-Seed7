@@ -1,0 +1,82 @@
+(********************************************************************)
+(*  Edit distance, memoized top-down                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/min_distance_up_bottom.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Levenshtein distance between ``word1`` and ``word2`` computed by
+ *  recursing on suffixes and caching the results.
+ *)
+const func integer: minDistanceRec (in string: word1, in string: word2,
+                                    in integer: index1, in integer: index2,
+                                    inout array array integer: cache) is func
+  result
+    var integer: distance is 0;
+  local
+    var integer: deleteCost is 0;
+    var integer: insertCost is 0;
+    var integer: replaceCost is 0;
+  begin
+    if index1 > length(word1) then
+      distance := length(word2) - index2 + 1;
+    elsif index2 > length(word2) then
+      distance := length(word1) - index1 + 1;
+    elsif cache[index1][index2] >= 0 then
+      distance := cache[index1][index2];
+    else
+      deleteCost := 1 + minDistanceRec(word1, word2, index1 + 1, index2, cache);
+      insertCost := 1 + minDistanceRec(word1, word2, index1, index2 + 1, cache);
+      if word1[index1] = word2[index2] then
+        replaceCost := minDistanceRec(word1, word2, index1 + 1, index2 + 1, cache);
+      else
+        replaceCost := 1 + minDistanceRec(word1, word2, index1 + 1, index2 + 1, cache);
+      end if;
+      distance := deleteCost;
+      if insertCost < distance then
+        distance := insertCost;
+      end if;
+      if replaceCost < distance then
+        distance := replaceCost;
+      end if;
+      cache[index1][index2] := distance;
+    end if;
+  end func;
+
+(**
+ *  Public entry point for the up-bottom edit distance.
+ *)
+const func integer: minDistanceUpBottom (in string: word1, in string: word2) is func
+  result
+    var integer: distance is 0;
+  local
+    var array array integer: cache is 0 times [] (0);
+  begin
+    if length(word1) = 0 then
+      distance := length(word2);
+    elsif length(word2) = 0 then
+      distance := length(word1);
+    else
+      cache := length(word1) times (length(word2) times -1);
+      distance := minDistanceRec(word1, word2, 1, 1, cache);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(minDistanceUpBottom("intention", "execution") = 5,
+          "intention to execution");
+    check(minDistanceUpBottom("intention", "") = 9,
+          "word to empty string");
+    check(minDistanceUpBottom("", "") = 0, "empty strings");
+    check(minDistanceUpBottom("zooicoarchaeologist", "zoologist") = 10,
+          "long words");
+    check(minDistanceUpBottom("kitten", "sitting") = 3,
+          "kitten to sitting");
+    check(minDistanceUpBottom("flaw", "lawn") = 2, "flaw to lawn");
+    finishTests("min_distance_up_bottom");
+  end func;

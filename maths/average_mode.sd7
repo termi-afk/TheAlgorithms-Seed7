@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Mode                                                            *)
+(*  Ported from TheAlgorithms/Python: maths/average_mode.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array string: modeStrings (in array string: values) is func
+  result
+    var array string: modes is 0 times "";
+  local
+    var array integer: counts is 0 times 0;
+    var integer: index is 1;
+    var integer: other is 1;
+    var integer: best is 0;
+    var boolean: seen is FALSE;
+  begin
+    for index range 1 to length(values) do
+      counts &:= 0;
+      for other range 1 to length(values) do
+        if values[other] = values[index] then
+          incr(counts[index]);
+        end if;
+      end for;
+    end for;
+    for index range 1 to length(counts) do
+      if counts[index] > best then
+        best := counts[index];
+      end if;
+    end for;
+    for index range 1 to length(values) do
+      if counts[index] = best then
+        seen := FALSE;
+        for other range 1 to length(modes) do
+          if modes[other] = values[index] then
+            seen := TRUE;
+          end if;
+        end for;
+        if not seen then
+          modes &:= values[index];
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func array integer: sortInts (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 2;
+    var integer: position is 1;
+    var integer: current is 0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position] > current do
+        sorted[position + 1] := sorted[position];
+        decr(position);
+      end while;
+      sorted[position + 1] := current;
+    end for;
+  end func;
+
+const func array integer: modeInts (in array integer: values) is func
+  result
+    var array integer: modes is 0 times 0;
+  local
+    var array string: asStrings is 0 times "";
+    var array string: stringModes is 0 times "";
+    var integer: index is 1;
+    var array integer: numericModes is 0 times 0;
+  begin
+    for index range 1 to length(values) do
+      asStrings &:= str(values[index]);
+    end for;
+    stringModes := modeStrings(asStrings);
+    for index range 1 to length(stringModes) do
+      numericModes &:= integer(stringModes[index]);
+    end for;
+    modes := sortInts(numericModes);
+  end func;
+
+const proc: main is func
+  begin
+    check(modeInts([] (2, 3, 4, 5, 3, 4, 2, 5, 2, 2, 4, 2, 2, 2)) = [] (2),
+        "single mode");
+    check(modeInts([] (3, 4, 5, 3, 4, 2, 5, 2, 2, 4, 4, 2, 2, 2)) = [] (2),
+        "single mode with repeated values");
+    check(modeInts([] (3, 4, 5, 3, 4, 2, 5, 2, 2, 4, 4, 4, 2, 2, 4, 2)) = [] (2, 4),
+        "two modes");
+    check(modeStrings([] ("x", "y", "y", "z")) = [] ("y"), "string mode");
+    check(modeStrings([] ("x", "x", "y", "y", "z")) = [] ("x", "y"),
+        "two string modes");
+    check(modeInts([] (1, 2, 3)) = [] (1, 2, 3), "all values are modes");
+    finishTests("average_mode");
+  end func;

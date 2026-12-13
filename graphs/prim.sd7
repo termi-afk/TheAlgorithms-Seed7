@@ -1,0 +1,183 @@
+(********************************************************************)
+(*  Prim minimum spanning tree                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/minimum_spanning_tree_prims.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INF is 1000000;
+const type: intMatrix is array array integer;
+
+const type: edge is new struct
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: weight is 0;
+  end struct;
+
+(**
+ *  Add an undirected edge to a flat adjacency list (neighbour, weight).
+ *)
+const proc: connect (inout intMatrix: graph, in integer: a,
+                    in integer: b, in integer: weight) is func
+  begin
+    graph[a] &:= b - 1;
+    graph[a] &:= weight;
+    graph[b] &:= a - 1;
+    graph[b] &:= weight;
+  end func;
+
+(**
+ *  Prim's algorithm starting at vertex 0.  The result contains the
+ *  edges of the minimum spanning tree in discovery order.
+ *)
+const func array edge: primMST (in intMatrix: adjacency, in integer: nodeCount) is func
+  result
+    var array edge: spanningTree is 0 times edge.value;
+  local
+    var array boolean: inTree is 0 times FALSE;
+    var array integer: bestDistance is 0 times 0;
+    var array integer: parent is 0 times 0;
+    var integer: iteration is 1;
+    var integer: vertex is 0;
+    var integer: chosen is 0;
+    var integer: best is 0;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+    var integer: weight is 0;
+    var boolean: done is FALSE;
+  begin
+    inTree := nodeCount times FALSE;
+    bestDistance := nodeCount times INF;
+    parent := nodeCount times (-1);
+    spanningTree := 0 times edge.value;
+    inTree[1] := TRUE;
+    index := 1;
+    while index < length(adjacency[1]) do
+      neighbour := adjacency[1][index];
+      weight := adjacency[1][index + 1];
+      bestDistance[neighbour + 1] := weight;
+      parent[neighbour + 1] := 0;
+      index +:= 2;
+    end while;
+
+    iteration := 1;
+    while iteration <= nodeCount - 1 and not done do
+      chosen := -1;
+      best := INF;
+      for vertex range 0 to nodeCount - 1 do
+        if not inTree[vertex + 1] and bestDistance[vertex + 1] < best then
+          best := bestDistance[vertex + 1];
+          chosen := vertex;
+        end if;
+      end for;
+      if chosen = -1 then
+        done := TRUE;
+      else
+        inTree[chosen + 1] := TRUE;
+        spanningTree &:= edge.value;
+        spanningTree[length(spanningTree)].u := parent[chosen + 1];
+        spanningTree[length(spanningTree)].v := chosen;
+        spanningTree[length(spanningTree)].weight := bestDistance[chosen + 1];
+        index := 1;
+        while index < length(adjacency[chosen + 1]) do
+          neighbour := adjacency[chosen + 1][index];
+          weight := adjacency[chosen + 1][index + 1];
+          if not inTree[neighbour + 1] and weight < bestDistance[neighbour + 1] then
+            bestDistance[neighbour + 1] := weight;
+            parent[neighbour + 1] := chosen;
+          end if;
+          index +:= 2;
+        end while;
+        iteration +:= 1;
+      end if;
+    end while;
+  end func;
+
+const func boolean: sameEdgeSet (in array edge: left, in array edge: right) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var array boolean: matched is 0 times FALSE;
+    var integer: i is 1;
+    var integer: j is 1;
+    var boolean: allMatched is TRUE;
+  begin
+    if length(left) = length(right) then
+      matched := length(right) times FALSE;
+      for i range 1 to length(left) do
+        for j range 1 to length(right) do
+          if not matched[j] then
+            if (left[i].u = right[j].u and left[i].v = right[j].v) or
+               (left[i].u = right[j].v and left[i].v = right[j].u) then
+              matched[j] := TRUE;
+            end if;
+          end if;
+        end for;
+      end for;
+      for j range 1 to length(matched) do
+        if not matched[j] then
+          allMatched := FALSE;
+        end if;
+      end for;
+      same := allMatched;
+    end if;
+  end func;
+
+const func integer: totalWeight (in array edge: edges) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(edges) do
+      total +:= edges[index].weight;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array edge: mst is 0 times edge.value;
+    var array edge: expected is 0 times edge.value;
+  begin
+    graph := 5 times (0 times 0);
+    connect(graph, 1, 2, 15);
+    connect(graph, 1, 3, 12);
+    connect(graph, 2, 4, 13);
+    connect(graph, 2, 5, 5);
+    connect(graph, 3, 2, 6);
+    connect(graph, 3, 4, 6);
+    connect(graph, 5, 5, 0);
+    expected := 0 times edge.value;
+    expected &:= edge.value;
+    expected[1].u := 1; expected[1].v := 2; expected[1].weight := 6;
+    expected &:= edge.value;
+    expected[2].u := 2; expected[2].v := 0; expected[2].weight := 12;
+    expected &:= edge.value;
+    expected[3].u := 3; expected[3].v := 2; expected[3].weight := 6;
+    expected &:= edge.value;
+    expected[4].u := 4; expected[4].v := 1; expected[4].weight := 5;
+    mst := primMST(graph, 5);
+    check(length(mst) = 4, "five vertices produce four tree edges");
+    check(sameEdgeSet(mst, expected), "tree matches the reference test vector");
+    check(totalWeight(mst) = 29, "tree total weight is 29");
+
+    graph := 3 times (0 times 0);
+    connect(graph, 1, 2, 1);
+    connect(graph, 2, 3, 2);
+    connect(graph, 1, 3, 5);
+    mst := primMST(graph, 3);
+    expected := 0 times edge.value;
+    expected &:= edge.value;
+    expected[1].u := 0; expected[1].v := 1; expected[1].weight := 1;
+    expected &:= edge.value;
+    expected[2].u := 1; expected[2].v := 2; expected[2].weight := 2;
+    check(sameEdgeSet(mst, expected), "triangle picks the two cheap edges");
+
+    graph := 1 times (0 times 0);
+    check(length(primMST(graph, 1)) = 0, "single vertex has no tree edges");
+    finishTests("prim");
+  end func;

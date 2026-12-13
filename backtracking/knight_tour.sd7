@@ -1,0 +1,154 @@
+(********************************************************************)
+(*  Knight tour                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/knight_tour.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: Board is array array integer;
+const type: PositionList is array array integer;
+
+(**
+ *  All board positions a knight can reach from (y, x), in the
+ *  upstream order.  Coordinates are 0-based.
+ *)
+const func PositionList: getValidPos (in integer: y, in integer: x,
+                                       in integer: n) is func
+  result
+    var PositionList: positions is PositionList.value;
+  local
+    var integer: index is 1;
+    var integer: yTest is 0;
+    var integer: xTest is 0;
+    var array integer: yOffsets is [] (1, -1, 1, -1, 2, 2, -2, -2);
+    var array integer: xOffsets is [] (2, 2, -2, -2, 1, -1, 1, -1);
+  begin
+    for index range 1 to 8 do
+      yTest := y + yOffsets[index];
+      xTest := x + xOffsets[index];
+      if yTest >= 0 and yTest < n and xTest >= 0 and xTest < n then
+        positions &:= [] ([] (yTest, xTest));
+      end if;
+    end for;
+  end func;
+
+(**
+ *  TRUE when every cell of the board is non-zero.
+ *)
+const func boolean: isComplete (in Board: board) is func
+  result
+    var boolean: complete is TRUE;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(board) do
+      for col range 1 to length(board[row]) do
+        if board[row][col] = 0 then
+          complete := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Recursively fill the board.
+ *)
+const func boolean: openKnightTourHelper (inout Board: board,
+                                          in integer: y, in integer: x,
+                                          in integer: current) is func
+  result
+    var boolean: solved is FALSE;
+  local
+    var PositionList: positions is PositionList.value;
+    var integer: index is 1;
+    var integer: nextY is 0;
+    var integer: nextX is 0;
+  begin
+    if isComplete(board) then
+      solved := TRUE;
+    else
+      positions := getValidPos(y, x, length(board));
+      index := 1;
+      while index <= length(positions) and not solved do
+        nextY := positions[index][1];
+        nextX := positions[index][2];
+        if board[nextY + 1][nextX + 1] = 0 then
+          board[nextY + 1][nextX + 1] := current + 1;
+          if openKnightTourHelper(board, nextY, nextX, current + 1) then
+            solved := TRUE;
+          else
+            board[nextY + 1][nextX + 1] := 0;
+          end if;
+        end if;
+        incr(index);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  An open knight tour on an n by n board.  Impossible sizes raise
+ *  RANGE_ERROR.
+ *)
+const func Board: openKnightTour (in integer: n) is func
+  result
+    var Board: board is Board.value;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var boolean: solved is FALSE;
+  begin
+    board := n times (n times 0);
+    row := 1;
+    while row <= n and not solved do
+      col := 1;
+      while col <= n and not solved do
+        board[row][col] := 1;
+        solved := openKnightTourHelper(board, row - 1, col - 1, 1);
+        if not solved then
+          board[row][col] := 0;
+        end if;
+        incr(col);
+      end while;
+      incr(row);
+    end while;
+    if not solved then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Board: board is Board.value;
+    var integer: row is 1;
+    var integer: col is 1;
+    var boolean: allFilled is TRUE;
+  begin
+    check(getValidPos(1, 3, 4) =
+          [] ([] (2, 1), [] (0, 1), [] (3, 2)), "valid knight moves");
+    check(getValidPos(0, 0, 4) = [] ([] (1, 2), [] (2, 1)),
+          "corner knight moves");
+    check(isComplete([] ([] (1))), "one cell board is complete");
+    check(not isComplete([] ([] (1, 2), [] (3, 0))),
+          "board with a zero is not complete");
+
+    board := openKnightTour(1);
+    check(board = [] ([] (1)), "one by one tour");
+
+    board := openKnightTour(5);
+    check(length(board) = 5, "five by five board size");
+    allFilled := TRUE;
+    for row range 1 to 5 do
+      for col range 1 to 5 do
+        if board[row][col] = 0 then
+          allFilled := FALSE;
+        end if;
+      end for;
+    end for;
+    check(allFilled, "five by five board is filled");
+    check(board[1][1] = 1, "tour starts at one");
+    finishTests("knight_tour");
+  end func;

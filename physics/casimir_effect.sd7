@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Casimir effect                                                  *)
+(*  Ported from TheAlgorithms/Python: physics/casimir_effect.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  Reduced Planck constant (J*s) and speed of light (m/s).  *)
+const float: REDUCED_PLANCK_CONSTANT is 1.054571817e-34;
+const float: SPEED_OF_LIGHT is 3.0e8;
+
+const func boolean: validCasimirInput (in float: force, in float: area,
+    in float: distance) is
+  return force >= 0.0 and area >= 0.0 and distance >= 0.0;
+
+(*  Magnitude of the Casimir force F = hbar * c * pi^2 * A / (240 * a^4).  *)
+const func float: casimirForce (in float: area, in float: distance) is func
+  result
+    var float: force is 0.0;
+  begin
+    if not validCasimirInput(0.0, area, distance) or distance = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    force := REDUCED_PLANCK_CONSTANT * SPEED_OF_LIGHT * PI ** 2 * area /
+        (240.0 * distance ** 4);
+  end func;
+
+(*  Area from the force and the plate separation.  *)
+const func float: casimirArea (in float: force, in float: distance) is func
+  result
+    var float: area is 0.0;
+  begin
+    if not validCasimirInput(force, 0.0, distance) or force = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    area := 240.0 * force * distance ** 4 /
+        (REDUCED_PLANCK_CONSTANT * SPEED_OF_LIGHT * PI ** 2);
+  end func;
+
+(*  Plate separation from the force and the area.  *)
+const func float: casimirDistance (in float: force, in float: area) is func
+  result
+    var float: distance is 0.0;
+  begin
+    if not validCasimirInput(force, area, 0.0) or force = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    distance := (REDUCED_PLANCK_CONSTANT * SPEED_OF_LIGHT * PI ** 2 * area /
+        (240.0 * force)) ** 0.25;
+  end func;
+
+const func boolean: relativeClose (in float: actual, in float: expected) is
+  return abs(actual - expected) <= 0.000000001 * abs(expected);
+
+const proc: main is func
+  begin
+    check(relativeClose(casimirForce(4.0, 0.03), 6.4248189174864216e-21),
+        "force for 4 m^2 plates 3 cm apart");
+    check(relativeClose(casimirDistance(2635.0e-13, 0.0023),
+        1.0323056015031114e-05), "distance for a 0.0023 m^2 plate pair");
+    check(relativeClose(casimirArea(2737.0e-21, 0.0023746),
+        0.06688838837354052), "area for a 2.737e-21 N force");
+    check(casimirForce(1.0, 1.0) > 0.0, "positive force at one metre");
+    check(casimirArea(casimirForce(2.0, 0.1), 0.1) = 2.0,
+        "force and area round trip");
+    check(casimirDistance(casimirForce(1.0, 0.05), 1.0) = 0.05,
+        "force and distance round trip");
+    check(not validCasimirInput(-912.0e-12, 2.0, 0.09),
+        "negative force is rejected");
+    check(not validCasimirInput(1.0, 2.0, -0.00344),
+        "negative distance is rejected");
+    finishTests("casimir_effect");
+  end func;

@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Gauss-Jordan elimination                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/gauss_jordan.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Reduce the coefficient matrix to its reduced row echelon form and
+ *  apply the same row operations to the right-hand side vector.
+ *)
+const proc: gaussJordan (inout array array float: coefficients,
+    inout array float: vertices) is func
+  local
+    var integer: rows is 0;
+    var integer: columns is 0;
+    var integer: column is 1;
+    var integer: row is 1;
+    var integer: pivotRow is 0;
+    var integer: index is 1;
+    var float: pivotValue is 0.0;
+    var float: factor is 0.0;
+    var float: tempValue is 0.0;
+    var array float: tempRow is 0 times 0.0;
+  begin
+    rows := length(coefficients);
+    if rows > 0 then
+      columns := length(coefficients[1]);
+      for column range 1 to columns do
+        pivotRow := 0;
+        for row range column to rows do
+          if pivotRow = 0 and abs(coefficients[row][column]) > 1.0e-12 then
+            pivotRow := row;
+          end if;
+        end for;
+        if pivotRow <> 0 then
+          if pivotRow <> column then
+            tempRow := coefficients[column];
+            coefficients[column] := coefficients[pivotRow];
+            coefficients[pivotRow] := tempRow;
+            tempValue := vertices[column];
+            vertices[column] := vertices[pivotRow];
+            vertices[pivotRow] := tempValue;
+          end if;
+          pivotValue := coefficients[column][column];
+          for index range 1 to columns do
+            coefficients[column][index] :=
+                coefficients[column][index] / pivotValue;
+          end for;
+          vertices[column] := vertices[column] / pivotValue;
+          for row range 1 to rows do
+            if row <> column then
+              factor := coefficients[row][column];
+              for index range 1 to columns do
+                coefficients[row][index] := coefficients[row][index] -
+                    factor * coefficients[column][index];
+              end for;
+              vertices[row] := vertices[row] - factor * vertices[column];
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is func
+  result
+    var boolean: same is FALSE;
+  begin
+    same := abs(a - b) < 1.0e-9;
+  end func;
+
+const proc: main is func
+  local
+    var array array float: a is [] ([] (1.0, 2.0, -1.0),
+        [] (2.0, 4.0, -2.0), [] (3.0, 6.0, -3.0));
+    var array float: b is [] (1.0, 2.0, 3.0);
+    var array array float: a2 is [] ([] (2.0, 1.0), [] (1.0, 3.0));
+    var array float: b2 is [] (5.0, 10.0);
+    var array array float: a3 is [] ([] (0.0, 1.0), [] (1.0, 0.0));
+    var array float: b3 is [] (2.0, 3.0);
+  begin
+    gaussJordan(a, b);
+    check(near(a[1][1], 1.0) and near(a[1][2], 2.0) and
+        near(a[1][3], -1.0), "RREF keeps the independent first row");
+    check(near(a[2][1], 0.0) and near(a[2][2], 0.0) and
+        near(a[2][3], 0.0), "RREF zeroes the dependent second row");
+    check(near(a[3][1], 0.0) and near(a[3][2], 0.0) and
+        near(a[3][3], 0.0), "RREF zeroes the dependent third row");
+    check(near(b[1], 1.0) and near(b[2], 0.0) and near(b[3], 0.0),
+        "right-hand side follows the row operations");
+
+    gaussJordan(a2, b2);
+    check(near(a2[1][1], 1.0) and near(a2[1][2], 0.0) and
+        near(a2[2][1], 0.0) and near(a2[2][2], 1.0),
+        "invertible 2x2 system reduces to the identity");
+    check(near(b2[1], 1.0) and near(b2[2], 3.0),
+        "invertible 2x2 system yields the solution");
+
+    gaussJordan(a3, b3);
+    check(near(a3[1][1], 1.0) and near(a3[2][2], 1.0),
+        "row swap is performed when the pivot is zero");
+    check(near(b3[1], 3.0) and near(b3[2], 2.0),
+        "row swap also swaps the right-hand side");
+    finishTests("gauss_jordan");
+  end func;

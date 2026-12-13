@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  A1Z26 cipher                                                     *)
+(*  Ported from TheAlgorithms/Python: ciphers/a1z26.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Encode lowercase letters as their position in the alphabet.
+ *  Raises RANGE_ERROR if the input contains anything else.
+ *)
+const func array integer: encode (in string: plain) is func
+  result
+    var array integer: encoded is 0 times 0;
+  local
+    var integer: index is 1;
+  begin
+    if length(plain) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(plain) do
+      if plain[index] < 'a' or plain[index] > 'z' then
+        raise RANGE_ERROR;
+      end if;
+      encoded &:= ord(plain[index]) - 96;
+    end for;
+  end func;
+
+(**
+ *  Decode a sequence of alphabet positions back into a string.
+ *)
+const func string: decode (in array integer: encoded) is func
+  result
+    var string: decoded is "";
+  local
+    var integer: value is 0;
+  begin
+    for value range encoded do
+      decoded &:= chr(value + 96);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(encode("myname") = [] (13, 25, 14, 1, 13, 5), "encode myname");
+    check(encode("a") = [] (1), "encode single letter");
+    check(decode([] (13, 25, 14, 1, 13, 5)) = "myname", "decode myname");
+    check(decode(encode("helloworld")) = "helloworld", "round trip");
+    block
+      ignore(encode("abCd"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects uppercase letters");
+    raised := FALSE;
+    block
+      ignore(encode("n0w"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects digits");
+    raised := FALSE;
+    block
+      ignore(encode("later!"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects punctuation");
+    finishTests("a1z26");
+  end func;

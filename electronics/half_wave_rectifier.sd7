@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Half-wave rectifier formulas                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/half_wave_rectifier.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: rectifierResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Maximum load current Im = Vm / (Rf + Rs + Rl).
+ *)
+const func rectifierResult: maxLoadCurrent (in float: rf, in float: rs,
+                                            in float: rl,
+                                            in float: vm) is func
+  result
+    var rectifierResult: answer is rectifierResult.value;
+  begin
+    if rf < 0.0 or rs < 0.0 or rl < 0.0 or rf + rs + rl = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    answer.label := "max_load_current";
+    answer.value := vm / (rf + rs + rl);
+  end func;
+
+(** Average DC current Idc = Im/pi. *)
+const func rectifierResult: dcCurrent (in float: im) is func
+  result
+    var rectifierResult: answer is rectifierResult.value;
+  begin
+    answer.label := "Idc";
+    answer.value := im * 0.318;
+  end func;
+
+(** Average DC voltage Vdc = Vm/pi. *)
+const func rectifierResult: dcVoltage (in float: vm) is func
+  result
+    var rectifierResult: answer is rectifierResult.value;
+  begin
+    answer.label := "Vdc";
+    answer.value := 0.318 * vm;
+  end func;
+
+(** Maximum current Im = Vm/Rl. *)
+const func rectifierResult: maxCurrent (in float: vm, in float: rl) is func
+  result
+    var rectifierResult: answer is rectifierResult.value;
+  begin
+    if rl <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    answer.label := "Max_current_Im";
+    answer.value := vm / rl;
+  end func;
+
+(** RMS current Irms = Im/2. *)
+const func rectifierResult: rmsCurrent (in float: im) is func
+  result
+    var rectifierResult: answer is rectifierResult.value;
+  begin
+    answer.label := "Irms";
+    answer.value := im / 2.0;
+  end func;
+
+(** RMS voltage Vrms = Vm/2. *)
+const func rectifierResult: rmsVoltage (in float: vm) is func
+  result
+    var rectifierResult: answer is rectifierResult.value;
+  begin
+    answer.label := "Vrms";
+    answer.value := vm / 2.0;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(maxLoadCurrent(2.0, 4.0, 6.0, 15.0).value - 1.25) < 1.0E-12,
+          "Im = 15 / (2 + 4 + 6)");
+    check(maxLoadCurrent(2.0, 4.0, 6.0, 0.0).value = 0.0,
+          "zero peak voltage gives zero current");
+    check(abs(dcCurrent(2.0).value - 0.636) < 1.0E-12,
+          "Idc = 0.318*Im");
+    check(dcCurrent(0.0).value = 0.0, "zero current gives zero average");
+    check(abs(dcVoltage(2.0).value - 0.636) < 1.0E-12,
+          "Vdc = 0.318*Vm");
+    check(abs(maxCurrent(2.0, 5.0).value - 0.4) < 1.0E-12,
+          "Im = Vm/Rl");
+    check(abs(rmsCurrent(10.0).value - 5.0) < 1.0E-12,
+          "Irms = Im/2");
+    check(abs(rmsVoltage(20.0).value - 10.0) < 1.0E-12,
+          "Vrms = Vm/2");
+    finishTests("half_wave_rectifier");
+  end func;

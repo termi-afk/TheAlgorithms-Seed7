@@ -1,0 +1,197 @@
+(********************************************************************)
+(*  Polynomial regression via the normal equations                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/polynomial_regression.py                   *)
+(*                                                                  *)
+(*  The SVD-based pseudoinverse is replaced by a Gaussian           *)
+(*  elimination solve of the normal equations; a near-singular      *)
+(*  system is reported through ``fullRank``.                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func matrix: designMatrix (in vector: data, in integer: degree) is func
+  result
+    var matrix: design is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 0;
+  begin
+    design := length(data) times ((degree + 1) times 0.0);
+    for row range 1 to length(data) do
+      design[row][1] := 1.0;
+      for col range 1 to degree do
+        design[row][col + 1] := design[row][col] * data[row];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Solve ``A x = b`` with partial pivoting.  ``fullRank`` becomes FALSE when
+ *  a pivot is numerically zero.
+ *)
+const func vector: solveLinear (in matrix: a, in vector: b,
+                                inout boolean: fullRank) is func
+  result
+    var vector: solution is 0 times 0.0;
+  local
+    var matrix: work is 0 times 0 times 0.0;
+    var vector: rhs is 0 times 0.0;
+    var integer: n is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: pivot is 1;
+    var float: factor is 0.0;
+    var float: temp is 0.0;
+    var integer: swap is 1;
+  begin
+    n := length(b);
+    work := a;
+    rhs := b;
+    fullRank := TRUE;
+    for col range 1 to n do
+      if fullRank then
+        pivot := col;
+        for row range col + 1 to n do
+          if abs(work[row][col]) > abs(work[pivot][col]) then
+            pivot := row;
+          end if;
+        end for;
+        if abs(work[pivot][col]) < 0.000000000001 then
+          fullRank := FALSE;
+        else
+          if pivot <> col then
+            for swap range 1 to n do
+              temp := work[col][swap];
+              work[col][swap] := work[pivot][swap];
+              work[pivot][swap] := temp;
+            end for;
+            temp := rhs[col];
+            rhs[col] := rhs[pivot];
+            rhs[pivot] := temp;
+          end if;
+          for row range col + 1 to n do
+            factor := work[row][col] / work[col][col];
+            for swap range col to n do
+              work[row][swap] -:= factor * work[col][swap];
+            end for;
+            rhs[row] -:= factor * rhs[col];
+          end for;
+        end if;
+      end if;
+    end for;
+    solution := n times 0.0;
+    if fullRank then
+      for row range n downto 1 do
+        solution[row] := rhs[row];
+        for col range row + 1 to n do
+          solution[row] -:= work[row][col] * solution[col];
+        end for;
+        solution[row] /:= work[row][row];
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Fit polynomial coefficients ``[b0, b1, ..., bm]``.  ``fullRank`` reports
+ *  whether the design matrix is numerically full rank.
+ *)
+const func vector: fitPolynomial (in vector: x, in vector: y,
+                                  in integer: degree,
+                                  inout boolean: fullRank) is func
+  result
+    var vector: parameters is 0 times 0.0;
+  local
+    var matrix: design is 0 times 0 times 0.0;
+    var matrix: normal is 0 times 0 times 0.0;
+    var vector: rhs is 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var integer: order is 1;
+  begin
+    order := degree + 1;
+    if length(x) < order then
+      fullRank := FALSE;
+      parameters := order times 0.0;
+    else
+      design := designMatrix(x, degree);
+      normal := order times (order times 0.0);
+      rhs := order times 0.0;
+      for row range 1 to length(x) do
+        for col range 1 to order do
+          rhs[col] +:= design[row][col] * y[row];
+          for k range 1 to order do
+            normal[col][k] +:= design[row][col] * design[row][k];
+          end for;
+        end for;
+      end for;
+      parameters := solveLinear(normal, rhs, fullRank);
+    end if;
+  end func;
+
+const func vector: predictPolynomial (in vector: x, in vector: parameters) is func
+  result
+    var vector: predictions is 0 times 0.0;
+  local
+    var matrix: design is 0 times 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    design := designMatrix(x, length(parameters) - 1);
+    predictions := length(x) times 0.0;
+    for row range 1 to length(x) do
+      for col range 1 to length(parameters) do
+        predictions[row] +:= design[row][col] * parameters[col];
+      end for;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.001;
+
+const proc: main is func
+  local
+    var matrix: design is 0 times 0 times 0.0;
+    var vector: x is [] (0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0);
+    var vector: y is 11 times 0.0;
+    var vector: parameters is 0 times 0.0;
+    var vector: predictions is 0 times 0.0;
+    var boolean: fullRank is FALSE;
+    var integer: index is 1;
+  begin
+    design := designMatrix([] (0.0, 1.0, 2.0), 2);
+    check(design[1] = [] (1.0, 0.0, 0.0), "design row zero");
+    check(design[2] = [] (1.0, 1.0, 1.0), "design row one");
+    check(design[3] = [] (1.0, 2.0, 4.0), "design row two");
+    design := designMatrix([] (0.0, 1.0, 2.0), 3);
+    check(design[3][4] = 8.0, "design matrix cubic term");
+    for index range 1 to length(x) do
+      y[index] := x[index] ** 3 - 2.0 * x[index] ** 2 +
+                   3.0 * x[index] - 5.0;
+    end for;
+    parameters := fitPolynomial(x, y, 3, fullRank);
+    check(fullRank, "cubic design is full rank");
+    check(near(parameters[1], -5.0), "cubic constant");
+    check(near(parameters[2], 3.0), "cubic linear coefficient");
+    check(near(parameters[3], -2.0), "cubic quadratic coefficient");
+    check(near(parameters[4], 1.0), "cubic cubic coefficient");
+    predictions := predictPolynomial([] (-1.0, -2.0, 6.0), parameters);
+    check(near(predictions[1], -11.0), "prediction at minus one");
+    check(near(predictions[2], -27.0), "prediction at minus two");
+    check(near(predictions[3], 157.0), "prediction at six");
+    parameters := fitPolynomial(x, y, 20, fullRank);
+    check(not fullRank, "degree 20 is rank deficient");
+    parameters := fitPolynomial([] (0.0, 1.0, 2.0), [] (1.0, 3.0, 5.0),
+                                1, fullRank);
+    check(fullRank and near(parameters[1], 1.0) and near(parameters[2], 2.0),
+          "linear fit");
+    finishTests("polynomial_regression");
+  end func;

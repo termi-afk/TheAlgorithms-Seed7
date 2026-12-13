@@ -1,0 +1,149 @@
+(********************************************************************)
+(*  Weierstrass (Durand-Kerner) root finder                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/weierstrass_method.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+(**
+ *  Evaluate a polynomial with complex coefficients (ascending powers).
+ *)
+const func complex: evaluatePolynomial (in array complex: coefficients,
+    in complex: z) is func
+  result
+    var complex: value is complex(0.0, 0.0);
+  local
+    var integer: index is 1;
+  begin
+    for index range length(coefficients) downto 1 do
+      value := value * z + coefficients[index];
+    end for;
+  end func;
+
+(**
+ *  Perturbed complex roots of unity used as initial guesses.
+ *)
+const func array complex: defaultRoots (in integer: degree) is func
+  result
+    var array complex: roots is 0 times complex(0.0, 0.0);
+  local
+    var integer: index is 1;
+    var float: angle is 0.0;
+  begin
+    for index range 1 to degree do
+      angle := 2.0 * PI * flt(index - 1) / flt(degree);
+      roots &:= complex(1.001 * cos(angle), 1.001 * sin(angle));
+    end for;
+  end func;
+
+(**
+ *  Run the Weierstrass iteration on the given initial roots.  An empty
+ *  array signals invalid input.
+ *)
+const func array complex: weierstrassMethod (in array complex: coefficients,
+    in integer: degree, in array complex: initialRoots,
+    in integer: maxIterations) is func
+  result
+    var array complex: roots is 0 times complex(0.0, 0.0);
+  local
+    var array complex: deltas is 0 times complex(0.0, 0.0);
+    var complex: denominator is complex(0.0, 0.0);
+    var complex: numerator is complex(0.0, 0.0);
+    var integer: iteration is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    if degree >= 1 and length(initialRoots) = degree and
+        length(coefficients) >= 2 then
+      roots := initialRoots;
+      deltas := degree times complex(0.0, 0.0);
+      for iteration range 1 to maxIterations do
+        for i range 1 to degree do
+          denominator := complex(1.0, 0.0);
+          for j range 1 to degree do
+            if j <> i then
+              denominator := denominator * (roots[i] - roots[j]);
+            end if;
+          end for;
+          numerator := evaluatePolynomial(coefficients, roots[i]);
+          if abs(denominator) > 0.0 then
+            deltas[i] := numerator / denominator;
+          else
+            deltas[i] := complex(0.0, 0.0);
+          end if;
+        end for;
+        for i range 1 to degree do
+          roots[i] := roots[i] - deltas[i];
+        end for;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Weierstrass iteration with deterministic default initial roots.
+ *)
+const func array complex: weierstrassMethodAuto (
+    in array complex: coefficients, in integer: degree,
+    in integer: maxIterations) is
+  return weierstrassMethod(coefficients, degree, defaultRoots(degree),
+      maxIterations);
+
+(**
+ *  True when every expected root is close to some computed root.
+ *)
+const func boolean: rootsMatch (in array complex: computed,
+    in array complex: expected, in float: tolerance) is func
+  result
+    var boolean: matched is TRUE;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to length(expected) do
+      found := FALSE;
+      for j range 1 to length(computed) do
+        if abs(computed[j] - expected[i]) < tolerance then
+          found := TRUE;
+        end if;
+      end for;
+      if not found then
+        matched := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array complex: coefficients is 0 times complex(0.0, 0.0);
+    var array complex: expected is 0 times complex(0.0, 0.0);
+    var array complex: roots is 0 times complex(0.0, 0.0);
+    var array complex: badRoots is 0 times complex(0.0, 0.0);
+  begin
+    coefficients := [] (complex(-1.0, 0.0), complex(0.0, 0.0),
+        complex(1.0, 0.0));
+    expected := [] (complex(-1.0, 0.0), complex(1.0, 0.0));
+    roots := weierstrassMethodAuto(coefficients, 2, 100);
+    check(length(roots) = 2, "quadratic yields two roots");
+    check(rootsMatch(roots, expected, 1.0e-6),
+        "roots of x^2 - 1 are -1 and 1");
+    coefficients := [] (complex(-1.875, 0.0), complex(5.75, 0.0),
+        complex(-4.5, 0.0), complex(1.0, 0.0));
+    expected := [] (complex(0.5, 0.0), complex(1.5, 0.0),
+        complex(2.5, 0.0));
+    roots := weierstrassMethodAuto(coefficients, 3, 200);
+    check(length(roots) = 3, "cubic yields three roots");
+    check(rootsMatch(roots, expected, 1.0e-6),
+        "roots of the cubic are 0.5, 1.5 and 2.5");
+    badRoots := [] (complex(1.0, 0.0));
+    check(length(weierstrassMethod(coefficients, 3, badRoots, 10)) = 0,
+        "wrong number of initial roots is rejected");
+    check(length(weierstrassMethodAuto(coefficients, 0, 10)) = 0,
+        "degree below one is rejected");
+    finishTests("weierstrass_method");
+  end func;

@@ -1,0 +1,91 @@
+(********************************************************************)
+(*  Check whether a binary tree is a valid binary search tree       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/is_sorted.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: data is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: data) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.data[node] := data;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  A tree is sorted when every left child is not greater and every
+ *  right child is not smaller than its parent, recursively.
+ *)
+const func boolean: isSorted (in Tree: tree, in integer: node) is func
+  result
+    var boolean: sorted is TRUE;
+  begin
+    if node <> 0 then
+      if tree.left[node] <> 0 and
+         (tree.data[node] < tree.data[tree.left[node]] or
+          not isSorted(tree, tree.left[node])) then
+        sorted := FALSE;
+      elsif tree.right[node] <> 0 and
+            (tree.data[node] > tree.data[tree.right[node]] or
+             not isSorted(tree, tree.right[node])) then
+        sorted := FALSE;
+      end if;
+    end if;
+  end func;
+
+const proc: inorder (in Tree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.data[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+    var array integer: values is 0 times 0;
+  begin
+    root := addNode(tree, 2);
+    check(isSorted(tree, root), "a single node is sorted");
+    inorder(tree, root, values);
+    check(values = [] (2), "single node traversal");
+
+    tree.left[root] := addNode(tree, 1);
+    check(isSorted(tree, root), "smaller left child keeps the tree sorted");
+    tree.right[root] := addNode(tree, 3);
+    check(isSorted(tree, root), "both ordered children keep the tree sorted");
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (1, 2, 3), "inorder yields ascending values");
+
+    tree := Tree.value;
+    root := addNode(tree, 0);
+    tree.left[root] := addNode(tree, 0);
+    tree.right[root] := addNode(tree, 0);
+    check(isSorted(tree, root), "duplicate values are tolerated");
+
+    tree := Tree.value;
+    root := addNode(tree, 5);
+    tree.left[root] := addNode(tree, 1);
+    tree.right[root] := addNode(tree, 4);
+    tree.left[tree.right[root]] := addNode(tree, 3);
+    check(not isSorted(tree, root), "a smaller right grandchild is rejected");
+    finishTests("is_sorted");
+  end func;

@@ -1,0 +1,192 @@
+(********************************************************************)
+(*  SHA-256                                                         *)
+(*  Ported from TheAlgorithms/Python: hashes/sha256.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: MOD32 is 4294967296;
+const string: HEX_DIGITS is "0123456789abcdef";
+
+const array integer: INITIAL_HASHES is [] (
+  16#6A09E667, 16#BB67AE85, 16#3C6EF372, 16#A54FF53A,
+  16#510E527F, 16#9B05688C, 16#1F83D9AB, 16#5BE0CD19);
+
+const array integer: ROUND_CONSTANTS is [] (
+  16#428A2F98, 16#71374491, 16#B5C0FBCF, 16#E9B5DBA5,
+  16#3956C25B, 16#59F111F1, 16#923F82A4, 16#AB1C5ED5,
+  16#D807AA98, 16#12835B01, 16#243185BE, 16#550C7DC3,
+  16#72BE5D74, 16#80DEB1FE, 16#9BDC06A7, 16#C19BF174,
+  16#E49B69C1, 16#EFBE4786, 16#0FC19DC6, 16#240CA1CC,
+  16#2DE92C6F, 16#4A7484AA, 16#5CB0A9DC, 16#76F988DA,
+  16#983E5152, 16#A831C66D, 16#B00327C8, 16#BF597FC7,
+  16#C6E00BF3, 16#D5A79147, 16#06CA6351, 16#14292967,
+  16#27B70A85, 16#2E1B2138, 16#4D2C6DFC, 16#53380D13,
+  16#650A7354, 16#766A0ABB, 16#81C2C92E, 16#92722C85,
+  16#A2BFE8A1, 16#A81A664B, 16#C24B8B70, 16#C76C51A3,
+  16#D192E819, 16#D6990624, 16#F40E3585, 16#106AA070,
+  16#19A4C116, 16#1E376C08, 16#2748774C, 16#34B0BCB5,
+  16#391C0CB3, 16#4ED8AA4A, 16#5B9CCA4F, 16#682E6FF3,
+  16#748F82EE, 16#78A5636F, 16#84C87814, 16#8CC70208,
+  16#90BEFFFA, 16#A4506CEB, 16#BEF9A3F7, 16#C67178F2);
+
+const func integer: bitAnd (in integer: a, in integer: b) is
+  return integer(bin64(a) & bin64(b));
+
+const func integer: bitXor (in integer: a, in integer: b) is
+  return integer(bin64(a) >< bin64(b));
+
+const func integer: not32 (in integer: value) is
+  return 4294967295 - (value mod MOD32);
+
+const func integer: rotr32 (in integer: value, in integer: shift) is func
+  result
+    var integer: rotated is 0;
+  local
+    var integer: low is 0;
+  begin
+    low := value mod MOD32;
+    if shift = 0 then
+      rotated := low;
+    else
+      rotated := ((low >> shift) +
+                  ((low mod (1 << shift)) << (32 - shift))) mod MOD32;
+    end if;
+  end func;
+
+const func string: hex8 (in integer: value) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: shift is 28;
+  begin
+    for shift range 28 downto 0 step 4 do
+      rendered &:= HEX_DIGITS[((value >> shift) mod 16) + 1];
+    end for;
+  end func;
+
+const func array integer: preprocess (in string: message) is func
+  result
+    var array integer: data is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: bitLength is 0;
+  begin
+    for index range 1 to length(message) do
+      data &:= ord(message[index]) mod 256;
+    end for;
+    data &:= 16#80;
+    while length(data) mod 64 <> 56 do
+      data &:= 0;
+    end while;
+    bitLength := length(message) * 8;
+    for index range 7 downto 0 do
+      data &:= (bitLength >> (8 * index)) mod 256;
+    end for;
+  end func;
+
+(**
+ *  Return the 64-character SHA-256 hash of ``message``.
+ *)
+const func string: sha256Hash (in string: message) is func
+  result
+    var string: digest is "";
+  local
+    var array integer: data is 0 times 0;
+    var array integer: w is 0 times 0;
+    var array integer: hashes is 0 times 0;
+    var integer: blockStart is 1;
+    var integer: index is 1;
+    var integer: i is 1;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: e is 0;
+    var integer: f is 0;
+    var integer: g is 0;
+    var integer: h is 0;
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: ch is 0;
+    var integer: maj is 0;
+    var integer: temp1 is 0;
+    var integer: temp2 is 0;
+    var array integer: mutated is 0 times 0;
+    var integer: hashIndex is 1;
+  begin
+    data := preprocess(message);
+    hashes := INITIAL_HASHES;
+    for blockStart range 1 to length(data) step 64 do
+      w := 0 times 0;
+      for index range 0 to 15 do
+        w &:= data[blockStart + index * 4] * 16777216 +
+               data[blockStart + index * 4 + 1] * 65536 +
+               data[blockStart + index * 4 + 2] * 256 +
+               data[blockStart + index * 4 + 3];
+      end for;
+      for index range 17 to 64 do
+        s0 := bitXor(bitXor(rotr32(w[index - 15], 7), rotr32(w[index - 15], 18)),
+                     w[index - 15] >> 3);
+        s1 := bitXor(bitXor(rotr32(w[index - 2], 17), rotr32(w[index - 2], 19)),
+                     w[index - 2] >> 10);
+        w &:= (w[index - 16] + s0 + w[index - 7] + s1) mod MOD32;
+      end for;
+      a := hashes[1];
+      b := hashes[2];
+      c := hashes[3];
+      d := hashes[4];
+      e := hashes[5];
+      f := hashes[6];
+      g := hashes[7];
+      h := hashes[8];
+      for i range 1 to 64 do
+        s1 := bitXor(bitXor(rotr32(e, 6), rotr32(e, 11)), rotr32(e, 25));
+        ch := bitXor(bitAnd(e, f), bitAnd(not32(e), g));
+        temp1 := (h + s1 + ch + ROUND_CONSTANTS[i] + w[i]) mod MOD32;
+        s0 := bitXor(bitXor(rotr32(a, 2), rotr32(a, 13)), rotr32(a, 22));
+        maj := bitXor(bitXor(bitAnd(a, b), bitAnd(a, c)), bitAnd(b, c));
+        temp2 := (s0 + maj) mod MOD32;
+        h := g;
+        g := f;
+        f := e;
+        e := (d + temp1) mod MOD32;
+        d := c;
+        c := b;
+        b := a;
+        a := (temp1 + temp2) mod MOD32;
+      end for;
+      mutated := [] (a, b, c, d, e, f, g, h);
+      for hashIndex range 1 to 8 do
+        hashes[hashIndex] := (hashes[hashIndex] + mutated[hashIndex]) mod MOD32;
+      end for;
+    end for;
+    for index range 1 to 8 do
+      digest &:= hex8(hashes[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(sha256Hash("") =
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "sha256 of empty");
+    check(sha256Hash("abc") =
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+          "sha256 of abc");
+    check(sha256Hash("Python") =
+          "18885f27b5af9012df19e496460f9294d5ab76128824c6f993787004f6d9a7db",
+          "sha256 of Python");
+    check(sha256Hash("hello world") =
+          "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9",
+          "sha256 of hello world");
+    check(sha256Hash("Test String") =
+          "30c6ff7a44f7035af933babaea771bf177fc38f06482ad06434cbcc04de7ac14",
+          "sha256 of Test String");
+    check(sha256Hash("The quick brown fox jumps over the lazy dog") =
+          "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
+          "sha256 of the quick brown fox");
+    finishTests("sha256");
+  end func;

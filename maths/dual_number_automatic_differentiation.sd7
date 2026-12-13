@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Dual number automatic differentiation                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/dual_number_automatic_differentiation.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: Dual is new struct
+    var float: real is 0.0;
+    var array float: duals is 0 times 0.0;
+  end struct;
+
+const func Dual: makeDual (in float: real, in integer: rank) is func
+  result
+    var Dual: value is Dual.value;
+  begin
+    value.real := real;
+    value.duals := rank times 1.0;
+  end func;
+
+const func Dual: dualAdd (in Dual: a, in Dual: b) is func
+  result
+    var Dual: sum is Dual.value;
+  local
+    var array float: leftDuals is 0 times 0.0;
+    var array float: rightDuals is 0 times 0.0;
+    var integer: index is 1;
+  begin
+    leftDuals := a.duals;
+    rightDuals := b.duals;
+    if length(leftDuals) > length(rightDuals) then
+      rightDuals &:= (length(leftDuals) - length(rightDuals)) times 1.0;
+    elsif length(leftDuals) < length(rightDuals) then
+      leftDuals &:= (length(rightDuals) - length(leftDuals)) times 1.0;
+    end if;
+    sum.real := a.real + b.real;
+    for index range 1 to length(leftDuals) do
+      sum.duals &:= leftDuals[index] + rightDuals[index];
+    end for;
+  end func;
+
+const func Dual: dualAddScalar (in Dual: a, in float: scalar) is func
+  result
+    var Dual: sum is Dual.value;
+  begin
+    sum.real := a.real + scalar;
+    sum.duals := a.duals;
+  end func;
+
+const func Dual: dualMulScalar (in Dual: a, in float: scalar) is func
+  result
+    var Dual: product is Dual.value;
+  local
+    var integer: index is 1;
+  begin
+    product.real := a.real * scalar;
+    for index range 1 to length(a.duals) do
+      product.duals &:= a.duals[index] * scalar;
+    end for;
+  end func;
+
+const func Dual: dualSub (in Dual: a, in Dual: b) is
+  return dualAdd(a, dualMulScalar(b, -1.0));
+
+const func Dual: dualMul (in Dual: a, in Dual: b) is func
+  result
+    var Dual: product is Dual.value;
+  local
+    var array float: newDuals is 0 times 0.0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: index is 1;
+  begin
+    newDuals := (length(a.duals) + length(b.duals) + 1) times 0.0;
+    for i range 1 to length(a.duals) do
+      for j range 1 to length(b.duals) do
+        newDuals[i + j] +:= a.duals[i] * b.duals[j];
+      end for;
+    end for;
+    for i range 1 to length(a.duals) do
+      newDuals[i] +:= a.duals[i] * b.real;
+    end for;
+    for index range 1 to length(b.duals) do
+      newDuals[index] +:= b.duals[index] * a.real;
+    end for;
+    product.real := a.real * b.real;
+    product.duals := newDuals;
+  end func;
+
+const func Dual: dualPow (in Dual: value, in integer: n) is func
+  result
+    var Dual: power is Dual.value;
+  local
+    var integer: index is 1;
+  begin
+    power := value;
+    for index range 1 to n - 1 do
+      power := dualMul(power, value);
+    end for;
+  end func;
+
+const func integer: factorialInt (in integer: n) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: index is 2;
+  begin
+    for index range 2 to n do
+      value *:= index;
+    end for;
+  end func;
+
+const func float: differentiateSquare (in float: position, in integer: order) is func
+  result
+    var float: result is 0.0;
+  local
+    var Dual: x is Dual.value;
+    var Dual: value is Dual.value;
+  begin
+    x := makeDual(position, 1);
+    value := dualPow(x, 2);
+    if order = 0 then
+      result := value.real;
+    else
+      result := value.duals[order] * flt(factorialInt(order));
+    end if;
+  end func;
+
+const func float: differentiateSquareTimesFourth (in float: position,
+    in integer: order) is func
+  result
+    var float: result is 0.0;
+  local
+    var Dual: x is Dual.value;
+    var Dual: value is Dual.value;
+  begin
+    x := makeDual(position, 1);
+    value := dualMul(dualPow(x, 2), dualPow(x, 4));
+    result := value.duals[order] * flt(factorialInt(order));
+  end func;
+
+const func float: differentiateHalfCubePlus (in float: position,
+    in integer: order) is func
+  result
+    var float: result is 0.0;
+  local
+    var Dual: y is Dual.value;
+    var Dual: shifted is Dual.value;
+    var Dual: value is Dual.value;
+  begin
+    y := makeDual(position, 1);
+    shifted := dualAddScalar(y, 3.0);
+    value := dualMulScalar(dualPow(shifted, 6), 0.5);
+    result := value.duals[order] * flt(factorialInt(order));
+  end func;
+
+const func boolean: close (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  begin
+    check(differentiateSquare(2.0, 2) = 2.0, "second derivative of x^2 at 2");
+    check(differentiateSquare(3.0, 1) = 6.0, "first derivative of x^2 at 3");
+    check(close(differentiateSquareTimesFourth(9.0, 2), 196830.0),
+        "second derivative of x^6 at 9");
+    check(close(differentiateHalfCubePlus(3.5, 4), 7605.0),
+        "fourth derivative of 0.5 (y+3)^6 at 3.5");
+    check(differentiateSquare(4.0, 3) = 0.0,
+        "third derivative of x^2 is zero");
+    check(differentiateSquare(5.0, 0) = 25.0, "order zero returns the value");
+    finishTests("dual_number_automatic_differentiation");
+  end func;

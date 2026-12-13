@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Circular (cyclic) convolution of two discrete signals           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/circular_convolution.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Compute the circular convolution of ``firstSignal`` and
+ *  ``secondSignal``. The shorter signal is zero padded to the longer
+ *  length and the rotation matrix of the second signal is multiplied by
+ *  the first one.
+ *)
+const func array float: circularConvolution (in array float: firstSignal,
+                                             in array float: secondSignal) is func
+  result
+    var array float: convolved is 0 times 0.0;
+  local
+    var array float: first is 0 times 0.0;
+    var array float: second is 0 times 0.0;
+    var integer: count is 0;
+    var integer: row is 0;
+    var integer: column is 0;
+    var float: total is 0.0;
+  begin
+    count := max(length(firstSignal), length(secondSignal));
+    first := firstSignal;
+    second := secondSignal;
+    while length(first) < count do
+      first &:= 0.0;
+    end while;
+    while length(second) < count do
+      second &:= 0.0;
+    end while;
+    for column range 1 to count do
+      total := 0.0;
+      for row range 1 to count do
+        total +:= first[row] * second[((column - row) mod count) + 1];
+      end for;
+      convolved &:= roundTo(total, 2);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array float: result is 0 times 0.0;
+  begin
+    check(circularConvolution([] (2.0, 1.0, 2.0, -1.0),
+                              [] (1.0, 2.0, 3.0, 4.0)) =
+          [] (10.0, 10.0, 6.0, 14.0),
+          "convolution of the default signals");
+    check(circularConvolution([] (0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6),
+                              [] (0.1, 0.3, 0.5, 0.7, 0.9, 1.1, 1.3, 1.5)) =
+          [] (5.2, 6.0, 6.48, 6.64, 6.48, 6.0, 5.2, 4.08),
+          "convolution of two length-8 signals");
+    check(circularConvolution([] (-1.0, 1.0, 2.0, -2.0),
+                              [] (0.5, 1.0, -1.0, 2.0, 0.75)) =
+          [] (6.25, -3.0, 1.5, -2.0, -2.75),
+          "shorter first signal is zero padded");
+    check(circularConvolution([] (1.0, -1.0, 2.0, 3.0, -1.0),
+                              [] (1.0, 2.0, 3.0)) =
+          [] (8.0, -2.0, 3.0, 4.0, 11.0),
+          "shorter second signal is zero padded");
+    result := circularConvolution([] (1.0, 0.0), [] (0.0, 1.0));
+    check(result = [] (0.0, 1.0), "convolution swaps the unit vectors");
+    check(circularConvolution([] (7.0), [] (6.0)) = [] (42.0),
+          "length-1 signals multiply");
+    finishTests("circular_convolution");
+  end func;

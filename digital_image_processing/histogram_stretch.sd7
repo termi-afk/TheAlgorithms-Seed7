@@ -1,0 +1,112 @@
+(********************************************************************)
+(*  Histogram equalization by stretching                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/histogram_equalization/histogram_stretch.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Histogram of an 8-bit image.
+ *)
+const func array integer: histogram (in intMatrix: image) is func
+  result
+    var array integer: counts is 256 times 0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: value is 0;
+  begin
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        value := image[row][col];
+        if value >= 0 and value <= 255 then
+          counts[value + 1] +:= 1;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Build the cumulative mapping used by ConstantStretch: with
+ *  L = 256 the mapping is int((L-1) * cumulative probability).
+ *)
+const func array integer: stretchMapping (in array integer: counts) is func
+  result
+    var array integer: mapping is 256 times 0;
+  local
+    var integer: total is 0;
+    var float: cumulative is 0.0;
+    var float: probability is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to 256 do
+      total +:= counts[index];
+    end for;
+    for index range 1 to 256 do
+      probability := float(counts[index]) / float(total);
+      cumulative +:= probability;
+      mapping[index] := trunc(255.0 * cumulative);
+    end for;
+  end func;
+
+(**
+ *  Equalize the image with its own histogram.
+ *)
+const func intMatrix: stretchImage (in intMatrix: image) is func
+  result
+    var intMatrix: stretched is 0 times (0 times 0);
+  local
+    var array integer: mapping is 256 times 0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    mapping := stretchMapping(histogram(image));
+    for row range 1 to length(image) do
+      stretched &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        stretched[row] &:= mapping[image[row][col] + 1];
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: counts is 256 times 0;
+    var array integer: mapping is 256 times 0;
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    counts := 256 times 0;
+    counts[1] := 2;
+    counts[256] := 2;
+    mapping := stretchMapping(counts);
+    check(mapping[1] = 127 and mapping[256] = 255,
+          "a two level histogram maps 0 to 127 and 255 to 255");
+    image := [] ([] (0, 0), [] (255, 255));
+    check(stretchImage(image) = [] ([] (127, 127), [] (255, 255)),
+          "the two level image is stretched");
+    counts := 256 times 0;
+    counts[129] := 4;
+    mapping := stretchMapping(counts);
+    check(mapping[129] = 255,
+          "a single level maps to the top of the range");
+    image := [] ([] (128, 128), [] (128, 128));
+    check(stretchImage(image) = [] ([] (255, 255), [] (255, 255)),
+          "a constant image becomes white");
+    counts := 256 times 1;
+    mapping := stretchMapping(counts);
+    check(mapping[1] = 0 and mapping[256] = 255,
+          "a uniform histogram maps the ends to 0 and 255");
+    check(histogram([] ([] (0, 255), [] (0, 255)))[1] = 2,
+          "the histogram counts the zero level");
+    image := [] ([] (0, 1, 2, 3));
+    check(stretchImage(image)[1][1] = 63 and
+          stretchImage(image)[1][4] = 255,
+          "four levels are stretched to the full range");
+    finishTests("histogram_stretch");
+  end func;

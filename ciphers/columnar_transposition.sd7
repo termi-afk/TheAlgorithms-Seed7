@@ -1,0 +1,178 @@
+(********************************************************************)
+(*  Columnar transposition cipher                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/columnar_transposition.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Keep only uppercase letters of the key. Raises RANGE_ERROR when
+ *  no letter remains.
+ *)
+const func string: normalizeKey (in string: keyword) is func
+  result
+    var string: normalized is "";
+  local
+    var char: letter is ' ';
+  begin
+    for letter range upper(keyword) do
+      if letter >= 'A' and letter <= 'Z' then
+        normalized &:= letter;
+      end if;
+    end for;
+    if length(normalized) = 0 then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  Column order: stable sort of the key letters by letter, ties broken
+ *  by the original column index.
+ *)
+const func array integer: columnOrder (in string: keyword) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var integer: column is 1;
+    var integer: candidate is 1;
+    var integer: insertAt is 0;
+    var integer: value is 0;
+  begin
+    for column range 1 to length(keyword) do
+      insertAt := length(order) + 1;
+      value := ord(keyword[column]);
+      candidate := 1;
+      while candidate <= length(order) and insertAt > length(order) do
+        if value < ord(keyword[order[candidate]]) then
+          insertAt := candidate;
+        end if;
+        incr(candidate);
+      end while;
+      if insertAt <= 1 then
+        order := [] (column) & order;
+      elsif insertAt > length(order) then
+        order &:= column;
+      else
+        order := order[.. insertAt - 1] & [] (column) &
+                 order[insertAt ..];
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Encrypt by writing rows and reading columns in key order.
+ *)
+const func string: columnarEncrypt (in string: plaintext,
+                                    in string: keyword) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: normalizedKey is "";
+    var integer: columns is 0;
+    var integer: rows is 0;
+    var integer: row is 0;
+    var integer: column is 1;
+    var integer: rowIndex is 0;
+    var string: cell is "";
+    var array integer: order is 0 times 0;
+  begin
+    normalizedKey := normalizeKey(keyword);
+    columns := length(normalizedKey);
+    if columns = 1 then
+      ciphertext := plaintext;
+    else
+      rows := (length(plaintext) + columns - 1) mdiv columns;
+      order := columnOrder(normalizedKey);
+      for column range order do
+        for row range 0 to rows - 1 do
+          rowIndex := row * columns + column;
+          if rowIndex <= length(plaintext) then
+            ciphertext &:= plaintext[rowIndex];
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Decrypt a columnar transposition ciphertext.
+ *)
+const func string: columnarDecrypt (in string: ciphertext,
+                                    in string: keyword) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: normalizedKey is "";
+    var integer: columns is 0;
+    var integer: rows is 0;
+    var integer: shortRows is 0;
+    var integer: column is 1;
+    var integer: lengthOfColumn is 0;
+    var integer: offset is 0;
+    var array string: columnText is 0 times "";
+    var array integer: pointer is 0 times 0;
+    var array integer: order is 0 times 0;
+    var integer: row is 0;
+    var integer: cell is 0;
+    var integer: index is 0;
+    var string: rebuilt is "";
+  begin
+    normalizedKey := normalizeKey(keyword);
+    columns := length(normalizedKey);
+    if columns = 1 then
+      plaintext := ciphertext;
+    else
+      order := columnOrder(normalizedKey);
+      rows := (length(ciphertext) + columns - 1) mdiv columns;
+      shortRows := length(ciphertext) mod columns;
+      columnText := columns times "";
+      pointer := columns times 0;
+      for column range order do
+        if shortRows = 0 then
+          lengthOfColumn := rows;
+        elsif column <= shortRows then
+          lengthOfColumn := rows;
+        else
+          lengthOfColumn := rows - 1;
+        end if;
+        columnText[column] := ciphertext[offset + 1 ..
+                                         offset + lengthOfColumn];
+        offset +:= lengthOfColumn;
+      end for;
+      for row range 1 to rows do
+        for column range 1 to columns do
+          incr(pointer[column]);
+          if pointer[column] <= length(columnText[column]) then
+            rebuilt &:= columnText[column][pointer[column]];
+          end if;
+        end for;
+      end for;
+      plaintext := rebuilt;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: pt is "WE ARE DISCOVERED. FLEE AT ONCE";
+    var string: ct is "";
+    var boolean: raised is FALSE;
+  begin
+    ct := columnarEncrypt(pt, "ZEBRAS");
+    check(columnarDecrypt(ct, "ZEBRAS") = pt, "round trip with ZEBRAS");
+    check(columnarEncrypt("HELLO", "A") = "HELLO", "single column key");
+    check(columnarDecrypt("HELLO", "A") = "HELLO", "single column decrypt");
+    check(columnarEncrypt("HELLO", "HELLO") = "EHLLO", "key HELLO");
+    check(columnarDecrypt("EHLLO", "HELLO") = "HELLO", "decrypt key HELLO");
+    check(columnarEncrypt("attack at dawn", "zebra") =
+          "c tawt aatnakd", "lowercase key and plaintext");
+    block
+      ignore(columnarEncrypt("HELLO", ""));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects empty key");
+    finishTests("columnar_transposition");
+  end func;

@@ -1,0 +1,101 @@
+(********************************************************************)
+(*  Deterministic Miller-Rabin primality test                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/deterministic_miller_rabin.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(**
+ *  Deterministic Miller-Rabin test for numbers below
+ *  3.317e24. Raises RANGE_ERROR above that bound unless
+ *  allowProbable is set.
+ *)
+const func boolean: millerRabin (in bigInteger: n,
+                                 in boolean: allowProbable) is func
+  result
+    var boolean: isPrime is TRUE;
+  local
+    const array bigInteger: bounds is [] (
+        2047_, 1373653_, 25326001_, 3215031751_, 2152302898747_,
+        3474749660383_, 341550071728321_, 1_, 3825123056546413051_,
+        1_, 1_, 318665857834031151167461_,
+        3317044064679887385961981_);
+    const array integer: smallPrimes is [] (
+        2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41);
+    var array integer: bases is 0 times 0;
+    var bigInteger: d is 0_;
+    var bigInteger: power is 1_;
+    var bigInteger: m is 0_;
+    var integer: s is 0;
+    var integer: idx is 1;
+    var integer: r is 0;
+    var integer: base is 0;
+    var boolean: probable is FALSE;
+  begin
+    if n = 2_ then
+      isPrime := TRUE;
+    elsif n mod 2_ = 0_ or n < 2_ then
+      isPrime := FALSE;
+    elsif n > 5_ and n mod 10_ <> 1_ and n mod 10_ <> 3_ and
+          n mod 10_ <> 7_ and n mod 10_ <> 9_ then
+      isPrime := FALSE;
+    else
+      if n > 3317044064679887385961981_ and not allowProbable then
+        raise RANGE_ERROR;
+      end if;
+      while idx <= length(bounds) do
+        if n < bounds[idx] then
+          bases := smallPrimes[.. idx];
+          idx := length(bounds);
+        end if;
+        incr(idx);
+      end while;
+      if length(bases) = 0 then
+        bases := smallPrimes;
+      end if;
+      d := n - 1_;
+      s := 0;
+      while d mod 2_ = 0_ do
+        d := d div 2_;
+        incr(s);
+      end while;
+      for base range bases do
+        probable := FALSE;
+        power := 1_;
+        for r range 0 to s - 1 do
+          m := modPow(bigInteger(base), d * power, n);
+          if (r = 0 and m = 1_) or (m + 1_) mod n = 0_ then
+            probable := TRUE;
+          end if;
+          power *:= 2_;
+        end for;
+        if not probable then
+          isPrime := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(millerRabin(2_, FALSE), "2 is prime");
+    check(not millerRabin(1_, FALSE), "1 is not prime");
+    check(not millerRabin(561_, FALSE), "561 is a Carmichael number");
+    check(millerRabin(563_, FALSE), "563 is prime");
+    check(not millerRabin(838201_, FALSE), "838201 is composite");
+    check(millerRabin(838207_, FALSE), "838207 is prime");
+    check(not millerRabin(17316001_, FALSE), "17316001 is composite");
+    check(millerRabin(17316017_, FALSE), "17316017 is prime");
+    check(not millerRabin(1713045574801_, FALSE),
+          "1713045574801 is composite");
+    check(millerRabin(1713045574819_, FALSE),
+          "1713045574819 is prime");
+    check(not millerRabin(552840677446647897660333_, FALSE),
+          "large composite");
+    check(millerRabin(552840677446647897660359_, FALSE),
+          "large prime");
+    finishTests("deterministic_miller_rabin");
+  end func;

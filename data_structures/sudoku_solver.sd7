@@ -1,0 +1,356 @@
+(********************************************************************)
+(*  Sudoku solver                                                   *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  sudoku_solver.py (Norvig's constraint propagation + search)     *)
+(*                                                                  *)
+(*  A grid is an 81 character string, row by row.  '.' or '0' marks *)
+(*  an empty cell.  Values are kept as strings of possible digits.  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array array integer: units is 0 times (0 times 0);
+var array array integer: squareUnits is 0 times (0 times 0);
+var array array integer: peers is 0 times (0 times 0);
+
+const func integer: squareIndex (in integer: row, in integer: column) is
+  return row * 9 + column + 1;
+
+const func array string: cross (in string: rowItems, in string: columnItems) is func
+  result
+    var array string: product is 0 times "";
+  local
+    var integer: rowIndex is 1;
+    var integer: columnIndex is 1;
+  begin
+    for rowIndex range 1 to length(rowItems) do
+      for columnIndex range 1 to length(columnItems) do
+        product &:= [] (str(rowItems[rowIndex]) & str(columnItems[columnIndex]));
+      end for;
+    end for;
+  end func;
+
+const proc: buildUnits is func
+  local
+    var integer: row is 0;
+    var integer: column is 0;
+    var integer: unitIndex is 0;
+    var integer: cellIndex is 0;
+    var integer: box is 0;
+    var integer: baseRow is 0;
+    var integer: baseColumn is 0;
+    var integer: subRow is 0;
+    var integer: subColumn is 0;
+    var integer: s is 0;
+    var array boolean: marked is 81 times FALSE;
+    var integer: peerCount is 0;
+    var integer: u is 0;
+  begin
+    units := 27 times (9 times 0);
+    squareUnits := 81 times (0 times 0);
+    peers := 81 times (20 times 0);
+    for column range 0 to 8 do
+      unitIndex := column + 1;
+      for row range 0 to 8 do
+        units[unitIndex][row + 1] := squareIndex(row, column);
+      end for;
+    end for;
+    for row range 0 to 8 do
+      unitIndex := 9 + row + 1;
+      for column range 0 to 8 do
+        units[unitIndex][column + 1] := squareIndex(row, column);
+      end for;
+    end for;
+    for box range 0 to 8 do
+      unitIndex := 18 + box + 1;
+      baseRow := (box div 3) * 3;
+      baseColumn := (box mod 3) * 3;
+      cellIndex := 1;
+      for subRow range 0 to 2 do
+        for subColumn range 0 to 2 do
+          units[unitIndex][cellIndex] :=
+              squareIndex(baseRow + subRow, baseColumn + subColumn);
+          incr(cellIndex);
+        end for;
+      end for;
+    end for;
+    for unitIndex range 1 to 27 do
+      for cellIndex range 1 to 9 do
+        squareUnits[units[unitIndex][cellIndex]] &:= [] (unitIndex);
+      end for;
+    end for;
+    for s range 1 to 81 do
+      marked := 81 times FALSE;
+      for u range 1 to length(squareUnits[s]) do
+        unitIndex := squareUnits[s][u];
+        for cellIndex range 1 to 9 do
+          if units[unitIndex][cellIndex] <> s then
+            marked[units[unitIndex][cellIndex]] := TRUE;
+          end if;
+        end for;
+      end for;
+      peerCount := 0;
+      for cellIndex range 1 to 81 do
+        if marked[cellIndex] then
+          incr(peerCount);
+          peers[s][peerCount] := cellIndex;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func string: deleteDigit (in string: digits, in string: digit) is func
+  result
+    var string: remaining is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(digits) do
+      if str(digits[index]) <> digit then
+        remaining &:= str(digits[index]);
+      end if;
+    end for;
+  end func;
+
+const func boolean: allSingletons (in array string: values) is func
+  result
+    var boolean: solved is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to 81 do
+      if length(values[index]) <> 1 then
+        solved := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: eliminate (inout array string: values, in integer: s,
+                               in string: digit) is forward;
+
+(**
+ *  Assign ``digit`` to square ``s`` by eliminating all other digits.
+ *)
+const func boolean: assign (inout array string: values, in integer: s,
+                            in string: digit) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var string: otherValues is "";
+    var integer: index is 1;
+  begin
+    otherValues := deleteDigit(values[s], digit);
+    while index <= length(otherValues) and ok do
+      if not eliminate(values, s, str(otherValues[index])) then
+        ok := FALSE;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Eliminate ``digit`` from square ``s`` and propagate the
+ *  consequences through peers and units.
+ *)
+const func boolean: eliminate (inout array string: values, in integer: s,
+                               in string: digit) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: index is 1;
+    var integer: unitIndex is 0;
+    var integer: place is 0;
+    var integer: placeCount is 0;
+    var integer: u is 0;
+  begin
+    if pos(values[s], digit) <> 0 then
+      values[s] := deleteDigit(values[s], digit);
+      if length(values[s]) = 0 then
+        ok := FALSE;
+      elsif length(values[s]) = 1 then
+        index := 1;
+        while index <= length(peers[s]) and ok do
+          if not eliminate(values, peers[s][index], values[s]) then
+            ok := FALSE;
+          end if;
+          incr(index);
+        end while;
+      end if;
+      u := 1;
+      while u <= length(squareUnits[s]) and ok do
+        unitIndex := squareUnits[s][u];
+        place := 0;
+        placeCount := 0;
+        for index range 1 to 9 do
+          if pos(values[units[unitIndex][index]], digit) <> 0 then
+            incr(placeCount);
+            place := units[unitIndex][index];
+          end if;
+        end for;
+        if placeCount = 0 then
+          ok := FALSE;
+        elsif placeCount = 1 then
+          if not assign(values, place, digit) then
+            ok := FALSE;
+          end if;
+        end if;
+        incr(u);
+      end while;
+    end if;
+  end func;
+
+const func boolean: parseGrid (in string: grid, inout array string: values) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: index is 1;
+    var string: cell is "";
+  begin
+    values := 81 times "123456789";
+    if length(grid) <> 81 then
+      ok := FALSE;
+    else
+      index := 1;
+      while index <= 81 and ok do
+        cell := str(grid[index]);
+        if cell <> "." and cell <> "0" then
+          if not assign(values, index, cell) then
+            ok := FALSE;
+          end if;
+        end if;
+        incr(index);
+      end while;
+    end if;
+  end func;
+
+const func boolean: search (inout array string: values) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+    var integer: best is 0;
+    var integer: bestCount is 10;
+    var integer: digitIndex is 1;
+    var array string: attempt is 0 times "";
+  begin
+    if allSingletons(values) then
+      found := TRUE;
+    else
+      for index range 1 to 81 do
+        if length(values[index]) > 1 and length(values[index]) < bestCount then
+          bestCount := length(values[index]);
+          best := index;
+        end if;
+      end for;
+      digitIndex := 1;
+      while digitIndex <= length(values[best]) and not found do
+        attempt := values;
+        if assign(attempt, best, str(values[best][digitIndex])) then
+          if search(attempt) then
+            values := attempt;
+            found := TRUE;
+          end if;
+        end if;
+        incr(digitIndex);
+      end while;
+    end if;
+  end func;
+
+const func boolean: solve (in string: grid, inout array string: values) is func
+  result
+    var boolean: found is FALSE;
+  begin
+    if parseGrid(grid, values) then
+      found := search(values);
+    end if;
+  end func;
+
+const func boolean: solved (in array string: values) is func
+  result
+    var boolean: complete is TRUE;
+  local
+    var integer: unitIndex is 1;
+    var integer: cellIndex is 1;
+    var integer: digitIndex is 1;
+    var string: digitsSeen is "";
+  begin
+    if not allSingletons(values) then
+      complete := FALSE;
+    else
+      for unitIndex range 1 to 27 do
+        digitsSeen := "";
+        for cellIndex range 1 to 9 do
+          digitsSeen &:= values[units[unitIndex][cellIndex]];
+        end for;
+        for digitIndex range 1 to 9 do
+          if pos(digitsSeen, str("123456789"[digitIndex])) = 0 then
+            complete := FALSE;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func string: gridString (in array string: values) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to 81 do
+      if length(values[index]) = 1 then
+        rendered &:= values[index];
+      else
+        rendered &:= ".";
+      end if;
+    end for;
+  end func;
+
+const func string: rowOfGrid (in string: grid, in integer: row) is
+  return grid[row * 9 + 1 .. row * 9 + 9];
+
+const proc: main is func
+  local
+    var array string: values is 0 times "";
+    var boolean: solvedPuzzle is FALSE;
+    var string: puzzle is "";
+    var string: impossible is "";
+    var array string: crossed is 0 times "";
+    var integer: index is 1;
+  begin
+    buildUnits;
+    check(length(squareUnits) = 81, "81 squares are indexed");
+    check(length(units) = 27, "27 units are built");
+    for index range 1 to 27 do
+      check(length(units[index]) = 9, "unit " & str(index) & " has nine squares");
+    end for;
+    check(length(squareUnits[20]) = 3, "each square belongs to three units");
+    check(length(peers[20]) = 20, "each square has twenty peers");
+
+    crossed := cross("AB", "12");
+    check(length(crossed) = 4 and crossed[1] = "A1" and crossed[4] = "B2",
+          "cross product builds cell names");
+
+    puzzle := "003020600900305001001806400008102900700000008006708200" &
+              "002609500800203009005010300";
+    solvedPuzzle := solve(puzzle, values);
+    check(solvedPuzzle, "first published puzzle is solved");
+    check(solved(values), "solution satisfies every unit");
+    check(rowOfGrid(gridString(values), 0) = "483921657", "top row of the solution");
+    check(rowOfGrid(gridString(values), 8) = "695417382", "bottom row of the solution");
+
+    puzzle := "4.....8.5.3..........7......2.....6.....8.4......1.......6.3.7" &
+              ".5..2.....1.4......";
+    solvedPuzzle := solve(puzzle, values);
+    check(solvedPuzzle, "second puzzle is solved");
+    check(solved(values), "second solution satisfies every unit");
+    check(length(gridString(values)) = 81, "solution renders 81 digits");
+
+    impossible := "111111111111111111111111111111111111111111111111111111111" &
+                  "111111111111111111111111111";
+    check(not solve(impossible, values), "contradictory puzzle is rejected");
+    check(not solve("123", values), "grid of the wrong length is rejected");
+    finishTests("sudoku_solver");
+  end func;

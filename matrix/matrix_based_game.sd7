@@ -1,0 +1,204 @@
+(********************************************************************)
+(*  Matrix-based game                                               *)
+(*  Ported from TheAlgorithms/Python: matrix/matrix_based_game.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: CharMatrix is array array char;
+const type: IntPairs is array array integer;
+const type: BoolMatrix is array array boolean;
+
+const proc: dfsRepeated (in CharMatrix: matrixG,
+                         in integer: row, in integer: column,
+                         in integer: size, in char: color,
+                         inout BoolMatrix: visited,
+                         inout IntPairs: repeated) is forward;
+
+(**
+ *  Find all connected cells with the same character as the one at
+ *  the given position.  Returns pairs of 0-based coordinates.
+ *)
+const func IntPairs: findRepeat (in CharMatrix: matrixG,
+                                 in integer: row, in integer: column,
+                                 in integer: size) is func
+  result
+    var IntPairs: repeated is 0 times 0 times 0;
+  local
+    var integer: flippedColumn is 0;
+    var char: color is ' ';
+    var BoolMatrix: visited is 0 times 0 times FALSE;
+  begin
+    flippedColumn := size - 1 - column;
+    visited := size times (size times FALSE);
+    color := matrixG[flippedColumn + 1][row + 1];
+    if color <> '-' then
+      dfsRepeated(matrixG, flippedColumn, row, size, color, visited, repeated);
+    end if;
+  end func;
+
+const proc: dfsRepeated (in CharMatrix: matrixG,
+                         in integer: row, in integer: column,
+                         in integer: size, in char: color,
+                         inout BoolMatrix: visited,
+                         inout IntPairs: repeated) is func
+  begin
+    if row >= 0 and row < size and column >= 0 and column < size and
+       not visited[row + 1][column + 1] then
+      visited[row + 1][column + 1] := TRUE;
+      if matrixG[row + 1][column + 1] = color then
+        repeated &:= [] (row, column);
+        dfsRepeated(matrixG, row - 1, column, size, color, visited, repeated);
+        dfsRepeated(matrixG, row + 1, column, size, color, visited, repeated);
+        dfsRepeated(matrixG, row, column - 1, size, color, visited, repeated);
+        dfsRepeated(matrixG, row, column + 1, size, color, visited, repeated);
+      end if;
+    end if;
+  end func;
+
+const func integer: incrementScore (in integer: count) is
+  return count * (count + 1) div 2;
+
+const func CharMatrix: moveX (in CharMatrix: matrixG,
+                              in integer: column, in integer: size) is func
+  result
+    var CharMatrix: moved is 0 times 0 times ' ';
+  local
+    var array char: newColumn is 0 times ' ';
+    var integer: row is 1;
+  begin
+    for row range 1 to size do
+      if matrixG[row][column + 1] <> '-' then
+        newColumn &:= matrixG[row][column + 1];
+      else
+        newColumn := [] ('-') & newColumn;
+      end if;
+    end for;
+    moved := matrixG;
+    for row range 1 to size do
+      moved[row][column + 1] := newColumn[row];
+    end for;
+  end func;
+
+const func CharMatrix: moveY (in CharMatrix: matrixG, in integer: size) is func
+  result
+    var CharMatrix: moved is 0 times 0 times ' ';
+  local
+    var array integer: emptyColumns is 0 times 0;
+    var integer: column is 0;
+    var integer: inner is 0;
+    var integer: row is 1;
+    var boolean: empty is FALSE;
+  begin
+    moved := matrixG;
+    for column range size - 1 downto 0 do
+      empty := TRUE;
+      for row range 1 to size do
+        if moved[row][column + 1] <> '-' then
+          empty := FALSE;
+        end if;
+      end for;
+      if empty then
+        emptyColumns &:= column;
+      end if;
+    end for;
+    for column range 1 to length(emptyColumns) do
+      for inner range emptyColumns[column] + 1 to size - 1 do
+        for row range 1 to size do
+          moved[row][inner] := moved[row][inner + 1];
+        end for;
+      end for;
+      for row range 1 to size do
+        moved[row][size] := '-';
+      end for;
+    end for;
+  end func;
+
+const func integer: play (inout CharMatrix: matrixG,
+                          in integer: posX, in integer: posY,
+                          in integer: size) is func
+  result
+    var integer: score is 0;
+  local
+    var IntPairs: sameColors is 0 times 0 times 0;
+    var integer: index is 1;
+    var integer: column is 1;
+  begin
+    sameColors := findRepeat(matrixG, posX, posY, size);
+    if length(sameColors) <> 0 then
+      for index range 1 to length(sameColors) do
+        matrixG[sameColors[index][1] + 1][sameColors[index][2] + 1] := '-';
+      end for;
+      for column range 0 to size - 1 do
+        matrixG := moveX(matrixG, column, size);
+      end for;
+      matrixG := moveY(matrixG, size);
+    end if;
+    score := incrementScore(length(sameColors));
+  end func;
+
+const func array array integer: parseMoves (in string: inputText) is func
+  result
+    var IntPairs: moves is 0 times 0 times 0;
+  local
+    var array string: pairs is 0 times "";
+    var array string: parts is 0 times "";
+    var integer: index is 1;
+  begin
+    pairs := split(inputText, ",");
+    for index range 1 to length(pairs) do
+      parts := split(trim(pairs[index]), " ");
+      moves &:= [] (integer(trim(parts[1])), integer(trim(parts[2])));
+    end for;
+  end func;
+
+const func integer: processGame (in integer: size, in array string: matrix,
+                                 in array array integer: moves) is func
+  result
+    var integer: totalScore is 0;
+  local
+    var CharMatrix: gameMatrix is 0 times 0 times ' ';
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: move is 1;
+    var integer: score is 0;
+  begin
+    gameMatrix := size times (size times ' ');
+    for row range 1 to size do
+      for column range 1 to size do
+        gameMatrix[row][column] := matrix[row][column];
+      end for;
+    end for;
+    for move range 1 to length(moves) do
+      score := play(gameMatrix, moves[move][1], moves[move][2], size);
+      totalScore := totalScore + score;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var CharMatrix: grid is 0 times 0 times ' ';
+    var IntPairs: same is 0 times 0 times 0;
+  begin
+    check(incrementScore(3) = 6, "score for three elements");
+    check(incrementScore(0) = 0, "score for no elements");
+    grid := [] ([] ('-', 'A'), [] ('-', '-'), [] ('-', 'C'));
+    check(moveX(grid, 1, 2) = [] ([] ('-', '-'), [] ('-', 'A'), [] ('-', 'C')),
+          "gravity moves elements down");
+    grid := [] ([] ('-', 'A'), [] ('-', '-'), [] ('-', 'C'));
+    check(moveY(grid, 2) = [] ([] ('A', '-'), [] ('-', '-'), [] ('-', 'C')),
+          "empty columns shift left");
+    check(processGame(3, [] ("aaa", "bbb", "ccc"), [] ([] (0, 0))) = 6,
+          "process game scores one region");
+    check(length(parseMoves("0 1, 1 1")) = 2, "parse two moves");
+    same := findRepeat([] ([] ('A', 'B', 'A'),
+                           [] ('A', 'B', 'A'),
+                           [] ('A', 'A', 'A')), 0, 0, 3);
+    check(length(same) = 7, "seven connected A cells");
+    check(length(findRepeat([] ([] ('-', '-', '-'),
+                                [] ('-', '-', '-'),
+                                [] ('-', '-', '-')), 1, 1, 3)) = 0,
+          "dashes are not a repeat");
+    finishTests("matrix_based_game");
+  end func;

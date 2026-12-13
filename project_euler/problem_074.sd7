@@ -1,0 +1,91 @@
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: factorialDigit is [] (1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880);
+const integer: cacheSize is 2600000;
+
+var array integer: chainCache is 0 times 0;
+var array integer: seen is 0 times 0;
+var array integer: position is 0 times 0;
+var array integer: path is 0 times 0;
+var integer: stamp is 0;
+
+const func integer: factorialDigitSum (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: remaining is 0;
+  begin
+    remaining := n;
+    while remaining > 0 do
+      total +:= factorialDigit[remaining mod 10 + 1];
+      remaining := remaining div 10;
+    end while;
+  end func;
+
+const proc: computeChain (in integer: start) is func
+  local
+    var integer: pathLength is 0;
+    var integer: x is 0;
+    var integer: base is 0;
+    var integer: cycleStart is 0;
+    var integer: cycleLength is 0;
+    var integer: i is 0;
+  begin
+    incr(stamp);
+    pathLength := 0;
+    x := start;
+    while chainCache[x] = -1 and seen[x] <> stamp do
+      seen[x] := stamp;
+      position[x] := pathLength;
+      path[pathLength + 1] := x;
+      incr(pathLength);
+      x := factorialDigitSum(x);
+    end while;
+    if chainCache[x] >= 0 then
+      base := chainCache[x];
+      for i range pathLength - 1 downto 0 do
+        incr(base);
+        chainCache[path[i + 1]] := base;
+      end for;
+    else
+      cycleStart := position[x];
+      cycleLength := pathLength - cycleStart;
+      for i range cycleStart to pathLength - 1 do
+        chainCache[path[i + 1]] := cycleLength;
+      end for;
+      base := cycleLength;
+      for i range cycleStart - 1 downto 0 do
+        incr(base);
+        chainCache[path[i + 1]] := base;
+      end for;
+    end if;
+  end func;
+
+const func integer: countSixtyChains (in integer: limit, in integer: wanted) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: n is 0;
+  begin
+    chainCache := cacheSize times -1;
+    seen := cacheSize times 0;
+    position := cacheSize times 0;
+    path := 200 times 0;
+    stamp := 0;
+    for n range 1 to limit - 1 do
+      computeChain(n);
+      if chainCache[n] = wanted then
+        incr(count);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(factorialDigitSum(145) = 145, "sum for 145");
+    check(factorialDigitSum(69) = 363600, "sum for 69");
+    check(countSixtyChains(1000, 60) = 0, "no sixty chains below 1000");
+    check(countSixtyChains(1000000, 60) = 402, "problem 74");
+    finishTests("problem_074");
+  end func;

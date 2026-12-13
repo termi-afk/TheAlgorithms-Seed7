@@ -1,0 +1,54 @@
+(********************************************************************)
+(*  Archimedes' principle of buoyant force                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  physics/archimedes_principle_of_buoyant_force.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(*  Acceleration due to gravity on Earth (m/s^2).  *)
+const float: EARTH_GRAVITY is 9.80665;
+
+const func boolean: validArchimedesInput (in float: fluidDensity,
+    in float: volume, in float: gravity) is
+  return fluidDensity > 0.0 and volume > 0.0 and gravity >= 0.0;
+
+(**
+ *  Buoyant force in newtons for a body displacing ``volume`` cubic
+ *  metres of a fluid with density ``fluidDensity`` kg/m^3:
+ *  Fb = density * gravity * volume.
+ *)
+const func float: archimedesPrinciple (in float: fluidDensity,
+    in float: volume, in float: gravity) is func
+  result
+    var float: buoyantForce is 0.0;
+  begin
+    if not validArchimedesInput(fluidDensity, volume, gravity) then
+      raise RANGE_ERROR;
+    end if;
+    buoyantForce := fluidDensity * gravity * volume;
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(archimedesPrinciple(500.0, 4.0, 9.8) = 19600.0,
+        "500 kg/m^3 displaced over 4 m^3");
+    check(close(archimedesPrinciple(997.0, 0.5, 9.8), 4885.3),
+        "half a cubic metre of water");
+    check(close(archimedesPrinciple(997.0, 0.7, EARTH_GRAVITY), 6844.061035),
+        "earth gravity is the default");
+    check(archimedesPrinciple(997.0, 0.7, 0.0) = 0.0,
+        "zero gravity gives no buoyancy");
+    check(not validArchimedesInput(997.0, -0.7, EARTH_GRAVITY),
+        "negative volume is rejected");
+    check(not validArchimedesInput(0.0, 0.7, EARTH_GRAVITY),
+        "zero density is rejected");
+    check(not validArchimedesInput(997.0, 0.7, -9.8),
+        "negative gravity is rejected");
+    finishTests("archimedes_principle_of_buoyant_force");
+  end func;

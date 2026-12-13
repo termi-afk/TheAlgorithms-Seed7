@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  ROT13                                                           *)
+(*  Ported from TheAlgorithms/Python: ciphers/rot13.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: positiveMod (in integer: value, in integer: modulus) is func
+  result
+    var integer: remainder is 0;
+  begin
+    remainder := value mod modulus;
+    if remainder < 0 then
+      remainder +:= modulus;
+    end if;
+  end func;
+
+(**
+ *  Rotate the letters in ``s`` by ``n`` positions, leaving all other
+ *  characters untouched. Applying it twice with n = 13 is its inverse.
+ *)
+const func string: dencrypt (in string: s, in integer: n) is func
+  result
+    var string: out is "";
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(s) do
+      if s[i] >= 'A' and s[i] <= 'Z' then
+        out &:= chr(ord('A') + positiveMod(ord(s[i]) - ord('A') + n, 26));
+      elsif s[i] >= 'a' and s[i] <= 'z' then
+        out &:= chr(ord('a') + positiveMod(ord(s[i]) - ord('a') + n, 26));
+      else
+        out &:= s[i];
+      end if;
+    end for;
+  end func;
+
+const func string: dencrypt (in string: s) is
+  return dencrypt(s, 13);
+
+const proc: main is func
+  local
+    var string: msg is
+      "My secret bank account number is 173-52946 so don't tell anyone!!";
+    var string: encrypted is
+      "Zl frperg onax nppbhag ahzore vf 173-52946 fb qba'g gryy nalbar!!";
+  begin
+    check(dencrypt(msg) = encrypted, "ROT13 of the secret message");
+    check(dencrypt(encrypted) = msg, "ROT13 is its own inverse");
+    check(dencrypt("abcXYZ") = "nopKLM", "letters rotate by 13");
+    check(dencrypt("123 !?") = "123 !?", "non-letters are unchanged");
+    check(dencrypt(dencrypt(msg)) = msg, "double application restores message");
+    check(dencrypt("abc", 1) = "bcd", "custom shift 1");
+    finishTests("rot13");
+  end func;

@@ -1,0 +1,159 @@
+(********************************************************************)
+(*  A* search on a grid world                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/astar.py                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: WORLD_SIZE is 5;
+
+const type: cell is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+    var float: g is 0.0;
+    var float: h is 0.0;
+    var float: f is 0.0;
+    var integer: parent is 0;
+  end struct;
+
+const func integer: findOpenMin (in array cell: cells,
+                                 in array integer: open,
+                                 in integer: openCount) is func
+  result
+    var integer: position is 1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 2 to openCount do
+      if cells[open[index]].f < cells[open[position]].f then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const func boolean: inClosed (in array cell: cells, in array boolean: closed,
+                              in integer: x, in integer: y) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(cells) do
+      if closed[index] and cells[index].x = x and cells[index].y = y then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func array integer: astar (in integer: startX, in integer: startY,
+                                 in integer: goalX, in integer: goalY) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var array cell: cells is 0 times cell.value;
+    var array integer: open is 0 times 0;
+    var array boolean: closed is 0 times FALSE;
+
+    var integer: currentPosition is 1;
+    var integer: current is 1;
+    var integer: neighbor is 1;
+    var integer: goalNode is 0;
+    var integer: node is 1;
+    var integer: nx is 0;
+    var integer: ny is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: bestPosition is 1;
+    var cell: newCell is cell.value;
+    var boolean: goalReached is FALSE;
+  begin
+    newCell.x := startX;
+    newCell.y := startY;
+    cells := [] (newCell);
+    open := [] (1);
+    closed := [] (FALSE);
+    while length(open) > 0 and not goalReached do
+      bestPosition := findOpenMin(cells, open, length(open));
+      current := open[bestPosition];
+      open[bestPosition] := open[length(open)];
+      if length(open) = 1 then
+        open := 0 times 0;
+      else
+        open := open[1 .. length(open) - 1];
+      end if;
+      closed[current] := TRUE;
+      if cells[current].x = goalX and cells[current].y = goalY then
+        goalReached := TRUE;
+        goalNode := current;
+      end if;
+      for dy range -1 to 1 do
+        for dx range -1 to 1 do
+          if not (dx = 0 and dy = 0) then
+            nx := cells[current].x + dx;
+            ny := cells[current].y + dy;
+            if nx >= 0 and nx < WORLD_SIZE and ny >= 0 and ny < WORLD_SIZE then
+              if not inClosed(cells, closed, nx, ny) then
+                newCell.x := nx;
+                newCell.y := ny;
+                newCell.parent := current;
+                newCell.g := cells[current].g + 1.0;
+                newCell.h := flt((goalX - nx) ** 2 + (goalY - ny) ** 2);
+                newCell.f := newCell.g + newCell.h;
+                cells &:= [] (newCell);
+                closed &:= [] (FALSE);
+                node := length(cells);
+                open &:= [] (node);
+              end if;
+            end if;
+          end if;
+        end for;
+      end for;
+    end while;
+    if goalReached then
+      current := goalNode;
+      while current <> 0 do
+        path := [] (cells[current].x, cells[current].y) & path;
+        current := cells[current].parent;
+      end while;
+    end if;
+  end func;
+
+const func boolean: isDiagonalPath (in array integer: path) is func
+  result
+    var boolean: diagonal is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(path) div 2 do
+      if path[2 * index - 1] <> index - 1 or path[2 * index] <> index - 1 then
+        diagonal := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: path is 0 times 0;
+  begin
+    path := astar(0, 0, 4, 4);
+    check(length(path) = 10, "five grid cells");
+    check(path[1] = 0 and path[2] = 0, "starts at origin");
+    check(path[9] = 4 and path[10] = 4, "ends at goal");
+    check(isDiagonalPath(path), "diagonal path chosen");
+    path := astar(0, 0, 0, 4);
+    check(path[1] = 0 and path[2] = 0, "horizontal start");
+    check(path[length(path) - 1] = 0 and path[length(path)] = 4,
+          "horizontal goal");
+    path := astar(4, 4, 0, 0);
+    check(path[1] = 4 and path[2] = 4, "reverse start");
+    check(path[length(path) - 1] = 0 and path[length(path)] = 0,
+          "reverse goal");
+    path := astar(2, 2, 2, 2);
+    check(length(path) = 2, "start equals goal");
+    finishTests("astar");
+  end func;

@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Greedy minimum vertex cover                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/greedy_min_vertex_cover.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const func integer: degreeOf (in intMatrix: graph, in integer: vertex) is func
+  result
+    var integer: degree is 0;
+  begin
+    degree := length(graph[vertex + 1]);
+  end func;
+
+(**
+ *  Greedy approximation: repeatedly take the vertex of maximum degree,
+ *  then remove all edges incident to it.
+ *)
+const func array integer: greedyMinVertexCover (in intMatrix: original) is func
+  result
+    var array integer: chosen is 0 times 0;
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var integer: vertex is 0;
+    var integer: best is 0;
+    var integer: bestDegree is 0;
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    graph := original;
+    bestDegree := 1;
+    while bestDegree > 0 do
+      best := 0;
+      bestDegree := 0;
+      for vertex range 0 to length(graph) - 1 do
+        if length(graph[vertex + 1]) > bestDegree then
+          bestDegree := length(graph[vertex + 1]);
+          best := vertex;
+        end if;
+      end for;
+      if bestDegree > 0 then
+        chosen &:= best;
+        for vertex range 0 to length(graph) - 1 do
+          index := 1;
+          while index <= length(graph[vertex + 1]) do
+            if graph[vertex + 1][index] = best then
+              graph[vertex + 1] := graph[vertex + 1][1 .. index - 1] &
+                                   graph[vertex + 1][index + 1 ..];
+            else
+              index +:= 1;
+            end if;
+          end while;
+        end for;
+        graph[best + 1] := 0 times 0;
+      end if;
+    end while;
+  end func;
+
+const func boolean: isVertexCover (in intMatrix: graph,
+                                   in array integer: cover) is func
+  result
+    var boolean: covers is TRUE;
+  local
+    var array boolean: inCover is 0 times FALSE;
+    var integer: vertex is 0;
+    var integer: index is 1;
+  begin
+    inCover := length(graph) times FALSE;
+    for vertex range 1 to length(cover) do
+      if cover[vertex] >= 0 and cover[vertex] < length(graph) then
+        inCover[cover[vertex] + 1] := TRUE;
+      end if;
+    end for;
+    for vertex range 0 to length(graph) - 1 do
+      for index range 1 to length(graph[vertex + 1]) do
+        if not inCover[vertex + 1] and
+           not inCover[graph[vertex + 1][index] + 1] then
+          covers := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array integer: cover is 0 times 0;
+  begin
+    graph := [] ([] (1, 3), [] (0, 3), [] (0, 3, 4), [] (0, 1, 2), [] (2, 3));
+    check(sort(greedyMinVertexCover(graph)) = [] (0, 1, 2, 4),
+          "sample graph yields cover {0, 1, 2, 4}");
+    check(isVertexCover(graph, greedyMinVertexCover(graph)),
+          "sample result is a vertex cover");
+
+    graph := [] ([] (1), [] (0));
+    check(greedyMinVertexCover(graph) = [] (0),
+          "a single edge selects its first endpoint");
+
+    graph := [] ([] (1, 2), [] (0), [] (0));
+    check(isVertexCover(graph, greedyMinVertexCover(graph)),
+          "star cover contains every edge");
+
+    graph := [] (0 times 0, 0 times 0, 0 times 0);
+    check(greedyMinVertexCover(graph) = 0 times 0,
+          "isolated vertices need no cover");
+
+    graph := [] ([] (1, 2, 3), [] (0), [] (0), [] (0));
+    check(sort(greedyMinVertexCover(graph)) = [] (0),
+          "center of a star covers all edges");
+    finishTests("greedy_min_vertex_cover");
+  end func;

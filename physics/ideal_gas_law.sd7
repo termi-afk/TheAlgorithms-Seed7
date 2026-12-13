@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Ideal gas law                                                   *)
+(*  Ported from TheAlgorithms/Python: physics/ideal_gas_law.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(*  Universal gas constant in J / (mol * K).  *)
+const float: UNIVERSAL_GAS_CONSTANT is 8.314462;
+
+const func boolean: validGasInput (in float: first, in float: second,
+    in float: third) is
+  return first >= 0.0 and second >= 0.0 and third >= 0.0;
+
+(*  P = n * R * T / V.  *)
+const func float: pressureOfGasSystem (in float: moles, in float: kelvin,
+    in float: volume) is func
+  result
+    var float: pressure is 0.0;
+  begin
+    if not validGasInput(moles, kelvin, volume) or volume = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    pressure := moles * kelvin * UNIVERSAL_GAS_CONSTANT / volume;
+  end func;
+
+(*  V = n * R * T / P.  *)
+const func float: volumeOfGasSystem (in float: moles, in float: kelvin,
+    in float: pressure) is func
+  result
+    var float: volume is 0.0;
+  begin
+    if not validGasInput(moles, kelvin, pressure) or pressure = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    volume := moles * kelvin * UNIVERSAL_GAS_CONSTANT / pressure;
+  end func;
+
+(*  T = P * V / (n * R).  *)
+const func float: temperatureOfGasSystem (in float: moles, in float: volume,
+    in float: pressure) is func
+  result
+    var float: kelvin is 0.0;
+  begin
+    if not validGasInput(moles, volume, pressure) or moles = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    kelvin := pressure * volume / (moles * UNIVERSAL_GAS_CONSTANT);
+  end func;
+
+(*  n = P * V / (R * T).  *)
+const func float: molesOfGasSystem (in float: kelvin, in float: volume,
+    in float: pressure) is func
+  result
+    var float: moles is 0.0;
+  begin
+    if not validGasInput(kelvin, volume, pressure) or kelvin = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    moles := pressure * volume / (kelvin * UNIVERSAL_GAS_CONSTANT);
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(close(pressureOfGasSystem(2.0, 100.0, 5.0), 332.57848),
+        "2 mol at 100 K in 5 m^3");
+    check(close(pressureOfGasSystem(0.5, 273.0, 0.004), 283731.01575),
+        "half a mole at 273 K in 4 L");
+    check(close(volumeOfGasSystem(2.0, 100.0, 5.0), 332.57848),
+        "2 mol at 100 K under 5 Pa");
+    check(close(temperatureOfGasSystem(2.0, 100.0, 5.0), 30.068090996146232),
+        "2 mol in 5 m^3 under 5 Pa");
+    check(close(molesOfGasSystem(100.0, 5.0, 10.0), 0.06013618199229246),
+        "5 m^3 at 100 K under 10 Pa");
+    check(close(molesOfGasSystem(110.0, 5009.0, 1000.0), 5476.766101807144),
+        "large system moles");
+    check(not validGasInput(3.0, -0.46, 23.5), "negative temperature is rejected");
+    check(not validGasInput(-1.0, 100.0, 5.0), "negative moles are rejected");
+    finishTests("ideal_gas_law");
+  end func;

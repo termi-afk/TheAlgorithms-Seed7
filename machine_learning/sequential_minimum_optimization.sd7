@@ -1,0 +1,263 @@
+(********************************************************************)
+(*  Sequential minimal optimization (SMO) for SVM                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/sequential_minimum_optimization.py         *)
+(*                                                                  *)
+(*  Linear, polynomial and RBF kernels plus a deterministic Platt   *)
+(*  SMO solver are ported.  Dataset download, pandas scaling and    *)
+(*  plotting are not.                                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const integer: LINEAR is 0;
+const integer: POLY is 1;
+const integer: RBF is 2;
+
+const func float: dotProduct (in array float: a, in array float: b) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      value +:= a[index] * b[index];
+    end for;
+  end func;
+
+const func float: kernelValue (in array float: a, in array float: b,
+                               in integer: kernel, in float: gamma,
+                               in float: coef0, in float: degree) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: distance is 0.0;
+    var integer: index is 1;
+  begin
+    case kernel of
+      when {LINEAR}:
+        value := dotProduct(a, b);
+      when {POLY}:
+        value := (gamma * dotProduct(a, b) + coef0) ** degree;
+      when {RBF}:
+        for index range 1 to length(a) do
+          distance +:= (a[index] - b[index]) ** 2;
+        end for;
+        value := exp(-gamma * distance);
+    end case;
+  end func;
+
+const func float: scorePoint (in matrix: samples, in vector: tags,
+                              in vector: alphas, in float: bias,
+                              in array float: point, in integer: kernel,
+                              in float: gamma, in float: coef0,
+                              in float: degree) is func
+  result
+    var float: score is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    score := bias;
+    for index range 1 to length(samples) do
+      if alphas[index] > 0.0 then
+        score +:= alphas[index] * tags[index] *
+                  kernelValue(samples[index], point, kernel, gamma, coef0, degree);
+      end if;
+    end for;
+  end func;
+
+const proc: smoFit (in matrix: samples, in vector: tags, in float: cost,
+                    in float: tolerance, in integer: kernel,
+                    in float: gamma, in float: coef0, in float: degree,
+                    inout vector: alphas, inout float: bias) is func
+  local
+    var integer: n is 1;
+    var integer: iteration is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: bestJ is 1;
+    var integer: changed is 0;
+    var float: eI is 0.0;
+    var float: eJ is 0.0;
+    var float: bestDiff is 0.0;
+    var float: aiOld is 0.0;
+    var float: ajOld is 0.0;
+    var float: aiNew is 0.0;
+    var float: ajNew is 0.0;
+    var float: low is 0.0;
+    var float: high is 0.0;
+    var float: eta is 0.0;
+    var float: b1 is 0.0;
+    var float: b2 is 0.0;
+    var float: kII is 0.0;
+    var float: kJJ is 0.0;
+    var float: kIJ is 0.0;
+    var boolean: converged is FALSE;
+  begin
+    n := length(samples);
+    alphas := n times 0.0;
+    bias := 0.0;
+    iteration := 1;
+    while iteration <= 200 and not converged do
+      changed := 0;
+      for i range 1 to n do
+        eI := scorePoint(samples, tags, alphas, bias, samples[i], kernel,
+                         gamma, coef0, degree) - tags[i];
+        if (tags[i] * eI < -tolerance and alphas[i] < cost) or
+           (tags[i] * eI > tolerance and alphas[i] > 0.0) then
+          bestJ := 0;
+          bestDiff := -1.0;
+          for j range 1 to n do
+            if j <> i then
+              eJ := scorePoint(samples, tags, alphas, bias, samples[j], kernel,
+                               gamma, coef0, degree) - tags[j];
+              if abs(eI - eJ) > bestDiff then
+                bestDiff := abs(eI - eJ);
+                bestJ := j;
+              end if;
+            end if;
+          end for;
+          if bestJ <> 0 then
+            j := bestJ;
+            eJ := scorePoint(samples, tags, alphas, bias, samples[j], kernel,
+                             gamma, coef0, degree) - tags[j];
+            aiOld := alphas[i];
+            ajOld := alphas[j];
+            if tags[i] <> tags[j] then
+              low := max(0.0, ajOld - aiOld);
+              high := min(cost, cost + ajOld - aiOld);
+            else
+              low := max(0.0, aiOld + ajOld - cost);
+              high := min(cost, aiOld + ajOld);
+            end if;
+            if low < high then
+              kII := kernelValue(samples[i], samples[i], kernel, gamma, coef0, degree);
+              kJJ := kernelValue(samples[j], samples[j], kernel, gamma, coef0, degree);
+              kIJ := kernelValue(samples[i], samples[j], kernel, gamma, coef0, degree);
+              eta := 2.0 * kIJ - kII - kJJ;
+              if eta < 0.0 then
+                ajNew := ajOld - tags[j] * (eI - eJ) / eta;
+                if ajNew > high then
+                  ajNew := high;
+                end if;
+                if ajNew < low then
+                  ajNew := low;
+                end if;
+                if abs(ajNew - ajOld) > 0.000001 then
+                  aiNew := aiOld + tags[i] * tags[j] * (ajOld - ajNew);
+                  alphas[i] := aiNew;
+                  alphas[j] := ajNew;
+                  b1 := bias - eI - tags[i] * kII * (aiNew - aiOld) -
+                        tags[j] * kIJ * (ajNew - ajOld);
+                  b2 := bias - eJ - tags[j] * kJJ * (ajNew - ajOld) -
+                        tags[i] * kIJ * (aiNew - aiOld);
+                  if aiNew > 0.0 and aiNew < cost then
+                    bias := b1;
+                  elsif ajNew > 0.0 and ajNew < cost then
+                    bias := b2;
+                  else
+                    bias := (b1 + b2) / 2.0;
+                  end if;
+                  incr(changed);
+                end if;
+              end if;
+            end if;
+          end if;
+        end if;
+      end for;
+      if changed = 0 then
+        converged := TRUE;
+      end if;
+      incr(iteration);
+    end while;
+  end func;
+
+const func integer: predictPoint (in matrix: samples, in vector: tags,
+                                  in vector: alphas, in float: bias,
+                                  in array float: point, in integer: kernel,
+                                  in float: gamma, in float: coef0,
+                                  in float: degree) is func
+  result
+    var integer: label is -1;
+  begin
+    if scorePoint(samples, tags, alphas, bias, point, kernel, gamma, coef0,
+                  degree) >= 0.0 then
+      label := 1;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: samples is [] ([] (1.0, 1.0), [] (2.0, 2.0),
+                               [] (-1.0, -1.0), [] (-2.0, -2.0));
+    var vector: tags is [] (1.0, 1.0, -1.0, -1.0);
+    var vector: alphas is 0 times 0.0;
+    var float: bias is 0.0;
+    var integer: index is 1;
+    var integer: correct is 0;
+    var matrix: xorData is [] ([] (1.0, 1.0), [] (-1.0, -1.0),
+                               [] (1.0, -1.0), [] (-1.0, 1.0));
+    var vector: xorTags is [] (1.0, 1.0, -1.0, -1.0);
+    var vector: xorAlphas is 0 times 0.0;
+    var float: xorBias is 0.0;
+    var integer: xorCorrect is 0;
+    var integer: expected is 0;
+  begin
+    check(dotProduct([] (1.0, 2.0), [] (3.0, 4.0)) = 11.0, "dot product");
+    check(near(kernelValue([] (1.0, 2.0), [] (3.0, 4.0), POLY, 1.0, 1.0, 2.0),
+               144.0), "polynomial kernel");
+    check(near(kernelValue([] (1.0, 2.0), [] (1.0, 2.0), RBF, 0.5, 0.0, 1.0),
+               1.0), "rbf kernel at zero distance");
+    check(kernelValue([] (0.0, 0.0), [] (1.0, 1.0), RBF, 0.5, 0.0, 1.0) < 1.0,
+          "rbf kernel decays");
+    smoFit(samples, tags, 1.0, 0.001, LINEAR, 1.0, 0.0, 1.0, alphas, bias);
+    check(length(alphas) = 4, "alpha per sample");
+    for index range 1 to 4 do
+      if alphas[index] >= 0.0 and alphas[index] <= 1.0 then
+        incr(correct);
+      end if;
+    end for;
+    check(correct = 4, "alphas remain in the box");
+    correct := 0;
+    for index range 1 to 4 do
+      if tags[index] > 0.0 then
+        expected := 1;
+      else
+        expected := -1;
+      end if;
+      if predictPoint(samples, tags, alphas, bias, samples[index], LINEAR,
+                      1.0, 0.0, 1.0) = expected then
+        incr(correct);
+      end if;
+    end for;
+    check(correct = 4, "linear kernel separates data");
+    check(predictPoint(samples, tags, alphas, bias, [] (4.0, 4.0), LINEAR,
+                       1.0, 0.0, 1.0) = 1, "positive test point");
+    check(predictPoint(samples, tags, alphas, bias, [] (-4.0, -4.0), LINEAR,
+                       1.0, 0.0, 1.0) = -1, "negative test point");
+    smoFit(xorData, xorTags, 10.0, 0.001, RBF, 1.0, 0.0, 1.0, xorAlphas, xorBias);
+    for index range 1 to 4 do
+      if xorTags[index] > 0.0 then
+        expected := 1;
+      else
+        expected := -1;
+      end if;
+      if predictPoint(xorData, xorTags, xorAlphas, xorBias, xorData[index],
+                      RBF, 1.0, 0.0, 1.0) = expected then
+        incr(xorCorrect);
+      end if;
+    end for;
+    check(xorCorrect >= 3, "rbf kernel handles xor");
+    check(length(xorAlphas) = 4, "rbf alpha length");
+    finishTests("sequential_minimum_optimization");
+  end func;

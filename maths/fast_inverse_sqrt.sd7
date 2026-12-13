@@ -1,0 +1,56 @@
+(********************************************************************)
+(*  Fast inverse square root (Quake III algorithm)                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/fast_inverse_sqrt.py                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "bin32.s7i";
+  include "test.s7i";
+
+(**
+ *  Compute 1/sqrt(number) with the fast inverse square root trick:
+ *  one bit-level guess followed by one Newton iteration.
+ *  Returns 0.0 for non-positive input.
+ *)
+const func float: fastInverseSqrt (in float: number) is func
+  result
+    var float: y is 0.0;
+  local
+    var integer: bits is 0;
+  begin
+    if number > 0.0 then
+      bits := integer(bin32(number));
+      bits := 16#5F3759DF - (bits >> 1);
+      y := float(bin32(bits));
+      y := y * (1.5 - 0.5 * number * y * y);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: value is 0;
+    var boolean: accurate is TRUE;
+    var float: exact is 0.0;
+  begin
+    check(abs(fastInverseSqrt(10.0) - 0.3156857923527257) < 1.0E-12,
+        "inverse square root of 10");
+    check(abs(fastInverseSqrt(4.0) - 0.49915357479239103) < 1.0E-12,
+        "inverse square root of 4");
+    check(abs(fastInverseSqrt(4.1) - 0.4932849504615651) < 1.0E-12,
+        "inverse square root of 4.1");
+    check(fastInverseSqrt(0.0) = 0.0, "zero is rejected");
+    check(fastInverseSqrt(-1.0) = 0.0, "negative numbers are rejected");
+    for value range 50 to 59 do
+      exact := 1.0 / sqrt(flt(value));
+      if abs(fastInverseSqrt(flt(value)) - exact) > 0.00132 * exact then
+        accurate := FALSE;
+      end if;
+    end for;
+    check(accurate, "relative error below 0.132 percent for 50..59");
+    check(abs(fastInverseSqrt(100.0) - 0.099845328290578) < 0.00132 * 0.1,
+        "accurate for 100");
+    finishTests("fast_inverse_sqrt");
+  end func;

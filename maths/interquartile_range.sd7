@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Interquartile range                                             *)
+(*  Ported from TheAlgorithms/Python: maths/interquartile_range.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func array float: sortFloats (in array float: values) is func
+  result
+    var array float: sorted is 0 times 0.0;
+  local
+    var integer: index is 2;
+    var integer: position is 1;
+    var float: current is 0.0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position] > current do
+        sorted[position + 1] := sorted[position];
+        decr(position);
+      end while;
+      sorted[position + 1] := current;
+    end for;
+  end func;
+
+const func float: findMedian (in array float: nums) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: div is 0;
+    var integer: mod is 0;
+  begin
+    div := length(nums) div 2;
+    mod := length(nums) mod 2;
+    if mod <> 0 then
+      value := nums[div + 1];
+    else
+      value := (nums[div] + nums[div + 1]) / 2.0;
+    end if;
+  end func;
+
+const func float: interquartileRange (in array float: nums) is func
+  result
+    var float: iqrValue is 0.0;
+  local
+    var array float: sorted is 0 times 0.0;
+    var integer: total is 0;
+    var integer: div is 0;
+    var integer: mod is 0;
+    var float: q1 is 0.0;
+    var float: q3 is 0.0;
+    var integer: halfLength is 0;
+  begin
+    sorted := sortFloats(nums);
+    total := length(sorted);
+    div := total div 2;
+    mod := total mod 2;
+    q1 := findMedian(sorted[1 .. div]);
+    halfLength := div + mod;
+    q3 := findMedian(sorted[halfLength + 1 .. total]);
+    iqrValue := q3 - q1;
+  end func;
+
+const proc: main is func
+  begin
+    check(findMedian([] (1.0, 2.0, 2.0, 3.0, 4.0)) = 2.0,
+        "median of an odd list");
+    check(findMedian([] (1.0, 2.0, 2.0, 3.0, 4.0, 4.0)) = 2.5,
+        "median of an even list");
+    check(findMedian([] (-4.0, -1.0, 0.0, 2.0, 3.0, 4.0)) = 1.0,
+        "median with negative values");
+    check(interquartileRange([] (4.0, 1.0, 2.0, 3.0, 2.0)) = 2.0,
+        "IQR of five values");
+    check(interquartileRange([] (-2.0, -7.0, -10.0, 9.0, 8.0, 4.0, -67.0,
+        45.0)) = 17.0, "IQR of eight values");
+    check(abs(interquartileRange([] (-2.1, -7.1, -10.1, 9.1, 8.1, 4.1,
+        -67.1, 45.1)) - 17.2) < 0.000001, "IQR of decimal values");
+    check(interquartileRange([] (0.0, 0.0, 0.0, 0.0, 0.0)) = 0.0,
+        "constant list has zero IQR");
+    finishTests("interquartile_range");
+  end func;

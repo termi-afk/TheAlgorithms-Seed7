@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  2D transformations                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/transformations_2d.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Uniform scaling matrix.
+ *)
+const func floatMatrix: scaling (in float: scalingFactor) is func
+  result
+    var floatMatrix: matrix is 0 times (0 times 0.0);
+  begin
+    matrix := [] ([] (scalingFactor, 0.0), [] (0.0, scalingFactor));
+  end func;
+
+(**
+ *  Rotation matrix for an angle given in radians.
+ *)
+const func floatMatrix: rotation (in float: angle) is func
+  result
+    var floatMatrix: matrix is 0 times (0 times 0.0);
+  local
+    var float: cosine is 0.0;
+    var float: sine is 0.0;
+  begin
+    cosine := cos(angle);
+    sine := sin(angle);
+    matrix := [] ([] (cosine, -sine), [] (sine, cosine));
+  end func;
+
+(**
+ *  Orthogonal projection matrix onto the direction of ``angle``.
+ *)
+const func floatMatrix: projection (in float: angle) is func
+  result
+    var floatMatrix: matrix is 0 times (0 times 0.0);
+  local
+    var float: cosine is 0.0;
+    var float: sine is 0.0;
+    var float: product is 0.0;
+  begin
+    cosine := cos(angle);
+    sine := sin(angle);
+    product := cosine * sine;
+    matrix := [] ([] (cosine * cosine, product),
+        [] (product, sine * sine));
+  end func;
+
+(**
+ *  Reflection matrix across the line with the given angle.
+ *)
+const func floatMatrix: reflection (in float: angle) is func
+  result
+    var floatMatrix: matrix is 0 times (0 times 0.0);
+  local
+    var float: cosine is 0.0;
+    var float: sine is 0.0;
+    var float: product is 0.0;
+  begin
+    cosine := cos(angle);
+    sine := sin(angle);
+    product := cosine * sine;
+    matrix := [] ([] (2.0 * cosine - 1.0, 2.0 * product),
+        [] (2.0 * product, 2.0 * sine - 1.0));
+  end func;
+
+const func boolean: near (in float: a, in float: b) is func
+  result
+    var boolean: same is FALSE;
+  begin
+    same := abs(a - b) < 1.0e-9;
+  end func;
+
+const func boolean: isMatrix (in array array float: matrix,
+    in array array float: expected) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    same := length(matrix) = length(expected);
+    if same then
+      for row range 1 to length(matrix) do
+        for column range 1 to length(matrix[row]) do
+          if abs(matrix[row][column] - expected[row][column]) >= 1.0e-9 then
+            same := FALSE;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(isMatrix(scaling(5.0),
+        [] ([] (5.0, 0.0), [] (0.0, 5.0))),
+        "scaling(5) matches the doctest");
+    check(isMatrix(scaling(2.5),
+        [] ([] (2.5, 0.0), [] (0.0, 2.5))),
+        "fractional scaling is supported");
+    check(isMatrix(rotation(45.0),
+        [] ([] (0.5253219888177297, -0.8509035245341184),
+            [] (0.8509035245341184, 0.5253219888177297))),
+        "rotation(45) matches the doctest");
+    check(isMatrix(rotation(0.0),
+        [] ([] (1.0, 0.0), [] (0.0, 1.0))),
+        "zero rotation is the identity");
+    check(isMatrix(projection(45.0),
+        [] ([] (0.27596319193541496, 0.446998331800279),
+            [] (0.446998331800279, 0.7240368080645851))),
+        "projection(45) matches the doctest");
+    check(isMatrix(reflection(45.0),
+        [] ([] (0.05064397763545947, 0.893996663600558),
+            [] (0.893996663600558, 0.7018070490682369))),
+        "reflection(45) matches the doctest");
+    check(isMatrix(reflection(0.0),
+        [] ([] (1.0, 0.0), [] (0.0, -1.0))),
+        "reflection across the x-axis flips the y component");
+    finishTests("transformations_2d");
+  end func;

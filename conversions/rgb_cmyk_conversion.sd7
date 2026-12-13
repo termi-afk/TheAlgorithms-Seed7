@@ -1,0 +1,58 @@
+(********************************************************************)
+(*  RGB to CMYK conversion                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/rgb_cmyk_conversion.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert RGB values (0..255) to CMYK percentages.
+ *)
+const func array integer: rgbToCmyk (in integer: rInput, in integer: gInput,
+                                     in integer: bInput) is func
+  result
+    var array integer: cmyk is 0 times 0;
+  local
+    var float: r is 0.0;
+    var float: g is 0.0;
+    var float: b is 0.0;
+    var float: k is 0.0;
+    var integer: c is 0;
+    var integer: m is 0;
+    var integer: y is 0;
+  begin
+    r := flt(rInput) / 255.0;
+    g := flt(gInput) / 255.0;
+    b := flt(bInput) / 255.0;
+    if r >= g and r >= b then
+      k := r;
+    elsif g >= b then
+      k := g;
+    else
+      k := b;
+    end if;
+    k := 1.0 - k;
+    if k = 1.0 then
+      cmyk := [] (0, 0, 0, 100);
+    else
+      c := round(100.0 * (1.0 - r - k) / (1.0 - k));
+      m := round(100.0 * (1.0 - g - k) / (1.0 - k));
+      y := round(100.0 * (1.0 - b - k) / (1.0 - k));
+      cmyk := [] (c, m, y, round(100.0 * k));
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(rgbToCmyk(255, 255, 255) = [] (0, 0, 0, 0), "white");
+    check(rgbToCmyk(0, 0, 0) = [] (0, 0, 0, 100), "black");
+    check(rgbToCmyk(255, 0, 0) = [] (0, 100, 100, 0), "red");
+    check(rgbToCmyk(0, 255, 0) = [] (100, 0, 100, 0), "green");
+    check(rgbToCmyk(0, 0, 255) = [] (100, 100, 0, 0), "blue");
+    check(rgbToCmyk(128, 128, 128) = [] (0, 0, 0, 50), "gray");
+    check(rgbToCmyk(128, 32, 80) = [] (0, 75, 38, 50), "dark pink");
+    finishTests("rgb_cmyk_conversion");
+  end func;

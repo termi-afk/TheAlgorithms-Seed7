@@ -1,0 +1,132 @@
+(********************************************************************)
+(*  Optimal binary search tree                                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/optimal_binary_search_tree.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Cost of the optimal binary search tree for sorted ``freqs``.
+ *  ``root`` receives the chosen root index for every interval
+ *  (1-based, with root[1][1] describing the one-element interval).
+ *)
+const func integer: optimalBstCost (in array integer: freqs,
+                                    inout array array integer: root) is func
+  result
+    var integer: bestCost is 0;
+  local
+    var integer: n is 0;
+    var integer: interval is 2;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: r is 1;
+    var integer: rangeStart is 1;
+    var integer: rangeEnd is 1;
+    var integer: cost is 0;
+    var integer: leftCost is 0;
+    var integer: rightCost is 0;
+    var array array integer: dp is 0 times [] (0);
+    var array array integer: total is 0 times [] (0);
+  begin
+    n := length(freqs);
+    if n = 0 then
+      bestCost := 0;
+    else
+      dp := n times (n times 0);
+      total := n times (n times 0);
+      root := n times (n times 0);
+      for i range 1 to n do
+        dp[i][i] := freqs[i];
+        total[i][i] := freqs[i];
+        root[i][i] := i;
+      end for;
+      for interval range 2 to n do
+        for i range 1 to n - interval + 1 do
+          j := i + interval - 1;
+          dp[i][j] := 1000000000;
+          total[i][j] := total[i][j - 1] + freqs[j];
+          rangeStart := root[i][j - 1];
+          rangeEnd := root[i + 1][j];
+          if rangeStart < i then
+            rangeStart := i;
+          end if;
+          if rangeStart > j then
+            rangeStart := j;
+          end if;
+          if rangeEnd < i then
+            rangeEnd := i;
+          end if;
+          if rangeEnd > j then
+            rangeEnd := j;
+          end if;
+          for r range rangeStart to rangeEnd do
+            if r > i then
+              leftCost := dp[i][r - 1];
+            else
+              leftCost := 0;
+            end if;
+            if r < j then
+              rightCost := dp[r + 1][j];
+            else
+              rightCost := 0;
+            end if;
+            cost := leftCost + total[i][j] + rightCost;
+            if cost < dp[i][j] then
+              dp[i][j] := cost;
+              root[i][j] := r;
+            end if;
+          end for;
+        end for;
+      end for;
+      bestCost := dp[1][n];
+    end if;
+  end func;
+
+(**
+ *  Sort keys and frequencies together by key.
+ *)
+const proc: sortNodes (inout array integer: keys,
+                       inout array integer: freqs) is func
+  local
+    var integer: i is 2;
+    var integer: j is 0;
+    var integer: keyValue is 0;
+    var integer: freqValue is 0;
+  begin
+    for i range 2 to length(keys) do
+      keyValue := keys[i];
+      freqValue := freqs[i];
+      j := i - 1;
+      while j >= 1 and keys[j] > keyValue do
+        keys[j + 1] := keys[j];
+        freqs[j + 1] := freqs[j];
+        decr(j);
+      end while;
+      keys[j + 1] := keyValue;
+      freqs[j + 1] := freqValue;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: keys is [] (12, 10, 20, 42, 25, 37);
+    var array integer: freqs is [] (8, 34, 50, 3, 40, 30);
+    var array array integer: root is 0 times [] (0);
+    var integer: cost is 0;
+  begin
+    sortNodes(keys, freqs);
+    check(keys = [] (10, 12, 20, 25, 37, 42), "nodes sorted by key");
+    cost := optimalBstCost(freqs, root);
+    check(cost = 324, "optimal cost of the doctest tree");
+    check(keys[root[1][6]] = 20, "20 is the root of the whole tree");
+    check(keys[root[1][2]] = 10, "10 roots the first two keys");
+    check(keys[root[5][6]] = 37, "37 roots the last two keys");
+    cost := optimalBstCost([] (34), root);
+    check(cost = 34, "single node cost is its frequency");
+    cost := optimalBstCost([] (34, 50), root);
+    check(cost = 118, "two node cost");
+    finishTests("optimal_binary_search_tree");
+  end func;

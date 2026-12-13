@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Star / delta impedance conversions                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/star_delta_conversions.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "complex.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert three star impedances to the equivalent delta impedances.
+ *)
+const func array complex: starToDelta (in complex: impedanceA,
+                                       in complex: impedanceB,
+                                       in complex: impedanceC) is func
+  result
+    var array complex: delta is 0 times complex.value;
+  local
+    var complex: chain is complex.value;
+  begin
+    if abs(impedanceA) = 0.0 or abs(impedanceB) = 0.0 or
+       abs(impedanceC) = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if impedanceA.re < 0.0 or impedanceB.re < 0.0 or impedanceC.re < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    chain := impedanceA * impedanceB + impedanceB * impedanceC +
+             impedanceC * impedanceA;
+    delta &:= chain / impedanceA;
+    delta &:= chain / impedanceB;
+    delta &:= chain / impedanceC;
+  end func;
+
+(**
+ *  Convert three delta impedances to the equivalent star impedances.
+ *)
+const func array complex: deltaToStar (in complex: impedanceA,
+                                       in complex: impedanceB,
+                                       in complex: impedanceC) is func
+  result
+    var array complex: star is 0 times complex.value;
+  local
+    var complex: impedanceSum is complex.value;
+  begin
+    if abs(impedanceA) = 0.0 or abs(impedanceB) = 0.0 or
+       abs(impedanceC) = 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if impedanceA.re < 0.0 or impedanceB.re < 0.0 or impedanceC.re < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    impedanceSum := impedanceA + impedanceB + impedanceC;
+    star &:= (impedanceB * impedanceC) / impedanceSum;
+    star &:= (impedanceC * impedanceA) / impedanceSum;
+    star &:= (impedanceA * impedanceB) / impedanceSum;
+  end func;
+
+const func boolean: nearComplex (in complex: left, in complex: right,
+                                 in float: epsilon) is
+  return abs(left.re - right.re) < epsilon and abs(left.im - right.im) < epsilon;
+
+const proc: main is func
+  local
+    var array complex: values is 0 times complex.value;
+  begin
+    values := starToDelta(complex(2.0, 0.0), complex(1.0, 0.0),
+                          complex(1.0, 0.0));
+    check(nearComplex(values[1], complex(2.5, 0.0), 1.0E-12) and
+          nearComplex(values[2], complex(5.0, 0.0), 1.0E-12) and
+          nearComplex(values[3], complex(5.0, 0.0), 1.0E-12),
+          "resistive star to delta");
+    values := starToDelta(complex(2.0, 0.0), complex(1.0, 2.0),
+                          complex(1.0, 6.0));
+    check(nearComplex(values[1], complex(-3.5, 12.0), 1.0E-12),
+          "reactive star to delta, first element");
+    check(nearComplex(values[3],
+                      complex(3.702702702702702, 1.7837837837837838), 1.0E-12),
+          "reactive star to delta, third element");
+    values := deltaToStar(complex(3.0, 0.0), complex(5.0, 0.0),
+                          complex(7.0, 0.0));
+    check(nearComplex(values[1], complex(2.3333333333333335, 0.0), 1.0E-12) and
+          nearComplex(values[2], complex(1.4, 0.0), 1.0E-12) and
+          nearComplex(values[3], complex(1.0, 0.0), 1.0E-12),
+          "resistive delta to star");
+    values := deltaToStar(complex(1.0, 3.0), complex(2.0, 0.0),
+                          complex(0.0, -3.0));
+    check(nearComplex(values[1], complex(0.0, -2.0), 1.0E-12),
+          "reactive delta to star, first element");
+    check(nearComplex(values[3], complex(0.6666666666666666, 2.0), 1.0E-12),
+          "reactive delta to star, third element");
+    check(nearComplex(deltaToStar(starToDelta(complex(1.0, 0.0),
+                                              complex(2.0, 0.0),
+                                              complex(3.0, 0.0))[1],
+                                  starToDelta(complex(1.0, 0.0),
+                                              complex(2.0, 0.0),
+                                              complex(3.0, 0.0))[2],
+                                  starToDelta(complex(1.0, 0.0),
+                                              complex(2.0, 0.0),
+                                              complex(3.0, 0.0))[3])[1],
+                       complex(1.0, 0.0), 1.0E-12),
+          "star-delta-star round trip");
+    finishTests("star_delta_conversions");
+  end func;

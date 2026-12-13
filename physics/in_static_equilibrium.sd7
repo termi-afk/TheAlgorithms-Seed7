@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Static equilibrium check                                        *)
+(*  Ported from TheAlgorithms/Python: physics/in_static_equilibrium.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: FloatVector is array float;
+const type: FloatMatrix is array array float;
+
+(**
+ *  Resolve a force of the given magnitude and angle into its
+ *  rectangular components.  The angle is in degrees unless
+ *  ``radianMode`` is TRUE.
+ *)
+const func FloatVector: polarForce (in float: magnitude, in float: angle,
+    in boolean: radianMode) is func
+  result
+    var FloatVector: components is 0 times 0.0;
+  local
+    var float: radians is 0.0;
+  begin
+    if radianMode then
+      radians := angle;
+    else
+      radians := angle * PI / 180.0;
+    end if;
+    components := [] (magnitude * cos(radians), magnitude * sin(radians));
+  end func;
+
+(**
+ *  TRUE when the sum of the moments about the origin is smaller than
+ *  ``eps``.  Each row of ``forces`` is [Fx, Fy] and each row of
+ *  ``locations`` is [x, y].
+ *)
+const func boolean: inStaticEquilibrium (in FloatMatrix: forces,
+    in FloatMatrix: locations, in float: eps) is func
+  result
+    var boolean: equilibrium is FALSE;
+  local
+    var float: sumMoments is 0.0;
+    var integer: index is 1;
+  begin
+    if length(forces) <> length(locations) or length(forces) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(forces) do
+      sumMoments +:= locations[index][1] * forces[index][2] -
+          locations[index][2] * forces[index][1];
+    end for;
+    equilibrium := abs(sumMoments) < eps;
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  local
+    var FloatMatrix: forces is 0 times (0 times 0.0);
+    var FloatMatrix: locations is 0 times (0 times 0.0);
+    var FloatVector: force is 0 times 0.0;
+  begin
+    force := polarForce(10.0, 45.0, FALSE);
+    check(close(force[1], 7.071067811865477), "10 N at 45 degrees, x");
+    check(close(force[2], 7.0710678118654755), "10 N at 45 degrees, y");
+    force := polarForce(10.0, 3.14, TRUE);
+    check(close(force[1], -9.999987317275396), "10 N at 3.14 rad, x");
+    check(close(force[2], 0.01592652916486828), "10 N at 3.14 rad, y");
+
+    forces := [] ([] (1.0, 1.0), [] (-1.0, 2.0));
+    locations := [] ([] (1.0, 0.0), [] (10.0, 0.0));
+    check(not inStaticEquilibrium(forces, locations, 0.1),
+        "nonzero net moment is not equilibrium");
+
+    forces := [] ([] (0.0, -2000.0), [] (0.0, -1200.0),
+        [] (0.0, 15600.0), [] (0.0, -12400.0));
+    locations := [] ([] (0.0, 0.0), [] (6.0, 0.0), [] (10.0, 0.0),
+        [] (12.0, 0.0));
+    check(inStaticEquilibrium(forces, locations, 0.1),
+        "beam under four vertical loads is balanced");
+
+    forces := [] (polarForce(30.0 * 9.81, 15.0, FALSE),
+        polarForce(215.0, 135.0, FALSE), polarForce(264.0, 60.0, FALSE));
+    locations := [] ([] (0.0, 0.0), [] (0.0, 0.0), [] (0.0, 0.0));
+    check(inStaticEquilibrium(forces, locations, 0.1),
+        "concurrent forces through the origin are balanced");
+    finishTests("in_static_equilibrium");
+  end func;

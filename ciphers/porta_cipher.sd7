@@ -1,0 +1,140 @@
+(********************************************************************)
+(*  Porta cipher                                                     *)
+(*  Ported from TheAlgorithms/Python: ciphers/porta_cipher.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const string: HALF_ALPHABET is "ABCDEFGHIJKLM";
+
+const type: portaPair is array [2] string;
+
+(**
+ *  Rotate the second half of the alphabet right by the given amount.
+ *)
+const func string: rotatedHalf (in integer: amount) is func
+  result
+    var string: rotated is "";
+  local
+    var integer: start is 1;
+  begin
+    start := 14 - amount;
+    rotated := "NOPQRSTUVWXYZ"[start ..] &
+               "NOPQRSTUVWXYZ"[1 .. 13 - amount];
+  end func;
+
+(**
+ *  Build the Porta row for one key letter.
+ *)
+const func portaPair: portaRow (in char: letter) is func
+  result
+    var portaPair: row is portaPair.value;
+  local
+    var integer: index is 0;
+  begin
+    index := pos(ALPHABET, str(letter));
+    if index = 0 then
+      raise RANGE_ERROR;
+    end if;
+    row[1] := HALF_ALPHABET;
+    row[2] := rotatedHalf((index - 1) mdiv 2);
+  end func;
+
+(**
+ *  Build the table for the whole key.
+ *)
+const func array portaPair: generateTable (in string: keyword) is func
+  result
+    var array portaPair: table is 0 times portaPair.value;
+  local
+    var char: letter is ' ';
+  begin
+    for letter range upper(keyword) do
+      table &:= portaRow(letter);
+    end for;
+  end func;
+
+(**
+ *  Return the position (row 1 or 2, column) of a character.
+ *)
+const func array integer: getPosition (in portaPair: table,
+                                       in char: symbol) is func
+  result
+    var array integer: position is 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 0;
+  begin
+    column := pos(table[1], str(symbol));
+    if column <> 0 then
+      row := 1;
+    else
+      column := pos(table[2], str(symbol));
+      row := 2;
+    end if;
+    if column = 0 then
+      raise RANGE_ERROR;
+    end if;
+    position := [] (row, column);
+  end func;
+
+(**
+ *  Return the opposite row character at the same column.
+ *)
+const func char: getOpponent (in portaPair: table, in char: symbol) is func
+  result
+    var char: opponent is ' ';
+  local
+    var array integer: position is 0 times 0;
+  begin
+    position := getPosition(table, upper(symbol));
+    if position[1] = 1 then
+      opponent := table[2][position[2]];
+    else
+      opponent := table[1][position[2]];
+    end if;
+  end func;
+
+(**
+ *  Encrypt (and, since Porta is reciprocal, decrypt) a text.
+ *)
+const func string: portaCrypt (in string: keyword, in string: words) is func
+  result
+    var string: cipher is "";
+  local
+    var array portaPair: table is 0 times portaPair.value;
+    var string: upperText is "";
+    var integer: index is 1;
+    var integer: count is 1;
+  begin
+    table := generateTable(keyword);
+    if length(table) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    upperText := upper(words);
+    for index range 1 to length(upperText) do
+      cipher &:= getOpponent(table[count], upperText[index]);
+      count := count mod length(table) + 1;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array portaPair: table is 0 times portaPair.value;
+  begin
+    table := generateTable("MARVIN");
+    check(table[1][1] = "ABCDEFGHIJKLM", "first row is the first half");
+    check(table[1][2] = "UVWXYZNOPQRST", "M row second half");
+    check(table[2][2] = "NOPQRSTUVWXYZ", "A row second half");
+    check(getPosition(table[1], 'M') = [] (1, 13), "position of M");
+    check(getOpponent(table[1], 'M') = 'T', "M maps to T");
+    check(portaCrypt("marvin", "jessica") = "QRACRWU",
+          "encrypt jessica");
+    check(portaCrypt("marvin", "QRACRWU") = "JESSICA",
+          "decrypt QRACRWU");
+    check(portaCrypt("key", "hello") = portaCrypt("KEY", "HELLO"),
+          "key and text are uppercased");
+    finishTests("porta_cipher");
+  end func;

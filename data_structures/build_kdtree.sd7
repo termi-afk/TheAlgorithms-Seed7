@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Build a KD-tree                                                 *)
+(*  Ported from TheAlgorithms/Python: data_structures/kd_tree/      *)
+(*  build_kdtree.py                                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const proc: sortPoints (inout array array integer: points, in integer: axis) is func
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var array integer: temp is 0 times 0;
+  begin
+    for index range 2 to length(points) do
+      temp := points[index];
+      position := index - 1;
+      while position >= 1 and points[position][axis] > temp[axis] do
+        points[position + 1] := points[position];
+        decr(position);
+      end while;
+      points[position + 1] := temp;
+    end for;
+  end func;
+
+const func integer: buildKdtree (in array array integer: points,
+                                 in integer: depth,
+                                 inout array array integer: nodePoints,
+                                 inout array integer: lefts,
+                                 inout array integer: rights) is func
+  result
+    var integer: node is 0;
+  local
+    var array array integer: sortedPoints is 0 times (0 times 0);
+    var array array integer: leftPoints is 0 times (0 times 0);
+    var array array integer: rightPoints is 0 times (0 times 0);
+    var integer: axes is 0;
+    var integer: axis is 0;
+    var integer: medianIndex is 0;
+    var integer: leftChild is 0;
+    var integer: rightChild is 0;
+  begin
+    if length(points) <> 0 then
+      sortedPoints := points;
+      axes := length(sortedPoints[1]);
+      axis := depth mod axes + 1;
+      sortPoints(sortedPoints, axis);
+      medianIndex := length(sortedPoints) div 2 + 1;
+      if medianIndex > 1 then
+        leftPoints := sortedPoints[1 .. medianIndex - 1];
+      end if;
+      if medianIndex < length(sortedPoints) then
+        rightPoints := sortedPoints[medianIndex + 1 ..];
+      end if;
+      nodePoints &:= [] (sortedPoints[medianIndex]);
+      lefts &:= [] (0);
+      rights &:= [] (0);
+      node := length(nodePoints);
+      leftChild := buildKdtree(leftPoints, depth + 1, nodePoints, lefts, rights);
+      rightChild := buildKdtree(rightPoints, depth + 1, nodePoints, lefts, rights);
+      lefts[node] := leftChild;
+      rights[node] := rightChild;
+    end if;
+  end func;
+
+const proc: buildTree (in array array integer: points,
+                       inout array array integer: nodePoints,
+                       inout array integer: lefts,
+                       inout array integer: rights,
+                       inout integer: root) is func
+  begin
+    nodePoints := 0 times (0 times 0);
+    lefts := 0 times 0;
+    rights := 0 times 0;
+    root := buildKdtree(points, 0, nodePoints, lefts, rights);
+  end func;
+
+const func integer: countNodes (in integer: node, in array integer: lefts,
+                                in array integer: rights) is func
+  result
+    var integer: count is 0;
+  begin
+    if node <> 0 then
+      count := 1 + countNodes(lefts[node], lefts, rights) +
+               countNodes(rights[node], lefts, rights);
+    end if;
+  end func;
+
+const func string: pointString (in array integer: point) is
+  return showInts(point);
+
+const proc: main is func
+  local
+    var array array integer: nodePoints is 0 times (0 times 0);
+    var array integer: lefts is 0 times 0;
+    var array integer: rights is 0 times 0;
+    var integer: root is 0;
+  begin
+    buildTree([] ([] (2, 3), [] (5, 4), [] (9, 6), [] (4, 7), [] (8, 1),
+                  [] (7, 2)),
+              nodePoints, lefts, rights, root);
+    check(root <> 0, "six points produce a root");
+    check(pointString(nodePoints[root]) = "[7, 2]", "root is the median by x");
+    check(countNodes(root, lefts, rights) = 6, "all six points are stored");
+    check(lefts[root] <> 0 and rights[root] <> 0, "root has both subtrees");
+    check(pointString(nodePoints[lefts[root]]) = "[5, 4]",
+          "left subtree root is median by y");
+    check(pointString(nodePoints[rights[root]]) = "[9, 6]",
+          "right subtree root is median by x");
+    check(length(nodePoints) = 6, "one node per point");
+
+    buildTree(0 times (0 times 0), nodePoints, lefts, rights, root);
+    check(root = 0, "empty point list produces no tree");
+    check(length(nodePoints) = 0, "empty tree has no nodes");
+
+    buildTree([] ([] (1, 2)), nodePoints, lefts, rights, root);
+    check(pointString(nodePoints[root]) = "[1, 2]", "single point tree");
+    check(countNodes(root, lefts, rights) = 1, "single point count");
+    finishTests("build_kdtree");
+  end func;

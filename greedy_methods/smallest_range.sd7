@@ -1,0 +1,91 @@
+(********************************************************************)
+(*  Smallest range covering every list                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  greedy_methods/smallest_range.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the smallest range that includes at least one number from
+ *  every sorted list.
+ *)
+const func array integer: smallestRange (in array array integer: nums) is func
+  result
+    var array integer: rangeResult is 0 times 0;
+  local
+    var array integer: positions is 0 times 0;
+    var integer: currentMin is 0;
+    var integer: currentMax is 0;
+    var integer: minimum is 0;
+    var integer: maximum is 0;
+    var integer: index is 1;
+    var integer: listIndex is 1;
+    var integer: rangeWidth is 0;
+    var integer: bestWidth is 0;
+    var boolean: exhausted is FALSE;
+  begin
+    for index range 1 to length(nums) do
+      positions &:= 1;
+    end for;
+    currentMin := nums[1][1];
+    currentMax := nums[1][1];
+    for listIndex range 1 to length(nums) do
+      if nums[listIndex][1] < currentMin then
+        currentMin := nums[listIndex][1];
+      end if;
+      if nums[listIndex][1] > currentMax then
+        currentMax := nums[listIndex][1];
+      end if;
+    end for;
+    rangeResult := [] (currentMin, currentMax);
+    bestWidth := currentMax - currentMin;
+    while not exhausted do
+      (* Find the list whose current element is the smallest. *)
+      listIndex := 1;
+      for index range 2 to length(nums) do
+        if nums[index][positions[index]] < nums[listIndex][positions[listIndex]] then
+          listIndex := index;
+        end if;
+      end for;
+      if positions[listIndex] = length(nums[listIndex]) then
+        exhausted := TRUE;
+      else
+        positions[listIndex] +:= 1;
+        currentMin := nums[1][positions[1]];
+        currentMax := nums[1][positions[1]];
+        for index range 1 to length(nums) do
+          if nums[index][positions[index]] < currentMin then
+            currentMin := nums[index][positions[index]];
+          end if;
+          if nums[index][positions[index]] > currentMax then
+            currentMax := nums[index][positions[index]];
+          end if;
+        end for;
+        rangeWidth := currentMax - currentMin;
+        if rangeWidth < bestWidth then
+          bestWidth := rangeWidth;
+          rangeResult := [] (currentMin, currentMax);
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(smallestRange([] ([] (4, 10, 15, 24, 26), [] (0, 9, 12, 20),
+                           [] (5, 18, 22, 30))) = [] (20, 24), "first range");
+    check(smallestRange([] ([] (1, 2, 3), [] (1, 2, 3), [] (1, 2, 3))) =
+          [] (1, 1), "identical ranges");
+    check(smallestRange([] ([] (-3, -2, -1), [] (0, 0, 0), [] (1, 2, 3))) =
+          [] (-1, 1), "signed range");
+    check(smallestRange([] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9))) =
+          [] (3, 7), "disjoint ranges");
+    check(smallestRange([] ([] (0, 0, 0), [] (0, 0, 0), [] (0, 0, 0))) =
+          [] (0, 0), "all zeros");
+    check(smallestRange([] ([] (1, 5, 9), [] (2, 6, 10))) = [] (1, 2),
+          "two lists");
+    finishTests("smallest_range");
+  end func;

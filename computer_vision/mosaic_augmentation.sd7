@@ -1,0 +1,248 @@
+(********************************************************************)
+(*  Mosaic data augmentation: four images and their boxes           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  computer_vision/mosaic_augmentation.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  A bounding box in normalised corner coordinates.
+ *)
+const type: box is new struct
+    var integer: label is 0;
+    var float: xmin is 0.0;
+    var float: ymin is 0.0;
+    var float: xmax is 0.0;
+    var float: ymax is 0.0;
+  end struct;
+
+const type: mosaicResult is new struct
+    var intMatrix: image is 0 times (0 times 0);
+    var array box: boxes is 0 times box.value;
+  end struct;
+
+const func box: newBox (in integer: label, in float: xmin, in float: ymin,
+                        in float: xmax, in float: ymax) is func
+  result
+    var box: created is box.value;
+  begin
+    created.label := label;
+    created.xmin := xmin;
+    created.ymin := ymin;
+    created.xmax := xmax;
+    created.ymax := ymax;
+  end func;
+
+(**
+ *  Resize an image with nearest-neighbour interpolation.  The ratio
+ *  is source/destination, so destination x uses
+ *  trunc(ratio * x) in the source image.
+ *)
+const func intMatrix: resizeNearest (in intMatrix: image,
+                                     in integer: dstHeight,
+                                     in integer: dstWidth) is func
+  result
+    var intMatrix: resized is 0 times (0 times 0);
+  local
+    var integer: srcHeight is 0;
+    var integer: srcWidth is 0;
+    var float: ratioY is 0.0;
+    var float: ratioX is 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    srcHeight := length(image);
+    if srcHeight > 0 then
+      srcWidth := length(image[1]);
+    end if;
+    if dstHeight > 0 and dstWidth > 0 and srcHeight > 0 and srcWidth > 0 then
+      ratioY := float(srcHeight) / float(dstHeight);
+      ratioX := float(srcWidth) / float(dstWidth);
+      resized := dstHeight times (dstWidth times 0);
+      for row range 1 to dstHeight do
+        for col range 1 to dstWidth do
+          resized[row][col] :=
+            image[trunc(ratioY * float(row - 1)) + 1]
+                 [trunc(ratioX * float(col - 1)) + 1];
+        end for;
+      end for;
+    elsif dstHeight > 0 and dstWidth > 0 then
+      resized := dstHeight times (dstWidth times 0);
+    end if;
+  end func;
+
+(**
+ *  Rescale the boxes of one mosaic quadrant.  Quadrants are numbered
+ *  clockwise from the top left: 1 top-left, 2 top-right, 3 bottom-left,
+ *  4 bottom-right.
+ *)
+const func array box: transformBoxes (in array box: boxes,
+                                      in integer: quadrant,
+                                      in float: scaleX,
+                                      in float: scaleY) is func
+  result
+    var array box: transformed is 0 times box.value;
+  local
+    var integer: index is 1;
+    var box: current is box.value;
+  begin
+    for index range 1 to length(boxes) do
+      current := boxes[index];
+      if quadrant = 1 then
+        current.xmin := current.xmin * scaleX;
+        current.xmax := current.xmax * scaleX;
+        current.ymin := current.ymin * scaleY;
+        current.ymax := current.ymax * scaleY;
+      elsif quadrant = 2 then
+        current.xmin := scaleX + current.xmin * (1.0 - scaleX);
+        current.xmax := scaleX + current.xmax * (1.0 - scaleX);
+        current.ymin := current.ymin * scaleY;
+        current.ymax := current.ymax * scaleY;
+      elsif quadrant = 3 then
+        current.xmin := current.xmin * scaleX;
+        current.xmax := current.xmax * scaleX;
+        current.ymin := scaleY + current.ymin * (1.0 - scaleY);
+        current.ymax := scaleY + current.ymax * (1.0 - scaleY);
+      else
+        current.xmin := scaleX + current.xmin * (1.0 - scaleX);
+        current.xmax := scaleX + current.xmax * (1.0 - scaleX);
+        current.ymin := scaleY + current.ymin * (1.0 - scaleY);
+        current.ymax := scaleY + current.ymax * (1.0 - scaleY);
+      end if;
+      transformed &:= current;
+    end for;
+  end func;
+
+(**
+ *  Compose four images into a mosaic and rescale their boxes.
+ *  ``scaleX`` and ``scaleY`` are the split fractions of the output
+ *  (the random scale of the Python version is passed in explicitly).
+ *  Boxes smaller than ``filterScale`` on either side are dropped.
+ *)
+const func mosaicResult: mosaicAugment (in array intMatrix: images,
+                                        in array array box: annotations,
+                                        in array integer: idxs,
+                                        in integer: outputHeight,
+                                        in integer: outputWidth,
+                                        in float: scaleX,
+                                        in float: scaleY,
+                                        in float: filterScale) is func
+  result
+    var mosaicResult: mosaic is mosaicResult.value;
+  local
+    var integer: dividPointX is 0;
+    var integer: dividPointY is 0;
+    var integer: quadrant is 1;
+    var integer: index is 0;
+    var integer: dstHeight is 0;
+    var integer: dstWidth is 0;
+    var integer: rowOff is 0;
+    var integer: colOff is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var intMatrix: resized is 0 times (0 times 0);
+    var array box: newBoxes is 0 times box.value;
+    var array box: kept is 0 times box.value;
+    var box: current is box.value;
+  begin
+    dividPointX := trunc(scaleX * float(outputWidth));
+    dividPointY := trunc(scaleY * float(outputHeight));
+    mosaic.image := outputHeight times (outputWidth times 0);
+    for quadrant range 1 to 4 do
+      index := idxs[quadrant];
+      if quadrant = 1 then
+        dstHeight := dividPointY;
+        dstWidth := dividPointX;
+        rowOff := 0;
+        colOff := 0;
+      elsif quadrant = 2 then
+        dstHeight := dividPointY;
+        dstWidth := outputWidth - dividPointX;
+        rowOff := 0;
+        colOff := dividPointX;
+      elsif quadrant = 3 then
+        dstHeight := outputHeight - dividPointY;
+        dstWidth := dividPointX;
+        rowOff := dividPointY;
+        colOff := 0;
+      else
+        dstHeight := outputHeight - dividPointY;
+        dstWidth := outputWidth - dividPointX;
+        rowOff := dividPointY;
+        colOff := dividPointX;
+      end if;
+      if dstHeight > 0 and dstWidth > 0 then
+        resized := resizeNearest(images[index], dstHeight, dstWidth);
+        for row range 1 to dstHeight do
+          for col range 1 to dstWidth do
+            mosaic.image[rowOff + row][colOff + col] := resized[row][col];
+          end for;
+        end for;
+      end if;
+      newBoxes := transformBoxes(annotations[index], quadrant, scaleX, scaleY);
+      for row range 1 to length(newBoxes) do
+        current := newBoxes[row];
+        if filterScale <= 0.0 or
+           (filterScale < current.xmax - current.xmin and
+            filterScale < current.ymax - current.ymin) then
+          kept &:= current;
+        end if;
+      end for;
+    end for;
+    mosaic.boxes := kept;
+  end func;
+
+const proc: main is func
+  local
+    var array intMatrix: images is 0 times (0 times (0 times 0));
+    var array array box: annotations is 0 times (0 times box.value);
+    var mosaicResult: result is mosaicResult.value;
+  begin
+    images := [] ([] ([] (10, 10), [] (10, 10)),
+                  [] ([] (20, 20), [] (20, 20)),
+                  [] ([] (30, 30), [] (30, 30)),
+                  [] ([] (40, 40), [] (40, 40)));
+    annotations := [] ([] (newBox(1, 0.2, 0.2, 0.6, 0.6)),
+                       [] (newBox(2, 0.2, 0.2, 0.6, 0.6)),
+                       [] (newBox(3, 0.2, 0.2, 0.6, 0.6)),
+                       [] (newBox(4, 0.2, 0.2, 0.6, 0.6)));
+    result := mosaicAugment(images, annotations, [] (1, 2, 3, 4), 4, 4,
+                            0.5, 0.5, 0.0);
+    check(result.image = [] ([] (10, 10, 20, 20),
+                             [] (10, 10, 20, 20),
+                             [] (30, 30, 40, 40),
+                             [] (30, 30, 40, 40)),
+          "four images fill the four mosaic quadrants");
+    check(length(result.image) = 4 and length(result.image[1]) = 4,
+          "the mosaic keeps the requested output size");
+    check(length(result.boxes) = 4,
+          "every source box survives an unfiltered mosaic");
+    check(abs(result.boxes[1].xmin - 0.1) < 1.0E-9 and
+          abs(result.boxes[1].ymax - 0.3) < 1.0E-9,
+          "top-left boxes are scaled by the split fractions");
+    check(abs(result.boxes[2].xmin - 0.6) < 1.0E-9 and
+          abs(result.boxes[2].xmax - 0.8) < 1.0E-9 and
+          abs(result.boxes[2].ymin - 0.1) < 1.0E-9,
+          "top-right boxes are shifted by scaleX");
+    check(abs(result.boxes[3].ymin - 0.6) < 1.0E-9 and
+          abs(result.boxes[3].ymax - 0.8) < 1.0E-9 and
+          abs(result.boxes[3].xmin - 0.1) < 1.0E-9,
+          "bottom-left boxes are shifted by scaleY");
+    check(abs(result.boxes[4].xmin - 0.6) < 1.0E-9 and
+          abs(result.boxes[4].ymax - 0.8) < 1.0E-9 and
+          result.boxes[4].label = 4,
+          "bottom-right boxes are shifted on both axes");
+    annotations[1] := [] (newBox(1, 0.2, 0.2, 0.6, 0.6),
+                          newBox(1, 0.2, 0.2, 0.25, 0.25));
+    result := mosaicAugment(images, annotations, [] (1, 2, 3, 4), 4, 4,
+                            0.5, 0.5, 0.1);
+    check(length(result.boxes) = 4,
+          "a box smaller than filterScale is dropped");
+    finishTests("mosaic_augmentation");
+  end func;

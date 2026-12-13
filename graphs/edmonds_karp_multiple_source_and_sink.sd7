@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Edmonds-Karp with multiple sources and sinks                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/edmonds_karp_multiple_source_and_sink.py                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 1000000000;
+
+(**
+ *  Maximum flow with all ``sources`` joined to a super source and all
+ *  ``sinks`` joined to a super sink.
+ *)
+const func integer: multipleSourceSinkFlow (in intMatrix: capacity,
+                                            in array integer: sources,
+                                            in array integer: sinks) is func
+  result
+    var integer: flow is 0;
+  local
+    var integer: numNodes is 0;
+    var intMatrix: residual is 0 times (0 times 0);
+    var array integer: parent is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: current is 0;
+    var integer: neighbour is 0;
+    var integer: bottleneck is 0;
+    var integer: index is 1;
+    var integer: superSource is 0;
+    var integer: superSink is 0;
+    var boolean: reachable is FALSE;
+    var boolean: finished is FALSE;
+  begin
+    numNodes := length(capacity) + 2;
+    superSource := numNodes - 1;
+    superSink := numNodes;
+    residual := numNodes times (numNodes times 0);
+    for index range 1 to length(capacity) do
+      for neighbour range 1 to length(capacity[index]) do
+        residual[index][neighbour] := capacity[index][neighbour];
+      end for;
+    end for;
+    for index range 1 to length(sources) do
+      residual[superSource][sources[index] + 1] := INFINITY;
+    end for;
+    for index range 1 to length(sinks) do
+      residual[sinks[index] + 1][superSink] := INFINITY;
+    end for;
+    while not finished do
+      parent := numNodes times 0;
+      parent[superSource] := -1;
+      queue := [] (superSource);
+      head := 1;
+      reachable := FALSE;
+      while head <= length(queue) and not reachable do
+        current := queue[head];
+        head +:= 1;
+        for neighbour range 1 to numNodes do
+          if parent[neighbour] = 0 and residual[current][neighbour] > 0 then
+            parent[neighbour] := current;
+            queue &:= neighbour;
+            if neighbour = superSink then
+              reachable := TRUE;
+            end if;
+          end if;
+        end for;
+      end while;
+      if not reachable then
+        finished := TRUE;
+      else
+        bottleneck := INFINITY;
+        current := superSink;
+        while current <> superSource do
+          if residual[parent[current]][current] < bottleneck then
+            bottleneck := residual[parent[current]][current];
+          end if;
+          current := parent[current];
+        end while;
+        current := superSink;
+        while current <> superSource do
+          residual[parent[current]][current] -:= bottleneck;
+          residual[current][parent[current]] +:= bottleneck;
+          current := parent[current];
+        end while;
+        flow +:= bottleneck;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: capacity is 0 times 0 times 0;
+  begin
+    capacity := [] ([] (0, 16, 13, 0, 0, 0),
+                    [] (0, 0, 10, 12, 0, 0),
+                    [] (0, 4, 0, 0, 14, 0),
+                    [] (0, 0, 9, 0, 0, 20),
+                    [] (0, 0, 0, 7, 0, 4),
+                    [] (0, 0, 0, 0, 0, 0));
+    check(multipleSourceSinkFlow(capacity, [] (0), [] (5)) = 23,
+          "classic network has maximum flow 23");
+
+    capacity := [] ([] (0, 3, 0, 0), [] (0, 0, 2, 0),
+                    [] (0, 0, 0, 4), [] (0, 0, 0, 0));
+    check(multipleSourceSinkFlow(capacity, [] (0), [] (3)) = 2,
+          "path bottleneck limits flow to two");
+
+    check(multipleSourceSinkFlow(capacity, [] (0, 1), [] (3)) = 2,
+          "multiple sources share the same bottleneck");
+
+    capacity := [] ([] (0, 5), [] (0, 0));
+    check(multipleSourceSinkFlow(capacity, [] (0), [] (1)) = 5,
+          "single source-sink edge carries capacity five");
+
+    capacity := [] ([] (0, 1, 1), [] (0, 0, 0), [] (0, 0, 0));
+    check(multipleSourceSinkFlow(capacity, [] (1, 2), [] (0)) = 0,
+          "sources without outgoing capacity send no flow");
+    finishTests("edmonds_karp_multiple_source_and_sink");
+  end func;

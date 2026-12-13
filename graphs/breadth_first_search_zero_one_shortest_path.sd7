@@ -1,0 +1,105 @@
+(********************************************************************)
+(*  0-1 BFS shortest path                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/breadth_first_search_zero_one_shortest_path.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: edge is new struct
+    var integer: destination is 0;
+    var integer: weight is 0;
+  end struct;
+
+const type: edgeLists is array array edge;
+
+const proc: addZeroOneEdge (inout edgeLists: graph, in integer: fromVertex,
+                            in integer: toVertex, in integer: weight) is func
+  begin
+    graph[fromVertex + 1] &:= edge.value;
+    graph[fromVertex + 1][length(graph[fromVertex + 1])].destination := toVertex;
+    graph[fromVertex + 1][length(graph[fromVertex + 1])].weight := weight;
+  end func;
+
+(**
+ *  Shortest distance in a graph whose edge weights are 0 or 1.
+ *  Returns -1 when ``finish`` cannot be reached.
+ *)
+const func integer: zeroOneShortestPath (in edgeLists: graph,
+                                         in integer: start,
+                                         in integer: finish) is func
+  result
+    var integer: distance is -1;
+  local
+    var array integer: distances is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: current is 0;
+    var integer: index is 1;
+    var edge: currentEdge is edge.value;
+    var integer: newDistance is 0;
+  begin
+    distances := length(graph) times -1;
+    distances[start + 1] := 0;
+    queue := [] (start);
+    while length(queue) > 0 do
+      current := queue[1];
+      queue := queue[2 ..];
+      for index range 1 to length(graph[current + 1]) do
+        currentEdge := graph[current + 1][index];
+        newDistance := distances[current + 1] + currentEdge.weight;
+        if currentEdge.destination >= 0 and
+           currentEdge.destination < length(graph) and
+           (distances[currentEdge.destination + 1] = -1 or
+            newDistance < distances[currentEdge.destination + 1]) then
+          distances[currentEdge.destination + 1] := newDistance;
+          if currentEdge.weight = 0 then
+            queue := [] (currentEdge.destination) & queue;
+          else
+            queue &:= currentEdge.destination;
+          end if;
+        end if;
+      end for;
+    end while;
+    distance := distances[finish + 1];
+  end func;
+
+const proc: main is func
+  local
+    var edgeLists: graph is 0 times 0 times edge.value;
+    var integer: vertex is 1;
+  begin
+    graph := 11 times (0 times edge.value);
+    addZeroOneEdge(graph, 0, 1, 0);
+    addZeroOneEdge(graph, 0, 3, 1);
+    addZeroOneEdge(graph, 1, 2, 0);
+    addZeroOneEdge(graph, 2, 3, 0);
+    addZeroOneEdge(graph, 4, 2, 1);
+    addZeroOneEdge(graph, 4, 5, 1);
+    addZeroOneEdge(graph, 4, 6, 1);
+    addZeroOneEdge(graph, 5, 9, 0);
+    addZeroOneEdge(graph, 6, 7, 1);
+    addZeroOneEdge(graph, 7, 8, 1);
+    addZeroOneEdge(graph, 8, 10, 1);
+    addZeroOneEdge(graph, 9, 7, 0);
+    addZeroOneEdge(graph, 9, 10, 1);
+    check(zeroOneShortestPath(graph, 0, 3) = 0,
+          "zero weight path from 0 to 3 costs 0");
+    check(zeroOneShortestPath(graph, 4, 10) = 2,
+          "path from 4 to 10 costs 2");
+    check(zeroOneShortestPath(graph, 4, 8) = 2,
+          "path from 4 to 8 costs 2");
+    check(zeroOneShortestPath(graph, 0, 1) = 0,
+          "path from 0 to 1 costs 0");
+    check(zeroOneShortestPath(graph, 0, 4) = -1,
+          "vertex 4 is unreachable from 0");
+    check(zeroOneShortestPath(graph, 1, 0) = -1,
+          "the graph is directed, so 1 cannot reach 0");
+
+    graph := 2 times (0 times edge.value);
+    addZeroOneEdge(graph, 0, 1, 1);
+    check(zeroOneShortestPath(graph, 0, 1) = 1, "single unit edge costs 1");
+    check(zeroOneShortestPath(graph, 0, 0) = 0, "distance to itself is zero");
+    finishTests("breadth_first_search_zero_one_shortest_path");
+  end func;

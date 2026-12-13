@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Cramer's rule for 2x2 systems                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/cramers_rule_2x2.py                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func boolean: closeEnough (in float: a, in float: b) is
+  return abs(a - b) < 1.0E-9;
+
+(**
+ *  Solve ``a1 x + b1 y = d1`` and ``a2 x + b2 y = d2``.
+ *  Returns ``[x, y]``; an empty array signals a singular system.
+ *)
+const func array float: cramersRule2x2 (in array integer: equation1,
+                                        in array integer: equation2) is func
+  result
+    var array float: solution is 0 times 0.0;
+  local
+    var integer: a1 is 0;
+    var integer: b1 is 0;
+    var integer: c1 is 0;
+    var integer: a2 is 0;
+    var integer: b2 is 0;
+    var integer: c2 is 0;
+    var integer: determinant is 0;
+    var integer: determinantX is 0;
+    var integer: determinantY is 0;
+  begin
+    a1 := equation1[1]; b1 := equation1[2]; c1 := equation1[3];
+    a2 := equation2[1]; b2 := equation2[2]; c2 := equation2[3];
+    determinant := a1 * b2 - a2 * b1;
+    determinantX := c1 * b2 - c2 * b1;
+    determinantY := a1 * c2 - a2 * c1;
+    if determinant = 0 then
+      solution := 0 times 0.0;
+    elsif determinantX = 0 and determinantY = 0 then
+      solution := [] (0.0, 0.0);
+    else
+      solution := [] (float(determinantX) / float(determinant),
+                      float(determinantY) / float(determinant));
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: solution is 0 times 0.0;
+  begin
+    solution := cramersRule2x2([] (2, 3, 0), [] (5, 1, 0));
+    check(closeEnough(solution[1], 0.0) and closeEnough(solution[2], 0.0),
+          "trivial solution");
+    solution := cramersRule2x2([] (0, 4, 50), [] (2, 0, 26));
+    check(closeEnough(solution[1], 13.0) and closeEnough(solution[2], 12.5),
+          "solution 13 and 12.5");
+    solution := cramersRule2x2([] (11, 2, 30), [] (1, 0, 4));
+    check(closeEnough(solution[1], 4.0) and closeEnough(solution[2], -7.0),
+          "solution 4 and -7");
+    solution := cramersRule2x2([] (4, 7, 1), [] (1, 2, 0));
+    check(closeEnough(solution[1], 2.0) and closeEnough(solution[2], -1.0),
+          "solution 2 and -1");
+    solution := cramersRule2x2([] (1, 2, 3), [] (2, 4, 6));
+    check(length(solution) = 0, "consistent singular system has no unique solution");
+    solution := cramersRule2x2([] (1, 2, 3), [] (2, 4, 7));
+    check(length(solution) = 0, "inconsistent singular system has no solution");
+    finishTests("cramers_rule_2x2");
+  end func;

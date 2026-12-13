@@ -1,0 +1,49 @@
+(********************************************************************)
+(*  Majority vote algorithm                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/majority_vote_algorithm.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: voteCounts is hash [integer] integer;
+
+(**
+ *  Return all values that appear more than n / votesNeededToWin times.
+ *)
+const func array integer: majorityVote (in array integer: votes,
+                                        in integer: votesNeededToWin) is func
+  result
+    var array integer: winners is 0 times 0;
+  local
+    var voteCounts: counts is voteCounts.value;
+    var integer: index is 1;
+    var integer: threshold is 0;
+  begin
+    for index range 1 to length(votes) do
+      if votes[index] in counts then
+        counts[votes[index]] +:= 1;
+      else
+        counts @:= [votes[index]] 1;
+      end if;
+    end for;
+    for index range 1 to length(votes) do
+      if votes[index] in counts and
+         counts[votes[index]] * votesNeededToWin > length(votes) then
+        winners &:= votes[index];
+        counts @:= [votes[index]] 0 - length(votes) * votesNeededToWin;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(majorityVote([] (1, 2, 2, 3, 1, 3, 2), 3) = [] (2), "three needed");
+    check(majorityVote([] (1, 2, 2, 3, 1, 3, 2), 2) = (0 times 0), "two needed");
+    check(majorityVote([] (1, 2, 2, 3, 1, 3, 2), 4) = [] (1, 2, 3), "four needed");
+    check(majorityVote([] (5, 5, 5, 1), 2) = [] (5), "obvious majority");
+    check(majorityVote([] (1, 2), 3) = [] (1, 2), "k larger than list");
+    finishTests("majority_vote_algorithm");
+  end func;

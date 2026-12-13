@@ -1,0 +1,147 @@
+(********************************************************************)
+(*  Matrix class operations                                         *)
+(*  Ported from TheAlgorithms/Python: matrix/matrix_class.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+const func integer: determinantInt (in IntMatrix: matrix) is func
+  result
+    var integer: determinant is 0;
+  local
+    var IntMatrix: reduced is 0 times 0 times 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: sign is 1;
+  begin
+    if length(matrix) = 1 then
+      determinant := matrix[1][1];
+    else
+      determinant := 0;
+      for column range 1 to length(matrix[1]) do
+        reduced := (length(matrix) - 1) times ((length(matrix[1]) - 1) times 0);
+        for row range 2 to length(matrix) do
+          for sign range 1 to length(matrix[1]) do
+            if sign <> column then
+              if sign < column then
+                reduced[row - 1][sign] := matrix[row][sign];
+              else
+                reduced[row - 1][sign - 1] := matrix[row][sign];
+              end if;
+            end if;
+          end for;
+        end for;
+        if column mod 2 = 1 then
+          determinant := determinant + matrix[1][column] * determinantInt(reduced);
+        else
+          determinant := determinant - matrix[1][column] * determinantInt(reduced);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func IntMatrix: identityMatrix (in integer: n) is func
+  result
+    var IntMatrix: identity is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    identity := n times (n times 0);
+    for row range 1 to n do
+      identity[row][row] := 1;
+    end for;
+  end func;
+
+const func IntMatrix: matrixAdd (in IntMatrix: a, in IntMatrix: b) is func
+  result
+    var IntMatrix: sum is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    sum := length(a) times (length(a[1]) times 0);
+    for row range 1 to length(a) do
+      for column range 1 to length(a[1]) do
+        sum[row][column] := a[row][column] + b[row][column];
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: matrixMultiplyInt (in IntMatrix: a, in IntMatrix: b) is func
+  result
+    var IntMatrix: product is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: inner is 1;
+  begin
+    product := length(a) times (length(b[1]) times 0);
+    for row range 1 to length(a) do
+      for column range 1 to length(b[1]) do
+        for inner range 1 to length(b) do
+          product[row][column] := product[row][column] +
+                                  a[row][inner] * b[inner][column];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: scalarMultiplyInt (in IntMatrix: matrix,
+                                         in integer: factor) is func
+  result
+    var IntMatrix: product is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    product := length(matrix) times (length(matrix[1]) times 0);
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[1]) do
+        product[row][column] := matrix[row][column] * factor;
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: matrixPower (in IntMatrix: matrix, in integer: exponent) is func
+  result
+    var IntMatrix: power is 0 times 0 times 0;
+  local
+    var integer: exponentStep is 1;
+  begin
+    if exponent = 0 then
+      power := identityMatrix(length(matrix));
+    else
+      power := matrix;
+      for exponentStep range 2 to exponent do
+        power := matrixMultiplyInt(power, matrix);
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const IntMatrix: MATRIX is [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9));
+    const IntMatrix: TWO is [] ([] (1, 2), [] (3, 4));
+    const IntMatrix: THREE is [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9));
+  begin
+    check(determinantInt(MATRIX) = 0, "determinant of singular matrix");
+    check(determinantInt(TWO) = -2, "determinant of 2x2");
+    check(identityMatrix(3) = [] ([] (1, 0, 0), [] (0, 1, 0), [] (0, 0, 1)),
+          "identity matrix");
+    check(matrixAdd(TWO, TWO) = [] ([] (2, 4), [] (6, 8)),
+          "matrix addition");
+    check(matrixMultiplyInt(TWO, TWO) = [] ([] (7, 10), [] (15, 22)),
+          "matrix multiplication");
+    check(matrixPower(MATRIX, 3) = [] ([] (468, 576, 684),
+                                       [] (1062, 1305, 1548),
+                                       [] (1656, 2034, 2412)),
+          "matrix power three");
+    check(scalarMultiplyInt(TWO, 3) = [] ([] (3, 6), [] (9, 12)),
+          "scalar multiplication");
+    check(matrixPower(THREE, 0) = identityMatrix(3), "zeroth power is identity");
+    finishTests("matrix_class");
+  end func;

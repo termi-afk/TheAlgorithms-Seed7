@@ -1,0 +1,140 @@
+(********************************************************************)
+(*  Gaussian elimination with partial pivoting                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  linear_algebra/src/gaussian_elimination_pivoting.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Solve a linear system given as an augmented n x (n+1) matrix.
+ *  ``solved`` is set to FALSE and ``errorMessage`` describes the problem
+ *  when the matrix is not square or is singular.
+ *)
+const proc: solveLinearSystem (in array array float: matrix,
+    inout array float: solution, inout boolean: solved,
+    inout string: errorMessage) is func
+  local
+    var integer: rows is 0;
+    var integer: unknownColumns is 0;
+    var integer: rowCount is 0;
+    var integer: columnCount is 0;
+    var integer: columnNumber is 1;
+    var integer: row is 1;
+    var integer: index is 1;
+    var float: factor is 0.0;
+    var float: value is 0.0;
+    var array array float: work is 0 times (0 times 0.0);
+    var array float: reversedSolution is 0 times 0.0;
+  begin
+    solution := 0 times 0.0;
+    solved := FALSE;
+    errorMessage := "";
+    rows := length(matrix);
+    rowCount := rows;
+    if rows > 0 then
+      columnCount := length(matrix[1]);
+      unknownColumns := columnCount - 1;
+    end if;
+    if rowCount <> unknownColumns then
+      errorMessage := "Matrix is not square";
+    else
+      work := matrix;
+      for columnNumber range 1 to rowCount do
+        for row range columnNumber to unknownColumns do
+          if abs(work[row][columnNumber]) >
+              abs(work[columnNumber][columnNumber]) then
+            solution := work[columnNumber];
+            work[columnNumber] := work[row];
+            work[row] := solution;
+            solution := 0 times 0.0;
+          end if;
+        end for;
+        if abs(work[columnNumber][columnNumber]) < 1.0e-8 then
+          errorMessage := "Matrix is singular";
+        elsif columnNumber <> 1 then
+          for row range columnNumber to rowCount do
+            factor := work[row][columnNumber - 1] /
+                work[columnNumber - 1][columnNumber - 1];
+            for index range 1 to columnCount do
+              work[row][index] := work[row][index] -
+                  factor * work[columnNumber - 1][index];
+            end for;
+          end for;
+        end if;
+      end for;
+      if errorMessage = "" then
+        reversedSolution := 0 times 0.0;
+        for columnNumber range rowCount downto 1 do
+          value := work[columnNumber][columnCount] /
+              work[columnNumber][columnNumber];
+          reversedSolution := [] (value) & reversedSolution;
+          for row range columnNumber - 1 downto 1 do
+            work[row][columnCount] := work[row][columnCount] -
+                work[row][columnNumber] * value;
+          end for;
+        end for;
+        solution := reversedSolution;
+        solved := TRUE;
+      end if;
+    end if;
+  end func;
+
+const func boolean: nearVector (in array float: a, in array float: b,
+    in float: tolerance) is func
+  result
+    var boolean: same is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(a) = length(b) then
+      same := TRUE;
+      for index range 1 to length(a) do
+        if abs(a[index] - b[index]) >= tolerance then
+          same := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array float: solution is 0 times 0.0;
+    var boolean: solved is FALSE;
+    var string: errorMessage is "";
+  begin
+    solveLinearSystem([] ([] (2.0, 1.0, -1.0, 8.0),
+        [] (-3.0, -1.0, 2.0, -11.0), [] (-2.0, 1.0, 2.0, -3.0)),
+        solution, solved, errorMessage);
+    check(solved and nearVector(solution, [] (2.0, 3.0, -1.0), 1.0e-9),
+        "solves the 3x3 doctest system");
+
+    solveLinearSystem([] ([] (5.0, -5.0, -3.0, 4.0, -11.0),
+        [] (1.0, -4.0, 6.0, -4.0, -10.0),
+        [] (-2.0, -5.0, 4.0, -5.0, -12.0),
+        [] (-3.0, -3.0, 5.0, -5.0, 8.0)),
+        solution, solved, errorMessage);
+    check(solved and nearVector(solution,
+        [] (-12.823529411764705, -2.294117647058823,
+            11.764705882352937, 19.235294117647054), 1.0e-6),
+        "solves the 4x4 example");
+
+    solveLinearSystem([] ([] (0.0, 0.0, 0.0)), solution, solved,
+        errorMessage);
+    check(not solved and errorMessage = "Matrix is not square",
+        "non-square augmented matrix is reported");
+
+    solveLinearSystem([] ([] (0.0, 0.0, 0.0), [] (0.0, 0.0, 0.0)),
+        solution, solved, errorMessage);
+    check(not solved and errorMessage = "Matrix is singular",
+        "singular matrix is reported");
+
+    solveLinearSystem([] ([] (1.0, 0.0, 5.0), [] (0.0, 1.0, 7.0)),
+        solution, solved, errorMessage);
+    check(solved and nearVector(solution, [] (5.0, 7.0), 1.0e-12),
+        "identity system returns the right-hand side");
+    finishTests("gaussian_elimination_pivoting");
+  end func;

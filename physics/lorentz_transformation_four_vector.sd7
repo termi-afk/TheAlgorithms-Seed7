@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Lorentz transformation of four-vectors                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  physics/lorentz_transformation_four_vector.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(*  Speed of light in m/s.  *)
+const float: LIGHT_SPEED is 299792458.0;
+
+const type: FloatVector is array float;
+const type: FloatMatrix is array array float;
+
+const func boolean: validVelocity (in float: velocity) is
+  return velocity >= 1.0 and velocity <= LIGHT_SPEED;
+
+(*  beta = v / c.  *)
+const func float: beta (in float: velocity) is func
+  result
+    var float: velocityFraction is 0.0;
+  begin
+    if not validVelocity(velocity) then
+      raise RANGE_ERROR;
+    end if;
+    velocityFraction := velocity / LIGHT_SPEED;
+  end func;
+
+(*  Lorentz factor gamma = 1 / sqrt(1 - beta^2).  *)
+const func float: gamma (in float: velocity) is func
+  result
+    var float: factor is 0.0;
+  local
+    var float: velocityFraction is 0.0;
+  begin
+    velocityFraction := beta(velocity);
+    factor := 1.0 / sqrt(1.0 - velocityFraction * velocityFraction);
+  end func;
+
+(**
+ *  Lorentz boost matrix for movement along the x axis:
+ *  |  gamma  -gamma*beta  0  0 |
+ *  | -gamma*beta  gamma   0  0 |
+ *  |     0         0      1  0 |
+ *  |     0         0      0  1 |
+ *)
+const func FloatMatrix: transformationMatrix (in float: velocity) is func
+  result
+    var FloatMatrix: matrix is FloatMatrix.value;
+  local
+    var float: factor is 0.0;
+    var float: velocityFraction is 0.0;
+  begin
+    factor := gamma(velocity);
+    velocityFraction := beta(velocity);
+    matrix := [] ([] (factor, -factor * velocityFraction, 0.0, 0.0),
+        [] (-factor * velocityFraction, factor, 0.0, 0.0),
+        [] (0.0, 0.0, 1.0, 0.0),
+        [] (0.0, 0.0, 0.0, 1.0));
+  end func;
+
+(**
+ *  Transform a four-vector [ct, x, y, z] into the boosted frame.
+ *)
+const func FloatVector: transformEvent (in float: velocity,
+    in FloatVector: event) is func
+  result
+    var FloatVector: transformed is 0 times 0.0;
+  local
+    var FloatMatrix: matrix is FloatMatrix.value;
+    var FloatVector: boosted is 0 times 0.0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    if length(event) <> 4 then
+      raise RANGE_ERROR;
+    end if;
+    matrix := transformationMatrix(velocity);
+    boosted := event;
+    boosted[1] := boosted[1] * LIGHT_SPEED;
+    transformed := 4 times 0.0;
+    for row range 1 to 4 do
+      for column range 1 to 4 do
+        transformed[row] +:= matrix[row][column] * boosted[column];
+      end for;
+    end for;
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  local
+    var FloatVector: event is 0 times 0.0;
+    var FloatVector: boosted is 0 times 0.0;
+    var FloatMatrix: matrix is FloatMatrix.value;
+  begin
+    check(beta(LIGHT_SPEED) = 1.0, "beta at light speed is one");
+    check(close(beta(199792458.0), 0.666435904801848),
+        "beta at two thirds of light speed");
+    check(close(beta(1.0e5), 0.00033356409519815205),
+        "beta at 100 km/s");
+    check(close(gamma(4.0), 1.0000000000000002), "gamma stays near one at 4 m/s");
+    check(close(gamma(1.0e5), 1.0000000556325075), "gamma at 100 km/s");
+    check(close(gamma(2.8e8), 2.7985595722318277), "gamma at 2.8e8 m/s");
+
+    matrix := transformationMatrix(29979245.0);
+    check(close(matrix[1][1], 1.00503781) and
+        close(matrix[1][2], -0.10050378),
+        "boost matrix at a tenth of light speed");
+
+    event := [] (1.0, 2.0, 3.0, 4.0);
+    boosted := transformEvent(29979245.0, event);
+    check(abs(boosted[1] - 3.01302757e8) < 1.0 and
+        abs(boosted[2] + 3.01302729e7) < 1.0,
+        "four-vector transforms to the boosted frame");
+    check(boosted[3] = 3.0 and boosted[4] = 4.0,
+        "transverse components are unchanged");
+    check(not validVelocity(0.0), "velocity below 1 m/s is rejected");
+    check(not validVelocity(LIGHT_SPEED * 1.5),
+        "velocity above light speed is rejected");
+    finishTests("lorentz_transformation_four_vector");
+  end func;

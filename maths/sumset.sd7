@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Sumset                                                          *)
+(*  Ported from TheAlgorithms/Python: maths/sumset.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  True when value occurs in sorted array.
+ *)
+const func boolean: contains (in array integer: sorted, in integer: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    while index <= length(sorted) and not found do
+      if sorted[index] = value then
+        found := TRUE;
+      end if;
+      index +:= 1;
+    end while;
+  end func;
+
+(**
+ *  Sort an integer array with insertion sort.
+ *)
+const func array integer: sortedInts (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: position is 1;
+    var integer: value is 0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      value := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position] > value do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := value;
+    end for;
+  end func;
+
+(**
+ *  All pairwise sums a + b as a sorted set.
+ *)
+const func array integer: sumset (in array integer: setA,
+                                  in array integer: setB) is func
+  result
+    var array integer: sums is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: value is 0;
+  begin
+    for i range 1 to length(setA) do
+      for j range 1 to length(setB) do
+        value := setA[i] + setB[j];
+        if not contains(sums, value) then
+          sums &:= [] (value);
+        end if;
+      end for;
+    end for;
+    sums := sortedInts(sums);
+  end func;
+
+const proc: main is func
+  begin
+    check(sumset([] (1, 2, 3), [] (4, 5, 6)) = [] (5, 6, 7, 8, 9),
+          "sumset of {1,2,3} and {4,5,6}");
+    check(sumset([] (1, 2, 3), [] (4, 5, 6, 7)) = [] (5, 6, 7, 8, 9, 10),
+          "sumset with a larger second set");
+    check(sumset(0 times 0, [] (1, 2, 3)) = (0 times 0),
+          "empty first set gives an empty sumset");
+    check(sumset([] (1, 1), [] (1)) = [] (2), "duplicates collapse");
+    check(sumset([] (0), [] (0, 1)) = [] (0, 1), "sumset with zero");
+    check(sumset([] (-1, 1), [] (-1, 1)) = [] (-2, 0, 2), "negative numbers");
+    finishTests("sumset");
+  end func;

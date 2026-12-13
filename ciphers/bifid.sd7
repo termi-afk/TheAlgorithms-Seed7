@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Bifid cipher                                                     *)
+(*  Ported from TheAlgorithms/Python: ciphers/bifid.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: SQUARE is "abcdefghiklmnopqrstuvwxyz";
+
+(**
+ *  Return the row and column of a letter in the Polybius square.
+ *  'j' is treated as 'i'.
+ *)
+const func array integer: letterToNumbers (in char: letter) is func
+  result
+    var array integer: numbers is 0 times 0;
+  local
+    var integer: index is 0;
+  begin
+    index := pos(SQUARE, str(letter));
+    if index = 0 then
+      raise RANGE_ERROR;
+    end if;
+    numbers := [] ((index - 1) mdiv 5 + 1, (index - 1) mod 5 + 1);
+  end func;
+
+(**
+ *  Return the letter at a row and column of the Polybius square.
+ *)
+const func char: numbersToLetter (in integer: row, in integer: column) is func
+  result
+    var char: letter is ' ';
+  begin
+    if row < 1 or row > 5 or column < 1 or column > 5 then
+      raise RANGE_ERROR;
+    end if;
+    letter := SQUARE[(row - 1) * 5 + column];
+  end func;
+
+(**
+ *  Encode a message: collect all row numbers followed by all column
+ *  numbers, then read the resulting stream as new letter coordinates.
+ *)
+const func string: bifidEncode (in string: message) is func
+  result
+    var string: encoded is "";
+  local
+    var string: prepared is "";
+    var array integer: rows is 0 times 0;
+    var array integer: columns is 0 times 0;
+    var array integer: numbers is 0 times 0;
+    var integer: index is 1;
+    var array integer: pair is 0 times 0;
+    var char: letter is ' ';
+  begin
+    prepared := lower(message);
+    prepared := replace(prepared, " ", "");
+    prepared := replace(prepared, "j", "i");
+    for letter range prepared do
+      pair := letterToNumbers(letter);
+      rows &:= pair[1];
+      columns &:= pair[2];
+    end for;
+    numbers := rows & columns;
+    index := 1;
+    while index < length(numbers) do
+      encoded &:= numbersToLetter(numbers[index], numbers[index + 1]);
+      index +:= 2;
+    end while;
+  end func;
+
+(**
+ *  Decode a Bifid ciphertext (spaces are not expected).
+ *)
+const func string: bifidDecode (in string: message) is func
+  result
+    var string: decoded is "";
+  local
+    var string: prepared is "";
+    var array integer: numbers is 0 times 0;
+    var integer: index is 1;
+    var array integer: pair is 0 times 0;
+    var integer: half is 0;
+    var char: letter is ' ';
+  begin
+    prepared := lower(message);
+    for letter range prepared do
+      pair := letterToNumbers(letter);
+      numbers &:= pair[1];
+      numbers &:= pair[2];
+    end for;
+    half := length(numbers) mdiv 2;
+    index := 1;
+    while index <= half do
+      decoded &:= numbersToLetter(numbers[index],
+                                  numbers[half + index]);
+      incr(index);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(letterToNumbers('a') = [] (1, 1), "a is row 1 column 1");
+    check(letterToNumbers('u') = [] (4, 5), "u is row 4 column 5");
+    check(numbersToLetter(4, 5) = 'u', "row 4 column 5 is u");
+    check(numbersToLetter(1, 1) = 'a', "row 1 column 1 is a");
+    check(bifidEncode("testmessage") = "qtltbdxrxlk", "encode testmessage");
+    check(bifidEncode("Test Message") = "qtltbdxrxlk",
+          "encode ignores case and spaces");
+    check(bifidEncode("test j") = bifidEncode("test i"), "j is folded to i");
+    check(bifidDecode("qtltbdxrxlk") = "testmessage", "decode testmessage");
+    check(bifidDecode(bifidEncode("the quick brown fox")) =
+          "thequickbrownfox", "round trip");
+    finishTests("bifid");
+  end func;

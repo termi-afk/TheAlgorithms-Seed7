@@ -1,0 +1,160 @@
+(********************************************************************)
+(*  Q-learning on a small grid world                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/q_learning.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const integer: SIZE is 4;
+const integer: ACTIONS is 4;
+const float: LEARNING_RATE is 0.1;
+const float: DISCOUNT_FACTOR is 0.97;
+
+const func integer: stateIndex (in integer: x, in integer: y) is
+  return x * SIZE + y;
+
+(**
+ *  Q-table has one row per grid cell and one column per act.
+ *)
+const func float: getQValue (in matrix: qTable,
+                             in integer: state, in integer: act) is
+  return qTable[state + 1][act + 1];
+
+(**
+ *  Q(s,a) <- (1-alpha) Q(s,a) + alpha * (r + gamma * max Q(s', .))
+ *  When ``done`` is TRUE no bootstrap term is used.
+ *)
+const proc: updateQ (inout matrix: qTable,
+                     in integer: state, in integer: act,
+                     in float: reward, in integer: nextState,
+                     in boolean: done, in float: alpha, in float: gamma) is func
+  local
+    var float: maxNext is 0.0;
+    var float: oldQ is 0.0;
+  begin
+    maxNext := 0.0;
+    if not done then
+      maxNext := getQValue(qTable, nextState, 0);
+      if getQValue(qTable, nextState, 1) > maxNext then
+        maxNext := getQValue(qTable, nextState, 1);
+      end if;
+      if getQValue(qTable, nextState, 2) > maxNext then
+        maxNext := getQValue(qTable, nextState, 2);
+      end if;
+      if getQValue(qTable, nextState, 3) > maxNext then
+        maxNext := getQValue(qTable, nextState, 3);
+      end if;
+    end if;
+    oldQ := getQValue(qTable, state, act);
+    qTable[state + 1][act + 1] :=
+        (1.0 - alpha) * oldQ + alpha * (reward + gamma * maxNext);
+  end func;
+
+const func integer: getBestAction (in matrix: qTable,
+                                   in integer: state) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: act is 1;
+  begin
+    for act range 1 to ACTIONS - 1 do
+      if getQValue(qTable, state, act) >
+         getQValue(qTable, state, best) then
+        best := act;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Grid step: act 0 up, 1 right, 2 down, 3 left.
+ *  Returns the next state and reward; ``done`` marks the goal cell.
+ *)
+const func integer: stepEnvironment (in integer: state, in integer: act,
+                                     inout integer: nextState,
+                                     inout float: reward,
+                                     inout boolean: done) is func
+  result
+    var integer: nextX is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := state div SIZE;
+    y := state mod SIZE;
+    case act of
+      when {0}: x := max(0, x - 1);
+      when {1}: y := min(SIZE - 1, y + 1);
+      when {2}: x := min(SIZE - 1, x + 1);
+      when {3}: y := max(0, y - 1);
+    end case;
+    nextState := stateIndex(x, y);
+    done := nextState = stateIndex(SIZE - 1, SIZE - 1);
+    if done then
+      reward := 10.0;
+    else
+      reward := -1.0;
+    end if;
+    nextX := nextState;
+  end func;
+
+const proc: main is func
+  local
+    var matrix: qTable is 0 times (ACTIONS times 0.0);
+    var integer: state is 0;
+    var integer: nextState is 0;
+    var integer: act is 0;
+    var float: reward is 0.0;
+    var boolean: done is FALSE;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    qTable := (SIZE * SIZE) times (ACTIONS times 0.0);
+    for row range 1 to SIZE * SIZE do
+      qTable[row] := ACTIONS times 0.0;
+    end for;
+    check(getQValue(qTable, 0, 2) = 0.0, "initial q value");
+    updateQ(qTable, 0, 1, 1.0, 1, TRUE, 0.5, 0.9);
+    check(getQValue(qTable, 0, 1) = 0.5, "terminal update");
+    updateQ(qTable, 0, 1, 1.0, 1, TRUE, 0.5, 0.9);
+    check(getQValue(qTable, 0, 1) = 0.75, "value updated on repeat");
+    qTable := (SIZE * SIZE) times (ACTIONS times 0.0);
+    for row range 1 to SIZE * SIZE do
+      qTable[row] := ACTIONS times 0.0;
+    end for;
+    qTable[stateIndex(1, 1) + 1][1] := 2.0;
+    qTable[stateIndex(0, 1) + 1][2] := 1.0;
+    updateQ(qTable, 0, 1, 0.0, stateIndex(0, 1), FALSE, 0.5, 0.9);
+    check(abs(getQValue(qTable, 0, 1) - 0.45) < 0.000001, "bootstrapped update");
+    qTable := (SIZE * SIZE) times (ACTIONS times 0.0);
+    for row range 1 to SIZE * SIZE do
+      qTable[row] := ACTIONS times 0.0;
+    end for;
+    qTable[1][1] := 0.7;
+    qTable[1][2] := 0.7;
+    qTable[1][3] := 0.5;
+    check(getBestAction(qTable, 0) = 0 or getBestAction(qTable, 0) = 1, "best act is a tie winner");
+    qTable[1][3] := 0.9;
+    check(getBestAction(qTable, 0) = 2, "best act follows maximum");
+    state := stateIndex(0, 0);
+    reward := 0.0;
+    done := FALSE;
+    nextState := stepEnvironment(state, 1, nextState, reward, done);
+    check(nextState = stateIndex(0, 1), "moving right");
+    check(reward = -1.0 and not done, "non-goal reward");
+    state := stateIndex(0, 0);
+    nextState := stepEnvironment(state, 0, nextState, reward, done);
+    check(nextState = stateIndex(0, 0), "top edge clamps");
+    state := stateIndex(3, 3);
+    nextState := stepEnvironment(state, 2, nextState, reward, done);
+    check(nextState = stateIndex(3, 3), "bottom edge clamps");
+    state := stateIndex(3, 2);
+    nextState := stepEnvironment(state, 1, nextState, reward, done);
+    check(done and reward = 10.0, "reaching the goal");
+    finishTests("q_learning");
+  end func;

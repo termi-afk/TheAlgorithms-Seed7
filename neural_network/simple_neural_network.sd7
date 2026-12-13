@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Simple neural network (forward propagation)                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/simple_neural_network.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: INITIAL_VALUE is 0.02;
+
+const func float: sigmoidFunction (in float: value,
+                                   in boolean: derivative) is func
+  result
+    var float: activation is 0.0;
+  begin
+    if derivative then
+      activation := value * (1.0 - value);
+    else
+      activation := 1.0 / (1.0 + exp(-value));
+    end if;
+  end func;
+
+(**
+ *  Train a single weight so that the output approaches ``expected / 100``.
+ *  A deterministic initial weight keeps the self-test reproducible.
+ *)
+const func float: forwardPropagation (in integer: expected,
+                                      in integer: numberPropagations,
+                                      in float: initialWeight) is func
+  result
+    var float: output is 0.0;
+  local
+    var float: weight is 0.0;
+    var float: layer is 0.0;
+    var float: error is 0.0;
+    var float: delta is 0.0;
+    var integer: iteration is 1;
+  begin
+    weight := initialWeight;
+    for iteration range 1 to numberPropagations do
+      layer := sigmoidFunction(INITIAL_VALUE * weight, FALSE);
+      error := flt(expected) / 100.0 - layer;
+      delta := error * sigmoidFunction(layer, TRUE);
+      weight +:= INITIAL_VALUE * delta;
+    end for;
+    output := layer * 100.0;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var float: shortTrain is 0.0;
+    var float: longTrain is 0.0;
+  begin
+    check(near(sigmoidFunction(3.5, FALSE), 0.9706877692486436), "sigmoid 3.5");
+    check(near(sigmoidFunction(3.5, TRUE), -8.75), "sigmoid derivative");
+    check(near(sigmoidFunction(0.0, FALSE), 0.5), "sigmoid zero");
+    check(near(sigmoidFunction(0.2, TRUE), 0.16), "derivative at 0.2");
+    shortTrain := forwardPropagation(32, 1000, 42.0);
+    check(not (shortTrain > 31.0 and shortTrain < 33.0), "too few propagations");
+    longTrain := forwardPropagation(32, 450000, 42.0);
+    check(longTrain > 31.0 and longTrain < 33.0, "converges to expected value");
+    check(forwardPropagation(100, 450000, 1.0) > 0.0, "positive output");
+    finishTests("simple_neural_network");
+  end func;

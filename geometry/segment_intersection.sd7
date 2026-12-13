@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Segment intersection                                            *)
+(*  Ported from TheAlgorithms/Python: geometry/segment_intersection.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Orientation of the ordered triple (pivot, target, query).
+ *  Negative: counter-clockwise, positive: clockwise, zero: collinear.
+ *)
+const func float: direction (in array float: pivot,
+                             in array float: target,
+                             in array float: query) is
+  return (query[1] - pivot[1]) * (target[2] - pivot[2]) -
+         (target[1] - pivot[1]) * (query[2] - pivot[2]);
+
+const func boolean: onSegment (in array float: segStart,
+                               in array float: segEnd,
+                               in array float: point) is
+  return min(segStart[1], segEnd[1]) <= point[1] and
+         point[1] <= max(segStart[1], segEnd[1]) and
+         min(segStart[2], segEnd[2]) <= point[2] and
+         point[2] <= max(segStart[2], segEnd[2]);
+
+(**
+ *  Return TRUE when segment p1p2 intersects segment p3p4.
+ *)
+const func boolean: segmentsIntersect (in array float: p1,
+                                       in array float: p2,
+                                       in array float: p3,
+                                       in array float: p4) is func
+  result
+    var boolean: intersects is FALSE;
+  local
+    var float: d1 is 0.0;
+    var float: d2 is 0.0;
+    var float: d3 is 0.0;
+    var float: d4 is 0.0;
+  begin
+    d1 := direction(p3, p4, p1);
+    d2 := direction(p3, p4, p2);
+    d3 := direction(p1, p2, p3);
+    d4 := direction(p1, p2, p4);
+    if ((d1 < 0.0 and d2 > 0.0) or (d2 < 0.0 and d1 > 0.0)) and
+       ((d3 < 0.0 and d4 > 0.0) or (d4 < 0.0 and d3 > 0.0)) then
+      intersects := TRUE;
+    elsif d1 = 0.0 and onSegment(p3, p4, p1) then
+      intersects := TRUE;
+    elsif d2 = 0.0 and onSegment(p3, p4, p2) then
+      intersects := TRUE;
+    elsif d3 = 0.0 and onSegment(p1, p2, p3) then
+      intersects := TRUE;
+    elsif d4 = 0.0 and onSegment(p1, p2, p4) then
+      intersects := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(direction([] (0.0, 0.0), [] (1.0, 0.0), [] (0.0, 1.0)) = -1.0,
+          "direction of counter-clockwise triple");
+    check(direction([] (0.0, 0.0), [] (0.0, 1.0), [] (1.0, 0.0)) = 1.0,
+          "direction of clockwise triple");
+    check(direction([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 2.0)) = 0.0,
+          "collinear direction");
+    check(segmentsIntersect([] (0.0, 0.0), [] (2.0, 2.0),
+                            [] (0.0, 2.0), [] (2.0, 0.0)),
+          "segments cross");
+    check(segmentsIntersect([] (0.0, 0.0), [] (2.0, 2.0),
+                            [] (1.0, 1.0), [] (3.0, 3.0)),
+          "collinear overlapping segments intersect");
+    check(not segmentsIntersect([] (0.0, 0.0), [] (1.0, 0.0),
+                                [] (2.0, 0.0), [] (3.0, 0.0)),
+          "disjoint collinear segments");
+    check(not segmentsIntersect([] (0.0, 0.0), [] (1.0, 1.0),
+                                [] (1.0, 0.0), [] (2.0, 1.0)),
+          "parallel segments do not intersect");
+    check(segmentsIntersect([] (0.0, 0.0), [] (1.0, 0.0),
+                            [] (1.0, 0.0), [] (2.0, 0.0)),
+          "segments touching at an endpoint intersect");
+    check(onSegment([] (0.0, 0.0), [] (4.0, 4.0), [] (2.0, 2.0)),
+          "point is on segment");
+    finishTests("segment_intersection");
+  end func;

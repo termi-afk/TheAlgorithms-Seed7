@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Merge overlapping intervals                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  merge_intervals.py                                              *)
+(*                                                                  *)
+(*  Intervals are pairs of integers.  The input is copied before    *)
+(*  sorting, so the caller's interval order is preserved.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const proc: sortIntervals (inout array array integer: intervals) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var array integer: temp is 0 times 0;
+  begin
+    for i range 2 to length(intervals) do
+      temp := intervals[i];
+      j := i - 1;
+      while j >= 1 and intervals[j][1] > temp[1] do
+        intervals[j + 1] := intervals[j];
+        decr(j);
+      end while;
+      intervals[j + 1] := temp;
+    end for;
+  end func;
+
+const proc: mergeIntervals (in array array integer: intervals,
+                            inout array array integer: merged,
+                            inout boolean: valid) is func
+  local
+    var array array integer: sortedIntervals is 0 times (0 times 0);
+    var integer: index is 1;
+    var integer: last is 0;
+  begin
+    merged := 0 times (0 times 0);
+    valid := TRUE;
+    if length(intervals) = 0 then
+      valid := TRUE;
+    else
+      for index range 1 to length(intervals) do
+        if length(intervals[index]) <> 2 then
+          valid := FALSE;
+        end if;
+      end for;
+      if valid then
+        sortedIntervals := intervals;
+        sortIntervals(sortedIntervals);
+        merged := [] ([] (sortedIntervals[1][1], sortedIntervals[1][2]));
+        for index range 2 to length(sortedIntervals) do
+          last := length(merged);
+          if sortedIntervals[index][1] <= merged[last][2] then
+            if sortedIntervals[index][2] > merged[last][2] then
+              merged[last][2] := sortedIntervals[index][2];
+            end if;
+          else
+            merged &:= [] ([] (sortedIntervals[index][1],
+                               sortedIntervals[index][2]));
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func string: intervalsString (in array array integer: intervals) is func
+  result
+    var string: rendered is "[]";
+  local
+    var integer: index is 1;
+  begin
+    if length(intervals) <> 0 then
+      rendered := "[[" & str(intervals[1][1]) & ", " & str(intervals[1][2]) & "]";
+      for index range 2 to length(intervals) do
+        rendered &:= ", [" & str(intervals[index][1]) & ", " &
+                    str(intervals[index][2]) & "]";
+      end for;
+      rendered &:= "]";
+    end if;
+  end func;
+
+const func string: mergedString (in array array integer: intervals) is func
+  result
+    var string: rendered is "";
+  local
+    var array array integer: merged is 0 times (0 times 0);
+    var boolean: valid is TRUE;
+  begin
+    mergeIntervals(intervals, merged, valid);
+    rendered := intervalsString(merged);
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: unsorted is [] ([] (6, 8), [] (1, 3), [] (2, 4));
+    var array array integer: merged is 0 times (0 times 0);
+    var boolean: valid is TRUE;
+  begin
+    check(mergedString([] ([] (1, 3), [] (2, 6), [] (8, 10), [] (15, 18))) =
+          "[[1, 6], [8, 10], [15, 18]]", "merges overlapping intervals");
+    check(mergedString([] ([] (1, 4), [] (4, 5))) = "[[1, 5]]",
+          "touching intervals merge");
+    check(mergedString(unsorted) = "[[1, 4], [6, 8]]",
+          "unsorted input is sorted before merging");
+    check(mergedString(0 times (0 times 0)) = "[]", "empty interval list");
+    check(mergedString([] ([] (1, 4))) = "[[1, 4]]", "single interval is returned");
+    check(intervalsString(unsorted) = "[[6, 8], [1, 3], [2, 4]]",
+          "caller's interval list is not mutated");
+    mergeIntervals([] ([] (1)), merged, valid);
+    check(not valid, "interval without two endpoints is rejected");
+    mergeIntervals([] ([] (1, 3), [] (8, 10)), merged, valid);
+    check(valid and intervalsString(merged) = "[[1, 3], [8, 10]]",
+          "disjoint intervals stay separate");
+    finishTests("merge_intervals");
+  end func;

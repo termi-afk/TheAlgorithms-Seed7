@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Simple, compound and APR interest                               *)
+(*  Ported from TheAlgorithms/Python: financial/interest.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Simple interest I = P * dailyRate * days.
+ *)
+const func float: simpleInterest (in float: principal,
+                                  in float: dailyInterestRate,
+                                  in float: daysBetweenPayments) is func
+  result
+    var float: interest is 0.0;
+  begin
+    if daysBetweenPayments <= 0.0 or dailyInterestRate < 0.0 or
+       principal <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    interest := principal * dailyInterestRate * daysBetweenPayments;
+  end func;
+
+(**
+ *  Compound interest I = P * ((1+r)^n - 1).
+ *)
+const func float: compoundInterest (in float: principal,
+                                    in float: nominalAnnualRate,
+                                    in float: periods) is func
+  result
+    var float: interest is 0.0;
+  begin
+    if periods <= 0.0 or nominalAnnualRate < 0.0 or principal <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    interest := principal * ((1.0 + nominalAnnualRate) ** periods - 1.0);
+  end func;
+
+(**
+ *  APR with daily compounding: rate/365 for 365*n periods.
+ *)
+const func float: aprInterest (in float: principal,
+                               in float: nominalAnnualPercentageRate,
+                               in float: years) is func
+  result
+    var float: interest is 0.0;
+  begin
+    if years <= 0.0 or nominalAnnualPercentageRate < 0.0 or principal <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    interest := compoundInterest(principal,
+                                 nominalAnnualPercentageRate / 365.0,
+                                 years * 365.0);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(simpleInterest(18000.0, 0.06, 3.0) - 3240.0) < 1.0E-9,
+          "simple interest on 18000 at 6 percent for 3 days");
+    check(abs(simpleInterest(0.5, 0.06, 3.0) - 0.09) < 1.0E-12,
+          "simple interest on 0.5");
+    check(simpleInterest(18000.0, 0.0, 3.0) = 0.0,
+          "zero rate gives zero interest");
+    check(abs(compoundInterest(10000.0, 0.05, 3.0) - 1576.2500000000014) < 1.0E-9,
+          "compound interest for three periods");
+    check(abs(compoundInterest(10000.0, 0.05, 1.0) - 500.00000000000045) < 1.0E-9,
+          "compound interest for one period");
+    check(abs(compoundInterest(0.5, 0.05, 3.0) - 0.07881250000000006) < 1.0E-15,
+          "compound interest on a small principal");
+    check(abs(aprInterest(10000.0, 0.05, 3.0) - 1618.223072263547) < 1.0E-9,
+          "APR interest with daily compounding");
+    check(abs(aprInterest(10000.0, 0.05, 1.0) - 512.6749646744732) < 1.0E-9,
+          "one year of APR interest");
+    finishTests("interest");
+  end func;

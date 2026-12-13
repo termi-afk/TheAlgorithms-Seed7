@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  Word break                                                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/word_break.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Can ``text`` be segmented into a sequence of words taken from
+ *  ``words``, reusing words as often as needed?
+ *)
+const func boolean: wordBreak (in string: text, in array string: words) is func
+  result
+    var boolean: breakable is FALSE;
+  local
+    var array boolean: reachable is 0 times FALSE;
+    var integer: start is 1;
+    var integer: wordIndex is 1;
+    var integer: wordLength is 0;
+  begin
+    if length(text) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for wordIndex range 1 to length(words) do
+      if length(words[wordIndex]) = 0 then
+        raise RANGE_ERROR;
+      end if;
+    end for;
+    reachable := (length(text) + 1) times FALSE;
+    reachable[1] := TRUE;
+    for start range 1 to length(text) do
+      if reachable[start] then
+        for wordIndex range 1 to length(words) do
+          wordLength := length(words[wordIndex]);
+          if start + wordLength - 1 <= length(text) and
+             text[start .. start + wordLength - 1] = words[wordIndex] then
+            reachable[start + wordLength] := TRUE;
+          end if;
+        end for;
+      end if;
+    end for;
+    breakable := reachable[length(text) + 1];
+  end func;
+
+const proc: main is func
+  begin
+    check(wordBreak("applepenapple", [] ("apple", "pen")), "apple pen apple");
+    check(not wordBreak("catsandog",
+                        [] ("cats", "dog", "sand", "and", "cat")),
+          "catsandog is not breakable");
+    check(wordBreak("cars", [] ("car", "ca", "rs")), "cars is breakable");
+    check(not wordBreak("abc", 0 times ""), "no words");
+    check(wordBreak("abc", [] ("abc")), "single word");
+    check(wordBreak("aaaa", [] ("a", "aa")), "repeated words");
+    check(not wordBreak("abcd", [] ("ab", "abc")), "unfinished suffix");
+    finishTests("word_break");
+  end func;

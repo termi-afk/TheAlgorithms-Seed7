@@ -1,0 +1,151 @@
+(********************************************************************)
+(*  Number container system                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/number_container_system.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: indexNumberMap is hash [integer] integer;
+const type: numberIndexMap is hash [integer] array integer;
+
+const type: numberContainer is new struct
+    var numberIndexMap: numbermap is numberIndexMap.value;
+    var indexNumberMap: indexmap is indexNumberMap.value;
+  end struct;
+
+(**
+ *  Remove one occurrence of ``item`` from a sorted array using binary
+ *  search.
+ *)
+const func array integer: binarySearchDelete (in array integer: source,
+                                              in integer: item) is func
+  result
+    var array integer: result is 0 times 0;
+  local
+    var array integer: work is 0 times 0;
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: mid is 0;
+    var boolean: found is FALSE;
+  begin
+    work := source;
+    low := 1;
+    high := length(work);
+    while low <= high and not found do
+      mid := (low + high) div 2;
+      if work[mid] = item then
+        found := TRUE;
+      elsif work[mid] < item then
+        low := mid + 1;
+      else
+        high := mid - 1;
+      end if;
+    end while;
+    if found then
+      if mid > 1 then
+        result := work[1 .. mid - 1];
+      end if;
+      if mid < length(work) then
+        result &:= work[mid + 1 ..];
+      end if;
+    else
+      result := work;
+    end if;
+  end func;
+
+(**
+ *  Insert ``index`` into a sorted array at the correct position.
+ *)
+const func array integer: binarySearchInsert (in array integer: source,
+                                              in integer: index) is func
+  result
+    var array integer: inserted is 0 times 0;
+  local
+    var array integer: work is 0 times 0;
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: position is 1;
+  begin
+    work := source;
+    low := 1;
+    high := length(work);
+    while low <= high do
+      position := (low + high) div 2;
+      if work[position] < index then
+        low := position + 1;
+      else
+        high := position - 1;
+      end if;
+    end while;
+    position := low;
+    if position > 1 then
+      inserted := work[1 .. position - 1];
+    end if;
+    inserted &:= index;
+    if position <= length(work) then
+      inserted &:= work[position ..];
+    end if;
+  end func;
+
+(**
+ *  Set ``index`` to ``number``.
+ *)
+const proc: change (inout numberContainer: container, in integer: index,
+                    in integer: number) is func
+  local
+    var integer: previous is 0;
+    var array integer: indexes is 0 times 0;
+  begin
+    if index in container.indexmap then
+      previous := container.indexmap[index];
+      indexes := container.numbermap[previous];
+      if length(indexes) = 1 then
+        excl(container.numbermap, previous);
+      else
+        container.numbermap @:= [previous] binarySearchDelete(indexes, index);
+      end if;
+    end if;
+    container.indexmap @:= [index] number;
+    if number in container.numbermap then
+      container.numbermap @:= [number]
+        binarySearchInsert(container.numbermap[number], index);
+    else
+      container.numbermap @:= [number] [] (index);
+    end if;
+  end func;
+
+(**
+ *  Return the smallest index holding ``number``, or -1.
+ *)
+const func integer: find (in numberContainer: container, in integer: number) is func
+  result
+    var integer: index is -1;
+  begin
+    if number in container.numbermap then
+      if length(container.numbermap[number]) > 0 then
+        index := container.numbermap[number][1];
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var numberContainer: container is numberContainer.value;
+  begin
+    check(binarySearchDelete([] (1, 2, 3), 2) = [] (1, 3), "delete middle");
+    check(binarySearchDelete([] (0, 0, 0), 0) = [] (0, 0), "delete duplicate");
+    check(binarySearchInsert([] (1, 2, 3), 2) = [] (1, 2, 2, 3), "insert duplicate");
+    check(binarySearchInsert([] (0, 1, 3), 2) = [] (0, 1, 2, 3), "insert middle");
+    check(find(container, 10) = -1, "missing number");
+    change(container, 0, 10);
+    check(find(container, 10) = 0, "find after change");
+    change(container, 0, 20);
+    check(find(container, 10) = -1, "old number removed");
+    check(find(container, 20) = 0, "new number found");
+    change(container, -13, 20);
+    check(find(container, 20) = -13, "smallest index wins");
+    finishTests("number_container_system");
+  end func;

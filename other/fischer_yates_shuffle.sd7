@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Fisher-Yates shuffle                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/fischer_yates_shuffle.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Shuffle ``data`` in place with a deterministic Fisher-Yates variant
+ *  driven by the supplied linear congruential seed.
+ *)
+const func array integer: fisherYatesShuffle (in array integer: data,
+                                              inout integer: seed) is func
+  result
+    var array integer: shuffled is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: first is 1;
+    var integer: second is 1;
+    var integer: temporary is 0;
+  begin
+    shuffled := data;
+    if length(shuffled) > 0 then
+      for index range 1 to length(shuffled) do
+        seed := (1664525 * seed + 1013904223) mod 1000000007;
+        first := seed mod length(shuffled) + 1;
+        seed := (1664525 * seed + 1013904223) mod 1000000007;
+        second := seed mod length(shuffled) + 1;
+        temporary := shuffled[first];
+        shuffled[first] := shuffled[second];
+        shuffled[second] := temporary;
+      end for;
+    end if;
+  end func;
+
+const func array integer: sortedCopy (in array integer: data) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: position is 0;
+    var integer: current is 0;
+  begin
+    sorted := data;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position] > current do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := current;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: data is [] (0, 1, 2, 3, 4, 5, 6, 7);
+    var array integer: shuffled is 0 times 0;
+    var integer: seed is 42;
+  begin
+    shuffled := fisherYatesShuffle(data, seed);
+    check(length(shuffled) = 8, "length is preserved");
+    check(sortedCopy(shuffled) = [] (0, 1, 2, 3, 4, 5, 6, 7), "elements preserved");
+    check(shuffled <> [] (0, 1, 2, 3, 4, 5, 6, 7), "order changed");
+    check(sortedCopy(fisherYatesShuffle([] (5, 4, 3, 2, 1), seed)) =
+          [] (1, 2, 3, 4, 5), "second shuffle preserves elements");
+    check(fisherYatesShuffle((0 times 0), seed) = (0 times 0), "empty list");
+    check(fisherYatesShuffle([] (7), seed) = [] (7), "single element");
+    finishTests("fischer_yates_shuffle");
+  end func;

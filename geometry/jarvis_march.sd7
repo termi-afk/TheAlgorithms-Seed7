@@ -1,0 +1,204 @@
+(********************************************************************)
+(*  Jarvis march convex hull                                        *)
+(*  Ported from TheAlgorithms/Python: geometry/jarvis_march.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: Points is array array float;
+
+const func boolean: samePoint (in array float: a, in array float: b) is
+  return a[1] = b[1] and a[2] = b[2];
+
+(**
+ *  Cross product of vectors (origin -> pointA) and (origin -> pointB).
+ *)
+const func float: crossProduct (in array float: origin,
+                                in array float: pointA,
+                                in array float: pointB) is
+  return (pointA[1] - origin[1]) * (pointB[2] - origin[2]) -
+         (pointA[2] - origin[2]) * (pointB[1] - origin[1]);
+
+const func boolean: isPointOnSegment (in array float: p1, in array float: p2,
+                                      in array float: point) is func
+  result
+    var boolean: onSegment is FALSE;
+  local
+    var float: cross is 0.0;
+    var float: minX is 0.0;
+    var float: maxX is 0.0;
+    var float: minY is 0.0;
+    var float: maxY is 0.0;
+  begin
+    cross := (point[2] - p1[2]) * (p2[1] - p1[1]) -
+             (point[1] - p1[1]) * (p2[2] - p1[2]);
+    if abs(cross) <= 1.0E-9 then
+      minX := min(p1[1], p2[1]);
+      maxX := max(p1[1], p2[1]);
+      minY := min(p1[2], p2[2]);
+      maxY := max(p1[2], p2[2]);
+      onSegment := minX <= point[1] and point[1] <= maxX and
+                   minY <= point[2] and point[2] <= maxY;
+    end if;
+  end func;
+
+const func integer: findLeftmostPoint (in Points: points) is func
+  result
+    var integer: leftIndex is 1;
+  local
+    var integer: index is 2;
+  begin
+    for index range 2 to length(points) do
+      if points[index][1] < points[leftIndex][1] or
+         (points[index][1] = points[leftIndex][1] and
+          points[index][2] < points[leftIndex][2]) then
+        leftIndex := index;
+      end if;
+    end for;
+  end func;
+
+const func integer: findNextHullPoint (in Points: points,
+                                       in integer: currentIndex) is func
+  result
+    var integer: nextIndex is 0;
+  local
+    var integer: index is 1;
+  begin
+    nextIndex := (currentIndex mod length(points)) + 1;
+    while nextIndex = currentIndex do
+      nextIndex := (nextIndex mod length(points)) + 1;
+    end while;
+    for index range 1 to length(points) do
+      if index <> currentIndex and
+         crossProduct(points[currentIndex], points[index],
+                      points[nextIndex]) > 0.0 then
+        nextIndex := index;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isValidPolygon (in Points: hull) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var integer: index is 1;
+    var integer: first is 1;
+    var integer: second is 1;
+    var integer: third is 1;
+  begin
+    for index range 1 to length(hull) do
+      first := index;
+      second := (index mod length(hull)) + 1;
+      third := ((index + 1) mod length(hull)) + 1;
+      if abs(crossProduct(hull[first], hull[second], hull[third])) > 1.0E-9 then
+        valid := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: addPointToHull (inout Points: hull, in array float: point) is func
+  local
+    var integer: last is 0;
+  begin
+    last := length(hull);
+    if length(hull) > 1 and
+       isPointOnSegment(hull[last - 1], hull[last], point) then
+      hull[last] := point;
+    else
+      hull &:= point;
+    end if;
+  end func;
+
+const func boolean: anySamePoint (in Points: points,
+                                  in array float: point) is forward;
+
+(**
+ *  Find the convex hull using the Jarvis march (gift wrapping).
+ *  Returns an empty array when the points are collinear or fewer
+ *  than three distinct points are supplied.
+ *)
+const func Points: jarvisMarch (in Points: points) is func
+  result
+    var Points: hull is 0 times [] (0.0);
+  local
+    var Points: uniquePoints is 0 times [] (0.0);
+    var integer: index is 1;
+    var integer: leftIndex is 1;
+    var integer: currentIndex is 1;
+    var integer: nextIndex is 1;
+    var integer: last is 0;
+    var boolean: finished is FALSE;
+  begin
+    hull := 0 times [] (0.0);
+    if length(points) > 2 then
+      for index range 1 to length(points) do
+        uniquePoints &:= points[index];
+      end for;
+      uniquePoints := 0 times [] (0.0);
+      for index range 1 to length(points) do
+        if not anySamePoint(uniquePoints, points[index]) then
+          uniquePoints &:= points[index];
+        end if;
+      end for;
+      if length(uniquePoints) > 2 then
+        leftIndex := findLeftmostPoint(uniquePoints);
+        hull := [] (uniquePoints[leftIndex]);
+        currentIndex := leftIndex;
+        while not finished do
+          nextIndex := findNextHullPoint(uniquePoints, currentIndex);
+          if nextIndex = leftIndex or nextIndex = currentIndex then
+            finished := TRUE;
+          else
+            currentIndex := nextIndex;
+            addPointToHull(hull, uniquePoints[currentIndex]);
+          end if;
+        end while;
+        if length(hull) > 2 then
+          last := length(hull);
+          if isPointOnSegment(hull[last - 1], hull[last], hull[1]) then
+            hull := hull[1 .. last - 1];
+          end if;
+          if length(hull) <= 2 or not isValidPolygon(hull) then
+            hull := 0 times [] (0.0);
+          end if;
+        else
+          hull := 0 times [] (0.0);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: anySamePoint (in Points: points, in array float: point) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(points) do
+      if samePoint(points[index], point) then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var Points: hull is 0 times [] (0.0);
+  begin
+    check(length(jarvisMarch([] ([] (0.0, 0.0), [] (1.0, 1.0)))) = 0,
+          "two points have no hull");
+    check(length(jarvisMarch([] ([] (0.0, 0.0), [] (1.0, 0.0),
+                                [] (2.0, 0.0)))) = 0,
+          "collinear points have no hull");
+    hull := jarvisMarch([] ([] (0.0, 0.0), [] (1.0, 1.0), [] (0.0, 1.0),
+                            [] (1.0, 0.0), [] (0.5, 0.5)));
+    check(length(hull) = 4, "square with interior point");
+    check(length(jarvisMarch([] ([] (0.0, 0.0), [] (1.0, 0.0),
+                                [] (0.0, 1.0)))) = 3, "triangle hull");
+    check(length(jarvisMarch([] ([] (1.0, 1.0), [] (1.0, 1.0)))) = 0,
+          "duplicate points have no hull");
+    check(length(jarvisMarch(0 times [] (0.0))) = 0, "empty point set");
+    finishTests("jarvis_march");
+  end func;

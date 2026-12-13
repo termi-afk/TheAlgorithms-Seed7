@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Hash table with per slot linked lists (chaining)                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/hashing/hash_table_with_linked_list.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Every slot is a list of values; new values are pushed in front,
+ *  which is the deque based behaviour of the upstream module.
+ *)
+const type: ChainedHashTable is new struct
+    var array array integer: slots is 0 times (0 times 0);
+    var integer: sizeTable is 0;
+    var integer: chargeFactor is 1;
+  end struct;
+
+const func ChainedHashTable: createChainedTable (in integer: size,
+                                                 in integer: chargeFactor) is func
+  result
+    var ChainedHashTable: table is ChainedHashTable.value;
+  begin
+    table.sizeTable := size;
+    table.chargeFactor := chargeFactor;
+    table.slots := size times (0 times 0);
+  end func;
+
+const func integer: hashFunction (in ChainedHashTable: table,
+                                  in integer: data) is
+  return data mod table.sizeTable;
+
+const proc: addToSlot (inout ChainedHashTable: table, in integer: slot,
+                       in integer: data) is func
+  begin
+    table.slots[slot + 1] := [] (data) & table.slots[slot + 1];
+  end func;
+
+const func boolean: hasRoom (in ChainedHashTable: table) is func
+  result
+    var boolean: room is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to table.sizeTable do
+      if length(table.slots[index]) < table.chargeFactor then
+        room := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Insert ``data`` into its bucket, spilling to the following buckets
+ *  when the home bucket is full and no bucket has room left.
+ *)
+const func integer: insertData (inout ChainedHashTable: table,
+                                in integer: data) is func
+  result
+    var integer: slot is 0;
+  local
+    var integer: candidate is 0;
+    var integer: probes is 0;
+    var boolean: placed is FALSE;
+  begin
+    slot := hashFunction(table, data);
+    if length(table.slots[slot + 1]) = 0 or
+       length(table.slots[slot + 1]) < table.chargeFactor or hasRoom(table) then
+      addToSlot(table, slot, data);
+      placed := TRUE;
+    else
+      candidate := hashFunction(table, slot + 1);
+      while probes < table.sizeTable and not placed do
+        if length(table.slots[candidate + 1]) < table.chargeFactor then
+          addToSlot(table, candidate, data);
+          slot := candidate;
+          placed := TRUE;
+        else
+          candidate := hashFunction(table, candidate + 1);
+          incr(probes);
+        end if;
+      end while;
+      if not placed then
+        addToSlot(table, slot, data);
+      end if;
+    end if;
+  end func;
+
+const func boolean: contains (in ChainedHashTable: table,
+                              in integer: data) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: slot is 0;
+    var integer: index is 1;
+  begin
+    slot := hashFunction(table, data);
+    while index <= length(table.slots[slot + 1]) do
+      if table.slots[slot + 1][index] = data then
+        found := TRUE;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var ChainedHashTable: table is ChainedHashTable.value;
+  begin
+    table := createChainedTable(5, 1);
+    check(insertData(table, 10) = 0, "ten hashes to slot zero");
+    check(insertData(table, 20) = 0, "twenty collides in the same bucket");
+    check(length(table.slots[1]) = 2, "bucket holds both values");
+    check(table.slots[1] = [] (20, 10), "new values are pushed in front");
+    check(contains(table, 10) and contains(table, 20), "both values are found");
+    check(not contains(table, 15), "absent value is not found");
+
+    table := createChainedTable(5, 1);
+    ignore(insertData(table, 10));
+    ignore(insertData(table, 20));
+    ignore(insertData(table, 15));
+    check(table.slots[1] = [] (15, 20, 10), "third collision is prepended");
+    ignore(insertData(table, 11));
+    check(insertData(table, 11) = 1 and length(table.slots[2]) >= 1,
+          "another key uses its own bucket");
+    finishTests("hash_table_with_linked_list");
+  end func;

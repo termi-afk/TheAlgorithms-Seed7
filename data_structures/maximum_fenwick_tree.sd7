@@ -1,0 +1,142 @@
+(********************************************************************)
+(*  Fenwick tree supporting maximum range queries                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/maximum_fenwick_tree.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  ``arr`` and ``tree`` are stored one based, position i of the
+ *  upstream zero based arrays lives at index i + 1.
+ *)
+const type: MaxFenwickTree is new struct
+    var array integer: arr is 0 times 0;
+    var array integer: tree is 0 times 0;
+    var integer: size is 0;
+  end struct;
+
+const func MaxFenwickTree: createMaxFenwickTree (in integer: size) is func
+  result
+    var MaxFenwickTree: fenwick is MaxFenwickTree.value;
+  begin
+    fenwick.size := size;
+    fenwick.arr := size times 0;
+    fenwick.tree := size times 0;
+  end func;
+
+const func integer: lowBit (in integer: number) is
+  return 1 << lowestSetBit(number);
+
+const func integer: getNext (in integer: index) is
+  return index + lowBit(index + 1);
+
+const func integer: getPrev (in integer: index) is
+  return index - lowBit(index + 1);
+
+const proc: update (inout MaxFenwickTree: fenwick, in integer: index,
+                    in integer: value) is func
+  local
+    var integer: oldValue is 0;
+    var integer: position is 0;
+    var integer: oldMaximum is 0;
+    var integer: currentLeftBorder is 0;
+    var integer: bestMax is 0;
+    var integer: child is 0;
+    var boolean: keepGoing is TRUE;
+  begin
+    oldValue := fenwick.arr[index + 1];
+    if value <> oldValue then
+      fenwick.arr[index + 1] := value;
+      position := index;
+      keepGoing := TRUE;
+      while position < fenwick.size and keepGoing do
+        oldMaximum := fenwick.tree[position + 1];
+        if value > oldMaximum then
+          fenwick.tree[position + 1] := value;
+        elsif oldValue = oldMaximum then
+          currentLeftBorder := getPrev(position) + 1;
+          bestMax := fenwick.arr[position + 1];
+          if currentLeftBorder <> position then
+            bestMax := max(0, bestMax);
+          end if;
+          child := position - 1;
+          while child >= currentLeftBorder and bestMax <> oldMaximum do
+            bestMax := max(bestMax, fenwick.tree[child + 1]);
+            child := getPrev(child);
+          end while;
+          fenwick.tree[position + 1] := bestMax;
+          if bestMax = oldMaximum then
+            keepGoing := FALSE;
+          end if;
+        else
+          keepGoing := FALSE;
+        end if;
+        if keepGoing then
+          position := getNext(position);
+        end if;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Maximum over the half open range [left, right).
+ *)
+const func integer: query (in MaxFenwickTree: fenwick, in integer: left,
+                           in integer: right) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: currentLeft is 0;
+  begin
+    low := left;
+    high := right - 1;
+    while low <= high do
+      currentLeft := getPrev(high);
+      if low <= currentLeft then
+        answer := max(answer, fenwick.tree[high + 1]);
+        high := currentLeft;
+      else
+        answer := max(answer, fenwick.arr[high + 1]);
+        decr(high);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var MaxFenwickTree: fenwick is MaxFenwickTree.value;
+  begin
+    fenwick := createMaxFenwickTree(5);
+    check(query(fenwick, 0, 5) = 0, "empty tree answers zero");
+    update(fenwick, 4, 100);
+    check(query(fenwick, 0, 5) = 100, "single update is visible");
+    update(fenwick, 4, 0);
+    update(fenwick, 2, 20);
+    check(query(fenwick, 0, 5) = 20, "removing one value reveals another");
+    update(fenwick, 4, 10);
+    check(query(fenwick, 2, 5) = 20 and query(fenwick, 1, 5) = 20,
+          "narrower ranges still see the maximum");
+    update(fenwick, 2, 0);
+    check(query(fenwick, 0, 5) = 10, "decreasing a value updates ancestors");
+
+    fenwick := createMaxFenwickTree(6);
+    update(fenwick, 5, 1);
+    check(query(fenwick, 5, 6) = 1, "last slot query");
+    fenwick := createMaxFenwickTree(6);
+    update(fenwick, 0, 1000);
+    check(query(fenwick, 0, 1) = 1000, "first slot query");
+
+    fenwick := createMaxFenwickTree(8);
+    update(fenwick, 4, 20);
+    update(fenwick, 5, 1);
+    check(query(fenwick, 0, 6) = 20, "maximum of two updated slots");
+    update(fenwick, 4, 0);
+    check(query(fenwick, 0, 6) = 1, "decreasing the maximum falls back");
+    update(fenwick, 5, 0);
+    check(query(fenwick, 0, 6) = 0, "all values cleared");
+    finishTests("maximum_fenwick_tree");
+  end func;

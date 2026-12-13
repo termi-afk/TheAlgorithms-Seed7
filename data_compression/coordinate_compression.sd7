@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Coordinate compression                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/coordinate_compression.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: coordinateMapType is hash [integer] integer;
+
+const type: CoordinateCompressor is new struct
+    var coordinateMapType: coordinateMap is coordinateMapType.value;
+    var array integer: reverseMap is 0 times 0;
+    var integer: n is 0;
+  end struct;
+
+(**
+ *  Map every distinct value to its rank in sorted order.
+ *)
+const func CoordinateCompressor: createCoordinateCompressor (
+    in array integer: arr) is func
+  result
+    var CoordinateCompressor: compressor is CoordinateCompressor.value;
+  local
+    var array integer: ordered is 0 times 0;
+    var integer: index is 1;
+    var integer: nextKey is 0;
+  begin
+    ordered := sort(arr);
+    compressor.n := length(arr);
+    nextKey := 0;
+    for index range 1 to length(ordered) do
+      if ordered[index] not in compressor.coordinateMap then
+        compressor.coordinateMap @:= [ordered[index]] nextKey;
+        compressor.reverseMap &:= ordered[index];
+        incr(nextKey);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return the compressed coordinate of a value present in the input.
+ *)
+const func integer: compress (in CoordinateCompressor: compressor,
+                              in integer: original) is
+  return compressor.coordinateMap[original];
+
+(**
+ *  Return the original value for a 0-based compressed coordinate.
+ *)
+const func integer: decompress (in CoordinateCompressor: compressor,
+                                in integer: num) is func
+  result
+    var integer: value is 0;
+  begin
+    if num >= 0 and num < length(compressor.reverseMap) then
+      value := compressor.reverseMap[num + 1];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var CoordinateCompressor: compressor is CoordinateCompressor.value;
+  begin
+    compressor := createCoordinateCompressor([] (100, 10, 52, 83));
+    check(compress(compressor, 100) = 3, "100 compresses to 3");
+    check(compress(compressor, 52) = 1, "52 compresses to 1");
+    check(decompress(compressor, 1) = 52, "1 decompresses to 52");
+    check(compressor.coordinateMap[83] = 2, "83 is at compressed coordinate 2");
+    check(compressor.reverseMap[3] = 83, "reverse map keeps 83 at index 2");
+    check(compress(compressor, 10) = 0, "smallest value compresses to 0");
+    compressor := createCoordinateCompressor([] (5, 5, 1));
+    check(compress(compressor, 5) = 1 and compress(compressor, 1) = 0,
+          "duplicates share one coordinate");
+    check(decompress(compressor, 0) = 1 and decompress(compressor, 1) = 5,
+          "decompression of duplicate values");
+    finishTests("coordinate_compression");
+  end func;

@@ -1,0 +1,170 @@
+(********************************************************************)
+(*  Trie / prefix tree                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/trie/trie.py                                     *)
+(*                                                                  *)
+(*  Words are restricted to the letters a .. z, which lets each     *)
+(*  node store its 26 children in a flat index based array.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: ALPHABET_SIZE is 26;
+
+const type: Trie is new struct
+    var array integer: child is 0 times 0;
+    var array boolean: isLeaf is 0 times FALSE;
+  end struct;
+
+const proc: clearTrie (inout Trie: trie) is func
+  begin
+    trie.child := 0 times 0;
+    trie.isLeaf := 0 times FALSE;
+  end func;
+
+const func integer: addNode (inout Trie: trie) is func
+  result
+    var integer: node is 0;
+  begin
+    trie.child := trie.child & (ALPHABET_SIZE times 0);
+    trie.isLeaf &:= [] (FALSE);
+    node := length(trie.isLeaf);
+  end func;
+
+const func integer: childSlot (in integer: node, in char: letter) is
+  return (node - 1) * ALPHABET_SIZE + ord(letter) - ord('a') + 1;
+
+(**
+ *  Insert a word into the trie.
+ *)
+const proc: insertWord (inout Trie: trie, in string: word) is func
+  local
+    var integer: node is 1;
+    var integer: slot is 0;
+    var integer: next is 0;
+    var integer: position is 1;
+  begin
+    for position range 1 to length(word) do
+      slot := childSlot(node, word[position]);
+      next := trie.child[slot];
+      if next = 0 then
+        next := addNode(trie);
+        trie.child[slot] := next;
+      end if;
+      node := next;
+    end for;
+    trie.isLeaf[node] := TRUE;
+  end func;
+
+const func boolean: findWord (in Trie: trie, in string: word) is func
+  result
+    var boolean: found is TRUE;
+  local
+    var integer: node is 1;
+    var integer: position is 1;
+  begin
+    while position <= length(word) and found do
+      node := trie.child[childSlot(node, word[position])];
+      if node = 0 then
+        found := FALSE;
+      end if;
+      incr(position);
+    end while;
+    if found then
+      found := trie.isLeaf[node];
+    end if;
+  end func;
+
+const func boolean: hasChildren (in Trie: trie, in integer: node) is func
+  result
+    var boolean: children is FALSE;
+  local
+    var integer: offset is 1;
+  begin
+    for offset range 1 to ALPHABET_SIZE do
+      if trie.child[(node - 1) * ALPHABET_SIZE + offset] <> 0 then
+        children := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Remove ``word`` recursively; returns TRUE when the node itself can
+ *  be pruned from its parent.
+ *)
+const func boolean: deleteFrom (inout Trie: trie, in integer: node,
+                                in string: word,
+                                in integer: position) is func
+  result
+    var boolean: prune is FALSE;
+  local
+    var integer: slot is 0;
+    var integer: next is 0;
+  begin
+    if position > length(word) then
+      if trie.isLeaf[node] then
+        trie.isLeaf[node] := FALSE;
+        prune := not hasChildren(trie, node);
+      end if;
+    else
+      slot := childSlot(node, word[position]);
+      next := trie.child[slot];
+      if next <> 0 then
+        if deleteFrom(trie, next, word, position + 1) then
+          trie.child[slot] := 0;
+          prune := not hasChildren(trie, node);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: deleteWord (inout Trie: trie, in string: word) is func
+  local
+    var boolean: ignored is FALSE;
+  begin
+    ignored := deleteFrom(trie, 1, word, 1);
+  end func;
+
+const func Trie: createTrie is func
+  result
+    var Trie: trie is Trie.value;
+  local
+    var integer: ignored is 0;
+  begin
+    clearTrie(trie);
+    ignored := addNode(trie);
+  end func;
+
+const proc: main is func
+  local
+    var Trie: trie is Trie.value;
+    var array string: words is [] ("banana", "bananas", "bandana",
+                                   "band", "apple", "all", "beast");
+    var boolean: allFound is TRUE;
+    var integer: index is 1;
+  begin
+    trie := createTrie;
+    for index range 1 to length(words) do
+      insertWord(trie, words[index]);
+      allFound := allFound and findWord(trie, words[index]);
+    end for;
+    check(allFound, "all inserted words are found");
+    check(not findWord(trie, "bandanas") and not findWord(trie, "apps"),
+          "absent words are rejected");
+    check(findWord(trie, "apple") and findWord(trie, "all"),
+          "apple and all are present");
+    check(not findWord(trie, "banan"), "a prefix is not a word");
+
+    deleteWord(trie, "all");
+    check(not findWord(trie, "all"), "deleted word is gone");
+    deleteWord(trie, "banana");
+    check(not findWord(trie, "banana") and findWord(trie, "bananas"),
+          "deleting banana keeps bananas");
+    deleteWord(trie, "does-not-exist");
+    check(findWord(trie, "bananas") and findWord(trie, "beast"),
+          "deleting an absent word changes nothing");
+    check(findWord(trie, "bandana") and findWord(trie, "apple"),
+          "unrelated words survive deletion");
+    finishTests("trie");
+  end func;

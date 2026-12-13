@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Energy conversions                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/energy_conversions.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: energyFactor (in string: unit) is func
+  result
+    var float: factor is 0.0;
+  begin
+    if unit = "joule" then factor := 1.0;
+    elsif unit = "kilojoule" then factor := 1000.0;
+    elsif unit = "megajoule" then factor := 1000000.0;
+    elsif unit = "gigajoule" then factor := 1000000000.0;
+    elsif unit = "wattsecond" then factor := 1.0;
+    elsif unit = "watthour" then factor := 3600.0;
+    elsif unit = "kilowatthour" then factor := 3600000.0;
+    elsif unit = "newtonmeter" then factor := 1.0;
+    elsif unit = "calorie_nutr" then factor := 4186.8;
+    elsif unit = "kilocalorie_nutr" then factor := 4186800.0;
+    elsif unit = "electronvolt" then factor := 1.602176634e-19;
+    elsif unit = "britishthermalunit_it" then factor := 1055.05585;
+    elsif unit = "footpound" then factor := 1.355818;
+    end if;
+  end func;
+
+(**
+ *  Convert a value between energy units.
+ *)
+const func float: energyConversion (in string: fromType, in string: toType,
+                                    in float: value) is func
+  result
+    var float: converted is 0.0;
+  begin
+    converted := value * energyFactor(fromType) / energyFactor(toType);
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is func
+  result
+    var boolean: close is FALSE;
+  local
+    var float: scale is 1.0;
+  begin
+    scale := abs(expected);
+    if scale < 1.0 then
+      scale := 1.0;
+    end if;
+    close := abs(actual - expected) <= 0.0000001 * scale;
+  end func;
+
+const proc: main is func
+  begin
+    check(near(energyConversion("joule", "kilojoule", 1.0), 0.001), "joule to kilojoule");
+    check(near(energyConversion("kilojoule", "joule", 1.0), 1000.0), "kilojoule to joule");
+    check(near(energyConversion("kilowatthour", "joule", 1.0), 3600000.0),
+          "kilowatthour to joule");
+    check(near(energyConversion("joule", "calorie_nutr", 1.0), 0.000238845897),
+          "joule to calorie");
+    check(near(energyConversion("electronvolt", "joule", 1.0), 1.602176634e-19),
+          "electronvolt to joule");
+    check(near(energyConversion("britishthermalunit_it", "footpound", 1.0),
+               778.169230678), "BTU to footpound");
+    check(near(energyConversion("watthour", "joule", 2.0), 7200.0), "watthour to joule");
+    finishTests("energy_conversions");
+  end func;

@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  Power sum                                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/power_sum.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Count representations of ``neededSum`` as a sum of distinct
+ *  ``power``-th powers of natural numbers.
+ *)
+const proc: powerSumBacktrack (in integer: neededSum, in integer: power,
+                               in integer: currentNumber, in integer: currentSum,
+                               inout integer: solutionsCount) is func
+  local
+    var integer: currentPower is 0;
+  begin
+    if currentSum = neededSum then
+      incr(solutionsCount);
+    else
+      currentPower := currentNumber ** power;
+      if currentSum + currentPower <= neededSum then
+        powerSumBacktrack(neededSum, power, currentNumber + 1,
+                          currentSum + currentPower, solutionsCount);
+      end if;
+      if currentPower < neededSum then
+        powerSumBacktrack(neededSum, power, currentNumber + 1, currentSum,
+                          solutionsCount);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Number of ways to write ``neededSum`` as a sum of distinct
+ *  ``power``-th powers.  Invalid ranges raise RANGE_ERROR.
+ *)
+const func integer: solve (in integer: neededSum, in integer: power) is func
+  result
+    var integer: solutionsCount is 0;
+  begin
+    if neededSum < 1 or neededSum > 1000 or power < 2 or power > 10 then
+      raise RANGE_ERROR;
+    end if;
+    powerSumBacktrack(neededSum, power, 1, 0, solutionsCount);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(13, 2) = 1, "thirteen as squares");
+    check(solve(10, 2) = 1, "ten as squares");
+    check(solve(10, 3) = 0, "ten as cubes");
+    check(solve(20, 2) = 1, "twenty as squares");
+    check(solve(15, 10) = 0, "fifteen as tenth powers");
+    check(solve(16, 2) = 1, "sixteen as squares");
+    check(solve(100, 2) = 3, "hundred as squares");
+    check(solve(1, 2) = 1, "one as a square");
+    finishTests("power_sum");
+  end func;

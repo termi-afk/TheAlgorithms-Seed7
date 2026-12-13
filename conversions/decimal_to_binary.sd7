@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Decimal to binary                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/decimal_to_binary.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Convert an integer to its binary representation prefixed with
+ *  ``0b``. Negative values are prefixed with ``-0b``.
+ *)
+const func string: decimal_to_binary (in integer: number) is func
+  result
+    var string: binary is "";
+  local
+    var integer: n is 0;
+  begin
+    if number = 0 then
+      binary := "0b0";
+    else
+      n := number;
+      if n < 0 then
+        n := -n;
+      end if;
+      while n > 0 do
+        binary := str(n mod 2) & binary;
+        n := n div 2;
+      end while;
+      if number < 0 then
+        binary := "-0b" & binary;
+      else
+        binary := "0b" & binary;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Recursively render a non-negative integer in base two.
+ *)
+const func string: decimal_to_binary_recursive_helper (in integer: decimal) is func
+  result
+    var string: binary is "";
+  begin
+    if decimal <= 1 then
+      binary := str(decimal);
+    else
+      binary := decimal_to_binary_recursive_helper(decimal div 2) &
+                str(decimal mod 2);
+    end if;
+  end func;
+
+(**
+ *  Recursive variant of ``decimal_to_binary`` for integer input.
+ *)
+const func string: decimal_to_binary_recursive (in integer: number) is func
+  result
+    var string: binary is "";
+  begin
+    if number < 0 then
+      binary := "-0b" & decimal_to_binary_recursive_helper(-number);
+    else
+      binary := "0b" & decimal_to_binary_recursive_helper(number);
+    end if;
+  end func;
+
+(**
+ *  Recursive variant accepting a decimal string, as in the upstream
+ *  doctests.
+ *)
+const func string: decimal_to_binary_recursive (in string: number) is func
+  result
+    var string: binary is "";
+  local
+    var string: stripped is "";
+    var string: digits is "";
+    var boolean: negative is FALSE;
+    var boolean: valid is TRUE;
+    var integer: index is 1;
+  begin
+    stripped := trim(number);
+    if length(stripped) <> 0 and stripped[1] = '-' then
+      negative := TRUE;
+      if length(stripped) > 1 then
+        digits := stripped[2 .. length(stripped)];
+      end if;
+    else
+      digits := stripped;
+    end if;
+    for index range 1 to length(digits) do
+      if digits[index] < '0' or digits[index] > '9' then
+        valid := FALSE;
+      end if;
+    end for;
+    if not valid or length(digits) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    binary := decimal_to_binary_recursive_helper(integer(digits));
+    if negative then
+      binary := "-0b" & binary;
+    else
+      binary := "0b" & binary;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(decimal_to_binary(0) = "0b0", "zero is 0b0");
+    check(decimal_to_binary(2) = "0b10", "2 is 0b10");
+    check(decimal_to_binary(7) = "0b111", "7 is 0b111");
+    check(decimal_to_binary(35) = "0b100011", "35 is 0b100011");
+    check(decimal_to_binary(-2) = "-0b10", "negative values get -0b prefix");
+    check(decimal_to_binary_recursive(40) = "0b101000", "recursive 40");
+    check(decimal_to_binary_recursive(-40) = "-0b101000", "recursive -40");
+    check(decimal_to_binary_recursive("72") = "0b1001000", "recursive string input");
+    finishTests("decimal_to_binary");
+  end func;

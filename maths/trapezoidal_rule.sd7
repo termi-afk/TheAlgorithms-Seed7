@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Trapezoidal rule                                                *)
+(*  Ported from TheAlgorithms/Python: maths/trapezoidal_rule.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Function to integrate: f(x) = x^2.
+ *)
+const func float: f (in float: x) is func
+  result
+    var float: value is 0.0;
+  begin
+    value := x * x;
+  end func;
+
+(**
+ *  Points a + h, a + 2h, ... strictly inside (a, b).
+ *)
+const func array float: makePoints (in float: a, in float: b,
+                                    in float: h) is func
+  result
+    var array float: points is 0 times 0.0;
+  local
+    var float: x is 0.0;
+  begin
+    x := a + h;
+    while x <= b - h do
+      points &:= x;
+      x +:= h;
+    end while;
+  end func;
+
+(**
+ *  Extended trapezoidal rule for the integral of f over boundary.
+ *)
+const func float: trapezoidalRule (in array float: boundary,
+                                   in float: steps) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: h is 0.0;
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: x is 0.0;
+  begin
+    a := boundary[1];
+    b := boundary[2];
+    h := (b - a) / steps;
+    value := (h / 2.0) * f(a);
+    x := a + h;
+    while x <= b - h do
+      value +:= h * f(x);
+      x +:= h;
+    end while;
+    value +:= (h / 2.0) * f(b);
+  end func;
+
+const proc: main is func
+  begin
+    check(makePoints(0.0, 10.0, 2.5) = [] (2.5, 5.0, 7.5),
+          "points with step 2.5");
+    check(makePoints(1.0, 21.0, 5.0) = [] (6.0, 11.0, 16.0),
+          "points with step 5");
+    check(makePoints(1.0, 5.0, 2.0) = [] (3.0), "single interior point");
+    check(makePoints(1.0, 4.0, 3.0) = (0 times 0.0), "no interior points");
+    check(abs(trapezoidalRule([] (0.0, 1.0), 10.0) - 0.33333) < 0.01,
+          "integral of x^2 from 0 to 1 with 10 steps");
+    check(abs(trapezoidalRule([] (0.0, 1.0), 100.0) - 0.33333) < 0.01,
+          "integral of x^2 from 0 to 1 with 100 steps");
+    check(abs(trapezoidalRule([] (0.0, 2.0), 1000.0) - 2.66667) < 0.01,
+          "integral of x^2 from 0 to 2");
+    check(abs(trapezoidalRule([] (1.0, 2.0), 1000.0) - 2.33333) < 0.01,
+          "integral of x^2 from 1 to 2");
+    finishTests("trapezoidal_rule");
+  end func;

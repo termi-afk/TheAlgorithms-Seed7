@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  Trapping rain water                                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/trapped_water.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Total rainwater trapped by the bars of ``heights``.
+ *  Negative heights raise RANGE_ERROR.
+ *)
+const func integer: trappedRainwater (in array integer: heights) is func
+  result
+    var integer: trapped is 0;
+  local
+    var array integer: leftMax is 0 times 0;
+    var array integer: rightMax is 0 times 0;
+    var integer: index is 1;
+    var integer: highest is 0;
+    var integer: level is 0;
+  begin
+    if length(heights) = 0 then
+      trapped := 0;
+    else
+      for index range 1 to length(heights) do
+        if heights[index] < 0 then
+          raise RANGE_ERROR;
+        end if;
+      end for;
+      leftMax := length(heights) times 0;
+      rightMax := length(heights) times 0;
+      leftMax[1] := heights[1];
+      for index range 2 to length(heights) do
+        highest := heights[index];
+        if leftMax[index - 1] > highest then
+          highest := leftMax[index - 1];
+        end if;
+        leftMax[index] := highest;
+      end for;
+      rightMax[length(heights)] := heights[length(heights)];
+      for index range length(heights) - 1 downto 1 do
+        highest := heights[index];
+        if rightMax[index + 1] > highest then
+          highest := rightMax[index + 1];
+        end if;
+        rightMax[index] := highest;
+      end for;
+      for index range 1 to length(heights) do
+        level := leftMax[index];
+        if rightMax[index] < level then
+          level := rightMax[index];
+        end if;
+        trapped +:= level - heights[index];
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(trappedRainwater([] (0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1)) = 6,
+          "classic histogram");
+    check(trappedRainwater([] (7, 1, 5, 3, 6, 4)) = 9, "second doctest");
+    check(trappedRainwater(0 times 0) = 0, "empty heights");
+    check(trappedRainwater([] (1)) = 0, "single bar");
+    check(trappedRainwater([] (1, 2)) = 0, "two ascending bars");
+    check(trappedRainwater([] (3, 0, 3)) = 3, "one valley");
+    check(trappedRainwater([] (2, 0, 2, 0, 2)) = 4, "two valleys");
+    finishTests("trapped_water");
+  end func;

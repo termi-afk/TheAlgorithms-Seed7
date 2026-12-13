@@ -1,0 +1,172 @@
+(********************************************************************)
+(*  Convolutional neural network kernels                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/convolution_neural_network.py                *)
+(*                                                                  *)
+(*  Only the portable numerical kernels are ported: convolution,    *)
+(*  average/max pooling and matrix flattening.  The pickle model    *)
+(*  serialization and matplotlib plotting are I/O wrappers.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: tensor is array matrix;
+
+const func float: sig (in float: x) is
+  return 1.0 / (1.0 + exp(-x));
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+(**
+ *  Convolve one square kernel over ``data``.
+ *  Returns the feature map and the flattened receptive fields.
+ *)
+const func matrix: convolve (in matrix: data, in matrix: kernel,
+                             in float: threshold, in integer: stride,
+                             inout matrix: flattened) is func
+  result
+    var matrix: featureMap is 0 times 0 times 0.0;
+  local
+    var integer: sizeData is 1;
+    var integer: sizeKernel is 1;
+    var integer: sizeMap is 1;
+    var integer: focusRow is 1;
+    var integer: focusCol is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: net is 0.0;
+    var integer: flatIndex is 1;
+  begin
+    sizeData := length(data);
+    sizeKernel := length(kernel);
+    sizeMap := (sizeData - sizeKernel) div stride + 1;
+    featureMap := zeros(sizeMap, sizeMap);
+    flattened := zeros(sizeMap * sizeMap, sizeKernel * sizeKernel);
+    flatIndex := 1;
+    for focusRow range 0 to sizeMap - 1 do
+      for focusCol range 0 to sizeMap - 1 do
+        net := 0.0;
+        for row range 1 to sizeKernel do
+          for col range 1 to sizeKernel do
+            net +:= data[focusRow * stride + row][focusCol * stride + col] *
+                    kernel[row][col];
+            flattened[flatIndex][(row - 1) * sizeKernel + col] :=
+                data[focusRow * stride + row][focusCol * stride + col];
+          end for;
+        end for;
+        featureMap[focusRow + 1][focusCol + 1] := sig(net - threshold);
+        incr(flatIndex);
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Pool every ``size`` x ``size`` block of the feature map.  When
+ *  ``average`` is FALSE the maximum of each block is used.
+ *)
+const func matrix: pool (in matrix: featureMap, in integer: size,
+                         in boolean: average) is func
+  result
+    var matrix: pooled is 0 times 0 times 0.0;
+  local
+    var integer: mapSize is 1;
+    var integer: pooledSize is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: sum is 0.0;
+    var float: best is 0.0;
+  begin
+    mapSize := length(featureMap);
+    pooledSize := mapSize div size;
+    pooled := zeros(pooledSize, pooledSize);
+    for row range 1 to pooledSize do
+      for col range 1 to pooledSize do
+        sum := 0.0;
+        best := featureMap[(row - 1) * size + 1][(col - 1) * size + 1];
+        for i range 1 to size do
+          for j range 1 to size do
+            sum +:= featureMap[(row - 1) * size + i][(col - 1) * size + j];
+            if featureMap[(row - 1) * size + i][(col - 1) * size + j] > best then
+              best := featureMap[(row - 1) * size + i][(col - 1) * size + j];
+            end if;
+          end for;
+        end for;
+        if average then
+          pooled[row][col] := sum / flt(size * size);
+        else
+          pooled[row][col] := best;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array float: flatten (in matrix: data) is func
+  result
+    var array float: flat is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    flat := (length(data) * length(data[1])) times 0.0;
+    for row range 1 to length(data) do
+      for col range 1 to length(data[row]) do
+        flat[(row - 1) * length(data[row]) + col] := data[row][col];
+      end for;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var matrix: data is [] ([] (1.0, 2.0, 3.0), [] (4.0, 5.0, 6.0),
+                            [] (7.0, 8.0, 9.0));
+    var matrix: kernel is [] ([] (1.0, 1.0), [] (1.0, 1.0));
+    var matrix: featureMap is 0 times 0 times 0.0;
+    var matrix: flat is 0 times 0 times 0.0;
+    var matrix: avgPooled is 0 times 0 times 0.0;
+    var matrix: maxPooled is 0 times 0 times 0.0;
+    var matrix: map4 is [] ([] (1.0, 2.0, 3.0, 4.0),
+                            [] (5.0, 6.0, 7.0, 8.0),
+                            [] (9.0, 10.0, 11.0, 12.0),
+                            [] (13.0, 14.0, 15.0, 16.0));
+    var array float: flattenedMap is 0 times 0.0;
+  begin
+    featureMap := convolve(data, kernel, 0.0, 1, flat);
+    check(length(featureMap) = 2 and length(featureMap[1]) = 2, "feature map 2x2");
+    check(near(featureMap[1][1], sig(12.0)), "top-left receptive field");
+    check(near(featureMap[1][2], sig(16.0)), "top-right receptive field");
+    check(near(featureMap[2][1], sig(24.0)), "bottom-left receptive field");
+    check(near(featureMap[2][2], sig(28.0)), "bottom-right receptive field");
+    check(length(flat) = 4 and length(flat[1]) = 4, "four flattened patches");
+    check(near(flat[1][1], 1.0) and near(flat[1][4], 5.0), "patch values");
+    avgPooled := pool(map4, 2, TRUE);
+    maxPooled := pool(map4, 2, FALSE);
+    check(near(avgPooled[1][1], 3.5), "average pooling top-left");
+    check(near(avgPooled[2][2], 13.5), "average pooling bottom-right");
+    check(near(maxPooled[1][1], 6.0), "max pooling top-left");
+    check(near(maxPooled[2][2], 16.0), "max pooling bottom-right");
+    flattenedMap := flatten(map4);
+    check(length(flattenedMap) = 16, "flattened length");
+    check(near(flattenedMap[1], 1.0) and near(flattenedMap[16], 16.0),
+          "flatten order");
+    finishTests("convolution_neural_network");
+  end func;

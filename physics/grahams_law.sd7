@@ -1,0 +1,101 @@
+(********************************************************************)
+(*  Graham's law of effusion                                        *)
+(*  Ported from TheAlgorithms/Python: physics/grahams_law.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  All gas parameters must be strictly positive.  *)
+const func boolean: validGrahamInput (in array float: values) is func
+  result
+    var boolean: valid is length(values) > 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] <= 0.0 then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+(*  r1 / r2 = sqrt(m2 / m1).  *)
+const func float: effusionRatio (in float: molarMass1,
+    in float: molarMass2) is func
+  result
+    var float: ratio is 0.0;
+  begin
+    if not validGrahamInput([] (molarMass1, molarMass2)) then
+      raise RANGE_ERROR;
+    end if;
+    ratio := round10(sqrt(molarMass2 / molarMass1), 6);
+  end func;
+
+(*  r1 = r2 * sqrt(m2 / m1).  *)
+const func float: firstEffusionRate (in float: effusionRate,
+    in float: molarMass1, in float: molarMass2) is func
+  result
+    var float: rate is 0.0;
+  begin
+    if not validGrahamInput([] (effusionRate, molarMass1, molarMass2)) then
+      raise RANGE_ERROR;
+    end if;
+    rate := round10(effusionRate * sqrt(molarMass2 / molarMass1), 6);
+  end func;
+
+(*  r2 = r1 / sqrt(m2 / m1).  *)
+const func float: secondEffusionRate (in float: effusionRate,
+    in float: molarMass1, in float: molarMass2) is func
+  result
+    var float: rate is 0.0;
+  begin
+    if not validGrahamInput([] (effusionRate, molarMass1, molarMass2)) then
+      raise RANGE_ERROR;
+    end if;
+    rate := round10(effusionRate / sqrt(molarMass2 / molarMass1), 6);
+  end func;
+
+(*  m1 = m2 / (r1 / r2)^2.  *)
+const func float: firstMolarMass (in float: molarMass, in float: rate1,
+    in float: rate2) is func
+  result
+    var float: mass is 0.0;
+  begin
+    if not validGrahamInput([] (molarMass, rate1, rate2)) then
+      raise RANGE_ERROR;
+    end if;
+    mass := round10(molarMass / (rate1 / rate2) ** 2, 6);
+  end func;
+
+(*  m2 = m1 * (r1 / r2)^2.  *)
+const func float: secondMolarMass (in float: molarMass, in float: rate1,
+    in float: rate2) is func
+  result
+    var float: mass is 0.0;
+  begin
+    if not validGrahamInput([] (molarMass, rate1, rate2)) then
+      raise RANGE_ERROR;
+    end if;
+    mass := round10((rate1 / rate2) ** 2 / molarMass, 6);
+  end func;
+
+const proc: main is func
+  begin
+    check(effusionRatio(2.016, 4.002) = 1.408943, "ratio of hydrogen to helium");
+    check(firstEffusionRate(1.0, 2.016, 4.002) = 1.408943,
+        "first rate from helium rate");
+    check(secondEffusionRate(1.0, 2.016, 4.002) = 0.709752,
+        "second rate from helium rate");
+    check(firstMolarMass(2.0, 1.408943, 0.709752) = 0.507524,
+        "first molar mass");
+    check(secondMolarMass(2.0, 1.408943, 0.709752) = 1.970351,
+        "second molar mass");
+    check(validGrahamInput([] (2.016, 4.002)), "positive masses are valid");
+    check(not validGrahamInput([] (-2.016, 4.002)),
+        "negative molar mass is rejected");
+    check(not validGrahamInput(0 times 0.0), "empty input is rejected");
+    finishTests("grahams_law");
+  end func;

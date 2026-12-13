@@ -1,0 +1,94 @@
+(********************************************************************)
+(*  Linked list from a sequence                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  from_sequence.py                                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: values is 0 times 0;
+var array integer: nexts is 0 times 0;
+
+const proc: resetList is func
+  begin
+    values := 0 times 0;
+    nexts := 0 times 0;
+  end func;
+
+const func integer: newNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    values &:= [] (value);
+    nexts &:= [] (0);
+    node := length(values);
+  end func;
+
+(**
+ *  Build a linked list from the elements and return its head.
+ *  An empty sequence yields head 0, mirroring the guarded Python
+ *  error branch without aborting the port.
+ *)
+const func integer: makeLinkedList (in array integer: elements) is func
+  result
+    var integer: listHead is 0;
+  local
+    var integer: index is 1;
+    var integer: current is 0;
+    var integer: node is 0;
+  begin
+    if length(elements) <> 0 then
+      listHead := newNode(elements[1]);
+      current := listHead;
+      for index range 2 to length(elements) do
+        node := newNode(elements[index]);
+        nexts[current] := node;
+        current := node;
+      end for;
+    end if;
+  end func;
+
+const func string: nodeString (in integer: listHead) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+  begin
+    node := listHead;
+    while node <> 0 do
+      rendered &:= "<" & str(values[node]) & "> ---> ";
+      node := nexts[node];
+    end while;
+    rendered &:= "<END>";
+  end func;
+
+const proc: main is func
+  local
+    var integer: listHead is 0;
+  begin
+    resetList;
+    listHead := makeLinkedList(0 times 0);
+    check(listHead = 0, "empty sequence produces no head");
+
+    resetList;
+    listHead := makeLinkedList([] (1));
+    check(nodeString(listHead) = "<1> ---> <END>", "single element list");
+    check(values[listHead] = 1, "single element value");
+
+    resetList;
+    listHead := makeLinkedList([] (1, 3, 5, 32, 44, 12, 43));
+    check(nodeString(listHead) =
+          "<1> ---> <3> ---> <5> ---> <32> ---> <44> ---> <12> ---> <43> ---> <END>",
+          "seven element list renders in order");
+    check(values[listHead] = 1, "head holds the first element");
+    check(nexts[listHead] <> 0 and values[nexts[listHead]] = 3,
+          "second node holds the second element");
+
+    resetList;
+    listHead := makeLinkedList([] (-5, 0, 7));
+    check(nodeString(listHead) = "<-5> ---> <0> ---> <7> ---> <END>",
+          "negative and zero values");
+    finishTests("from_sequence");
+  end func;

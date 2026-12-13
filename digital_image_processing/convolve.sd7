@@ -1,0 +1,91 @@
+(********************************************************************)
+(*  Image convolution with edge padding                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/filters/convolve.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Clamp an index to the valid range of an array of the given length.
+ *)
+const func integer: clampIndex (in integer: index, in integer: length) is func
+  result
+    var integer: clamped is 0;
+  begin
+    if index < 1 then
+      clamped := 1;
+    elsif index > length then
+      clamped := length;
+    else
+      clamped := index;
+    end if;
+  end func;
+
+(**
+ *  Convolve with edge padding, returning an image of the same size.
+ *)
+const func intMatrix: imgConvolve (in intMatrix: image,
+                                   in intMatrix: kernel) is func
+  result
+    var intMatrix: convolved is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: centerY is 0;
+    var integer: centerX is 0;
+    var integer: sourceRow is 0;
+    var integer: sourceCol is 0;
+    var integer: total is 0;
+  begin
+    centerY := length(kernel) div 2;
+    centerX := length(kernel[1]) div 2;
+    for row range 1 to length(image) do
+      convolved &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        total := 0;
+        for i range 1 to length(kernel) do
+          for j range 1 to length(kernel[i]) do
+            sourceRow := clampIndex(row + i - 1 - centerY, length(image));
+            sourceCol := clampIndex(col + j - 1 - centerX,
+                                    length(image[row]));
+            total +:= kernel[i][j] * image[sourceRow][sourceCol];
+          end for;
+        end for;
+        convolved[row] &:= total;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    image := [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9));
+    check(imgConvolve(image, [] ([] (0, 0, 0), [] (0, 1, 0),
+                                 [] (0, 0, 0))) = image,
+          "an identity kernel reproduces the image");
+    check(imgConvolve(image, [] ([] (0, 0, 0), [] (0, 0, 0),
+                                 [] (0, 0, 0))) =
+          [] ([] (0, 0, 0), [] (0, 0, 0), [] (0, 0, 0)),
+          "a zero kernel produces a zero image");
+    check(imgConvolve([] ([] (5, 5), [] (5, 5)),
+                      [] ([] (0, 1, 0), [] (1, -4, 1), [] (0, 1, 0))) =
+          [] ([] (0, 0), [] (0, 0)),
+          "the Laplacian of a constant image is zero");
+    check(imgConvolve([] ([] (1, 2), [] (3, 4)),
+                      [] ([] (1, 0), [] (0, 0)))[1][1] = 1,
+          "a corner kernel picks the top-left pixel");
+    check(imgConvolve([] ([] (1, 2), [] (3, 4)),
+                      [] ([] (0, 0), [] (0, 1)))[1][1] = 1,
+          "edge padding clamps at the border");
+    check(imgConvolve([] ([] (10)), [] ([] (2))) = [] ([] (20)),
+          "a single pixel scales by the kernel");
+    finishTests("convolve");
+  end func;

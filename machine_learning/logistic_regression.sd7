@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Logistic regression from scratch                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/logistic_regression.py                     *)
+(*                                                                  *)
+(*  The iris loading and plotting are not ported; the classifier    *)
+(*  kernel is complete.                                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func float: sigmoidFunction (in float: z) is
+  return 1.0 / (1.0 + exp(-z));
+
+const func float: costFunction (in vector: h, in vector: y) is func
+  result
+    var float: cost is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(h) do
+      cost +:= -y[index] * log(h[index]) -
+               (1.0 - y[index]) * log(1.0 - h[index]);
+    end for;
+    cost /:= flt(length(h));
+  end func;
+
+const func float: logLikelihood (in matrix: x, in vector: y,
+                                 in vector: weights) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: score is 0.0;
+  begin
+    for row range 1 to length(x) do
+      score := 0.0;
+      for col range 1 to length(weights) do
+        score +:= x[row][col] * weights[col];
+      end for;
+      value +:= y[row] * score - log(1.0 + exp(score));
+    end for;
+  end func;
+
+(**
+ *  Batch gradient descent for logistic regression.
+ *)
+const func vector: logisticRegression (in float: alpha, in matrix: x,
+                                       in vector: y,
+                                       in integer: maxIterations) is func
+  result
+    var vector: theta is 0 times 0.0;
+  local
+    var integer: iteration is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var vector: gradient is 0 times 0.0;
+    var float: z is 0.0;
+    var float: h is 0.0;
+  begin
+    theta := length(x[1]) times 0.0;
+    for iteration range 1 to maxIterations do
+      gradient := length(theta) times 0.0;
+      for row range 1 to length(x) do
+        z := 0.0;
+        for col range 1 to length(theta) do
+          z +:= x[row][col] * theta[col];
+        end for;
+        h := sigmoidFunction(z);
+        for col range 1 to length(theta) do
+          gradient[col] +:= x[row][col] * (h - y[row]);
+        end for;
+      end for;
+      for col range 1 to length(theta) do
+        theta[col] -:= alpha * gradient[col] / flt(length(y));
+      end for;
+    end for;
+  end func;
+
+const func array float: predictProb (in matrix: x, in vector: theta) is func
+  result
+    var array float: probabilities is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: z is 0.0;
+  begin
+    probabilities := length(x) times 0.0;
+    for row range 1 to length(x) do
+      z := 0.0;
+      for col range 1 to length(theta) do
+        z +:= x[row][col] * theta[col];
+      end for;
+      probabilities[row] := sigmoidFunction(z);
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var vector: estimations is 0 times 0.0;
+    var matrix: x is 0 times 0 times 0.0;
+    var vector: y is 0 times 0.0;
+    var vector: theta is 0 times 0.0;
+    var array float: probabilities is 0 times 0.0;
+    var integer: row is 1;
+  begin
+    check(near(sigmoidFunction(4.0), 0.9820137900379085), "sigmoid at four");
+    estimations := [] (sigmoidFunction(0.3), sigmoidFunction(-4.3),
+                       sigmoidFunction(8.1));
+    check(near(costFunction(estimations, [] (1.0, 0.0, 1.0)),
+               0.18937868932131605), "cost first example");
+    estimations := [] (sigmoidFunction(4.0), sigmoidFunction(3.0),
+                       sigmoidFunction(1.0));
+    check(near(costFunction(estimations, [] (1.0, 0.0, 0.0)),
+               1.459999655669926), "cost second example");
+    check(near(costFunction([] (0.5), [] (1.0)), 0.6931471805599453),
+          "cost at one half");
+    check(near(logLikelihood([] ([] (1.0), [] (2.0)), [] (1.0, 0.0),
+                             [] (0.0)), -1.3862943611198906), "log likelihood");
+    x := [] ([] (1.0, 0.0, 0.0), [] (1.0, 0.0, 1.0), [] (1.0, 1.0, 0.0),
+             [] (1.0, 1.0, 1.0));
+    y := [] (0.0, 1.0, 1.0, 1.0);
+    theta := logisticRegression(0.5, x, y, 3000);
+    probabilities := predictProb(x, theta);
+    check(probabilities[1] < 0.5, "negative example below threshold");
+    check(probabilities[2] > 0.5 and probabilities[3] > 0.5 and
+          probabilities[4] > 0.5, "positive examples above threshold");
+    check(costFunction(probabilities, y) < 0.2, "low final cost");
+    theta := logisticRegression(0.5, x, y, 0);
+    check(theta = [] (0.0, 0.0, 0.0), "zero iterations keeps zero weights");
+    check(x[4][1] = 1.0 and length(x) = 4, "design matrix shape");
+    finishTests("logistic_regression");
+  end func;

@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Topological sort (depth first search)                           *)
+(*  Ported from TheAlgorithms/Python: graphs/g_topological_sort.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+var intMatrix: topoGraph is 0 times 0 times 0;
+var array boolean: topoVisited is 0 times FALSE;
+var array integer: topoStack is 0 times 0;
+
+const proc: visit (in integer: vertex) is func
+  local
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    topoVisited[vertex + 1] := TRUE;
+    for index range 1 to length(topoGraph[vertex + 1]) do
+      neighbour := topoGraph[vertex + 1][index];
+      if not topoVisited[neighbour + 1] then
+        visit(neighbour);
+      end if;
+    end for;
+    topoStack &:= vertex;
+  end func;
+
+(**
+ *  Topologically order a directed acyclic graph given as an
+ *  adjacency list.  The result is the reverse of the DFS finish
+ *  order.
+ *)
+const func array integer: topologicalSort (in intMatrix: graph) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var integer: vertex is 0;
+    var integer: index is 0;
+  begin
+    topoGraph := graph;
+    topoVisited := length(graph) times FALSE;
+    topoStack := 0 times 0;
+    for vertex range 0 to length(graph) - 1 do
+      if not topoVisited[vertex + 1] then
+        visit(vertex);
+      end if;
+    end for;
+    order := 0 times 0;
+    for index range length(topoStack) downto 1 do
+      order &:= topoStack[index];
+    end for;
+  end func;
+
+const func boolean: respectsEdges (in array integer: order,
+                                   in intMatrix: graph) is func
+  result
+    var boolean: respects is TRUE;
+  local
+    var array integer: position is 0 times 0;
+    var integer: index is 1;
+    var integer: vertex is 1;
+    var integer: neighbour is 1;
+  begin
+    position := length(graph) times 0;
+    for index range 1 to length(order) do
+      position[order[index] + 1] := index;
+    end for;
+    for vertex range 1 to length(graph) do
+      for index range 1 to length(graph[vertex]) do
+        neighbour := graph[vertex][index];
+        if position[vertex] >= position[neighbour + 1] then
+          respects := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array integer: order is 0 times 0;
+    var array boolean: seen is 0 times FALSE;
+    var integer: index is 1;
+  begin
+    graph := [] ([] (1, 4), [] (2, 4), [] (3), 0 times 0,
+                0 times 0, [] (4), [] (2, 7), [] (3), 0 times 0);
+    order := topologicalSort(graph);
+    check(length(order) = 9, "every vertex appears once");
+    check(order = [] (8, 6, 7, 5, 0, 1, 4, 2, 3),
+          "finish order produces the expected topological order");
+    check(respectsEdges(order, graph), "every edge points forwards");
+
+    seen := 9 times FALSE;
+    for index range 1 to length(order) do
+      seen[order[index] + 1] := TRUE;
+    end for;
+    check(seen = 9 times TRUE, "order is a permutation of 0 .. 8");
+
+    graph := [] ([] (1), [] (2), 0 times 0);
+    order := topologicalSort(graph);
+    check(order = [] (0, 1, 2), "a chain sorts from its end");
+    check(respectsEdges(order, graph), "chain edges point forwards");
+    finishTests("topological_sort");
+  end func;

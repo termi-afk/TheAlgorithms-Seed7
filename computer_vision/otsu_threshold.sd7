@@ -1,0 +1,137 @@
+(********************************************************************)
+(*  Otsu thresholding                                               *)
+(*  Ported from TheAlgorithms/Python: computer_vision/otsu_threshold.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Histogram of an 8-bit grayscale image (256 bins).
+ *)
+const func array integer: histogram256 (in intMatrix: image) is func
+  result
+    var array integer: bins is 256 times 0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: value is 0;
+  begin
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        value := image[row][col];
+        if value >= 0 and value <= 255 then
+          bins[value + 1] +:= 1;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Otsu threshold: the intensity that maximises the between-class
+ *  variance.
+ *)
+const func integer: otsuThreshold (in intMatrix: image) is func
+  result
+    var integer: threshold is 0;
+  local
+    var array integer: bins is 256 times 0;
+    var integer: totalPixels is 0;
+    var float: sumTotal is 0.0;
+    var float: sumForeground is 0.0;
+    var float: weightBackground is 0.0;
+    var float: weightForeground is 0.0;
+    var float: meanBackground is 0.0;
+    var float: meanForeground is 0.0;
+    var float: currentMax is 0.0;
+    var float: variance is 0.0;
+    var integer: level is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    bins := histogram256(image);
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        incr(totalPixels);
+      end for;
+    end for;
+    for level range 0 to 255 do
+      sumTotal +:= float(level) * float(bins[level + 1]);
+    end for;
+    for level range 0 to 255 do
+      weightBackground +:= float(bins[level + 1]);
+      if weightBackground <> 0.0 then
+        weightForeground := float(totalPixels) - weightBackground;
+        if weightForeground = 0.0 then
+          level := 255;
+        else
+          sumForeground +:= float(level) * float(bins[level + 1]);
+          meanBackground := sumForeground / weightBackground;
+          meanForeground := (sumTotal - sumForeground) / weightForeground;
+          variance := weightBackground * weightForeground *
+                      (meanBackground - meanForeground) ** 2;
+          if variance > currentMax then
+            currentMax := variance;
+            threshold := level;
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Binarize an image with the Otsu threshold (0 or 255).
+ *)
+const func intMatrix: otsuBinarize (in intMatrix: image) is func
+  result
+    var intMatrix: binary is 0 times (0 times 0);
+  local
+    var integer: threshold is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    threshold := otsuThreshold(image);
+    for row range 1 to length(image) do
+      binary &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        if image[row][col] > threshold then
+          binary[row] &:= 255;
+        else
+          binary[row] &:= 0;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+    var intMatrix: binary is 0 times (0 times 0);
+  begin
+    image := [] ([] (0, 0, 0, 0), [] (255, 255, 255, 255),
+                 [] (0, 0, 0, 0), [] (255, 255, 255, 255));
+    check(otsuThreshold(image) = 0, "the threshold of a bimodal image is 0");
+    check(otsuBinarize(image) = image,
+          "Otsu binarization preserves the bimodal rows");
+    image := [] ([] (10, 10, 10), [] (200, 200, 200));
+    check(otsuThreshold(image) = 10,
+          "the threshold sits at the bright level of the background");
+    check(otsuBinarize(image) = [] ([] (0, 0, 0), [] (255, 255, 255)),
+          "the bright half becomes white");
+    image := [] ([] (100));
+    check(otsuBinarize(image) = [] ([] (255)),
+          "a single bright pixel stays white");
+    image := [] ([] (0, 255), [] (0, 255));
+    binary := otsuBinarize(image);
+    check(binary[1][1] = 0 and binary[1][2] = 255 and
+          binary[2][1] = 0 and binary[2][2] = 255,
+          "alternating columns are kept");
+    check(histogram256([] ([] (0, 255))) = [] (1, 0) &
+          (253 times 0) & [] (1),
+          "the histogram counts the two levels");
+    finishTests("otsu_threshold");
+  end func;

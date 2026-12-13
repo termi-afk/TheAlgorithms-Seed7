@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Mixed keyword cipher                                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/mixed_keyword_cypher.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ALPHABET is "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+(**
+ *  Build the substitution alphabet: unique keyword letters followed by
+ *  the remaining alphabet letters.
+ *)
+const func string: shiftedAlphabet (in string: keyword) is func
+  result
+    var string: shifted is "";
+  local
+    var char: letter is ' ';
+  begin
+    for letter range keyword do
+      if pos(ALPHABET, str(letter)) <> 0 and pos(shifted, str(letter)) = 0 then
+        shifted &:= letter;
+      end if;
+    end for;
+    for letter range ALPHABET do
+      if pos(shifted, str(letter)) = 0 then
+        shifted &:= letter;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Create the encryption mapping. The shifted alphabet is split into
+ *  rows of the keyword width and read column by column.
+ *)
+const func array char: mixedKeywordMapping (in string: keyword) is func
+  result
+    var array char: mapping is 26 times ' ';
+  local
+    var string: unique is "";
+    var string: shifted is "";
+    var integer: width is 0;
+    var integer: letterIndex is 1;
+    var integer: column is 1;
+    var integer: row is 0;
+    var integer: rowStart is 0;
+    var integer: position is 0;
+  begin
+    unique := "";
+    for letterIndex range 1 to length(keyword) do
+      if pos(ALPHABET, str(keyword[letterIndex])) <> 0 and
+         pos(unique, str(keyword[letterIndex])) = 0 then
+        unique &:= keyword[letterIndex];
+      end if;
+    end for;
+    width := length(unique);
+    if width = 0 then
+      raise RANGE_ERROR;
+    end if;
+    shifted := shiftedAlphabet(keyword);
+    letterIndex := 1;
+    for column range 1 to width do
+      row := 0;
+      position := column;
+      while position <= 26 do
+        mapping[ord(ALPHABET[letterIndex]) - ord('A') + 1] :=
+            shifted[position];
+        incr(letterIndex);
+        incr(row);
+        position := row * width + column;
+      end while;
+    end for;
+  end func;
+
+(**
+ *  Encrypt an uppercase plaintext with the mixed keyword cipher.
+ *)
+const func string: mixedKeyword (in string: keyword, in string: plaintext) is func
+  result
+    var string: encrypted is "";
+  local
+    var array char: mapping is 26 times ' ';
+    var string: upperText is "";
+    var integer: index is 1;
+    var integer: position is 0;
+  begin
+    mapping := mixedKeywordMapping(upper(keyword));
+    upperText := upper(plaintext);
+    for index range 1 to length(upperText) do
+      position := pos(ALPHABET, str(upperText[index]));
+      if position = 0 then
+        encrypted &:= upperText[index];
+      else
+        encrypted &:= mapping[position];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array char: mapping is 26 times ' ';
+    var boolean: raised is FALSE;
+  begin
+    mapping := mixedKeywordMapping("COLLEGE");
+    check(mapping[1] = 'C', "A maps to C");
+    check(mapping[2] = 'A', "B maps to A");
+    check(mapping[3] = 'I', "C maps to I");
+    check(mapping[13] = 'D', "M maps to D");
+    check(mapping[26] = 'Y', "Z maps to Y");
+    check(mixedKeyword("college", "UNIVERSITY") = "XKJGUFMJST",
+          "encrypt UNIVERSITY");
+    check(mixedKeyword("college", "university") = "XKJGUFMJST",
+          "lowercase input is uppercased");
+    check(mixedKeyword("college", "Hello, World!") = "BULLR, HRFLP!",
+          "keeps punctuation");
+    block
+      ignore(mixedKeyword("123", "TEST"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects keyword without letters");
+    finishTests("mixed_keyword_cypher");
+  end func;

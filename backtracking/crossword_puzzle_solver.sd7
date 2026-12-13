@@ -1,0 +1,207 @@
+(********************************************************************)
+(*  Crossword puzzle solver                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/crossword_puzzle_solver.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: Puzzle is array array string;
+
+(**
+ *  TRUE when ``word`` fits at (row, col) going down or right.
+ *  An empty cell or the matching letter is acceptable.
+ *)
+const func boolean: isValid (in Puzzle: puzzle, in string: word,
+                             in integer: row, in integer: col,
+                             in boolean: vertical) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: rows is 0;
+    var integer: cols is 0;
+    var integer: i is 1;
+    var integer: r is 0;
+    var integer: c is 0;
+    var string: cell is "";
+  begin
+    rows := length(puzzle);
+    cols := length(puzzle[1]);
+    for i range 1 to length(word) do
+      if vertical then
+        r := row + i - 1;
+        c := col;
+      else
+        r := row;
+        c := col + i - 1;
+      end if;
+      if r >= rows or c >= cols then
+        valid := FALSE;
+      else
+        cell := puzzle[r + 1][c + 1];
+        if cell <> "" and cell <> str(word[i]) then
+          valid := FALSE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Write the letters of ``word`` into the puzzle.
+ *)
+const proc: placeWord (inout Puzzle: puzzle, in string: word,
+                       in integer: row, in integer: col,
+                       in boolean: vertical) is func
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(word) do
+      if vertical then
+        puzzle[row + i][col + 1] := str(word[i]);
+      else
+        puzzle[row + 1][col + i] := str(word[i]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Remove ``word``, restoring only the cells that were empty in
+ *  ``snapshot`` so crossing words stay in place.
+ *)
+const proc: removeWord (inout Puzzle: puzzle, in string: word,
+                        in integer: row, in integer: col,
+                        in boolean: vertical, in Puzzle: snapshot) is func
+  local
+    var integer: i is 1;
+    var integer: r is 0;
+    var integer: c is 0;
+  begin
+    for i range 1 to length(word) do
+      if vertical then
+        r := row + i - 1;
+        c := col;
+      else
+        r := row;
+        c := col + i - 1;
+      end if;
+      if snapshot[r + 1][c + 1] = "" then
+        puzzle[r + 1][c + 1] := "";
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Sort words by decreasing length, keeping ties in input order.
+ *)
+const func array string: sortByLength (in array string: words) is func
+  result
+    var array string: sorted is 0 times "";
+  local
+    var integer: i is 1;
+    var integer: j is 0;
+    var string: word is "";
+  begin
+    for i range 1 to length(words) do
+      word := words[i];
+      sorted &:= [] ("");
+      j := length(sorted) - 1;
+      while j >= 1 and length(sorted[j]) < length(word) do
+        sorted[j + 1] := sorted[j];
+        decr(j);
+      end while;
+      sorted[j + 1] := word;
+    end for;
+  end func;
+
+(**
+ *  Try to place all words into the puzzle.
+ *)
+const func boolean: solveCrossword (inout Puzzle: puzzle,
+                                    in array string: words) is func
+  result
+    var boolean: solved is FALSE;
+  local
+    var array string: remaining is 0 times "";
+    var array string: rest is 0 times "";
+    var string: word is "";
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 2;
+    var boolean: vertical is TRUE;
+    var Puzzle: snapshot is Puzzle.value;
+  begin
+    if length(words) = 0 then
+      solved := TRUE;
+    else
+      remaining := sortByLength(words);
+      word := remaining[1];
+      for i range 2 to length(remaining) do
+        rest &:= [] (remaining[i]);
+      end for;
+      row := 0;
+      while row < length(puzzle) and not solved do
+        col := 0;
+        while col < length(puzzle[1]) and not solved do
+          for i range 1 to 2 do
+            vertical := i = 1;
+            if isValid(puzzle, word, row, col, vertical) then
+              snapshot := puzzle;
+              placeWord(puzzle, word, row, col, vertical);
+              if solveCrossword(puzzle, rest) then
+                solved := TRUE;
+              else
+                removeWord(puzzle, word, row, col, vertical, snapshot);
+              end if;
+            end if;
+          end for;
+          incr(col);
+        end while;
+        incr(row);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  An empty puzzle of the given size.
+ *)
+const func Puzzle: emptyPuzzle (in integer: size) is func
+  result
+    var Puzzle: puzzle is Puzzle.value;
+  begin
+    puzzle := size times (size times "");
+  end func;
+
+const proc: main is func
+  local
+    var Puzzle: puzzle is Puzzle.value;
+  begin
+    puzzle := emptyPuzzle(4);
+    check(isValid(puzzle, "word", 0, 0, TRUE), "vertical placement fits");
+    check(isValid(puzzle, "word", 0, 0, FALSE), "horizontal placement fits");
+    placeWord(puzzle, "word", 0, 0, TRUE);
+    check(puzzle[1][1] = "w" and puzzle[2][1] = "o" and
+          puzzle[3][1] = "r" and puzzle[4][1] = "d", "placeWord writes down");
+
+    puzzle := emptyPuzzle(4);
+    placeWord(puzzle, "word", 0, 0, FALSE);
+    check(puzzle[1][1] = "w" and puzzle[1][2] = "o" and
+          puzzle[1][3] = "r" and puzzle[1][4] = "d", "placeWord writes right");
+
+    puzzle := [] ([] ("w", "", ""), [] ("o", "", ""),
+                  [] ("r", "", ""), [] ("d", "", ""));
+    check(isValid(puzzle, "word", 0, 0, TRUE), "crossing letters accepted");
+    check(not isValid(puzzle, "cat", 0, 0, TRUE), "conflicting letters rejected");
+
+    puzzle := emptyPuzzle(4);
+    check(solveCrossword(puzzle, [] ("word", "four", "more", "last")),
+          "four words fit in a four by four grid");
+    puzzle := emptyPuzzle(4);
+    check(not solveCrossword(puzzle, [] ("word", "four", "more", "paragraphs")),
+          "long word does not fit");
+    puzzle := emptyPuzzle(3);
+    check(solveCrossword(puzzle, [] ("cat", "dog", "car")),
+          "three short words fit");
+    finishTests("crossword_puzzle_solver");
+  end func;

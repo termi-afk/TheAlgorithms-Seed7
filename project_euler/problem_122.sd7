@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Efficient exponentiation                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_122/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  True when ``goal`` can be reached from the addition chain in ``nums``
+ *  using at most ``depth`` further multiplications.
+ *)
+const func boolean: solve (in array integer: nums, in integer: goal,
+                           in integer: depth) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 0;
+    var integer: last is 0;
+    var array integer: extended is 0 times 0;
+  begin
+    if length(nums) <= depth then
+      last := nums[length(nums)];
+      index := 1;
+      while index <= length(nums) and not found do
+        if nums[index] + last = goal then
+          found := TRUE;
+        else
+          extended := nums & [] (nums[index] + last);
+          found := solve(extended, goal, depth);
+        end if;
+        incr(index);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Sum of the minimum number of multiplications needed for every k <= n.
+ *)
+const func integer: solution (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: number is 0;
+    var integer: maxLength is 0;
+    var boolean: solved is FALSE;
+    var array integer: chain is 0 times 0;
+  begin
+    for number range 2 to n do
+      maxLength := 0;
+      solved := FALSE;
+      while not solved do
+        chain := [] (1);
+        incr(maxLength);
+        solved := solve(chain, number, maxLength);
+      end while;
+      total +:= maxLength;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(200) = 1582, "problem 122");
+    finishTests("problem_122");
+  end func;

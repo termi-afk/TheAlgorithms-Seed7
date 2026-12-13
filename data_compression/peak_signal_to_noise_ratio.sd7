@@ -1,0 +1,55 @@
+(********************************************************************)
+(*  Peak signal-to-noise ratio                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_compression/peak_signal_to_noise_ratio.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: PIXEL_MAX is 255.0;
+
+(**
+ *  PSNR of two equally sized samples.  Returns 100 for identical input,
+ *  matching the upstream convention.
+ *)
+const func float: peakSignalToNoiseRatio (in array float: original,
+                                          in array float: contrast) is func
+  result
+    var float: psnr is 100.0;
+  local
+    var float: squaredError is 0.0;
+    var float: difference is 0.0;
+    var float: mse is 0.0;
+    var integer: index is 1;
+  begin
+    if length(original) > 0 then
+      for index range 1 to length(original) do
+        difference := original[index] - contrast[index];
+        squaredError +:= difference * difference;
+      end for;
+      mse := squaredError / float(length(original));
+      if mse <> 0.0 then
+        psnr := 20.0 * log10(PIXEL_MAX / sqrt(mse));
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(peakSignalToNoiseRatio([] (0.0, 0.0), [] (0.0, 0.0)) = 100.0,
+          "identical samples return 100");
+    check(abs(peakSignalToNoiseRatio([] (0.0, 0.0, 255.0, 255.0),
+                                     [] (0.0, 0.0, 0.0, 0.0)) -
+              3.0102999566398116) < 1.0E-9, "half the pixels fully wrong");
+    check(abs(peakSignalToNoiseRatio([] (0.0, 0.0, 0.0, 0.0),
+                                     [] (10.0, 10.0, 10.0, 10.0)) -
+              28.130803608679106) < 1.0E-9, "constant error of ten");
+    check(abs(peakSignalToNoiseRatio([] (1.0, 2.0, 3.0),
+                                     [] (1.0, 2.0, 4.0)) -
+              52.90201615587573) < 1.0E-9, "single unit error");
+    check(peakSignalToNoiseRatio([] (5.0, 7.0), [] (5.0, 7.0)) = 100.0,
+          "no error means perfect score");
+    finishTests("peak_signal_to_noise_ratio");
+  end func;

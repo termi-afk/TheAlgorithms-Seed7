@@ -1,0 +1,166 @@
+(********************************************************************)
+(*  DES in ECB mode                                                  *)
+(*  Ported from TheAlgorithms/Python: ciphers/des_ecb.py             *)
+(*  Uses the Seed7 DES implementation from des.s7i.                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "des.s7i";
+  include "test.s7i";
+
+const string: HEX_DIGITS is "0123456789abcdef";
+
+(**
+ *  Convert hexadecimal text to bytes. Raises RANGE_ERROR on bad input.
+ *)
+const func string: hexToBytes (in string: hexText) is func
+  result
+    var string: data is "";
+  local
+    var integer: index is 1;
+    var integer: high is 0;
+    var integer: low is 0;
+  begin
+    if odd(length(hexText)) then
+      raise RANGE_ERROR;
+    end if;
+    while index < length(hexText) do
+      high := pos(HEX_DIGITS, lower(str(hexText[index])));
+      low := pos(HEX_DIGITS, lower(str(hexText[index + 1])));
+      if high = 0 or low = 0 then
+        raise RANGE_ERROR;
+      end if;
+      data &:= str(chr((high - 1) * 16 + low - 1));
+      index +:= 2;
+    end while;
+  end func;
+
+(**
+ *  Convert bytes to lowercase hexadecimal text.
+ *)
+const func string: bytesToHex (in string: data) is func
+  result
+    var string: hexText is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(data) do
+      hexText &:= str(HEX_DIGITS[(ord(data[index]) >> 4) + 1]) &
+                   str(HEX_DIGITS[ord(data[index]) mod 16 + 1]);
+    end for;
+  end func;
+
+(**
+ *  Pad a text with NUL bytes until its length is a multiple of 8.
+ *)
+const func string: padToBlock (in string: data) is func
+  result
+    var string: padded is "";
+  begin
+    padded := data;
+    while length(padded) mod 8 <> 0 do
+      padded &:= str(chr(0));
+    end while;
+  end func;
+
+(**
+ *  Encrypt one block with DES.
+ *)
+const func string: desBlock (in string: dataBlock,
+                             in string: desKey) is
+  return processDesBlock(setDesKey(desKey), dataBlock);
+
+(**
+ *  Decrypt one block with DES.
+ *)
+const func string: undesBlock (in string: dataBlock,
+                               in string: desKey) is
+  return processDesBlock(reverseKeyScheduleOrder(setDesKey(desKey)),
+                         dataBlock);
+
+(**
+ *  Encrypt a string in ECB mode and return lowercase hexadecimal.
+ *)
+const func string: desEcbEncrypt (in string: desKey,
+                                  in string: plaintext) is func
+  result
+    var string: ciphertext is "";
+  local
+    var string: padded is "";
+    var integer: index is 1;
+  begin
+    if length(desKey) <> 8 then
+      raise RANGE_ERROR;
+    end if;
+    padded := padToBlock(plaintext);
+    while index <= length(padded) do
+      ciphertext &:= desBlock(padded[index .. index + 7], desKey);
+      index +:= 8;
+    end while;
+    ciphertext := bytesToHex(ciphertext);
+  end func;
+
+(**
+ *  Decrypt lowercase hexadecimal ECB data.
+ *)
+const func string: desEcbDecrypt (in string: desKey,
+                                  in string: ciphertext) is func
+  result
+    var string: plaintext is "";
+  local
+    var string: data is "";
+    var integer: index is 1;
+  begin
+    if length(desKey) <> 8 then
+      raise RANGE_ERROR;
+    end if;
+    data := hexToBytes(ciphertext);
+    if length(data) mod 8 <> 0 then
+      raise RANGE_ERROR;
+    end if;
+    while index <= length(data) do
+      plaintext &:= undesBlock(data[index .. index + 7], desKey);
+      index +:= 8;
+    end while;
+    while length(plaintext) > 0 and plaintext[length(plaintext)] = chr(0) do
+      plaintext := plaintext[1 .. length(plaintext) - 1];
+    end while;
+  end func;
+
+(**
+ *  Deterministic key generator (16 hexadecimal characters).
+ *)
+const func string: desGenerateKey is func
+  result
+    var string: keyHex is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to 16 do
+      keyHex &:= HEX_DIGITS[(index * 7 + 3) mod 16 + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: desKey is "";
+    var string: ciphertext is "";
+  begin
+    desKey := hexToBytes("133457799BBCDFF1");
+    check(bytesToHex(desKey) = "133457799bbcdff1", "hex round trip");
+    check(desEcbEncrypt(desKey,
+          str(chr(16#01)) & str(chr(16#23)) & str(chr(16#45)) &
+          str(chr(16#67)) & str(chr(16#89)) & str(chr(16#AB)) &
+          str(chr(16#CD)) & str(chr(16#EF))) = "85e813540f0ab405",
+          "classic DES test vector");
+    check(desEcbEncrypt(desKey, "Test string") =
+          "0c84e3c8fb646872720b224896db4f60",
+          "encrypt Test string (zero padded)");
+    check(desEcbDecrypt(desKey, "0c84e3c8fb646872720b224896db4f60") =
+          "Test string", "decrypt Test string");
+    ciphertext := desEcbEncrypt(desKey, "The quick brown fox");
+    check(desEcbDecrypt(desKey, ciphertext) = "The quick brown fox",
+          "round trip long message");
+    check(length(desGenerateKey) = 16, "generated key is 16 hex chars");
+    finishTests("des_ecb");
+  end func;

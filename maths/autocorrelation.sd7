@@ -1,0 +1,52 @@
+(********************************************************************)
+(*  Autocorrelation                                                 *)
+(*  Ported from TheAlgorithms/Python: maths/autocorrelation.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: autocorrelation (in array float: data, in integer: lag) is func
+  result
+    var float: correlation is 0.0;
+  local
+    var integer: n is 0;
+    var float: mean is 0.0;
+    var float: variance is 0.0;
+    var float: covariance is 0.0;
+    var integer: index is 1;
+  begin
+    n := length(data);
+    for index range 1 to n do
+      mean +:= data[index];
+    end for;
+    mean := mean / flt(n);
+    for index range 1 to n do
+      variance +:= (data[index] - mean) * (data[index] - mean);
+    end for;
+    variance := variance / flt(n);
+    for index range lag + 1 to n do
+      covariance +:= (data[index] - mean) * (data[index - lag] - mean);
+    end for;
+    covariance := covariance / flt(n);
+    correlation := covariance / variance;
+  end func;
+
+const func boolean: close (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  begin
+    check(close(autocorrelation([] (1.0, 2.0, 3.0, 4.0, 5.0), 1), 0.4),
+        "lag 1 on increasing series");
+    check(close(autocorrelation([] (1.0, 2.0, 3.0, 4.0, 5.0), 0), 1.0),
+        "lag 0 is one");
+    check(close(autocorrelation([] (1.0, 2.0, 3.0, 4.0, 5.0, 4.0, 3.0, 2.0, 1.0), 0), 1.0),
+        "lag 0 of symmetric series");
+    check(close(autocorrelation([] (1.0, 2.0, 3.0, 4.0, 5.0, 4.0, 3.0, 2.0, 1.0), 1),
+        0.5396825396825398), "lag 1 of symmetric series");
+    check(close(autocorrelation([] (1.0, 2.0, 3.0, 4.0, 5.0, 4.0, 3.0, 2.0, 1.0), 2),
+        -0.013492063492063467), "lag 2 of symmetric series");
+    finishTests("autocorrelation");
+  end func;

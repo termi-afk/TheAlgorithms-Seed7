@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Kelly criterion for optimal position sizing                     *)
+(*  Ported from TheAlgorithms/Python: financial/kelly_criterion.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Kelly fraction f* = (p*b - q)/b with q = 1-p.
+ *)
+const func float: kellyCriterion (in float: winProbability,
+                                  in float: winLossRatio) is func
+  result
+    var float: fraction is 0.0;
+  local
+    var float: lossProbability is 0.0;
+  begin
+    if winProbability <= 0.0 or winProbability >= 1.0 or winLossRatio <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    lossProbability := 1.0 - winProbability;
+    fraction := (winProbability * winLossRatio - lossProbability) /
+                winLossRatio;
+  end func;
+
+(**
+ *  General form with explicit win and loss amounts.
+ *)
+const func float: kellyCriterionExtended (in float: winProbability,
+                                          in float: winAmount,
+                                          in float: lossAmount) is func
+  result
+    var float: fraction is 0.0;
+  begin
+    if winProbability <= 0.0 or winProbability >= 1.0 or winAmount <= 0.0 or
+       lossAmount <= 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    fraction := kellyCriterion(winProbability, winAmount / lossAmount);
+  end func;
+
+(**
+ *  A fraction (e.g. half) of the full Kelly bet size.
+ *)
+const func float: fractionalKelly (in float: winProbability,
+                                   in float: winLossRatio,
+                                   in float: fraction) is func
+  result
+    var float: betSize is 0.0;
+  begin
+    if fraction <= 0.0 or fraction > 1.0 then
+      raise RANGE_ERROR;
+    end if;
+    betSize := fraction * kellyCriterion(winProbability, winLossRatio);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(roundTo(kellyCriterion(0.6, 2.0), 4) - 0.4) < 1.0E-12,
+          "60 percent at 2:1 odds gives 40 percent");
+    check(abs(roundTo(kellyCriterion(0.55, 1.0), 4) - 0.1) < 1.0E-12,
+          "55 percent at even odds gives 10 percent");
+    check(kellyCriterion(0.5, 1.0) = 0.0,
+          "a fair bet has zero edge");
+    check(abs(roundTo(kellyCriterion(0.7, 3.0), 4) - 0.6) < 1.0E-12,
+          "70 percent at 3:1 odds gives 60 percent");
+    check(abs(roundTo(kellyCriterion(0.3, 2.0), 4) - (-0.05)) < 1.0E-12,
+          "a negative edge gives a negative fraction");
+    check(abs(roundTo(kellyCriterionExtended(0.6, 2.0, 1.0), 4) - 0.4) < 1.0E-12,
+          "extended form with explicit amounts");
+    check(abs(roundTo(kellyCriterionExtended(0.55, 1.5, 1.5), 4) - 0.1) < 1.0E-12,
+          "extended form with equal amounts");
+    check(abs(roundTo(fractionalKelly(0.6, 2.0, 0.5), 4) - 0.2) < 1.0E-12,
+          "half Kelly halves the bet");
+    check(abs(roundTo(fractionalKelly(0.55, 1.0, 0.25), 4) - 0.025) < 1.0E-12,
+          "quarter Kelly quarters the bet");
+    finishTests("kelly_criterion");
+  end func;

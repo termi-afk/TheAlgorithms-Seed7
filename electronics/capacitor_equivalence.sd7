@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Equivalent capacitance of parallel and series capacitors        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/capacitor_equivalence.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Parallel capacitors add up: Ceq = C1 + C2 + ... + Cn.
+ *)
+const func float: capacitorParallel (in array float: capacitors) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(capacitors) do
+      if capacitors[index] < 0.0 then
+        raise RANGE_ERROR;
+      end if;
+      total +:= capacitors[index];
+    end for;
+  end func;
+
+(**
+ *  Series capacitors combine reciprocally:
+ *  Ceq = 1 / (1/C1 + 1/C2 + ... + 1/Cn).
+ *)
+const func float: capacitorSeries (in array float: capacitors) is func
+  result
+    var float: reciprocalSum is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(capacitors) do
+      if capacitors[index] <= 0.0 then
+        raise RANGE_ERROR;
+      end if;
+      reciprocalSum +:= 1.0 / capacitors[index];
+    end for;
+    reciprocalSum := 1.0 / reciprocalSum;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(capacitorParallel([] (5.71389, 12.0, 3.0)) - 20.71389) < 1.0E-9,
+          "parallel capacitors add");
+    check(abs(capacitorSeries([] (5.71389, 12.0, 3.0)) - 1.6901062252507735) < 1.0E-12,
+          "series capacitors combine reciprocally");
+    check(abs(capacitorParallel([] (5.0)) - 5.0) < 1.0E-12,
+          "a single parallel capacitor is unchanged");
+    check(abs(capacitorSeries([] (5.0)) - 5.0) < 1.0E-12,
+          "a single series capacitor is unchanged");
+    check(abs(capacitorSeries([] (2.0, 2.0)) - 1.0) < 1.0E-12,
+          "two equal series capacitors halve");
+    check(capacitorParallel(0 times 0.0) = 0.0,
+          "an empty parallel circuit has zero capacitance");
+    finishTests("capacitor_equivalence");
+  end func;

@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Area under a curve (trapezoidal rule)                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/area_under_curve.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: evalCurve (in integer: curve, in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    case curve of
+      when {0}: y := 5.0;
+      when {1}: y := 9.0 * x * x;
+      when {2}: y := x * x * x + x * x;
+      otherwise: y := 0.0;
+    end case;
+  end func;
+
+const func float: trapezoidalArea (in integer: curve, in float: xStart,
+    in float: xEnd, in integer: stepCount) is func
+  result
+    var float: area is 0.0;
+  local
+    var float: x1 is 0.0;
+    var float: x2 is 0.0;
+    var float: fx1 is 0.0;
+    var float: fx2 is 0.0;
+    var integer: stepIndex is 1;
+  begin
+    x1 := xStart;
+    fx1 := evalCurve(curve, xStart);
+    for stepIndex range 1 to stepCount do
+      x2 := (xEnd - xStart) / flt(stepCount) + x1;
+      fx2 := evalCurve(curve, x2);
+      area +:= abs(fx2 + fx1) * (x2 - x1) / 2.0;
+      x1 := x2;
+      fx1 := fx2;
+    end for;
+  end func;
+
+const func boolean: close (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  begin
+    check(close(trapezoidalArea(0, 12.0, 14.0, 1000), 10.0, 0.000001),
+        "constant function area");
+    check(close(trapezoidalArea(1, -4.0, 0.0, 10000), 192.0, 0.0001),
+        "9x^2 from -4 to 0");
+    check(close(trapezoidalArea(1, -4.0, 4.0, 10000), 384.0, 0.0001),
+        "9x^2 from -4 to 4");
+    check(trapezoidalArea(2, 5.0, 5.0, 100) = 0.0,
+        "empty interval has zero area");
+    check(close(trapezoidalArea(2, 0.0, 1.0, 10000), 1.0 / 3.0 + 1.0 / 4.0, 0.0001),
+        "x^3 + x^2 from 0 to 1");
+    finishTests("area_under_curve");
+  end func;

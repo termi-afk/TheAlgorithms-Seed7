@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Permutation cipher                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*    ciphers/permutation_cipher.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Smallest factor of the message length that can serve as a block
+ *  size (the whole message when the length is prime).
+ *)
+const func integer: generateValidBlockSize (in integer: messageLength) is func
+  result
+    var integer: blockSize is 2;
+  begin
+    while blockSize <= messageLength and
+          messageLength mod blockSize <> 0 do
+      incr(blockSize);
+    end while;
+    if blockSize > messageLength then
+      blockSize := messageLength;
+    end if;
+  end func;
+
+(**
+ *  Deterministic permutation of 0 .. blockSize-1 (reversed order).
+ *)
+const func array integer: generatePermutationKey (in integer: blockSize) is func
+  result
+    var array integer: permutation is 0 times 0;
+  local
+    var integer: digit is 0;
+  begin
+    for digit range 0 to blockSize - 1 do
+      permutation &:= blockSize - 1 - digit;
+    end for;
+  end func;
+
+(**
+ *  Encrypt by rearranging every block according to the key.
+ *)
+const func string: permutationEncrypt (in string: message,
+                                       in array integer: permutation) is func
+  result
+    var string: encrypted is "";
+  local
+    var string: upperText is "";
+    var integer: blockSize is 0;
+    var integer: start is 1;
+    var integer: offset is 0;
+    var string: blockText is "";
+  begin
+    upperText := upper(message);
+    blockSize := length(permutation);
+    if blockSize = 0 then
+      raise RANGE_ERROR;
+    end if;
+    start := 1;
+    while start <= length(upperText) do
+      blockText := upperText[start .. start + blockSize - 1];
+      if length(blockText) < blockSize then
+        raise RANGE_ERROR;
+      end if;
+      for offset range permutation do
+        encrypted &:= blockText[offset + 1];
+      end for;
+      start +:= blockSize;
+    end while;
+  end func;
+
+(**
+ *  Decrypt by putting every block character back at its key position.
+ *)
+const func string: permutationDecrypt (in string: encrypted,
+                                       in array integer: permutation) is func
+  result
+    var string: decrypted is "";
+  local
+    var integer: blockSize is 0;
+    var integer: start is 1;
+    var integer: offset is 1;
+    var string: blockText is "";
+    var array char: original is 0 times ' ';
+  begin
+    blockSize := length(permutation);
+    if blockSize = 0 then
+      raise RANGE_ERROR;
+    end if;
+    while start <= length(encrypted) do
+      blockText := encrypted[start .. start + blockSize - 1];
+      if length(blockText) < blockSize then
+        raise RANGE_ERROR;
+      end if;
+      original := blockSize times ' ';
+      for offset range 1 to blockSize do
+        original[permutation[offset] + 1] := blockText[offset];
+      end for;
+      for offset range 1 to blockSize do
+        decrypted &:= original[offset];
+      end for;
+      start +:= blockSize;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: permutation is [] (2, 0, 3, 1);
+    var string: encrypted is "";
+  begin
+    check(generateValidBlockSize(12) = 2, "smallest block size of 12");
+    check(generateValidBlockSize(11) = 11, "prime length uses whole message");
+    check(generatePermutationKey(4) = [] (3, 2, 1, 0),
+          "generated permutation key");
+    check(permutationEncrypt("HELLOWOR", permutation) = "LHLEOORW",
+          "encrypt HELLOWOR");
+    check(permutationDecrypt("LHLEOORW", permutation) = "HELLOWOR",
+          "decrypt HELLOWOR");
+    check(permutationEncrypt("HELLOWOR", [] (0, 1, 2, 3)) = "HELLOWOR",
+          "identity key");
+    encrypted := permutationEncrypt("ABCDEFGH", permutation);
+    check(encrypted = "CADBGEHF", "encrypt two blocks");
+    check(permutationDecrypt(encrypted, permutation) = "ABCDEFGH",
+          "round trip two blocks");
+    finishTests("permutation_cipher");
+  end func;

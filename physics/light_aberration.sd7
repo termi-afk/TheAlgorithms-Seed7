@@ -1,0 +1,44 @@
+(********************************************************************)
+(*  Light aberration                                                *)
+(*  Ported from TheAlgorithms/Python: physics/light_aberration.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func boolean: validAberrationInput (in float: velocityOverC) is
+  return velocityOverC >= 0.0 and velocityOverC < 1.0;
+
+(**
+ *  Aberrated angle for a rest angle in radians and an observer speed
+ *  as a fraction of c:
+ *  tan(phi/2) = sqrt((1 - v/c) / (1 + v/c)) * tan(theta/2).
+ *)
+const func float: aberrationAngle (in float: angleRest,
+    in float: velocityOverC) is func
+  result
+    var float: angle is 0.0;
+  local
+    var float: factor is 0.0;
+  begin
+    if not validAberrationInput(velocityOverC) then
+      raise RANGE_ERROR;
+    end if;
+    factor := sqrt((1.0 - velocityOverC) / (1.0 + velocityOverC));
+    angle := round10(2.0 * atan(factor * tan(angleRest / 2.0)), 5);
+  end func;
+
+const proc: main is func
+  begin
+    check(aberrationAngle(0.2, 0.1) = 0.18102, "rest angle 0.2 rad at 0.1 c");
+    check(aberrationAngle(0.2, 0.0) = 0.2, "zero velocity leaves the angle");
+    check(aberrationAngle(0.0, 0.2) = 0.0, "zero rest angle stays zero");
+    check(aberrationAngle(-1.5707963267948966, 0.7) = -0.7954,
+        "negative right angle at 0.7 c");
+    check(aberrationAngle(1.0, 0.5) < 1.0, "aberration shrinks the angle");
+    check(not validAberrationInput(1.0), "speed of light is rejected");
+    check(not validAberrationInput(-0.1), "negative speed is rejected");
+    finishTests("light_aberration");
+  end func;

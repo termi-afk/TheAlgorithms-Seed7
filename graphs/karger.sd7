@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Karger minimum cut                                              *)
+(*  Ported from TheAlgorithms/Python: graphs/karger.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: edge is new struct
+    var integer: u is 0;
+    var integer: v is 0;
+  end struct;
+
+const proc: addEdge (inout array edge: edges, in integer: u,
+                     in integer: v) is func
+  begin
+    edges &:= edge.value;
+    edges[length(edges)].u := u;
+    edges[length(edges)].v := v;
+  end func;
+
+const func integer: findRoot (inout array integer: parent,
+                              in integer: vertex) is func
+  result
+    var integer: root is 0;
+  begin
+    root := vertex;
+    while parent[root + 1] <> root do
+      root := parent[root + 1];
+    end while;
+  end func;
+
+(**
+ *  One Karger contraction run.  Randomness is a small deterministic
+ *  linear congruential generator so tests are repeatable.
+ *)
+const func integer: kargerRun (in integer: numNodes, in array edge: edges,
+                               inout integer: seed) is func
+  result
+    var integer: cutSize is 0;
+  local
+    var array integer: parent is 0 times 0;
+    var integer: node is 0;
+    var integer: components is 0;
+    var integer: edgeIndex is 1;
+    var integer: rootU is 0;
+    var integer: rootV is 0;
+  begin
+    parent := numNodes times 0;
+    for node range 0 to numNodes - 1 do
+      parent[node + 1] := node;
+    end for;
+    components := numNodes;
+    while components > 2 do
+      seed := (seed * 1103515245 + 12345) mod 2147483648;
+      edgeIndex := seed mod length(edges) + 1;
+      rootU := findRoot(parent, edges[edgeIndex].u);
+      rootV := findRoot(parent, edges[edgeIndex].v);
+      if rootU <> rootV then
+        parent[rootV + 1] := rootU;
+        components -:= 1;
+      end if;
+    end while;
+    for edgeIndex range 1 to length(edges) do
+      if findRoot(parent, edges[edgeIndex].u) <>
+         findRoot(parent, edges[edgeIndex].v) then
+        cutSize +:= 1;
+      end if;
+    end for;
+  end func;
+
+const func integer: kargerMinCut (in integer: numNodes, in array edge: edges,
+                                  in integer: trials) is func
+  result
+    var integer: best is 2147483647;
+  local
+    var integer: seed is 12345;
+    var integer: trial is 1;
+    var integer: cut is 0;
+  begin
+    if numNodes <= 1 or length(edges) = 0 then
+      best := 0;
+    else
+      for trial range 1 to trials do
+        cut := kargerRun(numNodes, edges, seed);
+        if cut < best then
+          best := cut;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array edge: edges is 0 times edge.value;
+    var array integer: sampleEdges is [] (0, 1, 0, 2, 0, 3, 0, 4,
+                                          1, 2, 1, 3, 1, 4, 1, 5,
+                                          2, 3, 2, 4, 2, 5,
+                                          3, 4, 3, 5, 3, 9,
+                                          4, 5, 4, 6,
+                                          5, 6, 5, 7,
+                                          6, 7, 6, 8, 6, 9,
+                                          7, 8, 7, 9,
+                                          8, 9);
+    var integer: index is 1;
+  begin
+    addEdge(edges, 0, 1);
+    check(kargerMinCut(2, edges, 5) = 1, "a single edge has cut 1");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1);
+    addEdge(edges, 1, 2);
+    addEdge(edges, 2, 0);
+    check(kargerMinCut(3, edges, 20) = 2, "a triangle has cut 2");
+
+    edges := 0 times edge.value;
+    addEdge(edges, 0, 1);
+    addEdge(edges, 2, 3);
+    check(kargerMinCut(4, edges, 10) = 0, "two disjoint edges have cut 0");
+
+    edges := 0 times edge.value;
+    for index range 1 to length(sampleEdges) step 2 do
+      addEdge(edges, sampleEdges[index], sampleEdges[index + 1]);
+    end for;
+    check(kargerMinCut(10, edges, 60) = 3,
+          "the sample ten node graph has minimum cut 3");
+    finishTests("karger");
+  end func;

@@ -1,0 +1,164 @@
+(********************************************************************)
+(*  Unweighted graph backed by an adjacency matrix                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/graph_adjacency_matrix.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: graphMatrix is new struct
+    var array string: vertices is 0 times "";
+    var array array integer: matrix is 0 times (0 times 0);
+    var boolean: directed is TRUE;
+  end struct;
+
+const func integer: indexOfVertex (in graphMatrix: graph,
+                                   in string: vertex) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph.vertices) do
+      if graph.vertices[index] = vertex then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const func boolean: containsVertex (in graphMatrix: graph,
+                                    in string: vertex) is func
+  result
+    var boolean: present is FALSE;
+  begin
+    present := indexOfVertex(graph, vertex) <> -1;
+  end func;
+
+const func boolean: containsEdge (in graphMatrix: graph, in string: source,
+                                  in string: destination) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    sourceIndex := indexOfVertex(graph, source);
+    destinationIndex := indexOfVertex(graph, destination);
+    if sourceIndex <> -1 and destinationIndex <> -1 then
+      present := graph.matrix[sourceIndex][destinationIndex] = 1;
+    end if;
+  end func;
+
+const proc: addVertex (inout graphMatrix: graph, in string: vertex) is func
+  local
+    var integer: index is 1;
+    var integer: oldSize is 0;
+  begin
+    if not containsVertex(graph, vertex) then
+      oldSize := length(graph.vertices);
+      graph.vertices &:= vertex;
+      for index range 1 to oldSize do
+        graph.matrix[index] &:= 0;
+      end for;
+      graph.matrix &:= (oldSize + 1) times 0;
+    end if;
+  end func;
+
+const func boolean: addEdge (inout graphMatrix: graph, in string: source,
+                             in string: destination) is func
+  result
+    var boolean: added is FALSE;
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    if containsVertex(graph, source) and containsVertex(graph, destination) and
+       not containsEdge(graph, source, destination) then
+      sourceIndex := indexOfVertex(graph, source);
+      destinationIndex := indexOfVertex(graph, destination);
+      graph.matrix[sourceIndex][destinationIndex] := 1;
+      if not graph.directed then
+        graph.matrix[destinationIndex][sourceIndex] := 1;
+      end if;
+      added := TRUE;
+    end if;
+  end func;
+
+const func boolean: removeEdge (inout graphMatrix: graph, in string: source,
+                                in string: destination) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    if containsEdge(graph, source, destination) then
+      sourceIndex := indexOfVertex(graph, source);
+      destinationIndex := indexOfVertex(graph, destination);
+      graph.matrix[sourceIndex][destinationIndex] := 0;
+      if not graph.directed then
+        graph.matrix[destinationIndex][sourceIndex] := 0;
+      end if;
+      removed := TRUE;
+    end if;
+  end func;
+
+const func boolean: removeVertex (inout graphMatrix: graph,
+                                  in string: vertex) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: position is 0;
+    var integer: index is 1;
+    var array string: newVertices is 0 times "";
+    var array array integer: newMatrix is 0 times (0 times 0);
+    var integer: row is 0;
+    var integer: column is 0;
+  begin
+    position := indexOfVertex(graph, vertex);
+    if position <> -1 then
+      for index range 1 to length(graph.vertices) do
+        if index <> position then
+          newVertices &:= graph.vertices[index];
+        end if;
+      end for;
+      for row range 1 to length(graph.vertices) do
+        if row <> position then
+          newMatrix &:= 0 times 0;
+          for column range 1 to length(graph.vertices) do
+            if column <> position then
+              newMatrix[length(newMatrix)] &:= graph.matrix[row][column];
+            end if;
+          end for;
+        end if;
+      end for;
+      graph.vertices := newVertices;
+      graph.matrix := newMatrix;
+      removed := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var graphMatrix: graph is graphMatrix.value;
+  begin
+    graph.directed := FALSE;
+    addVertex(graph, "A");
+    addVertex(graph, "B");
+    addVertex(graph, "C");
+    check(addEdge(graph, "A", "B"), "edge A-B is added");
+    check(graph.matrix[1][2] = 1 and graph.matrix[2][1] = 1,
+          "undirected matrix is symmetric");
+    check(containsEdge(graph, "B", "A"), "reverse direction exists");
+    check(not addEdge(graph, "A", "B"), "duplicate edge is rejected");
+    check(removeEdge(graph, "A", "B"), "edge removal succeeds");
+    check(graph.matrix[1][2] = 0 and graph.matrix[2][1] = 0,
+          "both matrix cells are cleared");
+    check(removeVertex(graph, "C"), "vertex C is removed");
+    check(length(graph.vertices) = 2 and length(graph.matrix) = 2,
+          "matrix shrinks with the vertex");
+    check(not containsVertex(graph, "C"), "removed vertex is absent");
+    finishTests("graph_adjacency_matrix");
+  end func;

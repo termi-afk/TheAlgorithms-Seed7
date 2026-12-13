@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Center of mass                                                  *)
+(*  Ported from TheAlgorithms/Python: physics/center_of_mass.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(*  A particle is [x, y, z, mass].  *)
+const type: ParticleSet is array array float;
+
+const func boolean: validParticles (in ParticleSet: particles) is func
+  result
+    var boolean: valid is length(particles) > 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(particles) do
+      if length(particles[index]) <> 4 or particles[index][4] <= 0.0 then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Center of mass [Xcm, Ycm, Zcm] of the particles, each rounded to
+ *  two decimals.
+ *)
+const func array float: centerOfMass (in ParticleSet: particles) is func
+  result
+    var array float: center is 0 times 0.0;
+  local
+    var float: totalMass is 0.0;
+    var float: xMoment is 0.0;
+    var float: yMoment is 0.0;
+    var float: zMoment is 0.0;
+    var integer: index is 1;
+  begin
+    if not validParticles(particles) then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(particles) do
+      totalMass +:= particles[index][4];
+      xMoment +:= particles[index][1] * particles[index][4];
+      yMoment +:= particles[index][2] * particles[index][4];
+      zMoment +:= particles[index][3] * particles[index][4];
+    end for;
+    center := [] (round10(xMoment / totalMass, 2),
+        round10(yMoment / totalMass, 2),
+        round10(zMoment / totalMass, 2));
+  end func;
+
+const proc: main is func
+  local
+    var ParticleSet: particles is 0 times (0 times 0.0);
+    var array float: center is 0 times 0.0;
+  begin
+    particles := [] ([] (1.5, 4.0, 3.4, 4.0), [] (5.0, 6.8, 7.0, 8.1),
+        [] (9.4, 10.1, 11.6, 12.0));
+    center := centerOfMass(particles);
+    check(center = [] (6.61, 7.98, 8.69), "three uneven particles");
+
+    particles := [] ([] (1.0, 2.0, 3.0, 4.0), [] (5.0, 6.0, 7.0, 8.0),
+        [] (9.0, 10.0, 11.0, 12.0));
+    center := centerOfMass(particles);
+    check(center = [] (6.33, 7.33, 8.33), "three particles with masses 4, 8, 12");
+
+    particles := [] ([] (1.0, 2.0, 3.0, 1.0), [] (1.0, 2.0, 3.0, 1.0));
+    check(centerOfMass(particles) = [] (1.0, 2.0, 3.0),
+        "identical particles share their position");
+
+    particles := [] ([] (0.0, 0.0, 0.0, 5.0));
+    check(centerOfMass(particles) = [] (0.0, 0.0, 0.0),
+        "single particle is its own center of mass");
+
+    particles := [] ([] (1.0, 2.0, 3.0, -4.0));
+    check(not validParticles(particles), "negative mass is rejected");
+    particles := [] ([] (1.0, 2.0, 3.0, 0.0));
+    check(not validParticles(particles), "zero mass is rejected");
+    check(not validParticles(0 times (0 times 0.0)),
+        "empty particle list is rejected");
+    finishTests("center_of_mass");
+  end func;

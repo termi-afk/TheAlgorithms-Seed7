@@ -1,0 +1,97 @@
+(********************************************************************)
+(*  Sierpinski carpet                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  fractals/sierpinski_carpet.py                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  A cell belongs to the carpet unless some base-3 digit pair is (1, 1).
+ *)
+const func boolean: isFilled (in integer: row, in integer: col) is func
+  result
+    var boolean: filled is TRUE;
+  local
+    var integer: currentRow is 0;
+    var integer: currentCol is 0;
+  begin
+    if row < 0 or col < 0 then
+      raise RANGE_ERROR;
+    end if;
+    currentRow := row;
+    currentCol := col;
+    while currentRow > 0 or currentCol > 0 do
+      if currentRow mod 3 = 1 and currentCol mod 3 = 1 then
+        filled := FALSE;
+      end if;
+      currentRow := currentRow div 3;
+      currentCol := currentCol div 3;
+    end while;
+  end func;
+
+(**
+ *  Build the carpet as a list of rows.
+ *)
+const func array string: generateCarpet (in integer: depth, in char: filled,
+                                         in char: hole) is func
+  result
+    var array string: rows is 0 times "";
+  local
+    var integer: size is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var string: line is "";
+  begin
+    if depth < 0 then
+      raise RANGE_ERROR;
+    end if;
+    size := 3 ** depth;
+    for row range 0 to size - 1 do
+      line := "";
+      for col range 0 to size - 1 do
+        if isFilled(row, col) then
+          line &:= str(filled);
+        else
+          line &:= str(hole);
+        end if;
+      end for;
+      rows &:= line;
+    end for;
+  end func;
+
+(**
+ *  Number of filled cells: 8^depth.
+ *)
+const func integer: countFilledCells (in integer: depth) is func
+  result
+    var integer: count is 1;
+  begin
+    if depth < 0 then
+      raise RANGE_ERROR;
+    end if;
+    count := 8 ** depth;
+  end func;
+
+const proc: main is func
+  begin
+    check(isFilled(0, 0), "the origin is filled");
+    check(not isFilled(1, 1), "the first central square is a hole");
+    check(not isFilled(4, 4), "the centre of the centre block is a hole");
+    check(isFilled(0, 4), "the corner of the first level is filled");
+    check(generateCarpet(0, '#', ' ') = [] ("#"),
+          "depth 0 is a single filled cell");
+    check(generateCarpet(1, '#', ' ') = [] ("###", "# #", "###"),
+          "depth 1 carpet");
+    check(length(generateCarpet(2, 'X', '.')) = 9 and
+          generateCarpet(2, 'X', '.')[2] = "X.XX.XX.X",
+          "depth 2 carpet has the expected second row");
+    check(countFilledCells(0) = 1 and countFilledCells(1) = 8 and
+          countFilledCells(2) = 64 and countFilledCells(3) = 512,
+          "filled cell count is 8^depth");
+    check(length(join(generateCarpet(3, '#', ' '), "")) = 729,
+          "depth 3 has 27 by 27 cells");
+    finishTests("sierpinski_carpet");
+  end func;

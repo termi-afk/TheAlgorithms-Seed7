@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Combination sum                                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/combination_sum.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: IntList is array integer;
+const type: IntTable is array IntList;
+
+(**
+ *  Recursively collect combinations of ``candidates`` summing to
+ *  ``target``; elements may be reused.
+ *)
+const proc: backtrack (in IntList: candidates, in IntList: path,
+                       inout IntTable: answer, in integer: target,
+                       in integer: previousIndex) is func
+  local
+    var integer: index is 1;
+  begin
+    if target = 0 then
+      answer &:= [] (path);
+    else
+      for index range previousIndex to length(candidates) do
+        if target >= candidates[index] then
+          backtrack(candidates, path & [] (candidates[index]), answer,
+                    target - candidates[index], index);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  All combinations of ``candidates`` (reusable) summing to target.
+ *)
+const func IntTable: combinationSum (in IntList: candidates,
+                                     in integer: target) is func
+  result
+    var IntTable: answer is IntTable.value;
+  local
+    var integer: index is 1;
+  begin
+    if length(candidates) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(candidates) do
+      if candidates[index] < 0 then
+        raise RANGE_ERROR;
+      end if;
+    end for;
+    backtrack(candidates, IntList.value, answer, target, 1);
+  end func;
+
+const proc: main is func
+  begin
+    check(combinationSum([] (2, 3, 5), 8) =
+          [] ([] (2, 2, 2, 2), [] (2, 3, 3), [] (3, 5)),
+          "first doctest");
+    check(combinationSum([] (2, 3, 6, 7), 7) =
+          [] ([] (2, 2, 3), [] (7)), "second doctest");
+    check(combinationSum([] (2), 1) = IntTable.value, "unreachable target");
+    check(combinationSum([] (5), 5) = [] ([] (5)), "single candidate");
+    check(combinationSum([] (1), 3) = [] ([] (1, 1, 1)),
+          "repeated single candidate");
+    check(combinationSum([] (2, 4), 4) =
+          [] ([] (2, 2), [] (4)), "two ways");
+    finishTests("combination_sum");
+  end func;

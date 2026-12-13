@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Merkle tree construction and inclusion proofs                   *)
+(*  Ported from TheAlgorithms/Python: blockchain/merkle_tree.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "msgdigest.s7i";
+  include "test.s7i";
+
+const type: merkleLevels is array array string;
+
+(**
+ *  SHA-256 hash of a string, as a lowercase hexadecimal digest.
+ *)
+const func string: sha256Hex (in string: data) is
+  return hex(sha256(data));
+
+(**
+ *  Build the levels of a Merkle tree, leaves first and root last.
+ *)
+const func merkleLevels: buildMerkleTree (in array string: leaves) is func
+  result
+    var merkleLevels: tree is 0 times (0 times "");
+  local
+    var array string: currentLevel is 0 times "";
+    var array string: nextLevel is 0 times "";
+    var integer: index is 1;
+    var string: left is "";
+    var string: right is "";
+  begin
+    if length(leaves) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(leaves) do
+      currentLevel &:= sha256Hex(leaves[index]);
+    end for;
+    tree &:= currentLevel;
+    while length(currentLevel) > 1 do
+      nextLevel := 0 times "";
+      index := 1;
+      while index <= length(currentLevel) do
+        left := currentLevel[index];
+        if index + 1 <= length(currentLevel) then
+          right := currentLevel[index + 1];
+        else
+          right := left;
+        end if;
+        nextLevel &:= sha256Hex(left & right);
+        index +:= 2;
+      end while;
+      currentLevel := nextLevel;
+      tree &:= currentLevel;
+    end while;
+  end func;
+
+(**
+ *  Merkle root of the given leaves.
+ *)
+const func string: merkleRoot (in array string: leaves) is func
+  result
+    var string: root is "";
+  local
+    var merkleLevels: tree is 0 times (0 times "");
+  begin
+    tree := buildMerkleTree(leaves);
+    root := tree[length(tree)][1];
+  end func;
+
+(**
+ *  Verify that ``leaf`` is part of the tree with the given ``root``
+ *  using the sibling hashes in ``proof``.
+ *)
+const func boolean: verifyProof (in string: leaf, in array string: proof,
+                                 in string: root) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var string: computedHash is "";
+    var integer: index is 1;
+  begin
+    computedHash := sha256Hex(leaf);
+    for index range 1 to length(proof) do
+      computedHash := sha256Hex(computedHash & proof[index]);
+    end for;
+    valid := computedHash = root;
+  end func;
+
+const proc: main is func
+  local
+    var array string: data is 0 times "";
+    var merkleLevels: tree is 0 times (0 times "");
+    var array string: proof is 0 times "";
+    var string: root is "";
+  begin
+    check(sha256Hex("abc") =
+          "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+          "SHA-256 of abc");
+    data := [] ("a", "b", "c", "d");
+    tree := buildMerkleTree(data);
+    check(length(tree) = 3, "four leaves need three levels");
+    check(length(tree[1]) = 4 and length(tree[2]) = 2 and
+          length(tree[3]) = 1, "level sizes 4, 2, 1");
+    root := merkleRoot(data);
+    check(length(root) = 64, "the Merkle root is a 64 character digest");
+    proof := [] (sha256Hex("b"),
+                 sha256Hex(sha256Hex("c") & sha256Hex("d")));
+    check(verifyProof("a", proof, root), "valid inclusion proof for a");
+    check(not verifyProof("x", proof, root),
+          "a different leaf does not verify");
+    check(not verifyProof("a", [] (sha256Hex("c"),
+                                   sha256Hex(sha256Hex("c") &
+                                             sha256Hex("d"))), root),
+          "a wrong sibling hash does not verify");
+    check(merkleRoot([] ("tx1", "tx2", "tx3")) =
+          sha256Hex(sha256Hex(sha256Hex("tx1") & sha256Hex("tx2")) &
+                    sha256Hex(sha256Hex("tx3") & sha256Hex("tx3"))),
+          "an odd leaf is duplicated at its level");
+    check(merkleRoot([] ("tx1", "tx2", "tx3")) =
+          merkleRoot([] ("tx1", "tx2", "tx3")),
+          "the root is deterministic");
+    check(merkleRoot([] ("only", "pair")) =
+          sha256Hex(sha256Hex("only") & sha256Hex("pair")),
+          "two leaves root");
+    finishTests("merkle_tree");
+  end func;

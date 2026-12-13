@@ -1,0 +1,162 @@
+(********************************************************************)
+(*  Smith-Waterman local sequence alignment                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/smith_waterman.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: ScoreMatrix is array array integer;
+
+(**
+ *  Score for one aligned character pair.
+ *)
+const func integer: scoreFunction (in char: sourceChar, in char: targetChar,
+                                   in integer: match, in integer: mismatch,
+                                   in integer: gap) is func
+  result
+    var integer: score is 0;
+  begin
+    if sourceChar = '-' or targetChar = '-' then
+      score := gap;
+    elsif sourceChar = targetChar then
+      score := match;
+    else
+      score := mismatch;
+    end if;
+  end func;
+
+(**
+ *  Smith-Waterman score matrix for ``query`` and ``subject``.
+ *)
+const func ScoreMatrix: smithWaterman (in string: query, in string: subject,
+                                       in integer: match, in integer: mismatch,
+                                       in integer: gap) is func
+  result
+    var ScoreMatrix: score is ScoreMatrix.value;
+  local
+    var string: upperQuery is "";
+    var string: upperSubject is "";
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: diagonal is 0;
+    var integer: deleteScore is 0;
+    var integer: insertScore is 0;
+    var integer: best is 0;
+  begin
+    upperQuery := upper(query);
+    upperSubject := upper(subject);
+    m := length(upperQuery);
+    n := length(upperSubject);
+    score := (m + 1) times ((n + 1) times 0);
+    for i range 1 to m do
+      for j range 1 to n do
+        diagonal := score[i][j] +
+                    scoreFunction(upperQuery[i], upperSubject[j],
+                                  match, mismatch, gap);
+        deleteScore := score[i][j + 1] + gap;
+        insertScore := score[i + 1][j] + gap;
+        best := 0;
+        if diagonal > best then
+          best := diagonal;
+        end if;
+        if deleteScore > best then
+          best := deleteScore;
+        end if;
+        if insertScore > best then
+          best := insertScore;
+        end if;
+        score[i + 1][j + 1] := best;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Optimal local alignment as two aligned lines separated by a
+ *  newline, found by tracing back from the highest score.
+ *)
+const func string: traceback (in ScoreMatrix: score, in string: query,
+                              in string: subject) is func
+  result
+    var string: alignment is "";
+  local
+    var string: upperQuery is "";
+    var string: upperSubject is "";
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: maxValue is -1000000000;
+    var integer: iMax is 1;
+    var integer: jMax is 1;
+    var string: align1 is "";
+    var string: align2 is "";
+  begin
+    upperQuery := upper(query);
+    upperSubject := upper(subject);
+    m := length(upperQuery);
+    n := length(upperSubject);
+    for i range 1 to m + 1 do
+      for j range 1 to n + 1 do
+        if score[i][j] > maxValue then
+          maxValue := score[i][j];
+          iMax := i;
+          jMax := j;
+        end if;
+      end for;
+    end for;
+    i := iMax;
+    j := jMax;
+    if i = 1 or j = 1 then
+      alignment := "";
+    else
+      while i > 1 and j > 1 do
+        if score[i][j] = score[i - 1][j - 1] +
+                         scoreFunction(upperQuery[i - 1], upperSubject[j - 1],
+                                       1, -1, -2) then
+          align1 := str(upperQuery[i - 1]) & align1;
+          align2 := str(upperSubject[j - 1]) & align2;
+          decr(i);
+          decr(j);
+        elsif score[i][j] = score[i - 1][j] - 2 then
+          align1 := str(upperQuery[i - 1]) & align1;
+          align2 := "-" & align2;
+          decr(i);
+        else
+          align1 := "-" & align1;
+          align2 := str(upperSubject[j - 1]) & align2;
+          decr(j);
+        end if;
+      end while;
+      alignment := align1 & "\n" & align2;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var ScoreMatrix: score is ScoreMatrix.value;
+  begin
+    score := smithWaterman("ACAC", "CA", 1, -1, -2);
+    check(score[4][3] = 2, "highest score for ACAC and CA");
+    check(score[5][2] = 1, "trailing score for ACAC and CA");
+    check(traceback(score, "ACAC", "CA") = "CA\nCA", "traceback ACAC and CA");
+    score := smithWaterman("acac", "ca", 1, -1, -2);
+    check(score[4][3] = 2, "lowercase input is uppercased");
+    check(traceback(score, "ACAC", "CA") = "CA\nCA",
+          "traceback of lowercase matrix");
+    score := smithWaterman("ACAC", "", 1, -1, -2);
+    check(length(score) = 5 and length(score[1]) = 1, "empty subject matrix");
+    score := smithWaterman("", "CA", 1, -1, -2);
+    check(length(score) = 1 and length(score[1]) = 3, "empty query matrix");
+    score := smithWaterman("AGT", "AGT", 1, -1, -2);
+    check(score[4][4] = 3, "identical sequences score");
+    score := smithWaterman("AGT", "GTA", 1, -1, -2);
+    check(score[4][3] = 2, "shifted sequences score");
+    score := smithWaterman("AGT", "GTC", 1, -1, -2);
+    check(score[4][3] = 2, "partial overlap score");
+    finishTests("smith_waterman");
+  end func;

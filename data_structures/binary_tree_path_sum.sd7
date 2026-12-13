@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  Count downward paths with a given sum                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/binary_tree_path_sum.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: value is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.value[node] := value;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Count paths that start at ``node`` and continue downwards.
+ *)
+const proc: depthFirstSearch (in Tree: tree, in integer: node,
+                              in integer: pathSum, in integer: target,
+                              inout integer: paths) is func
+  begin
+    if node <> 0 then
+      if pathSum = target then
+        incr(paths);
+      end if;
+      if tree.left[node] <> 0 then
+        depthFirstSearch(tree, tree.left[node],
+                         pathSum + tree.value[tree.left[node]], target, paths);
+      end if;
+      if tree.right[node] <> 0 then
+        depthFirstSearch(tree, tree.right[node],
+                         pathSum + tree.value[tree.right[node]], target, paths);
+      end if;
+    end if;
+  end func;
+
+const proc: countFromEveryNode (in Tree: tree, in integer: node,
+                                in integer: target, inout integer: paths) is func
+  begin
+    if node <> 0 then
+      depthFirstSearch(tree, node, tree.value[node], target, paths);
+      countFromEveryNode(tree, tree.left[node], target, paths);
+      countFromEveryNode(tree, tree.right[node], target, paths);
+    end if;
+  end func;
+
+const func integer: pathSum (in Tree: tree, in integer: root,
+                             in integer: target) is func
+  result
+    var integer: paths is 0;
+  begin
+    countFromEveryNode(tree, root, target, paths);
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+    var Tree: tree2 is Tree.value;
+    var integer: root2 is 0;
+  begin
+    root := addNode(tree, 10);
+    tree.left[root] := addNode(tree, 5);
+    tree.right[root] := addNode(tree, -3);
+    tree.left[tree.left[root]] := addNode(tree, 3);
+    tree.right[tree.left[root]] := addNode(tree, 2);
+    tree.right[tree.right[root]] := addNode(tree, 11);
+    tree.left[tree.left[tree.left[root]]] := addNode(tree, 3);
+    tree.right[tree.left[tree.left[root]]] := addNode(tree, -2);
+    tree.right[tree.right[tree.left[root]]] := addNode(tree, 1);
+
+    check(pathSum(tree, root, 8) = 3, "three paths sum to 8");
+    check(pathSum(tree, root, 7) = 2, "two paths sum to 7");
+    check(pathSum(tree, root, 0) = 0, "no empty path is counted");
+
+    tree.right[tree.right[root]] := addNode(tree, 10);
+    check(pathSum(tree, root, 8) = 2, "changed node removes one path");
+    check(pathSum(Tree.value, 0, 0) = 0, "empty tree has no paths");
+
+    root2 := addNode(tree2, 0);
+    tree2.left[root2] := addNode(tree2, 5);
+    tree2.right[root2] := addNode(tree2, 5);
+    check(pathSum(tree2, root2, 5) = 4, "four paths through the two fives");
+    check(pathSum(tree2, root2, -1) = 0, "unreachable sum gives zero");
+    check(pathSum(tree2, root2, 0) = 1, "the root alone sums to zero");
+    finishTests("binary_tree_path_sum");
+  end func;

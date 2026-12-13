@@ -1,0 +1,115 @@
+(********************************************************************)
+(*  Selection: minimum element of an array                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      divide_and_conquer/minimum_element_of_array.py              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: partition (inout array integer: values,
+                               in integer: startingIndex,
+                               in integer: endingIndex) is func
+  result
+    var integer: pivotIndex is 0;
+  local
+    var integer: pivot is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: temp is 0;
+  begin
+    pivot := values[endingIndex];
+    i := startingIndex - 1;
+    for j range startingIndex to endingIndex - 1 do
+      if values[j] <= pivot then
+        incr(i);
+        temp := values[i];
+        values[i] := values[j];
+        values[j] := temp;
+      end if;
+    end for;
+    temp := values[i + 1];
+    values[i + 1] := values[endingIndex];
+    values[endingIndex] := temp;
+    pivotIndex := i + 1;
+  end func;
+
+(**
+ *  Randomized partition, made deterministic by always choosing the last
+ *  element as pivot.
+ *)
+const func integer: randomizedPartition (inout array integer: values,
+                                         in integer: startingIndex,
+                                         in integer: endingIndex) is func
+  result
+    var integer: pivotIndex is 0;
+  begin
+    pivotIndex := partition(values, startingIndex, endingIndex);
+  end func;
+
+(**
+ *  Return the ``smallestElement``-th smallest element of
+ *  ``values[startingIndex .. endingIndex]`` as a one element array.  An
+ *  empty input returns an empty array.
+ *)
+const func array integer: selectionSort (inout array integer: values,
+                                         in integer: startingIndex,
+                                         in integer: endingIndex,
+                                         in integer: smallestElement) is func
+  result
+    var array integer: found is 0 times 0;
+  local
+    var integer: q is 0;
+    var integer: k is 0;
+  begin
+    if length(values) = 0 then
+      found := 0 times 0;
+    elsif startingIndex = endingIndex then
+      found := [] (values[startingIndex]);
+    else
+      q := randomizedPartition(values, startingIndex, endingIndex);
+      k := q - startingIndex + 1;
+      if smallestElement = k then
+        found := [] (values[q]);
+      elsif smallestElement < k then
+        found := selectionSort(values, startingIndex, q - 1, smallestElement);
+      else
+        found := selectionSort(values, q + 1, endingIndex,
+                               smallestElement - k);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: arr is 0 times 0;
+    var array integer: found is 0 times 0;
+    var integer: index is 1;
+  begin
+    arr := [] (-2, 3, -10, 11, 99, 100000, 100, -200);
+    check(partition(arr, 1, length(arr)) >= 1,
+          "partition returns a valid pivot index");
+    arr := [] (-2, 3, -10, 11, 99, 100000, 100, -200);
+    found := selectionSort(arr, 1, length(arr), 1);
+    check(found = [] (-200), "first smallest is -200");
+    arr := [] (-2, 3, -10, 11, 99, 100000, 100, -200);
+    check(selectionSort(arr, 1, length(arr), 2) = [] (-10),
+          "second smallest is -10");
+    arr := [] (-2, 3, -10, 11, 99, 100000, 100, -200);
+    check(selectionSort(arr, 1, length(arr), 8) = [] (100000),
+          "largest is 100000");
+    arr := [] (-200);
+    check(selectionSort(arr, 1, length(arr), 1) = [] (-200),
+          "single element array");
+    arr := [] (-2);
+    check(selectionSort(arr, 1, length(arr), 1) = [] (-2),
+          "single negative element array");
+    arr := 0 times 0;
+    check(length(selectionSort(arr, 1, 0, 1)) = 0,
+          "empty array returns empty array");
+    arr := [] (7, 1, 5, 3);
+    check(selectionSort(arr, 1, length(arr), 3) = [] (5),
+          "third smallest of four elements");
+    finishTests("minimum_element_of_array");
+  end func;

@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Scytale (Skytale) transposition cipher                           *)
+(*  Ported from TheAlgorithms/Python: ciphers/skytale_cipher.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Encrypt by writing characters around a rod with `key` rows and
+ *  reading them off row by row.
+ *)
+const func string: skytaleEncrypt (in string: plaintext,
+                                   in integer: keyword) is func
+  result
+    var string: ciphertext is "";
+  local
+    var integer: row is 0;
+    var integer: index is 1;
+  begin
+    if keyword <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    if keyword = 1 or length(plaintext) <= keyword then
+      ciphertext := plaintext;
+    else
+      for row range 0 to keyword - 1 do
+        index := row + 1;
+        while index <= length(plaintext) do
+          ciphertext &:= plaintext[index];
+          index +:= keyword;
+        end while;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Decrypt by slicing the ciphertext into rows and interleaving them.
+ *)
+const func string: skytaleDecrypt (in string: ciphertext,
+                                   in integer: keyword) is func
+  result
+    var string: plaintext is "";
+  local
+    var integer: base is 0;
+    var integer: extra is 0;
+    var integer: row is 0;
+    var integer: index is 1;
+    var integer: lengthOfRow is 0;
+    var integer: offset is 0;
+    var array integer: rowStart is 0 times 0;
+    var array integer: rowLength is 0 times 0;
+    var array integer: pointer is 0 times 0;
+    var integer: position is 1;
+  begin
+    if keyword <= 0 then
+      raise RANGE_ERROR;
+    end if;
+    if keyword = 1 or length(ciphertext) <= keyword then
+      plaintext := ciphertext;
+    else
+      base := length(ciphertext) mdiv keyword;
+      extra := length(ciphertext) mod keyword;
+      rowStart := keyword times 0;
+      rowLength := keyword times 0;
+      pointer := keyword times 0;
+      offset := 1;
+      for row range 1 to keyword do
+        if row <= extra then
+          lengthOfRow := base + 1;
+        else
+          lengthOfRow := base;
+        end if;
+        rowStart[row] := offset;
+        rowLength[row] := lengthOfRow;
+        offset +:= lengthOfRow;
+      end for;
+      index := 0;
+      for position range 1 to length(ciphertext) do
+        row := index mod keyword + 1;
+        incr(pointer[row]);
+        plaintext &:= ciphertext[rowStart[row] + pointer[row] - 1];
+        incr(index);
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: message is "WE ARE DISCOVERED FLEE AT ONCE";
+    var string: ciphertext is "";
+    var boolean: raised is FALSE;
+  begin
+    ciphertext := skytaleEncrypt(message, 3);
+    check(ciphertext = "WA SVEFETNERDCEDL  C EIOR EAOE", "encrypt with 3");
+    check(skytaleDecrypt(ciphertext, 3) = message, "decrypt with 3");
+    check(skytaleEncrypt("HELLO", 1) = "HELLO", "key 1 encrypt");
+    check(skytaleDecrypt("HELLO", 1) = "HELLO", "key 1 decrypt");
+    check(skytaleEncrypt("HELLO", 5) = "HELLO", "key equals length");
+    check(skytaleDecrypt("HELLO", 5) = "HELLO", "key equals length decrypt");
+    block
+      ignore(skytaleEncrypt("HELLO", 0));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects key 0");
+    raised := FALSE;
+    block
+      ignore(skytaleDecrypt("HELLO", -2));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects negative key");
+    finishTests("skytale_cipher");
+  end func;

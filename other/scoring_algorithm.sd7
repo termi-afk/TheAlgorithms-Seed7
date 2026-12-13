@@ -1,0 +1,148 @@
+(********************************************************************)
+(*  Scoring algorithm                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/scoring_algorithm.py                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Transpose the source data into one list per column.
+ *)
+const func floatMatrix: getData (in floatMatrix: sourceData) is func
+  result
+    var floatMatrix: dataLists is floatMatrix.value;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    for row range 1 to length(sourceData) do
+      for column range 1 to length(sourceData[row]) do
+        while length(dataLists) < column do
+          dataLists &:= (0 times 0.0);
+        end while;
+        dataLists[column] &:= sourceData[row][column];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Score every value in every column according to its weight (0 means
+ *  lower is better, 1 means higher is better).
+ *)
+const func floatMatrix: calculateEachScore (in floatMatrix: dataLists,
+                                                  in array integer: weights) is func
+  result
+    var floatMatrix: scoreLists is floatMatrix.value;
+  local
+    var integer: column is 1;
+    var integer: index is 1;
+    var float: minimum is 0.0;
+    var float: maximum is 0.0;
+    var array float: scores is 0 times 0.0;
+  begin
+    for column range 1 to length(dataLists) do
+      minimum := dataLists[column][1];
+      maximum := dataLists[column][1];
+      for index range 2 to length(dataLists[column]) do
+        if dataLists[column][index] < minimum then
+          minimum := dataLists[column][index];
+        end if;
+        if dataLists[column][index] > maximum then
+          maximum := dataLists[column][index];
+        end if;
+      end for;
+      scores := 0 times 0.0;
+      for index range 1 to length(dataLists[column]) do
+        if maximum = minimum then
+          if weights[column] = 0 then
+            scores &:= 1.0;
+          else
+            scores &:= 0.0;
+          end if;
+        elsif weights[column] = 0 then
+          scores &:= 1.0 - (dataLists[column][index] - minimum) /
+                      (maximum - minimum);
+        else
+          scores &:= (dataLists[column][index] - minimum) /
+                      (maximum - minimum);
+        end if;
+      end for;
+      scoreLists &:= scores;
+    end for;
+  end func;
+
+const func array float: generateFinalScores (in floatMatrix: scoreLists) is func
+  result
+    var array float: finalScores is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    finalScores := length(scoreLists[1]) times 0.0;
+    for row range 1 to length(scoreLists) do
+      for column range 1 to length(scoreLists[row]) do
+        finalScores[column] +:= scoreLists[row][column];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Append the total score of every row to the source data.
+ *)
+const func floatMatrix: procentualProximity (in floatMatrix: sourceData,
+                                                   in array integer: weights) is func
+  result
+    var floatMatrix: scored is floatMatrix.value;
+  local
+    var floatMatrix: dataLists is floatMatrix.value;
+    var floatMatrix: scoreLists is floatMatrix.value;
+    var array float: finalScores is 0 times 0.0;
+    var integer: row is 1;
+  begin
+    scored := sourceData;
+    dataLists := getData(sourceData);
+    scoreLists := calculateEachScore(dataLists, weights);
+    finalScores := generateFinalScores(scoreLists);
+    for row range 1 to length(scored) do
+      scored[row] &:= finalScores[row];
+    end for;
+  end func;
+
+const func boolean: near (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  local
+    var array array float: data is [] ([] (20.0, 60.0, 2012.0),
+                                       [] (23.0, 90.0, 2015.0),
+                                       [] (22.0, 50.0, 2011.0));
+    var floatMatrix: result is floatMatrix.value;
+  begin
+    check(getData(data) = [] ([] (20.0, 23.0, 22.0), [] (60.0, 90.0, 50.0),
+                              [] (2012.0, 2015.0, 2011.0)), "transpose");
+    check(calculateEachScore([] ([] (20.0, 23.0, 22.0), [] (60.0, 90.0, 50.0),
+                                 [] (2012.0, 2015.0, 2011.0)), [] (0, 0, 1))[1] =
+          [] (1.0, 0.0, 0.33333333333333337), "first column scores");
+    check(calculateEachScore([] ([] (20.0, 23.0, 22.0), [] (60.0, 90.0, 50.0),
+                                 [] (2012.0, 2015.0, 2011.0)), [] (0, 0, 1))[2] =
+          [] (0.75, 0.0, 1.0), "second column scores");
+    check(calculateEachScore([] ([] (20.0, 23.0, 22.0), [] (60.0, 90.0, 50.0),
+                                 [] (2012.0, 2015.0, 2011.0)), [] (0, 0, 1))[3] =
+          [] (0.25, 1.0, 0.0), "third column scores");
+    check(generateFinalScores([] ([] (1.0, 0.0, 0.33333333333333337),
+                                  [] (0.75, 0.0, 1.0),
+                                  [] (0.25, 1.0, 0.0))) =
+          [] (2.0, 1.0, 1.3333333333333335), "final scores");
+    result := procentualProximity(data, [] (0, 0, 1));
+    check(near(result[1][4], 2.0), "first row score");
+    check(near(result[2][4], 1.0), "second row score");
+    check(near(result[3][4], 1.3333333333333335), "third row score");
+    check(length(result) = 3 and length(result[1]) = 4, "shape preserved");
+    finishTests("scoring_algorithm");
+  end func;

@@ -1,0 +1,56 @@
+(********************************************************************)
+(*  Gas station                                                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  gas_station.py                                                  *)
+(*                                                                  *)
+(*  Stations are given as parallel arrays of gas and cost values.   *)
+(*  Returns the 0-based starting station of a complete circuit, or  *)
+(*  -1 when no circuit is possible.                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: canCompleteCircuit (in array integer: gas,
+                                        in array integer: cost) is func
+  result
+    var integer: startStation is 0;
+  local
+    var integer: totalGas is 0;
+    var integer: currentGas is 0;
+    var integer: index is 1;
+    var integer: neededGas is 0;
+  begin
+    startStation := 0;
+    for index range 1 to length(gas) do
+      totalGas +:= gas[index] - cost[index];
+    end for;
+    if totalGas < 0 then
+      startStation := -1;
+    else
+      currentGas := 0;
+      for index range 1 to length(gas) do
+        neededGas := gas[index] - cost[index];
+        currentGas +:= neededGas;
+        if currentGas < 0 then
+          startStation := index;
+          currentGas := 0;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(canCompleteCircuit([] (1, 2, 3, 4, 5), [] (3, 4, 5, 1, 2)) = 3,
+          "first set of stations starts at index 3");
+    check(canCompleteCircuit([] (2, 3, 4), [] (3, 4, 3)) = -1,
+          "second set cannot complete the circuit");
+    check(canCompleteCircuit([] (5, 1, 2, 3, 4), [] (4, 4, 1, 5, 1)) = 4,
+          "third set starts at index 4");
+    check(canCompleteCircuit([] (5), [] (4)) = 0, "single feasible station");
+    check(canCompleteCircuit([] (1, 1), [] (2, 2)) = -1, "insufficient total gas");
+    check(canCompleteCircuit(0 times 0, 0 times 0) = 0, "empty circuit starts at 0");
+    finishTests("gas_station");
+  end func;

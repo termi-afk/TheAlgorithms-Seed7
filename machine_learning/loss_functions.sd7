@@ -1,0 +1,273 @@
+(********************************************************************)
+(*  Loss functions                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/loss_functions.py                          *)
+(*                                                                  *)
+(*  The portable scalar losses are ported; the sequence/CTC and     *)
+(*  Gaussian NLL helpers are omitted because they add no distinct   *)
+(*  portable core.                                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: EPSILON is 1.0e-15;
+
+const func float: clip (in float: value) is func
+  result
+    var float: clipped is 0.0;
+  begin
+    clipped := value;
+    if clipped < EPSILON then
+      clipped := EPSILON;
+    end if;
+    if clipped > 1.0 - EPSILON then
+      clipped := 1.0 - EPSILON;
+    end if;
+  end func;
+
+const func float: binaryCrossEntropy (in array float: yTrue,
+                                      in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: prediction is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      prediction := clip(yPred[index]);
+      loss +:= -(yTrue[index] * log(prediction) +
+                 (1.0 - yTrue[index]) * log(1.0 - prediction));
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: binaryFocalCrossEntropy (in array float: yTrue,
+                                           in array float: yPred,
+                                           in float: gamma, in float: alpha) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: prediction is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      prediction := clip(yPred[index]);
+      loss +:= -(alpha * (1.0 - prediction) ** gamma * yTrue[index] *
+                 log(prediction) +
+                 (1.0 - alpha) * prediction ** gamma * (1.0 - yTrue[index]) *
+                 log(1.0 - prediction));
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: categoricalCrossEntropy (in array float: yTrue,
+                                           in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: prediction is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      prediction := clip(yPred[index]);
+      loss +:= -yTrue[index] * log(prediction);
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: hingeLoss (in array float: yTrue,
+                             in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: margin is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      margin := 1.0 - yTrue[index] * yPred[index];
+      if margin > 0.0 then
+        loss +:= margin;
+      end if;
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: huberLoss (in array float: yTrue, in array float: yPred,
+                             in float: delta) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: difference is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      difference := abs(yTrue[index] - yPred[index]);
+      if difference <= delta then
+        loss +:= 0.5 * difference ** 2;
+      else
+        loss +:= delta * (difference - 0.5 * delta);
+      end if;
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: meanSquaredError (in array float: yTrue,
+                                    in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(yTrue) do
+      loss +:= (yTrue[index] - yPred[index]) ** 2;
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: meanAbsoluteError (in array float: yTrue,
+                                     in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(yTrue) do
+      loss +:= abs(yTrue[index] - yPred[index]);
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: meanSquaredLogarithmicError (in array float: yTrue,
+                                               in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(yTrue) do
+      loss +:= (log(1.0 + yTrue[index]) - log(1.0 + yPred[index])) ** 2;
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: meanAbsolutePercentageError (in array float: yTrue,
+                                               in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: actual is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      actual := yTrue[index];
+      if actual = 0.0 then
+        actual := EPSILON;
+      end if;
+      loss +:= abs((actual - yPred[index]) / actual);
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: smoothL1Loss (in array float: yTrue, in array float: yPred,
+                                in float: beta) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: difference is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      difference := abs(yTrue[index] - yPred[index]);
+      if difference < beta then
+        loss +:= 0.5 * difference ** 2 / beta;
+      else
+        loss +:= difference - 0.5 * beta;
+      end if;
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func float: kullbackLeiblerDivergence (in array float: yTrue,
+                                             in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(yTrue) do
+      if yTrue[index] > 0.0 then
+        loss +:= yTrue[index] * log(yTrue[index] / yPred[index]);
+      end if;
+    end for;
+  end func;
+
+const func float: symmetricMape (in array float: yTrue,
+                                 in array float: yPred) is func
+  result
+    var float: loss is 0.0;
+  local
+    var integer: index is 1;
+    var float: denominator is 0.0;
+  begin
+    for index range 1 to length(yTrue) do
+      denominator := (abs(yTrue[index]) + abs(yPred[index])) / 2.0;
+      if denominator = 0.0 then
+        denominator := EPSILON;
+      end if;
+      loss +:= abs(yTrue[index] - yPred[index]) / denominator;
+    end for;
+    loss /:= flt(length(yTrue));
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array float: labels is [] (0.0, 1.0, 1.0, 0.0, 1.0);
+    var array float: probs is [] (0.2, 0.7, 0.9, 0.3, 0.8);
+  begin
+    check(near(binaryCrossEntropy(labels, probs), 0.2529995012327421),
+          "binary cross entropy");
+    check(near(binaryFocalCrossEntropy(labels, probs, 2.0, 0.25),
+               0.008257977659239775), "binary focal cross entropy");
+    check(near(categoricalCrossEntropy([] (1.0, 0.0, 1.0),
+                                       [] (0.7, 0.2, 0.9)),
+               0.15401181986551957), "categorical cross entropy");
+    check(near(hingeLoss([] (-1.0, 1.0, 1.0, -1.0, 1.0),
+                         [] (-4.0, -0.3, 0.7, 5.0, 10.0)), 1.52),
+          "hinge loss");
+    check(near(huberLoss([] (0.9, 10.0, 2.0, 1.0, 5.2),
+                         [] (0.8, 2.1, 2.9, 4.2, 5.2), 1.0), 2.102),
+          "huber loss");
+    check(near(meanSquaredError([] (1.0, 2.0, 3.0, 4.0, 5.0),
+                                [] (0.8, 2.1, 2.9, 4.2, 5.2)), 0.028),
+          "mean squared error");
+    check(near(meanAbsoluteError([] (1.0, 2.0, 3.0, 4.0, 5.0),
+                                 [] (0.8, 2.1, 2.9, 4.2, 5.2)), 0.16),
+          "mean absolute error");
+    check(near(meanSquaredLogarithmicError([] (1.0, 2.0, 3.0, 4.0, 5.0),
+                                           [] (0.8, 2.1, 2.9, 4.2, 5.2)),
+               0.0030860877925181344), "mean squared logarithmic error");
+    check(near(meanAbsolutePercentageError([] (10.0, 20.0, 30.0, 40.0),
+                                           [] (12.0, 18.0, 33.0, 45.0)),
+               0.13125), "mean absolute percentage error");
+    check(near(smoothL1Loss([] (3.0, 5.0, 2.0, 7.0),
+                            [] (2.9, 4.8, 2.1, 7.2), 1.0), 0.0125),
+          "smooth L1 loss");
+    check(near(kullbackLeiblerDivergence([] (0.0, 0.4, 0.6),
+                                         [] (0.3, 0.3, 0.4)),
+               0.35835189384561095), "KL divergence");
+    check(near(symmetricMape([] (100.0, 200.0, 300.0, 400.0),
+                             [] (110.0, 190.0, 310.0, 420.0)),
+               0.05702187989273155), "symmetric MAPE");
+    check(near(binaryCrossEntropy([] (1.0), [] (0.5)), 0.6931471805599453),
+          "BCE at one half");
+    check(smoothL1Loss([] (1.0, 3.0, 5.0, 7.0), [] (1.0, 3.0, 5.0, 7.0), 1.0) = 0.0,
+          "smooth L1 identical arrays");
+    finishTests("loss_functions");
+  end func;

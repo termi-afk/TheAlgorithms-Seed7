@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  Subset sum                                                      *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/sum_of_subset.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  True when some subset of ``values`` sums to exactly ``requiredSum``.
+ *  Time complexity: O(n * requiredSum), space complexity: O(n * requiredSum).
+ *)
+const func boolean: isSumSubset (in array integer: values,
+                                 in integer: requiredSum) is func
+  result
+    var boolean: possible is FALSE;
+  local
+    var integer: count is 0;
+    var array array boolean: subset is 0 times [] (FALSE);
+    var integer: item is 1;
+    var integer: sum is 1;
+  begin
+    count := length(values);
+    if requiredSum < 0 then
+      possible := FALSE;
+    else
+      subset := (count + 1) times ((requiredSum + 1) times FALSE);
+      for item range 1 to (count + 1) do
+        subset[item][1] := TRUE;
+      end for;
+      for item range 1 to count do
+        for sum range 1 to requiredSum do
+          if values[item] > sum then
+            subset[item + 1][sum + 1] := subset[item][sum + 1];
+          else
+            subset[item + 1][sum + 1] := subset[item][sum + 1] or
+                subset[item][sum - values[item] + 1];
+          end if;
+        end for;
+      end for;
+      possible := subset[count + 1][requiredSum + 1];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(not isSumSubset([] (2, 4, 6, 8), 5), "first doctest");
+    check(isSumSubset([] (2, 4, 6, 8), 14), "second doctest");
+    check(isSumSubset([] (3), 3), "single matching element");
+    check(not isSumSubset([] (3), 4), "single non matching element");
+    check(isSumSubset(0 times 0, 0), "empty set sums to zero");
+    check(isSumSubset([] (1, 2, 3), 6), "whole set sums to target");
+    check(not isSumSubset([] (1, 2, 3), 7), "target above total sum");
+    finishTests("subset_sum");
+  end func;

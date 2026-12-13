@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Hybrid integers                                                 *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_800/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func array integer: calculatePrimeNumbers (in integer: maxNumber) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: number is 0;
+    var integer: multiple is 0;
+  begin
+    if maxNumber > 2 then
+      isPrime := maxNumber times TRUE;
+      isPrime[1] := FALSE;
+      isPrime[2] := FALSE;
+      number := 2;
+      while number * number < maxNumber do
+        if isPrime[number + 1] then
+          multiple := number * number;
+          while multiple < maxNumber do
+            isPrime[multiple + 1] := FALSE;
+            multiple +:= number;
+          end while;
+        end if;
+        number +:= 1;
+      end while;
+      for number range 2 to maxNumber - 1 do
+        if isPrime[number + 1] then
+          primes &:= number;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Number of hybrid integers p^q q^p not exceeding base^degree.
+ *)
+const func integer: solution (in integer: base, in integer: degree) is func
+  result
+    var integer: count is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var float: upperBound is 0.0;
+    var integer: maxPrime is 0;
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: p is 0;
+    var integer: q is 0;
+  begin
+    upperBound := float(degree) * log2(float(base));
+    maxPrime := trunc(upperBound);
+    primes := calculatePrimeNumbers(maxPrime);
+    left := 1;
+    right := length(primes);
+    while left < right do
+      p := primes[left];
+      q := primes[right];
+      while right > left and
+            float(q) * log2(float(p)) + float(p) * log2(float(q)) >
+            upperBound do
+        right -:= 1;
+        q := primes[right];
+      end while;
+      count +:= right - left;
+      left +:= 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(10, 1) = 0, "no hybrid integers below ten");
+    check(solution(100, 1) = 1, "one hybrid integer below 100");
+    check(solution(800, 1) = 2, "C(800) = 2");
+    check(solution(800, 800) = 10790, "C(800^800) = 10790");
+    check(solution(800800, 800800) = 1412403576, "problem 800");
+    finishTests("problem_800");
+  end func;

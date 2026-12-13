@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  Prime digit replacements                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_051      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 1000000;
+
+const func array boolean: primeSieve (in integer: limit) is func
+  result
+    var array boolean: prime is 0 times FALSE;
+  local
+    var integer: number is 2;
+    var integer: multiple is 0;
+  begin
+    prime := (limit + 1) times TRUE;
+    prime[1] := FALSE;
+    while number * number <= limit do
+      if prime[number] then
+        multiple := number * number;
+        while multiple <= limit do
+          prime[multiple] := FALSE;
+          multiple +:= number;
+        end while;
+      end if;
+      number +:= 1;
+    end while;
+  end func;
+
+const func integer: primeFamily (in integer: number,
+    in array boolean: prime) is func
+  result
+    var integer: bestFamily is 0;
+  local
+    var string: text is "";
+    var integer: mask is 1;
+    var integer: replaceCount is 0;
+    var integer: digit is 0;
+    var integer: index is 1;
+    var integer: family is 0;
+    var integer: candidate is 0;
+    var string: replaced is "";
+    var integer: bit is 0;
+    var integer: maskBits is 0;
+    var char: selected is '0';
+    var boolean: sameDigit is TRUE;
+  begin
+    text := str(number);
+    maskBits := 1 << length(text);
+    for mask range 1 to maskBits - 1 do
+      replaceCount := 0;
+      sameDigit := TRUE;
+      for index range 1 to length(text) do
+        if (mask >> (index - 1)) mod 2 = 1 then
+          if replaceCount = 0 then
+            selected := text[index];
+          elsif text[index] <> selected then
+            sameDigit := FALSE;
+          end if;
+          replaceCount +:= 1;
+        end if;
+      end for;
+      if replaceCount > 0 and sameDigit then
+        family := 0;
+        for digit range ord('0') to ord('9') do
+          replaced := "";
+          for index range 1 to length(text) do
+            if (mask >> (index - 1)) mod 2 = 1 then
+              replaced &:= chr(digit);
+            else
+              replaced &:= text[index];
+            end if;
+          end for;
+          if replaced[1] <> '0' then
+            candidate := integer(replaced);
+            if prime[candidate] then
+              family +:= 1;
+            end if;
+          end if;
+        end for;
+        if family > bestFamily then
+          bestFamily := family;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var array boolean: prime is 0 times FALSE;
+    var integer: number is 2;
+    var integer: family is 0;
+  begin
+    prime := primeSieve(LIMIT);
+    while answer = 0 do
+      if prime[number] then
+        family := primeFamily(number, prime);
+        if family = 8 then
+          answer := number;
+        end if;
+      end if;
+      number +:= 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve = 121313, "problem 51");
+    finishTests("problem_051");
+  end func;

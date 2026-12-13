@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Floyd-Warshall all pairs shortest paths                         *)
+(*  Ported from TheAlgorithms/Python: graphs/graphs_floyd_warshall.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INF is 1000000;
+
+(**
+ *  Compute the shortest distance between every pair of vertices.
+ *  ``INF`` marks pairs that are not connected.
+ *)
+const func intMatrix: floydWarshall (in array array integer: graph) is func
+  result
+    var intMatrix: distance is 0 times 0 times 0;
+  local
+    var integer: size is 0;
+    var integer: k is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    size := length(graph);
+    distance := graph;
+    for k range 1 to size do
+      for i range 1 to size do
+        for j range 1 to size do
+          if distance[i][k] <> INF and distance[k][j] <> INF and
+             distance[i][k] + distance[k][j] < distance[i][j] then
+            distance[i][j] := distance[i][k] + distance[k][j];
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+    var array array integer: expected is 0 times (0 times 0);
+  begin
+    graph := [] ([] (0, 3, INF), [] (2, 0, INF), [] (INF, 7, 0));
+    expected := [] ([] (0, 3, INF), [] (2, 0, INF), [] (9, 7, 0));
+    check(floydWarshall(graph) = expected,
+          "doctest matrix matches the expected distances");
+
+    graph := [] ([] (0, INF), [] (INF, 0));
+    check(floydWarshall(graph) = [] ([] (0, INF), [] (INF, 0)),
+          "disconnected vertices keep infinity");
+
+    graph := [] ([] (0, 5, 9), [] (5, 0, 2), [] (9, 2, 0));
+    expected := [] ([] (0, 5, 7), [] (5, 0, 2), [] (7, 2, 0));
+    check(floydWarshall(graph) = expected,
+          "a shortcut through the third vertex shortens two paths");
+
+    graph := [] ([] (0, 4, 5), [] (INF, 0, -3), [] (INF, INF, 0));
+    expected := [] ([] (0, 4, 1), [] (INF, 0, -3), [] (INF, INF, 0));
+    check(floydWarshall(graph) = expected,
+          "negative edges are relaxed");
+
+    graph := [] ([] (0));
+    check(floydWarshall(graph) = [] ([] (0)),
+          "single vertex distance is zero");
+
+    graph := [] ([] (0, 1), [] (1, 0));
+    check(floydWarshall(graph)[2][1] = 1,
+          "matrix entries are one based");
+    finishTests("floyd_warshall");
+  end func;

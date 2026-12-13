@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Graph adjacency list (directed or undirected)                   *)
+(*  Ported from TheAlgorithms/Python: graphs/graph_list.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: listedGraph is new struct
+    var array integer: vertices is 0 times 0;
+    var array array integer: neighbours is 0 times (0 times 0);
+    var boolean: directed is TRUE;
+  end struct;
+
+const func integer: vertexPosition (in listedGraph: graph,
+                                    in integer: vertex) is func
+  result
+    var integer: position is -1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(graph.vertices) do
+      if graph.vertices[index] = vertex then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const proc: ensureVertex (inout listedGraph: graph, in integer: vertex) is func
+  begin
+    if vertexPosition(graph, vertex) = -1 then
+      graph.vertices &:= vertex;
+      graph.neighbours &:= 0 times 0;
+    end if;
+  end func;
+
+const proc: addEdge (inout listedGraph: graph, in integer: source,
+                     in integer: destination) is func
+  local
+    var integer: sourceIndex is 0;
+    var integer: destinationIndex is 0;
+  begin
+    ensureVertex(graph, source);
+    ensureVertex(graph, destination);
+    sourceIndex := vertexPosition(graph, source);
+    destinationIndex := vertexPosition(graph, destination);
+    graph.neighbours[sourceIndex] &:= destination;
+    if not graph.directed then
+      graph.neighbours[destinationIndex] &:= source;
+    end if;
+  end func;
+
+const func array integer: neighboursOf (in listedGraph: graph,
+                                        in integer: vertex) is func
+  result
+    var array integer: list is 0 times 0;
+  local
+    var integer: position is 0;
+  begin
+    position := vertexPosition(graph, vertex);
+    if position <> -1 then
+      list := graph.neighbours[position];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var listedGraph: directed is listedGraph.value;
+    var listedGraph: undirected is listedGraph.value;
+  begin
+    directed.directed := TRUE;
+    addEdge(directed, 0, 1);
+    check(neighboursOf(directed, 0) = [] (1), "directed edge 0 -> 1 exists");
+    check(neighboursOf(directed, 1) = 0 times 0,
+          "directed edge has no reverse neighbour");
+
+    addEdge(directed, 1, 2);
+    addEdge(directed, 1, 4);
+    addEdge(directed, 1, 5);
+    check(neighboursOf(directed, 1) = [] (2, 4, 5),
+          "neighbours preserve insertion order");
+
+    addEdge(directed, 2, 0);
+    addEdge(directed, 2, 6);
+    addEdge(directed, 2, 7);
+    check(neighboursOf(directed, 2) = [] (0, 6, 7),
+          "vertex 2 keeps all three outgoing edges");
+    check(directed.vertices = [] (0, 1, 2, 4, 5, 6, 7),
+          "vertices are created on demand in insertion order");
+
+    undirected.directed := FALSE;
+    addEdge(undirected, 0, 1);
+    check(neighboursOf(undirected, 0) = [] (1) and
+          neighboursOf(undirected, 1) = [] (0),
+          "undirected edge is added in both directions");
+
+    addEdge(undirected, 1, 2);
+    addEdge(undirected, 1, 4);
+    addEdge(undirected, 1, 5);
+    check(neighboursOf(undirected, 1) = [] (0, 2, 4, 5),
+          "undirected vertex 1 accumulates every neighbour");
+
+    addEdge(undirected, 2, 0);
+    addEdge(undirected, 2, 6);
+    addEdge(undirected, 2, 7);
+    check(neighboursOf(undirected, 2) = [] (1, 0, 6, 7),
+          "undirected vertex 2 records both directions");
+
+    addEdge(undirected, 4, 5);
+    check(neighboursOf(undirected, 4) = [] (1, 5) and
+          neighboursOf(undirected, 5) = [] (1, 4),
+          "undirected edge 4-5 is symmetric");
+    check(neighboursOf(directed, 7) = 0 times 0,
+          "directed sinks have an empty neighbour list");
+    finishTests("graph_list");
+  end func;

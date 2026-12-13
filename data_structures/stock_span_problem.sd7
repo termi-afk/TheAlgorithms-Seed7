@@ -1,0 +1,54 @@
+(********************************************************************)
+(*  Stock span problem                                              *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  stock_span_problem.py                                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Span of day i is the number of consecutive days up to and
+ *  including i whose price is not greater than price[i].
+ *)
+const func array integer: calculateSpan (in array integer: price) is func
+  result
+    var array integer: spans is 0 times 0;
+  local
+    var array integer: stack is 0 times 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(price) do
+      while length(stack) <> 0 and
+            price[stack[length(stack)]] <= price[index] do
+        stack := stack[1 .. length(stack) - 1];
+      end while;
+      if length(stack) = 0 then
+        spans &:= [] (index);
+      else
+        spans &:= [] (index - stack[length(stack)]);
+      end if;
+      stack &:= [] (index);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(calculateSpan([] (10, 4, 5, 90, 120, 80)) = [] (1, 1, 2, 4, 5, 1),
+          "documented span example");
+    check(calculateSpan([] (100, 50, 60, 70, 80, 90)) = [] (1, 1, 2, 3, 4, 5),
+          "rising prices");
+    check(calculateSpan([] (5, 4, 3, 2, 1)) = [] (1, 1, 1, 1, 1),
+          "falling prices");
+    check(calculateSpan([] (1, 2, 3, 4, 5)) = [] (1, 2, 3, 4, 5),
+          "strictly increasing prices");
+    check(calculateSpan([] (10, 20, 30, 40, 50)) = [] (1, 2, 3, 4, 5),
+          "ten step rising prices");
+    check(calculateSpan([] (100, 80, 60, 70, 60, 75, 85)) =
+          [] (1, 1, 1, 2, 1, 4, 6), "mixed prices");
+    check(calculateSpan(0 times 0) = (0 times 0), "empty price list");
+    check(calculateSpan([] (7)) = [] (1), "single day span");
+    check(calculateSpan([] (5, 5, 5)) = [] (1, 2, 3), "equal prices accumulate span");
+    finishTests("stock_span_problem");
+  end func;

@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Sierpinski triangle                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  fractals/sierpinski_triangle.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatPoints is array array float;
+
+(**
+ *  Midpoint of two points.
+ *)
+const func array float: getMid (in array float: p1, in array float: p2) is func
+  result
+    var array float: midpoint is 0 times 0.0;
+  begin
+    midpoint := [] ((p1[1] + p2[1]) / 2.0, (p1[2] + p2[2]) / 2.0);
+  end func;
+
+(**
+ *  Recursively subdivide a triangle into three corner triangles.
+ *  Every leaf triangle is returned as three consecutive points.
+ *)
+const func floatPoints: triangle (in array float: v1, in array float: v2,
+                                  in array float: v3,
+                                  in integer: depth) is func
+  result
+    var floatPoints: points is 0 times (0 times 0.0);
+  local
+    var array float: mid12 is 0 times 0.0;
+    var array float: mid13 is 0 times 0.0;
+    var array float: mid23 is 0 times 0.0;
+  begin
+    if depth = 0 then
+      points := [] (v1, v2, v3);
+    else
+      mid12 := getMid(v1, v2);
+      mid13 := getMid(v1, v3);
+      mid23 := getMid(v2, v3);
+      points := triangle(v1, mid12, mid13, depth - 1) &
+                triangle(v2, mid12, mid23, depth - 1) &
+                triangle(v3, mid23, mid13, depth - 1);
+    end if;
+  end func;
+
+(**
+ *  Number of leaf triangles after ``depth`` subdivisions.
+ *)
+const func integer: triangleCount (in integer: depth) is func
+  result
+    var integer: count is 1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to depth do
+      count *:= 3;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatPoints: points is 0 times (0 times 0.0);
+    var array float: mid is 0 times 0.0;
+  begin
+    mid := getMid([] (0.0, 0.0), [] (2.0, 2.0));
+    check(mid = [] (1.0, 1.0), "midpoint of (0,0) and (2,2)");
+    check(getMid([] (-3.0, -3.0), [] (3.0, 3.0)) = [] (0.0, 0.0),
+          "midpoint of symmetric points is the origin");
+    check(getMid([] (0.0, 0.0), [] (1.0, 1.0)) = [] (0.5, 0.5),
+          "midpoint of unit diagonal");
+    check(getMid([] (0.0, 0.0), [] (0.0, 0.0)) = [] (0.0, 0.0),
+          "duplicate points have themselves as midpoint");
+    check(triangleCount(0) = 1 and triangleCount(1) = 3 and
+          triangleCount(2) = 9, "triangle count is 3^depth");
+    points := triangle([] (0.0, 0.0), [] (4.0, 0.0), [] (2.0, 4.0), 0);
+    check(length(points) = 3 and points[2] = [] (4.0, 0.0),
+          "depth 0 is the original triangle");
+    points := triangle([] (0.0, 0.0), [] (4.0, 0.0), [] (2.0, 4.0), 1);
+    check(length(points) = 9, "depth 1 has three leaf triangles");
+    check(points[1] = [] (0.0, 0.0) and points[2] = [] (2.0, 0.0) and
+          points[3] = [] (1.0, 2.0),
+          "the first leaf uses the corner and two midpoints");
+    finishTests("sierpinski_triangle");
+  end func;

@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Decimal to simplest fraction                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/decimal_to_fraction.py                                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func integer: gcdInteger (in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: temp is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      temp := x mod y;
+      x := y;
+      y := temp;
+    end while;
+    value := x;
+  end func;
+
+const func array integer: decimalToFraction (in float: decimal) is func
+  result
+    var array integer: fraction is [] (0, 1);
+  local
+    var float: fractionalPart is 0.0;
+    var string: text is "";
+    var integer: dotPosition is 0;
+    var integer: fracDigits is 0;
+    var integer: denominator is 1;
+    var integer: numerator is 0;
+    var integer: divisor is 1;
+  begin
+    fractionalPart := decimal - flt(trunc(decimal));
+    if fractionalPart = 0.0 then
+      fraction := [] (trunc(decimal), 1);
+    else
+      text := str(abs(decimal));
+      dotPosition := pos(text, '.');
+      if dotPosition = 0 then
+        fraction := [] (trunc(decimal), 1);
+      else
+        fracDigits := length(text) - dotPosition;
+        denominator := 1;
+        for numerator range 1 to fracDigits do
+          denominator *:= 10;
+        end for;
+        numerator := trunc(decimal * flt(denominator));
+        divisor := gcdInteger(numerator, denominator);
+        fraction := [] (numerator div divisor, denominator div divisor);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(decimalToFraction(2.0) = [] (2, 1), "2 as a fraction");
+    check(decimalToFraction(89.0) = [] (89, 1), "89 as a fraction");
+    check(decimalToFraction(1.5) = [] (3, 2), "1.5 as a fraction");
+    check(decimalToFraction(6.25) = [] (25, 4), "6.25 as a fraction");
+    check(decimalToFraction(0.0) = [] (0, 1), "zero as a fraction");
+    check(decimalToFraction(-2.5) = [] (-5, 2), "negative decimal");
+    check(decimalToFraction(0.125) = [] (1, 8), "0.125 as a fraction");
+    check(decimalToFraction(1000000.25) = [] (4000001, 4),
+        "large decimal with fraction");
+    check(decimalToFraction(1.3333) = [] (13333, 10000), "four decimal digits");
+    finishTests("decimal_to_fraction");
+  end func;

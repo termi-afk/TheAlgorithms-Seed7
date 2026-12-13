@@ -1,0 +1,163 @@
+(********************************************************************)
+(*  Simplified DES (S-DES)                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/sdes.py                                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: p8Table is [] (6, 3, 7, 4, 8, 5, 10, 9);
+const array integer: p10Table is [] (3, 5, 2, 7, 4, 10, 1, 9, 8, 6);
+const array integer: p4Table is [] (2, 4, 3, 1);
+const array integer: initialPermutation is [] (2, 6, 3, 1, 4, 8, 5, 7);
+const array integer: inversePermutation is [] (4, 1, 3, 5, 7, 2, 8, 6);
+const array integer: expansionTable is [] (4, 1, 2, 3, 2, 3, 4, 1);
+const array integer: s0Table is [] (1, 0, 3, 2, 3, 2, 1, 0,
+                                    0, 2, 1, 3, 3, 1, 3, 2);
+const array integer: s1Table is [] (0, 1, 2, 3, 2, 0, 1, 3,
+                                    3, 0, 1, 0, 2, 1, 0, 3);
+
+(**
+ *  Apply a permutation table (one-based indices) to a string.
+ *)
+const func string: applyTable (in string: input, in array integer: table) is func
+  result
+    var string: result is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(table) do
+      result &:= str(input[table[index]]);
+    end for;
+  end func;
+
+const func string: leftShift (in string: data) is
+  return data[2 ..] & str(data[1]);
+
+const func string: xorStrings (in string: left, in string: right) is func
+  result
+    var string: result is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(left) do
+      if left[index] = right[index] then
+        result &:= "0";
+      else
+        result &:= "1";
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Apply an S-box represented as a flat 4x4 table.
+ *)
+const func string: applySbox (in array integer: sbox, in string: data) is func
+  result
+    var string: result is "";
+  local
+    var string: rowBits is "";
+    var integer: row is 0;
+    var integer: column is 0;
+    var integer: value is 0;
+    var integer: bit is 0;
+  begin
+    rowBits := str(data[1]) & str(data[length(data)]);
+    row := 0;
+    if rowBits[1] = '1' then row +:= 2; end if;
+    if rowBits[2] = '1' then incr(row); end if;
+    column := 0;
+    if data[2] = '1' then column +:= 2; end if;
+    if data[3] = '1' then incr(column); end if;
+    value := sbox[row * 4 + column + 1];
+    if value >= 2 then result &:= "1"; else result &:= "0"; end if;
+    result &:= str(value rem 2);
+  end func;
+
+const func string: sdesFunction (in string: encryptionKey, in string: message) is func
+  result
+    var string: output is "";
+  local
+    var string: left is "";
+    var string: right is "";
+    var string: temp is "";
+    var string: leftBits is "";
+    var string: rightBits is "";
+  begin
+    left := message[1 .. 4];
+    right := message[5 .. 8];
+    temp := xorStrings(applyTable(right, expansionTable), encryptionKey);
+    leftBits := applySbox(s0Table, temp[1 .. 4]);
+    rightBits := applySbox(s1Table, temp[5 .. 8]);
+    temp := applyTable(leftBits & rightBits, p4Table);
+    temp := xorStrings(left, temp);
+    output := temp & right;
+  end func;
+
+const func array string: generateKeys (in string: encryptionKey) is func
+  result
+    var array string: keys is 0 times "";
+  local
+    var string: temp is "";
+    var string: left is "";
+    var string: right is "";
+  begin
+    temp := applyTable(encryptionKey, p10Table);
+    left := temp[1 .. 5];
+    right := temp[6 ..];
+    left := leftShift(left);
+    right := leftShift(right);
+    keys &:= applyTable(left & right, p8Table);
+    left := leftShift(left);
+    right := leftShift(right);
+    left := leftShift(left);
+    right := leftShift(right);
+    keys &:= applyTable(left & right, p8Table);
+  end func;
+
+const func string: sdesEncrypt (in string: encryptionKey, in string: message) is func
+  result
+    var string: cipherText is "";
+  local
+    var array string: keys is 0 times "";
+    var string: temp is "";
+  begin
+    keys := generateKeys(encryptionKey);
+    temp := applyTable(message, initialPermutation);
+    temp := sdesFunction(keys[1], temp);
+    temp := temp[5 ..] & temp[1 .. 4];
+    temp := sdesFunction(keys[2], temp);
+    cipherText := applyTable(temp, inversePermutation);
+  end func;
+
+const func string: sdesDecrypt (in string: encryptionKey, in string: cipherText) is func
+  result
+    var string: plainText is "";
+  local
+    var array string: keys is 0 times "";
+    var string: temp is "";
+  begin
+    keys := generateKeys(encryptionKey);
+    temp := applyTable(cipherText, initialPermutation);
+    temp := sdesFunction(keys[2], temp);
+    temp := temp[5 ..] & temp[1 .. 4];
+    temp := sdesFunction(keys[1], temp);
+    plainText := applyTable(temp, inversePermutation);
+  end func;
+
+const proc: main is func
+  begin
+    check(applyTable("0123456789", [] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) =
+          "0123456789", "identity permutation");
+    check(applyTable("0123456789", [] (10, 9, 8, 7, 6, 5, 4, 3, 2, 1)) =
+          "9876543210", "reversing permutation");
+    check(leftShift("0123456789") = "1234567890", "left shift");
+    check(xorStrings("01010101", "00001111") = "01011010", "xor");
+    check(generateKeys("1010101010")[1] = "11100100", "first subkey");
+    check(generateKeys("1010101010")[2] = "01010011", "second subkey");
+    check(sdesEncrypt("1010101010", "10101010") = "01101011", "encryption");
+    check(sdesDecrypt("1010101010", "01101011") = "10101010", "decryption");
+    check(sdesEncrypt("0111111101", "00000000") = "00111001", "second vector");
+    finishTests("sdes");
+  end func;

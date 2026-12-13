@@ -1,0 +1,164 @@
+(********************************************************************)
+(*  Graham scan convex hull                                         *)
+(*  Ported from TheAlgorithms/Python: geometry/graham_scan.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: Points is array array float;
+
+const func float: pointX (in array float: point) is
+  return point[1];
+
+const func float: pointY (in array float: point) is
+  return point[2];
+
+const func boolean: pointLess (in array float: a, in array float: b) is
+  return a[2] < b[2] or (a[2] = b[2] and a[1] < b[1]);
+
+const func boolean: samePoint (in array float: a, in array float: b) is
+  return a[1] = b[1] and a[2] = b[2];
+
+const func float: euclideanDistance (in array float: a,
+                                     in array float: b) is
+  return sqrt((a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2);
+
+(**
+ *  Cross product of vectors (self -> pointA) and (pointA -> pointB).
+ *)
+const func float: consecutiveOrientation (in array float: self,
+                                          in array float: pointA,
+                                          in array float: pointB) is
+  return (pointA[1] - self[1]) * (pointB[2] - pointA[2]) -
+         (pointA[2] - self[2]) * (pointB[1] - pointA[1]);
+
+const func integer: comparePoints (in array float: minimum,
+                                   in array float: a,
+                                   in array float: b) is func
+  result
+    var integer: comparison is 0;
+  local
+    var float: orientation is 0.0;
+    var float: distanceA is 0.0;
+    var float: distanceB is 0.0;
+  begin
+    orientation := consecutiveOrientation(minimum, a, b);
+    if orientation < 0.0 then
+      comparison := 1;
+    elsif orientation > 0.0 then
+      comparison := -1;
+    else
+      distanceA := euclideanDistance(minimum, a);
+      distanceB := euclideanDistance(minimum, b);
+      if distanceB < distanceA then
+        comparison := -1;
+      elsif distanceB > distanceA then
+        comparison := 1;
+      end if;
+    end if;
+  end func;
+
+const proc: sortByPolarAngle (inout Points: points,
+                              in array float: minimum) is func
+  local
+    var integer: i is 2;
+    var integer: j is 0;
+    var array float: current is [] (0.0, 0.0);
+  begin
+    for i range 2 to length(points) do
+      current := points[i];
+      j := i - 1;
+      while j >= 1 and comparePoints(minimum, current, points[j]) < 0 do
+        points[j + 1] := points[j];
+        j := j - 1;
+      end while;
+      points[j + 1] := current;
+    end for;
+  end func;
+
+(**
+ *  Compute the convex hull with the Graham scan.  Returns an empty
+ *  array for fewer than three points or when all points are collinear.
+ *)
+const func Points: grahamScan (in Points: points) is func
+  result
+    var Points: hull is 0 times [] (0.0);
+  local
+    var array float: minimum is [] (0.0, 0.0);
+    var Points: rest is 0 times [] (0.0);
+    var integer: index is 1;
+    var float: orientation is 0.0;
+  begin
+    hull := 0 times [] (0.0);
+    if length(points) >= 3 then
+      minimum := points[1];
+      for index range 2 to length(points) do
+        if pointLess(points[index], minimum) then
+          minimum := points[index];
+        end if;
+      end for;
+      rest := 0 times [] (0.0);
+      for index range 1 to length(points) do
+        if not samePoint(points[index], minimum) then
+          rest &:= points[index];
+        end if;
+      end for;
+      if length(rest) <> 0 then
+        sortByPolarAngle(rest, minimum);
+        hull := [] (minimum, rest[1]);
+        for index range 2 to length(rest) do
+          orientation := consecutiveOrientation(minimum, rest[index],
+                                                hull[length(hull)]);
+          if orientation <> 0.0 then
+            while length(hull) >= 2 and
+                  consecutiveOrientation(hull[length(hull) - 1],
+                                         hull[length(hull)],
+                                         rest[index]) <= 0.0 do
+              hull := hull[1 .. length(hull) - 1];
+            end while;
+            hull &:= rest[index];
+          end if;
+        end for;
+        if length(hull) <= 2 then
+          hull := 0 times [] (0.0);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: containsPoint (in Points: points, in array float: point) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(points) do
+      if samePoint(points[index], point) then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var Points: hull is 0 times [] (0.0);
+  begin
+    check(length(grahamScan(0 times [] (0.0))) = 0, "empty point set");
+    check(length(grahamScan([] ([] (0.0, 0.0)))) = 0, "single point");
+    check(length(grahamScan([] ([] (0.0, 0.0), [] (1.0, 1.0)))) = 0,
+          "two points");
+    hull := grahamScan([] ([] (0.0, 0.0), [] (1.0, 0.0), [] (0.5, 1.0)));
+    check(length(hull) = 3, "triangle has three hull points");
+    check(containsPoint(hull, [] (0.0, 0.0)) and
+          containsPoint(hull, [] (1.0, 0.0)) and
+          containsPoint(hull, [] (0.5, 1.0)), "triangle vertices are on the hull");
+    hull := grahamScan([] ([] (0.0, 0.0), [] (2.0, 0.0), [] (2.0, 2.0),
+                           [] (0.0, 2.0), [] (1.0, 1.0)));
+    check(length(hull) = 4, "interior point is not on the hull");
+    check(length(grahamScan([] ([] (0.0, 0.0), [] (1.0, 0.0), [] (2.0, 0.0)))) = 0,
+          "collinear points have no hull");
+    finishTests("graham_scan");
+  end func;

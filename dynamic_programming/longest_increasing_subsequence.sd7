@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Longest increasing subsequence                                  *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/longest_increasing_subsequence.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Longest increasing subsequence of ``values``, computed recursively.
+ *  Time complexity: O(2^n) in the worst case, matching the upstream
+ *  pure-recursive implementation.
+ *)
+const func array integer: longestSubsequence (in array integer: values) is func
+  result
+    var array integer: best is 0 times 0;
+  local
+    var integer: arrayLength is 0;
+    var integer: pivot is 0;
+    var integer: index is 0;
+    var boolean: found is FALSE;
+    var array integer: candidate is 0 times 0;
+    var array integer: filtered is 0 times 0;
+    var integer: count is 0;
+  begin
+    arrayLength := length(values);
+    if arrayLength <= 1 then
+      best := values;
+    else
+      pivot := values[1];
+      # Look for the first later element that is smaller than the pivot;
+      # only the first such branch is explored, as upstream does.
+      index := 2;
+      while not found and index <= arrayLength do
+        if values[index] < pivot then
+          found := TRUE;
+          candidate := longestSubsequence(values[index .. arrayLength]);
+          if length(candidate) > length(best) then
+            best := candidate;
+          end if;
+        else
+          incr(index);
+        end if;
+      end while;
+      filtered := arrayLength times 0;
+      count := 0;
+      for index range 2 to arrayLength do
+        if values[index] >= pivot then
+          incr(count);
+          filtered[count] := values[index];
+        end if;
+      end for;
+      candidate := [] (pivot) & longestSubsequence(filtered[1 .. count]);
+      if length(candidate) > length(best) then
+        best := candidate;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(longestSubsequence([] (10, 22, 9, 33, 21, 50, 41, 60, 80)) =
+          [] (10, 22, 33, 41, 60, 80), "first doctest");
+    check(longestSubsequence([] (4, 8, 7, 5, 1, 12, 2, 3, 9)) =
+          [] (1, 2, 3, 9), "second doctest");
+    check(longestSubsequence([] (28, 26, 12, 23, 35, 39)) =
+          [] (12, 23, 35, 39), "third doctest");
+    check(longestSubsequence([] (9, 8, 7, 6, 5, 7)) =
+          [] (5, 7), "fourth doctest");
+    check(longestSubsequence([] (1, 1, 1)) = [] (1, 1, 1),
+          "keeps equal elements");
+    check(longestSubsequence(0 times 0) = (0 times 0), "handles empty input");
+    finishTests("longest_increasing_subsequence");
+  end func;

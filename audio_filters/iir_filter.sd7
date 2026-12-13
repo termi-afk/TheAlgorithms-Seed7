@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  N-order IIR filter                                              *)
+(*  Ported from TheAlgorithms/Python: audio_filters/iir_filter.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: iirCoefficients is new struct
+    var integer: order is 0;
+    var array float: aCoeffs is 0 times 0.0;
+    var array float: bCoeffs is 0 times 0.0;
+  end struct;
+
+(**
+ *  Create the identity filter a = b = [1, 0, ..., 0].
+ *)
+const func iirCoefficients: iirFilter (in integer: order) is func
+  result
+    var iirCoefficients: filter is iirCoefficients.value;
+  local
+    var integer: index is 1;
+  begin
+    filter.order := order;
+    filter.aCoeffs := [] (1.0);
+    filter.bCoeffs := [] (1.0);
+    for index range 1 to order do
+      filter.aCoeffs &:= 0.0;
+      filter.bCoeffs &:= 0.0;
+    end for;
+  end func;
+
+(**
+ *  Set the coefficients. As in the Python version the leading a0 may be
+ *  omitted and defaults to 1.0. Both arrays must otherwise have order+1
+ *  elements.
+ *)
+const func iirCoefficients: setCoefficients (in integer: order,
+                                             in array float: aCoeffs,
+                                             in array float: bCoeffs) is func
+  result
+    var iirCoefficients: filter is iirCoefficients.value;
+  local
+    var array float: a is 0 times 0.0;
+  begin
+    a := aCoeffs;
+    if length(a) = order then
+      a := [] (1.0) & a;
+    end if;
+    if length(a) <> order + 1 or length(bCoeffs) <> order + 1 then
+      raise RANGE_ERROR;
+    end if;
+    filter.order := order;
+    filter.aCoeffs := a;
+    filter.bCoeffs := bCoeffs;
+  end func;
+
+(**
+ *  Process a signal sample by sample:
+ *  y[n] = (sum(b_i*x[n-i]) - sum(a_i*y[n-i])) / a0.
+ *)
+const func array float: processSignal (in iirCoefficients: filter,
+                                       in array float: samples) is func
+  result
+    var array float: output is 0 times 0.0;
+  local
+    var array float: inputHistory is 0 times 0.0;
+    var array float: outputHistory is 0 times 0.0;
+    var float: resultValue is 0.0;
+    var integer: index is 1;
+    var integer: tap is 1;
+    var integer: sample is 1;
+  begin
+    inputHistory := filter.order times 0.0;
+    outputHistory := filter.order times 0.0;
+    for sample range 1 to length(samples) do
+      resultValue := 0.0;
+      for tap range 1 to filter.order do
+        resultValue +:= filter.bCoeffs[tap + 1] * inputHistory[tap] -
+                        filter.aCoeffs[tap + 1] * outputHistory[tap];
+      end for;
+      resultValue := (resultValue + filter.bCoeffs[1] * samples[sample]) /
+                     filter.aCoeffs[1];
+      for index range filter.order downto 2 do
+        inputHistory[index] := inputHistory[index - 1];
+        outputHistory[index] := outputHistory[index - 1];
+      end for;
+      if filter.order >= 1 then
+        inputHistory[1] := samples[sample];
+        outputHistory[1] := resultValue;
+      end if;
+      output &:= resultValue;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var iirCoefficients: filter is iirCoefficients.value;
+    var array float: output is 0 times 0.0;
+  begin
+    filter := iirFilter(2);
+    output := processSignal(filter, [] (0.0));
+    check(length(output) = 1 and output[1] = 0.0,
+          "the identity filter maps zero to zero");
+    filter := iirFilter(2);
+    output := processSignal(filter, [] (1.0, 2.0, 3.0));
+    check(output = [] (1.0, 2.0, 3.0),
+          "the identity filter passes the signal through");
+    filter := setCoefficients(2, [] (-1.9, 0.9), [] (1.0, -2.0, 1.0));
+    check(filter.aCoeffs[1] = 1.0 and filter.aCoeffs[2] = -1.9 and
+          filter.aCoeffs[3] = 0.9,
+          "a missing a0 defaults to 1.0");
+    filter := setCoefficients(2, [] (1.0, -0.5, 0.25), [] (0.5, 0.0, 0.0));
+    output := processSignal(filter, [] (4.0));
+    check(abs(output[1] - 2.0) < 1.0E-12,
+          "a gain of one half halves the first sample");
+    output := processSignal(filter, [] (4.0, 0.0));
+    check(abs(output[2] - 1.0) < 1.0E-12,
+          "the feedback tap affects the second sample");
+    filter := setCoefficients(1, [] (1.0, 0.0), [] (1.0, 1.0));
+    output := processSignal(filter, [] (1.0, 0.0, 0.0));
+    check(output = [] (1.0, 1.0, 0.0),
+          "a one sample delay filter");
+    check(length(processSignal(iirFilter(3), 5 times 0.0)) = 5,
+          "every sample produces an output");
+    finishTests("iir_filter");
+  end func;

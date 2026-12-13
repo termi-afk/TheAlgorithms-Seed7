@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Electric conductivity                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  electronics/electric_conductivity.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const float: ELECTRON_CHARGE is 1.6021E-19;
+
+const type: conductivityResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Solve sigma = mobility * concentration * q for the single unknown
+ *  argument that is zero.
+ *)
+const func conductivityResult: electricConductivity (in float: conductivity,
+                                                     in float: electronConc,
+                                                     in float: mobility) is func
+  result
+    var conductivityResult: answer is conductivityResult.value;
+  local
+    var integer: zeros is 0;
+  begin
+    if conductivity = 0.0 then incr(zeros); end if;
+    if electronConc = 0.0 then incr(zeros); end if;
+    if mobility = 0.0 then incr(zeros); end if;
+    if zeros <> 1 then
+      raise RANGE_ERROR;
+    end if;
+    if conductivity < 0.0 or electronConc < 0.0 or mobility < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    if conductivity = 0.0 then
+      answer.label := "conductivity";
+      answer.value := mobility * electronConc * ELECTRON_CHARGE;
+    elsif electronConc = 0.0 then
+      answer.label := "electron_conc";
+      answer.value := conductivity / (mobility * ELECTRON_CHARGE);
+    else
+      answer.label := "mobility";
+      answer.value := conductivity / (electronConc * ELECTRON_CHARGE);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var conductivityResult: answer is conductivityResult.value;
+  begin
+    answer := electricConductivity(25.0, 100.0, 0.0);
+    check(answer.label = "mobility" and
+          abs(answer.value - 1.5604519068722301E18) < 1.0E6,
+          "mobility from conductivity and concentration");
+    answer := electricConductivity(0.0, 1600.0, 200.0);
+    check(answer.label = "conductivity" and
+          abs(answer.value - 5.12672E-14) < 1.0E-24,
+          "conductivity from concentration and mobility");
+    answer := electricConductivity(1000.0, 0.0, 1200.0);
+    check(answer.label = "electron_conc" and
+          abs(answer.value - 5.201506356240767E18) < 1.0E6,
+          "concentration from conductivity and mobility");
+    check(abs(electricConductivity(0.0, 1.0E20, 1.0).value -
+              ELECTRON_CHARGE * 1.0E20) < 1.0E-12,
+          "sigma = n*q*mu");
+    check(abs(electricConductivity(2.0 * ELECTRON_CHARGE, 2.0, 0.0).value -
+              1.0) < 1.0E-12,
+          "mobility of a unit charge density");
+    check(electricConductivity(50.0, 0.0, 10.0).label = "electron_conc",
+          "the returned label names the missing quantity");
+    finishTests("electric_conductivity");
+  end func;

@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  First come first served scheduling                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      scheduling/first_come_first_served.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func array integer: calculateWaitingTimes (in array integer: durationTimes) is func
+  result
+    var array integer: waitingTimes is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    waitingTimes := length(durationTimes) times 0;
+    for i range 2 to length(durationTimes) do
+      waitingTimes[i] := durationTimes[i - 1] + waitingTimes[i - 1];
+    end for;
+  end func;
+
+const func array integer: calculateTurnaroundTimes (in array integer: durationTimes,
+                                                    in array integer: waitingTimes) is func
+  result
+    var array integer: turnaroundTimes is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    turnaroundTimes := length(durationTimes) times 0;
+    for i range 1 to length(durationTimes) do
+      turnaroundTimes[i] := durationTimes[i] + waitingTimes[i];
+    end for;
+  end func;
+
+const func float: average (in array integer: values) is func
+  result
+    var float: mean is 0.0;
+  local
+    var integer: i is 1;
+    var integer: total is 0;
+  begin
+    for i range 1 to length(values) do
+      total +:= values[i];
+    end for;
+    mean := flt(total) / flt(length(values));
+  end func;
+
+const proc: main is func
+  local
+    var array integer: waitingTimes is 0 times 0;
+    var array integer: turnaroundTimes is 0 times 0;
+  begin
+    check(calculateWaitingTimes([] (5, 10, 15)) = [] (0, 5, 15),
+          "waiting times for three processes");
+    check(calculateWaitingTimes([] (1, 2, 3, 4, 5)) = [] (0, 1, 3, 6, 10),
+          "waiting times for five processes");
+    check(calculateWaitingTimes([] (10, 3)) = [] (0, 10),
+          "waiting times for two processes");
+    check(calculateTurnaroundTimes([] (5, 10, 15), [] (0, 5, 15)) =
+          [] (5, 15, 30), "turnaround times for three processes");
+    check(calculateTurnaroundTimes([] (1, 2, 3, 4, 5),
+                                   [] (0, 1, 3, 6, 10)) =
+          [] (1, 3, 6, 10, 15), "turnaround times for five processes");
+    check(calculateTurnaroundTimes([] (10, 3), [] (0, 10)) = [] (10, 13),
+          "turnaround times for two processes");
+    waitingTimes := calculateWaitingTimes([] (19, 8, 9));
+    turnaroundTimes := calculateTurnaroundTimes([] (19, 8, 9), waitingTimes);
+    check(abs(average(waitingTimes) - 46.0 / 3.0) < 1.0e-9,
+          "average waiting time of the sample");
+    check(abs(average(turnaroundTimes) - 82.0 / 3.0) < 1.0e-9,
+          "average turnaround time of the sample");
+    finishTests("first_come_first_served");
+  end func;

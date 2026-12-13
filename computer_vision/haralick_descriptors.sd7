@@ -1,0 +1,382 @@
+(********************************************************************)
+(*  Haralick texture descriptors                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  computer_vision/haralick_descriptors.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: floatMatrix is array array float;
+
+(**
+ *  Root mean squared error between two equally shaped matrices.
+ *)
+const func float: rootMeanSquareError (in intMatrix: original,
+                                       in intMatrix: reference) is func
+  result
+    var float: error is 0.0;
+  local
+    var float: sumSquares is 0.0;
+    var integer: count is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: difference is 0.0;
+  begin
+    for row range 1 to length(original) do
+      for col range 1 to length(original[row]) do
+        difference := float(original[row][col] - reference[row][col]);
+        sumSquares +:= difference * difference;
+        incr(count);
+      end for;
+    end for;
+    error := sqrt(sumSquares / float(count));
+  end func;
+
+(**
+ *  Normalize a matrix into [0, cap].
+ *)
+const func floatMatrix: normalizeImage (in intMatrix: image,
+                                        in float: cap) is func
+  result
+    var floatMatrix: normalized is 0 times (0 times 0.0);
+  local
+    var integer: minimum is 0;
+    var integer: maximum is 0;
+    var float: span is 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var boolean: first is TRUE;
+  begin
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        if first then
+          minimum := image[row][col];
+          maximum := image[row][col];
+          first := FALSE;
+        else
+          if image[row][col] < minimum then
+            minimum := image[row][col];
+          end if;
+          if image[row][col] > maximum then
+            maximum := image[row][col];
+          end if;
+        end if;
+      end for;
+    end for;
+    span := float(maximum - minimum);
+    for row range 1 to length(image) do
+      normalized &:= 0 times 0.0;
+      for col range 1 to length(image[row]) do
+        if span = 0.0 then
+          normalized[row] &:= 0.0;
+        else
+          normalized[row] &:= float(image[row][col] - minimum) / span * cap;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Luminance weighted grayscale from RGB triples.
+ *)
+const func intMatrix: grayscale (in intMatrix: image) is func
+  result
+    var intMatrix: gray is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(image) do
+      gray &:= 0 times 0;
+      for col range 1 to length(image[row]) div 3 do
+        gray[row] &:= trunc(0.299 * float(image[row][col * 3 - 2]) +
+                            0.587 * float(image[row][col * 3 - 1]) +
+                            0.114 * float(image[row][col * 3]));
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Binarize with a threshold, producing 1 or 0.
+ *)
+const func intMatrix: binarize (in intMatrix: image,
+                                in float: threshold) is func
+  result
+    var intMatrix: binary is 0 times (0 times 0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(image) do
+      binary &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        if float(image[row][col]) > threshold then
+          binary[row] &:= 1;
+        else
+          binary[row] &:= 0;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Apply the 3x3 erosion/dilation from the upstream module. Note that
+ *  "erosion" uses the maximum with a constant padding of 1, while
+ *  "dilation" uses the minimum with a constant padding of 0.
+ *)
+const func intMatrix: transform (in intMatrix: image,
+                                 in string: kind) is func
+  result
+    var intMatrix: transformed is 0 times (0 times 0);
+  local
+    var intMatrix: padded is 0 times (0 times 0);
+    var integer: padding is 0;
+    var integer: rows is 0;
+    var integer: cols is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: best is 0;
+    var integer: value is 0;
+  begin
+    rows := length(image);
+    cols := length(image[1]);
+    if kind = "erosion" then
+      padding := 1;
+    else
+      padding := 0;
+    end if;
+    padded := (rows + 2) times ((cols + 2) times padding);
+    for row range 1 to rows + 2 do
+      for col range 1 to cols + 2 do
+        padded[row][col] := padding;
+      end for;
+    end for;
+    for row range 1 to rows do
+      for col range 1 to cols do
+        padded[row + 1][col + 1] := image[row][col];
+      end for;
+    end for;
+    for row range 1 to rows do
+      transformed &:= 0 times 0;
+      for col range 1 to cols do
+        best := padding;
+        for i range row to row + 2 do
+          for j range col to col + 2 do
+            value := padded[i][j];
+            if kind = "erosion" then
+              if value > best then
+                best := value;
+              end if;
+            else
+              if value < best then
+                best := value;
+              end if;
+            end if;
+          end for;
+        end for;
+        transformed[row] &:= best;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Opening: a dilation followed by an erosion.
+ *)
+const func intMatrix: openingFilter (in intMatrix: image) is
+  return transform(transform(image, "dilation"), "erosion");
+
+(**
+ *  Closing: an erosion followed by a dilation.
+ *)
+const func intMatrix: closingFilter (in intMatrix: image) is
+  return transform(transform(image, "erosion"), "dilation");
+
+(**
+ *  Apply a binary map: the true mask replaces mapped pixels by 1, the
+ *  false mask replaces unmapped pixels by 0.
+ *)
+const func array intMatrix: binaryMask (in intMatrix: imageGray,
+                                        in intMatrix: imageMap) is func
+  result
+    var array intMatrix: masks is 0 times (0 times (0 times 0));
+  local
+    var intMatrix: trueMask is 0 times (0 times 0);
+    var intMatrix: falseMask is 0 times (0 times 0);
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    for row range 1 to length(imageGray) do
+      trueMask &:= 0 times 0;
+      falseMask &:= 0 times 0;
+      for col range 1 to length(imageGray[row]) do
+        if imageMap[row][col] = 1 then
+          trueMask[row] &:= 1;
+        else
+          trueMask[row] &:= imageGray[row][col];
+        end if;
+        if imageMap[row][col] = 0 then
+          falseMask[row] &:= 0;
+        else
+          falseMask[row] &:= imageGray[row][col];
+        end if;
+      end for;
+    end for;
+    masks := [] (trueMask, falseMask);
+  end func;
+
+(**
+ *  Sample co-occurrence matrix for the given offset.
+ *)
+const func floatMatrix: matrixConcurrency (in intMatrix: image,
+                                           in integer: offsetX,
+                                           in integer: offsetY) is func
+  result
+    var floatMatrix: matrix is 0 times (0 times 0.0);
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: total is 0.0;
+  begin
+    size := 0;
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        if image[row][col] > size then
+          size := image[row][col];
+        end if;
+      end for;
+    end for;
+    matrix := (size + 1) times ((size + 1) times 0.0);
+    if length(image) > 2 and length(image[1]) > 2 then
+      for row range 2 to length(image) - 1 do
+        for col range 2 to length(image[row]) - 1 do
+          matrix[image[row][col] + 1][image[row + offsetX][col + offsetY] + 1]
+            +:= 1.0;
+          total +:= 1.0;
+        end for;
+      end for;
+    end if;
+    if total <> 0.0 then
+      for row range 1 to size + 1 do
+        for col range 1 to size + 1 do
+          matrix[row][col] := matrix[row][col] / total;
+        end for;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Maximum probability, correlation, energy, contrast, dissimilarity,
+ *  inverse difference, homogeneity and entropy.
+ *)
+const func array float: haralickDescriptors (in floatMatrix: matrix) is func
+  result
+    var array float: descriptors is 0 times 0.0;
+  local
+    var float: maximumProbability is 0.0;
+    var float: correlation is 0.0;
+    var float: energy is 0.0;
+    var float: contrast is 0.0;
+    var float: dissimilarity is 0.0;
+    var float: inverseDifference is 0.0;
+    var float: homogeneity is 0.0;
+    var float: entropy is 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: difference is 0.0;
+    var float: value is 0.0;
+  begin
+    for row range 1 to length(matrix) do
+      for col range 1 to length(matrix[row]) do
+        value := matrix[row][col];
+        if value > maximumProbability then
+          maximumProbability := value;
+        end if;
+        difference := float(row - 1) - float(col - 1);
+        correlation +:= float((row - 1) * (col - 1)) * value;
+        energy +:= value * value;
+        contrast +:= value * difference * difference;
+        dissimilarity +:= value * abs(difference);
+        inverseDifference +:= value / (1.0 + abs(difference));
+        homogeneity +:= value / (1.0 + difference * difference);
+        if value > 0.0 then
+          entropy -:= value * log(value);
+        end if;
+      end for;
+    end for;
+    descriptors := [] (maximumProbability, correlation, energy, contrast,
+                       dissimilarity, inverseDifference, homogeneity, entropy);
+  end func;
+
+(**
+ *  Euclidean distance between two vectors.
+ *)
+const func float: euclidean (in array float: point1,
+                             in array float: point2) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+    var float: difference is 0.0;
+  begin
+    for index range 1 to length(point1) do
+      difference := point1[index] - point2[index];
+      distance +:= difference * difference;
+    end for;
+    distance := sqrt(distance);
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: rgb is 0 times (0 times 0);
+    var intMatrix: gray is 0 times (0 times 0);
+    var intMatrix: binary is 0 times (0 times 0);
+    var array intMatrix: masks is 0 times (0 times (0 times 0));
+    var floatMatrix: concurrency is 0 times (0 times 0.0);
+    var array float: descriptors is 0 times 0.0;
+  begin
+    rgb := [] ([] (108, 201, 72, 255, 11, 127),
+               [] (56, 56, 56, 128, 255, 107));
+    gray := grayscale(rgb);
+    check(gray = [] ([] (158, 97), [] (56, 200)),
+          "luminance weighted grayscale");
+    check(rootMeanSquareError([] ([] (1, 2, 3)), [] ([] (1, 2, 3))) = 0.0,
+          "RMS error of identical vectors is zero");
+    check(abs(rootMeanSquareError([] ([] (1, 2, 3)), [] ([] (2, 2, 2))) -
+              0.816496580927726) < 1.0E-12,
+          "RMS error of the doctest vectors");
+    binary := binarize(gray, 127.0);
+    check(binary = [] ([] (1, 0), [] (0, 1)),
+          "thresholding the grayscale image");
+    check(transform(binary, "erosion") = [] ([] (1, 1), [] (1, 1)),
+          "erosion fills the 2x2 image");
+    check(transform(binary, "dilation") = [] ([] (0, 0), [] (0, 0)),
+          "dilation empties the 2x2 image");
+    check(openingFilter(binary) = [] ([] (1, 1), [] (1, 1)),
+          "opening of the sample image");
+    masks := binaryMask(gray, openingFilter(binary));
+    check(masks[2] = gray, "the false mask keeps the original gray values");
+    concurrency := matrixConcurrency([] ([] (1, 1, 0), [] (0, 1, 1),
+                                          [] (1, 0, 1)), 0, 1);
+    check(length(concurrency) = 2 and concurrency[1][1] = 0.0 and
+          concurrency[2][2] = 1.0,
+          "co-occurrence matrix of the 3x3 mask");
+    descriptors := haralickDescriptors(concurrency);
+    check(length(descriptors) = 8 and descriptors[1] = 1.0,
+          "eight Haralick descriptors with maximum probability 1");
+    check(abs(euclidean([] (1.0, 0.0, -2.0), [] (2.0, -1.0, 1.0)) -
+              3.3166247903554) < 1.0E-12,
+          "euclidean distance of the doctest points");
+    concurrency := matrixConcurrency([] ([] (1, 1), [] (0, 1)), 0, 1);
+    descriptors := haralickDescriptors(concurrency);
+    check(descriptors = 8 times 0.0,
+          "a 2x2 mask has no co-occurrence pairs");
+    finishTests("haralick_descriptors");
+  end func;

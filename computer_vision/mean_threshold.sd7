@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Mean thresholding                                               *)
+(*  Ported from TheAlgorithms/Python: computer_vision/mean_threshold.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Mean value of a grayscale image.
+ *)
+const func integer: imageMean (in intMatrix: image) is func
+  result
+    var integer: mean is 0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: total is 0;
+    var integer: count is 0;
+  begin
+    for row range 1 to length(image) do
+      for col range 1 to length(image[row]) do
+        total +:= image[row][col];
+        incr(count);
+      end for;
+    end for;
+    if count > 0 then
+      mean := total div count;
+    end if;
+  end func;
+
+(**
+ *  Binarize an image with its own mean as the threshold.
+ *)
+const func intMatrix: meanThreshold (in intMatrix: image) is func
+  result
+    var intMatrix: thresholded is 0 times (0 times 0);
+  local
+    var integer: mean is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    mean := imageMean(image);
+    for row range 1 to length(image) do
+      thresholded &:= 0 times 0;
+      for col range 1 to length(image[row]) do
+        if image[row][col] > mean then
+          thresholded[row] &:= 255;
+        else
+          thresholded[row] &:= 0;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    image := [] ([] (0, 255), [] (0, 255));
+    check(imageMean(image) = 127, "the mean is truncated to an integer");
+    check(meanThreshold(image) = [] ([] (0, 255), [] (0, 255)),
+          "a bimodal image is unchanged by mean thresholding");
+    image := [] ([] (10, 20, 30));
+    check(imageMean(image) = 20 and
+          meanThreshold(image) = [] ([] (0, 0, 255)),
+          "pixels above the mean become white");
+    image := [] ([] (100));
+    check(meanThreshold(image) = [] ([] (0)),
+          "a single pixel is not above its own mean");
+    image := [] ([] (0, 0, 0), [] (200, 200, 200));
+    check(imageMean(image) = 100, "the mean of the two levels is 100");
+    check(meanThreshold(image) = [] ([] (0, 0, 0), [] (255, 255, 255)),
+          "the bright half becomes white");
+    finishTests("mean_threshold");
+  end func;

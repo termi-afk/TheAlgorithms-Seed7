@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Zeller's congruence                                             *)
+(*  Ported from TheAlgorithms/Python: maths/zellers_congruence.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the day of the week for a date given as mm-dd-yyyy or
+ *  mm/dd/yyyy.  Invalid input yields a descriptive error message.
+ *)
+const func string: zeller (in string: dateInput) is func
+  result
+    var string: response is "";
+  local
+    const array string: days is [] ("Sunday", "Monday", "Tuesday",
+                                    "Wednesday", "Thursday", "Friday",
+                                    "Saturday");
+    var integer: m is 0;
+    var integer: d is 0;
+    var integer: y is 0;
+    var integer: c is 0;
+    var integer: k is 0;
+    var integer: t is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: x is 0;
+    var integer: z is 0;
+    var integer: w is 0;
+    var integer: f is 0;
+    var string: sep1 is "";
+    var string: sep2 is "";
+    var boolean: valid is TRUE;
+  begin
+    if length(dateInput) <> 10 then
+      response := "Must be 10 characters long";
+      valid := FALSE;
+    else
+      m := (ord(dateInput[1]) - ord('0')) * 10 + ord(dateInput[2]) - ord('0');
+      sep1 := str(dateInput[3]);
+      d := (ord(dateInput[4]) - ord('0')) * 10 + ord(dateInput[5]) - ord('0');
+      sep2 := str(dateInput[6]);
+      y := (ord(dateInput[7]) - ord('0')) * 1000 +
+           (ord(dateInput[8]) - ord('0')) * 100 +
+           (ord(dateInput[9]) - ord('0')) * 10 +
+           ord(dateInput[10]) - ord('0');
+      if m < 1 or m > 12 then
+        response := "Month must be between 1 - 12";
+        valid := FALSE;
+      elsif sep1 <> "-" and sep1 <> "/" then
+        response := "Date separator must be '-' or '/'";
+        valid := FALSE;
+      elsif d < 1 or d > 31 then
+        response := "Date must be between 1 - 31";
+        valid := FALSE;
+      elsif sep2 <> "-" and sep2 <> "/" then
+        response := "Date separator must be '-' or '/'";
+        valid := FALSE;
+      elsif y <= 45 or y >= 8500 then
+        response := "Year out of range. There has to be some sort of limit...right?";
+        valid := FALSE;
+      end if;
+      if valid then
+        if m <= 2 then
+          y -:= 1;
+          m +:= 12;
+        end if;
+        c := y div 100;
+        k := y mod 100;
+        t := trunc(2.6 * float(m) - 5.39);
+        u := c div 4;
+        v := k div 4;
+        x := d + k;
+        z := t + u + v + x;
+        w := z - (2 * c);
+        f := w mod 7;
+        response := "Your date " & dateInput & ", is a " & days[f + 1] & "!";
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(zeller("01-31-2010") = "Your date 01-31-2010, is a Sunday!",
+          "January 31, 2010 is a Sunday");
+    check(zeller("02-29-2016") = "Your date 02-29-2016, is a Monday!",
+          "February 29, 2016 is a Monday");
+    check(zeller("07-04-1776") = "Your date 07-04-1776, is a Thursday!",
+          "July 4, 1776 is a Thursday");
+    check(zeller("12-25-2021") = "Your date 12-25-2021, is a Saturday!",
+          "December 25, 2021 is a Saturday");
+    check(zeller("01/01/2000") = "Your date 01/01/2000, is a Saturday!",
+          "January 1, 2000 is a Saturday");
+    check(zeller("13-31-2010") = "Month must be between 1 - 12",
+          "month out of range");
+    check(zeller("01-33-2010") = "Date must be between 1 - 31",
+          "day out of range");
+    check(zeller("01-31*2010") = "Date separator must be '-' or '/'",
+          "second separator is validated");
+    check(zeller("01-31-8999") =
+          "Year out of range. There has to be some sort of limit...right?",
+          "year out of range");
+    check(zeller("") = "Must be 10 characters long", "empty input");
+    finishTests("zellers_congruence");
+  end func;

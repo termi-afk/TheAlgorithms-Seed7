@@ -1,0 +1,228 @@
+(********************************************************************)
+(*  Vision Transformer building blocks                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  computer_vision/vision_transformer.py                           *)
+(*                                                                  *)
+(*  Only the deterministic maths is ported: patch extraction,       *)
+(*  scaled dot-product attention with softmax and layer norm. The   *)
+(*  randomly initialised projection and classification heads of the *)
+(*  upstream demo are omitted because they have no fixed result.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: floatMatrix is array array float;
+
+const type: patchSet is new struct
+    var floatMatrix: patches is 0 times (0 times 0.0);
+    var integer: gridHeight is 0;
+    var integer: gridWidth is 0;
+  end struct;
+
+const type: attentionResult is new struct
+    var floatMatrix: output is 0 times (0 times 0.0);
+    var floatMatrix: weights is 0 times (0 times 0.0);
+  end struct;
+
+(**
+ *  Split an image into non-overlapping square patches. Each patch is
+ *  returned as a flat row of patchSize*patchSize pixels.
+ *)
+const func patchSet: createPatches (in floatMatrix: image,
+                                    in integer: patchSize) is func
+  result
+    var patchSet: result is patchSet.value;
+  local
+    var integer: height is 0;
+    var integer: width is 0;
+    var integer: patchRow is 0;
+    var integer: patchCol is 0;
+    var integer: row is 0;
+    var integer: col is 0;
+    var array float: patch is 0 times 0.0;
+  begin
+    height := length(image);
+    width := length(image[1]);
+    if patchSize < 1 then
+      raise RANGE_ERROR;
+    end if;
+    if height mod patchSize <> 0 or width mod patchSize <> 0 then
+      raise RANGE_ERROR;
+    end if;
+    result.gridHeight := height div patchSize;
+    result.gridWidth := width div patchSize;
+    for patchRow range 0 to result.gridHeight - 1 do
+      for patchCol range 0 to result.gridWidth - 1 do
+        patch := 0 times 0.0;
+        for row range 1 to patchSize do
+          for col range 1 to patchSize do
+            patch &:= image[patchRow * patchSize + row]
+                            [patchCol * patchSize + col];
+          end for;
+        end for;
+        result.patches &:= patch;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Scaled dot-product attention: softmax(Q*K^T / sqrt(dk)) * V.
+ *)
+const func attentionResult: attentionMechanism (in floatMatrix: query,
+                                                in floatMatrix: keyMatrix,
+                                                in floatMatrix: value) is func
+  result
+    var attentionResult: result is attentionResult.value;
+  local
+    var integer: sequenceLength is 0;
+    var integer: dimension is 0;
+    var integer: valueDimension is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: index is 1;
+    var float: score is 0.0;
+    var float: maximum is 0.0;
+    var float: exponential is 0.0;
+    var float: rowSum is 0.0;
+    var array float: weightRow is 0 times 0.0;
+    var array float: outputRow is 0 times 0.0;
+  begin
+    sequenceLength := length(query);
+    dimension := length(query[1]);
+    valueDimension := length(value[1]);
+    for row range 1 to sequenceLength do
+      weightRow := 0 times 0.0;
+      maximum := -1.0E300;
+      for col range 1 to sequenceLength do
+        score := 0.0;
+        for index range 1 to dimension do
+          score +:= query[row][index] * keyMatrix[col][index];
+        end for;
+        score := score / sqrt(float(dimension));
+        weightRow &:= score;
+        if score > maximum then
+          maximum := score;
+        end if;
+      end for;
+      rowSum := 0.0;
+      for col range 1 to sequenceLength do
+        exponential := exp(weightRow[col] - maximum);
+        weightRow[col] := exponential;
+        rowSum +:= exponential;
+      end for;
+      for col range 1 to sequenceLength do
+        weightRow[col] := weightRow[col] / rowSum;
+      end for;
+      result.weights &:= weightRow;
+      outputRow := 0 times 0.0;
+      for index range 1 to valueDimension do
+        score := 0.0;
+        for col range 1 to sequenceLength do
+          score +:= weightRow[col] * value[col][index];
+        end for;
+        outputRow &:= score;
+      end for;
+      result.output &:= outputRow;
+    end for;
+  end func;
+
+(**
+ *  Layer normalisation of every row.
+ *)
+const func floatMatrix: layerNorm (in floatMatrix: embeddings,
+                                   in float: epsilon) is func
+  result
+    var floatMatrix: normalized is 0 times (0 times 0.0);
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: mean is 0.0;
+    var float: variance is 0.0;
+    var float: standardDeviation is 0.0;
+    var array float: normalizedRow is 0 times 0.0;
+  begin
+    for row range 1 to length(embeddings) do
+      mean := 0.0;
+      for col range 1 to length(embeddings[row]) do
+        mean +:= embeddings[row][col];
+      end for;
+      mean := mean / float(length(embeddings[row]));
+      variance := 0.0;
+      for col range 1 to length(embeddings[row]) do
+        variance +:= (embeddings[row][col] - mean) ** 2;
+      end for;
+      variance := variance / float(length(embeddings[row]));
+      standardDeviation := sqrt(variance);
+      normalizedRow := 0 times 0.0;
+      for col range 1 to length(embeddings[row]) do
+        normalizedRow &:= (embeddings[row][col] - mean) /
+                          (standardDeviation + epsilon);
+      end for;
+      normalized &:= normalizedRow;
+    end for;
+  end func;
+
+(**
+ *  Row mean, used by the tests.
+ *)
+const func float: rowMean (in array float: row) is func
+  result
+    var float: mean is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(row) do
+      mean +:= row[index];
+    end for;
+    mean := mean / float(length(row));
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: image is 0 times (0 times 0.0);
+    var floatMatrix: identity is 0 times (0 times 0.0);
+    var patchSet: patches is patchSet.value;
+    var attentionResult: attention is attentionResult.value;
+    var integer: index is 1;
+  begin
+    image := [] ([] (1.0, 2.0, 3.0, 4.0),
+                 [] (5.0, 6.0, 7.0, 8.0),
+                 [] (9.0, 10.0, 11.0, 12.0),
+                 [] (13.0, 14.0, 15.0, 16.0));
+    patches := createPatches(image, 2);
+    check(length(patches.patches) = 4 and patches.gridHeight = 2 and
+          patches.gridWidth = 2, "a 4x4 image makes four 2x2 patches");
+    check(patches.patches[1] = [] (1.0, 2.0, 5.0, 6.0),
+          "the first patch is the top-left block");
+    check(patches.patches[4] = [] (11.0, 12.0, 15.0, 16.0),
+          "the last patch is the bottom-right block");
+    check(length(createPatches(16 times (16 times 0.0), 4).patches) = 16 and
+          createPatches(16 times (16 times 0.0), 4).gridWidth = 4,
+          "a 16x16 image with patch size 4 makes 16 patches");
+    identity := [] ([] (1.0, 0.0), [] (0.0, 1.0));
+    attention := attentionMechanism(identity, identity, identity);
+    check(length(attention.weights) = 2 and
+          length(attention.weights[1]) = 2,
+          "attention weights are sequence by sequence");
+    check(abs(attention.weights[1][1] + attention.weights[1][2] - 1.0) <
+          1.0E-12 and
+          abs(attention.weights[2][1] + attention.weights[2][2] - 1.0) <
+          1.0E-12, "every attention weight row sums to one");
+    check(attention.weights[1][1] > attention.weights[1][2],
+          "the matching token gets the larger weight");
+    check(attention.output = attention.weights,
+          "with an identity value matrix the output equals the weights");
+    check(abs(rowMean(layerNorm([] ([] (1.0, 2.0, 3.0)), 0.0)[1])) < 1.0E-12,
+          "layer norm rows have zero mean");
+    check(layerNorm([] ([] (1.0, 2.0, 3.0)), 0.0)[1] =
+          [] (-1.224744871391589, 0.0, 1.224744871391589),
+          "layer norm of 1, 2 and 3");
+    check(abs(rowMean(layerNorm([] ([] (10.0, 20.0, 30.0, 40.0),
+                                      [] (1.0, 1.0, 1.0, 1.0)), 1.0E-6)[1])) <
+          1.0E-9, "layer norm handles several rows");
+    finishTests("vision_transformer");
+  end func;

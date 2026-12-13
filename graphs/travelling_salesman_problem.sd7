@@ -1,0 +1,320 @@
+(********************************************************************)
+(*  Travelling salesman problem                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/travelling_salesman_problem.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: point is new struct
+    var float: x is 0.0;
+    var float: y is 0.0;
+  end struct;
+
+const type: tour is new struct
+    var array integer: path is 0 times 0;
+    var float: distance is 0.0;
+  end struct;
+
+const func point: makePoint (in float: x, in float: y) is func
+  result
+    var point: aPoint is point.value;
+  begin
+    aPoint.x := x;
+    aPoint.y := y;
+  end func;
+
+const func float: euclideanDistance (in point: first,
+                                     in point: second) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+  begin
+    dx := second.x - first.x;
+    dy := second.y - first.y;
+    distance := sqrt(dx * dx + dy * dy);
+  end func;
+
+(**
+ *  A valid input graph needs at least two nodes; the reference
+ *  implementation raises InvalidGraphError otherwise.
+ *)
+const func boolean: validGraph (in array point: points) is
+  return length(points) >= 2;
+
+(**
+ *  Advance ``perm`` to the next lexicographic permutation.
+ *)
+const proc: nextPermutation (inout array integer: perm,
+                             inout boolean: hasNext) is func
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: pivot is 0;
+    var integer: successor is 0;
+    var integer: temp is 0;
+  begin
+    pivot := length(perm) - 1;
+    while pivot >= 1 and perm[pivot] > perm[pivot + 1] do
+      pivot -:= 1;
+    end while;
+    if pivot < 1 then
+      hasNext := FALSE;
+    else
+      successor := length(perm);
+      while perm[successor] < perm[pivot] do
+        successor -:= 1;
+      end while;
+      temp := perm[pivot];
+      perm[pivot] := perm[successor];
+      perm[successor] := temp;
+      left := pivot + 1;
+      right := length(perm);
+      while left < right do
+        temp := perm[left];
+        perm[left] := perm[right];
+        perm[right] := temp;
+        left +:= 1;
+        right -:= 1;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Solve the travelling salesman problem by trying every order of the
+ *  nodes after the first one.
+ *)
+const func tour: travellingSalesmanBruteForce (in array point: points) is func
+  result
+    var tour: best is tour.value;
+  local
+    var array integer: perm is 0 times 0;
+    var integer: count is 0;
+    var integer: index is 1;
+    var boolean: hasNext is TRUE;
+    var float: total is 0.0;
+  begin
+    count := length(points);
+    best.distance := 1.0E300;
+    perm := 0 times 0;
+    for index range 2 to count do
+      perm &:= index;
+    end for;
+    hasNext := TRUE;
+    while hasNext do
+      total := euclideanDistance(points[1], points[perm[1]]);
+      for index range 1 to count - 2 do
+        total +:= euclideanDistance(points[perm[index]],
+                                    points[perm[index + 1]]);
+      end for;
+      total +:= euclideanDistance(points[perm[count - 1]], points[1]);
+      if total < best.distance then
+        best.distance := total;
+        best.path := [] (1);
+        for index range 1 to count - 1 do
+          best.path &:= perm[index];
+        end for;
+        best.path &:= 1;
+      end if;
+      nextPermutation(perm, hasNext);
+    end while;
+  end func;
+
+(**
+ *  Held-Karp dynamic programming over subsets of visited nodes.
+ *)
+const func tour: travellingSalesmanDynamicProgramming (in array point: points) is func
+  result
+    var tour: best is tour.value;
+  local
+    var array array float: distances is 0 times (0 times 0.0);
+    var array array float: dynamic is 0 times (0 times 0.0);
+    var integer: count is 0;
+    var integer: mask is 0;
+    var integer: finalMask is 0;
+    var integer: current is 1;
+    var integer: next is 1;
+    var integer: nextMask is 0;
+    var integer: endNode is 2;
+    var integer: index is 1;
+    var boolean: found is FALSE;
+    var float: candidate is 0.0;
+    var float: minCost is 0.0;
+    var array integer: path is 0 times 0;
+  begin
+    count := length(points);
+    distances := count times (count times 0.0);
+    for current range 1 to count do
+      for next range 1 to count do
+        distances[current][next] :=
+            euclideanDistance(points[current], points[next]);
+      end for;
+    end for;
+
+    dynamic := (1 << count) times (count times 1.0E300);
+    dynamic[1][1] := 0.0;
+    for mask range 1 to (1 << count) - 1 do
+      for current range 1 to count do
+        if ((mask >> (current - 1)) mod 2) = 1 then
+          for next range 1 to count do
+            if ((mask >> (next - 1)) mod 2) = 0 then
+              nextMask := mask + (1 << (next - 1));
+              candidate := dynamic[mask][current] + distances[current][next];
+              if candidate < dynamic[nextMask][next] then
+                dynamic[nextMask][next] := candidate;
+              end if;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+
+    finalMask := (1 << count) - 1;
+    minCost := 1.0E300;
+    for current range 2 to count do
+      candidate := dynamic[finalMask][current] + distances[current][1];
+      if candidate < minCost then
+        minCost := candidate;
+        endNode := current;
+      end if;
+    end for;
+
+    path := 0 times 0;
+    mask := finalMask;
+    while endNode <> 1 do
+      path &:= endNode;
+      found := FALSE;
+      index := 1;
+      while index <= count and not found do
+        if ((mask >> (index - 1)) mod 2) = 1 and index <> endNode and
+           abs(dynamic[mask][endNode] -
+               (dynamic[mask - (1 << (endNode - 1))][index] +
+                distances[index][endNode])) < 1.0E-9 then
+          mask := mask - (1 << (endNode - 1));
+          endNode := index;
+          found := TRUE;
+        else
+          index +:= 1;
+        end if;
+      end while;
+      if not found then
+        endNode := 1;
+      end if;
+    end while;
+    path &:= 1;
+    best.path := 0 times 0;
+    for index range length(path) downto 1 do
+      best.path &:= path[index];
+    end for;
+    best.path &:= 1;
+    best.distance := minCost;
+  end func;
+
+const func boolean: near (in float: left, in float: right,
+                          in float: tolerance) is
+  return abs(left - right) <= tolerance;
+
+const func boolean: isTour (in array point: points,
+                            in array integer: path) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var array integer: visits is 0 times 0;
+    var integer: index is 1;
+  begin
+    if length(path) <> length(points) + 1 or
+       path[1] <> 1 or path[length(path)] <> 1 then
+      valid := FALSE;
+    else
+      visits := length(points) times 0;
+      for index range 2 to length(path) - 1 do
+        if path[index] < 1 or path[index] > length(points) then
+          valid := FALSE;
+        else
+          visits[path[index]] +:= 1;
+        end if;
+      end for;
+      if visits[1] <> 0 then
+        valid := FALSE;
+      end if;
+      for index range 2 to length(points) do
+        if visits[index] <> 1 then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array point: points is 0 times point.value;
+    var tour: brute is tour.value;
+    var tour: dynamic is tour.value;
+    var array point: square is 0 times point.value;
+    var array point: demo is 0 times point.value;
+  begin
+    check(near(euclideanDistance(makePoint(0.0, 0.0), makePoint(3.0, 4.0)),
+               5.0, 1.0E-12), "distance of the 3-4-5 triangle is five");
+    check(near(euclideanDistance(makePoint(1.0, 1.0), makePoint(1.0, 1.0)),
+               0.0, 1.0E-12), "identical points have distance zero");
+
+    points := [] (makePoint(10.0, 20.0), makePoint(30.0, 21.0),
+                  makePoint(15.0, 35.0));
+    brute := travellingSalesmanBruteForce(points);
+    check(length(brute.path) = 4 and isTour(points, brute.path),
+          "the brute force tour visits every node once");
+    check(near(brute.distance, 56.35465722402588, 1.0E-9),
+          "the brute force tour has the reference length");
+
+    dynamic := travellingSalesmanDynamicProgramming(points);
+    check(near(dynamic.distance, brute.distance, 1.0E-9) and
+          isTour(points, dynamic.path),
+          "dynamic programming finds a tour of the same length");
+
+    (* A unit square: the optimal tour has length four. *)
+    square := [] (makePoint(0.0, 0.0), makePoint(1.0, 0.0),
+                  makePoint(1.0, 1.0), makePoint(0.0, 1.0));
+    brute := travellingSalesmanBruteForce(square);
+    dynamic := travellingSalesmanDynamicProgramming(square);
+    check(near(brute.distance, 4.0, 1.0E-12) and
+          isTour(square, brute.path),
+          "the square tour has length four");
+    check(near(dynamic.distance, 4.0, 1.0E-12) and
+          isTour(square, dynamic.path),
+          "dynamic programming also finds the square tour");
+
+    (* Two nodes: go there and return. *)
+    points := [] (makePoint(0.0, 0.0), makePoint(3.0, 4.0));
+    brute := travellingSalesmanBruteForce(points);
+    dynamic := travellingSalesmanDynamicProgramming(points);
+    check(brute.path = [] (1, 2, 1) and near(brute.distance, 10.0, 1.0E-12),
+          "a two node tour goes there and back");
+    check(near(dynamic.distance, 10.0, 1.0E-12) and
+          dynamic.path = [] (1, 2, 1),
+          "dynamic programming handles two nodes");
+
+    (* The seven node demo graph of the reference implementation. *)
+    demo := [] (makePoint(10.0, 20.0), makePoint(30.0, 21.0),
+                makePoint(15.0, 35.0), makePoint(40.0, 10.0),
+                makePoint(25.0, 5.0), makePoint(5.0, 15.0),
+                makePoint(50.0, 25.0));
+    brute := travellingSalesmanBruteForce(demo);
+    dynamic := travellingSalesmanDynamicProgramming(demo);
+    check(isTour(demo, brute.path) and isTour(demo, dynamic.path),
+          "both algorithms return valid seven node tours");
+    check(near(brute.distance, 119.99664314892144, 1.0E-9) and
+          near(dynamic.distance, brute.distance, 1.0E-9),
+          "brute force and dynamic programming agree on the demo graph");
+
+    check(not validGraph([] (makePoint(1.0, 2.0))),
+          "a single node is not a valid graph");
+    check(validGraph(demo), "the demo graph is valid");
+
+    finishTests("travelling_salesman_problem");
+  end func;

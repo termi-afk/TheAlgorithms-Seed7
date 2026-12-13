@@ -1,0 +1,133 @@
+(********************************************************************)
+(*  Binary shifts                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  bit_manipulation/binary_shifts.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func string: binaryMagnitude (in integer: value) is func
+  result
+    var string: bits is "";
+  local
+    var integer: rest is 0;
+  begin
+    rest := value;
+    if rest = 0 then
+      bits := "0";
+    end if;
+    while rest > 0 do
+      if rest rem 2 = 1 then
+        bits := "1" & bits;
+      else
+        bits := "0" & bits;
+      end if;
+      rest := rest div 2;
+    end while;
+  end func;
+
+const func integer: pow2 (in integer: exponent) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: iteration is 1;
+  begin
+    for iteration range 1 to exponent do
+      value *:= 2;
+    end for;
+  end func;
+
+const func string: zeroPadded (in integer: value, in integer: width) is func
+  result
+    var string: rendered is "";
+  local
+    var string: magnitude is "";
+    var integer: padding is 0;
+    var integer: index is 1;
+  begin
+    magnitude := binaryMagnitude(value);
+    padding := width - length(magnitude);
+    for index range 1 to padding do
+      rendered &:= "0";
+    end for;
+    rendered &:= magnitude;
+  end func;
+
+(**
+ *  Logical left shift of a non-negative integer, as a binary string.
+ *)
+const func string: logicalLeftShift (in integer: number,
+                                     in integer: shiftAmount) is func
+  result
+    var string: shifted is "0b";
+  local
+    var integer: index is 1;
+  begin
+    shifted &:= binaryMagnitude(number);
+    for index range 1 to shiftAmount do
+      shifted &:= "0";
+    end for;
+  end func;
+
+(**
+ *  Logical right shift of a non-negative integer, as a binary string.
+ *)
+const func string: logicalRightShift (in integer: number,
+                                      in integer: shiftAmount) is func
+  result
+    var string: shifted is "0b0";
+  local
+    var string: bits is "";
+  begin
+    bits := binaryMagnitude(number);
+    if shiftAmount < length(bits) then
+      shifted := "0b" & bits[1 .. length(bits) - shiftAmount];
+    end if;
+  end func;
+
+(**
+ *  Arithmetic right shift, as a binary string with sign extension.
+ *)
+const func string: arithmeticRightShift (in integer: number,
+                                         in integer: shiftAmount) is func
+  result
+    var string: shifted is "0b";
+  local
+    var string: bits is "";
+    var integer: lengthBits is 0;
+    var integer: index is 1;
+    var char: sign is '0';
+  begin
+    if number >= 0 then
+      bits := "0" & binaryMagnitude(number);
+    else
+      lengthBits := bitLength(abs(number));
+      bits := "1" & zeroPadded(pow2(lengthBits) - abs(number), lengthBits);
+    end if;
+    sign := bits[1];
+    if shiftAmount >= length(bits) then
+      for index range 1 to length(bits) do
+        shifted &:= str(sign);
+      end for;
+    else
+      for index range 1 to shiftAmount do
+        shifted &:= str(sign);
+      end for;
+      shifted &:= bits[1 .. length(bits) - shiftAmount];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(logicalLeftShift(0, 1) = "0b00", "0 left by one");
+    check(logicalLeftShift(1, 1) = "0b10", "1 left by one");
+    check(logicalLeftShift(1, 5) = "0b100000", "1 left by five");
+    check(logicalLeftShift(17, 2) = "0b1000100", "17 left by two");
+    check(logicalLeftShift(1983, 4) = "0b111101111110000", "1983 left by four");
+    check(logicalRightShift(17, 2) = "0b100", "17 right by two");
+    check(logicalRightShift(1983, 4) = "0b1111011", "1983 right by four");
+    check(arithmeticRightShift(-17, 2) = "0b111011", "-17 arithmetic right");
+    check(arithmeticRightShift(-1983, 4) = "0b111110000100", "-1983 arith right");
+    finishTests("binary_shifts");
+  end func;

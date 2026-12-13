@@ -1,0 +1,146 @@
+(********************************************************************)
+(*  Johnson all-pairs shortest paths                                *)
+(*  Ported from TheAlgorithms/Python: graphs/johnson.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 100000000;
+const integer: NEGATIVE_INFINITY is -100000000;
+
+const func boolean: bellmanFordPotentials (in intMatrix: weights,
+                                           inout array integer: potentials) is func
+  result
+    var boolean: noCycle is TRUE;
+  local
+    var integer: iteration is 1;
+    var integer: changed is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+  begin
+    potentials := length(weights) times 0;
+    for iteration range 1 to length(weights) - 1 do
+      changed := 0;
+      for u range 0 to length(weights) - 1 do
+        for v range 0 to length(weights) - 1 do
+          if weights[u + 1][v + 1] < INFINITY and
+             potentials[u + 1] + weights[u + 1][v + 1] < potentials[v + 1] then
+            potentials[v + 1] := potentials[u + 1] + weights[u + 1][v + 1];
+            changed +:= 1;
+          end if;
+        end for;
+      end for;
+      if changed = 0 then
+        iteration := length(weights);
+      end if;
+    end for;
+    for u range 0 to length(weights) - 1 do
+      for v range 0 to length(weights) - 1 do
+        if weights[u + 1][v + 1] < INFINITY and
+           potentials[u + 1] + weights[u + 1][v + 1] < potentials[v + 1] then
+          noCycle := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array integer: dijkstraReweighted (in intMatrix: weights,
+                                              in array integer: potentials,
+                                              in integer: source) is func
+  result
+    var array integer: distances is 0 times 0;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: iteration is 1;
+    var integer: best is 0;
+    var integer: current is 0;
+    var integer: v is 0;
+    var integer: reweighted is 0;
+  begin
+    distances := length(weights) times INFINITY;
+    visited := length(weights) times FALSE;
+    distances[source + 1] := 0;
+    for iteration range 1 to length(weights) do
+      best := -1;
+      for current range 0 to length(weights) - 1 do
+        if not visited[current + 1] and
+           (best = -1 or distances[current + 1] < distances[best + 1]) then
+          best := current;
+        end if;
+      end for;
+      if best <> -1 and distances[best + 1] < INFINITY then
+        visited[best + 1] := TRUE;
+        for v range 0 to length(weights) - 1 do
+          if weights[best + 1][v + 1] < INFINITY then
+            reweighted := weights[best + 1][v + 1] +
+                          potentials[best + 1] - potentials[v + 1];
+            if distances[best + 1] + reweighted < distances[v + 1] then
+              distances[v + 1] := distances[best + 1] + reweighted;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  All pairs shortest paths.  Returns a zero sized matrix when a
+ *  negative weight cycle exists.
+ *)
+const func intMatrix: johnson (in intMatrix: weights) is func
+  result
+    var intMatrix: distances is 0 times (0 times 0);
+  local
+    var array integer: potentials is 0 times 0;
+    var array integer: reweighted is 0 times 0;
+    var integer: source is 0;
+    var integer: target is 0;
+  begin
+    if bellmanFordPotentials(weights, potentials) then
+      distances := length(weights) times (length(weights) times INFINITY);
+      for source range 0 to length(weights) - 1 do
+        reweighted := dijkstraReweighted(weights, potentials, source);
+        for target range 0 to length(weights) - 1 do
+          if reweighted[target + 1] < INFINITY then
+            distances[source + 1][target + 1] :=
+                reweighted[target + 1] - potentials[source + 1] +
+                potentials[target + 1];
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: weights is 0 times 0 times 0;
+    var intMatrix: distances is 0 times 0 times 0;
+  begin
+    weights := [] ([] (0, 3, 8, INFINITY, -4),
+                   [] (INFINITY, 0, INFINITY, 1, 7),
+                   [] (INFINITY, 4, 0, INFINITY, INFINITY),
+                   [] (2, INFINITY, -5, 0, INFINITY),
+                   [] (INFINITY, INFINITY, INFINITY, 6, 0));
+    distances := johnson(weights);
+    check(distances[1][4] = 2, "sample distance from 0 to 3 is 2");
+    check(distances[1][1] = 0, "distance from a node to itself is zero");
+    check(distances[2][4] = 1, "distance from 1 to 3 is 1");
+
+    weights := [] ([] (0, -1), [] (-1, 0));
+    check(johnson(weights) = 0 times (0 times 0),
+          "negative cycle yields no distance matrix");
+
+    weights := [] ([] (0, 2), [] (INFINITY, 0));
+    distances := johnson(weights);
+    check(distances[1][2] = 2, "single positive edge distance is two");
+    check(distances[2][1] = INFINITY, "unreachable pair stays infinite");
+
+    weights := [] ([] (0, 5, 1), [] (INFINITY, 0, INFINITY),
+                   [] (INFINITY, 1, 0));
+    distances := johnson(weights);
+    check(distances[1][2] = 2, "detour beats the direct edge");
+    finishTests("johnson");
+  end func;

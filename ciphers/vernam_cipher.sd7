@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Vernam cipher                                                    *)
+(*  Ported from TheAlgorithms/Python: ciphers/vernam_cipher.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Encrypt uppercase text by adding the cyclic key modulo 26.
+ *)
+const func string: vernamEncrypt (in string: plaintext,
+                                  in string: keyword) is func
+  result
+    var string: ciphertext is "";
+  local
+    var integer: index is 1;
+    var integer: value is 0;
+  begin
+    if length(keyword) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(plaintext) do
+      value := ord(keyword[(index - 1) mod length(keyword) + 1]) -
+               ord('A') + ord(plaintext[index]) - ord('A');
+      ciphertext &:= chr(ord('A') + value mod 26);
+    end for;
+  end func;
+
+(**
+ *  Decrypt uppercase text by subtracting the cyclic key modulo 26.
+ *)
+const func string: vernamDecrypt (in string: ciphertext,
+                                  in string: keyword) is func
+  result
+    var string: plaintext is "";
+  local
+    var integer: index is 1;
+    var integer: value is 0;
+  begin
+    if length(keyword) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(ciphertext) do
+      value := ord(ciphertext[index]) -
+               ord(keyword[(index - 1) mod length(keyword) + 1]);
+      plaintext &:= chr(ord('A') + (value + 26) mod 26);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(vernamEncrypt("HELLO", "KEY") = "RIJVS", "encrypt HELLO");
+    check(vernamDecrypt("RIJVS", "KEY") = "HELLO", "decrypt RIJVS");
+    check(vernamEncrypt("", "KEY") = "", "encrypt empty text");
+    check(vernamEncrypt("AAAA", "AAAA") = "AAAA", "identity key");
+    check(vernamEncrypt("TEST", "AB") = "TFSU", "key repeats");
+    check(vernamDecrypt("TFSU", "AB") = "TEST", "decrypt repeated key");
+    check(vernamDecrypt(vernamEncrypt("THEQUICKBROWNFOX", "SECRET"),
+                        "SECRET") = "THEQUICKBROWNFOX", "round trip");
+    finishTests("vernam_cipher");
+  end func;

@@ -1,0 +1,223 @@
+(********************************************************************)
+(*  Hash table with open addressing and linear probing              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/hashing/hash_table.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Slot numbers follow the upstream code and run from 0 to size - 1;
+ *  the Seed7 arrays store them shifted by one.
+ *)
+const type: HashTable is new struct
+    var array integer: values is 0 times 0;
+    var array boolean: occupied is 0 times FALSE;
+    var integer: sizeTable is 0;
+    var integer: count is 0;
+  end struct;
+
+const func boolean: isPrime (in integer: number) is func
+  result
+    var boolean: prime is FALSE;
+  local
+    var integer: divisor is 3;
+  begin
+    if number >= 2 and number <= 3 then
+      prime := TRUE;
+    elsif number >= 5 and number mod 2 <> 0 then
+      prime := TRUE;
+      while divisor * divisor <= number do
+        if number mod divisor = 0 then
+          prime := FALSE;
+        end if;
+        divisor +:= 2;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Upstream next_prime(value): returns the next prime strictly greater
+ *  than a prime argument and the first prime >= a composite argument.
+ *)
+const func integer: nextPrime (in integer: value) is func
+  result
+    var integer: candidate is 0;
+  begin
+    candidate := value;
+    while not isPrime(candidate) do
+      incr(candidate);
+    end while;
+    if candidate = value then
+      candidate := nextPrime(value + 1);
+    end if;
+  end func;
+
+const func HashTable: createHashTable (in integer: size) is func
+  result
+    var HashTable: table is HashTable.value;
+  begin
+    table.sizeTable := size;
+    table.values := size times 0;
+    table.occupied := size times FALSE;
+    table.count := 0;
+  end func;
+
+const func integer: hashFunction (in HashTable: table, in integer: hashKey) is
+  return hashKey mod table.sizeTable;
+
+const func integer: slotValue (in HashTable: table, in integer: slot) is
+  return table.values[slot + 1];
+
+const func boolean: hasEmptySlot (in HashTable: table) is
+  return table.count < table.sizeTable;
+
+const proc: setValue (inout HashTable: table, in integer: slot,
+                      in integer: data) is func
+  begin
+    if not table.occupied[slot + 1] then
+      incr(table.count);
+    end if;
+    table.values[slot + 1] := data;
+    table.occupied[slot + 1] := TRUE;
+  end func;
+
+(**
+ *  Linear probing.  Note that the upstream loop compares the stored
+ *  value with the hash index, which this port preserves.
+ *)
+const func integer: collisionResolution (inout HashTable: table,
+                                         in integer: hashKey,
+                                         in integer: data) is func
+  result
+    var integer: newKey is 0;
+  local
+    var boolean: done is FALSE;
+  begin
+    newKey := hashFunction(table, hashKey + 1);
+    while not done do
+      if not table.occupied[newKey + 1] then
+        done := TRUE;
+      elsif table.values[newKey + 1] = hashKey then
+        done := TRUE;
+      elsif hasEmptySlot(table) then
+        newKey := hashFunction(table, newKey + 1);
+      else
+        newKey := -1;
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: insertData (inout HashTable: table, in integer: data) is forward;
+
+const proc: rehash (inout HashTable: table) is func
+  local
+    var array integer: survivors is 0 times 0;
+    var integer: slot is 1;
+  begin
+    for slot range 1 to table.sizeTable do
+      if table.occupied[slot] then
+        survivors &:= [] (table.values[slot]);
+      end if;
+    end for;
+    table.sizeTable := nextPrime(2 * table.sizeTable);
+    table.values := table.sizeTable times 0;
+    table.occupied := table.sizeTable times FALSE;
+    table.count := 0;
+    for slot range 1 to length(survivors) do
+      insertData(table, survivors[slot]);
+    end for;
+  end func;
+
+const proc: insertData (inout HashTable: table, in integer: data) is func
+  local
+    var integer: hashKey is 0;
+    var integer: newKey is 0;
+  begin
+    hashKey := hashFunction(table, data);
+    if not table.occupied[hashKey + 1] then
+      setValue(table, hashKey, data);
+    elsif table.values[hashKey + 1] = data then
+      noop;
+    else
+      newKey := collisionResolution(table, hashKey, data);
+      if newKey >= 0 then
+        setValue(table, newKey, data);
+      else
+        rehash(table);
+        insertData(table, data);
+      end if;
+    end if;
+  end func;
+
+const proc: bulkInsert (inout HashTable: table, in array integer: values) is func
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      insertData(table, values[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var HashTable: table is HashTable.value;
+    var array integer: input is 0 times 0;
+  begin
+    table := createHashTable(10);
+    bulkInsert(table, [] (10, 20, 30));
+    check(table.sizeTable = 10 and table.count = 3,
+          "three values in a table of size 10");
+    check(slotValue(table, 0) = 10 and slotValue(table, 1) = 20 and
+          slotValue(table, 2) = 30, "slots 0, 1 and 2 hold the values");
+
+    table := createHashTable(5);
+    bulkInsert(table, [] (5, 4, 3, 2, 1));
+    check(slotValue(table, 0) = 5 and slotValue(table, 1) = 1 and
+          slotValue(table, 2) = 2 and slotValue(table, 3) = 3 and
+          slotValue(table, 4) = 4, "linear probing places 5, 4, 3, 2, 1");
+
+    table := createHashTable(5);
+    check(hashFunction(table, 10) = 0 and hashFunction(table, 20) = 0 and
+          hashFunction(table, 4) = 4 and hashFunction(table, 18) = 3 and
+          hashFunction(table, -18) = 2 and hashFunction(table, 0) = 0,
+          "hash function uses non negative modulo");
+
+    table := createHashTable(3);
+    bulkInsert(table, [] (17, 18, 99));
+    check(slotValue(table, 2) = 17 and slotValue(table, 0) = 18 and
+          slotValue(table, 1) = 99, "probing wraps around a table of size 3");
+
+    table := createHashTable(4);
+    bulkInsert(table, [] (17, 18, 99, 101));
+    check(slotValue(table, 1) = 17 and slotValue(table, 2) = 18 and
+          slotValue(table, 3) = 99 and slotValue(table, 0) = 101,
+          "four values fill a table of size 4");
+
+    table := createHashTable(1);
+    bulkInsert(table, [] (17, 18, 99));
+    check(table.sizeTable = 5, "a full table is rehashed to the next prime");
+    check(slotValue(table, 2) = 17 and slotValue(table, 3) = 18 and
+          slotValue(table, 4) = 99, "values survive rehashing");
+
+    table := createHashTable(2);
+    insertData(table, 17);
+    insertData(table, 18);
+    insertData(table, 99);
+    check(table.sizeTable = 5 and slotValue(table, 3) = 18 and
+          slotValue(table, 2) = 17 and slotValue(table, 4) = 99,
+          "rehash of a size 2 table");
+    setValue(table, 0, 15);
+    check(slotValue(table, 0) = 15 and table.count = 4,
+          "setValue writes an explicit slot");
+
+    table := createHashTable(5);
+    input := [] (10, 20, 30);
+    bulkInsert(table, input);
+    check(table.count = 3 and slotValue(table, 0) = 10 and
+          slotValue(table, 1) = 20 and slotValue(table, 2) = 30,
+          "bulk insert from an array");
+    finishTests("hash_table");
+  end func;

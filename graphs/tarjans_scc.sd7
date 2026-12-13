@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Tarjan's strongly connected components                          *)
+(*  Ported from TheAlgorithms/Python: graphs/tarjans_scc.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+var intMatrix: tarjanGraph is 0 times 0 times 0;
+var array integer: tarjanIndex is 0 times 0;
+var array integer: tarjanLow is 0 times 0;
+var array boolean: tarjanOnStack is 0 times FALSE;
+var array integer: tarjanStack is 0 times 0;
+var integer: tarjanNextIndex is 0;
+var intMatrix: tarjanComponents is 0 times 0 times 0;
+
+const proc: strongConnect (in integer: vertex) is func
+  local
+    var integer: position is 1;
+    var integer: neighbour is 0;
+    var integer: popped is 0;
+    var array integer: component is 0 times 0;
+  begin
+    tarjanIndex[vertex + 1] := tarjanNextIndex;
+    tarjanLow[vertex + 1] := tarjanNextIndex;
+    tarjanNextIndex +:= 1;
+    tarjanStack &:= vertex;
+    tarjanOnStack[vertex + 1] := TRUE;
+    for position range 1 to length(tarjanGraph[vertex + 1]) do
+      neighbour := tarjanGraph[vertex + 1][position];
+      if tarjanIndex[neighbour + 1] = -1 then
+        strongConnect(neighbour);
+        if tarjanLow[neighbour + 1] < tarjanLow[vertex + 1] then
+          tarjanLow[vertex + 1] := tarjanLow[neighbour + 1];
+        end if;
+      elsif tarjanOnStack[neighbour + 1] then
+        if tarjanLow[neighbour + 1] < tarjanLow[vertex + 1] then
+          tarjanLow[vertex + 1] := tarjanLow[neighbour + 1];
+        end if;
+      end if;
+    end for;
+    if tarjanLow[vertex + 1] = tarjanIndex[vertex + 1] then
+      component := 0 times 0;
+      repeat
+        popped := tarjanStack[length(tarjanStack)];
+        tarjanStack := tarjanStack[1 .. length(tarjanStack) - 1];
+        tarjanOnStack[popped + 1] := FALSE;
+        component &:= popped;
+      until popped = vertex;
+      tarjanComponents &:= component;
+    end if;
+  end func;
+
+const func array array integer: tarjan (in intMatrix: graph) is func
+  result
+    var intMatrix: components is 0 times 0 times 0;
+  local
+    var integer: vertex is 0;
+  begin
+    tarjanGraph := graph;
+    tarjanIndex := length(graph) times (-1);
+    tarjanLow := length(graph) times (-1);
+    tarjanOnStack := length(graph) times FALSE;
+    tarjanStack := 0 times 0;
+    tarjanNextIndex := 0;
+    tarjanComponents := 0 times 0 times 0;
+    for vertex range 0 to length(graph) - 1 do
+      if tarjanIndex[vertex + 1] = -1 then
+        strongConnect(vertex);
+      end if;
+    end for;
+    components := tarjanComponents;
+  end func;
+
+const func intMatrix: createGraph (in integer: vertexCount,
+                                   in array integer: sources,
+                                   in array integer: targets) is func
+  result
+    var intMatrix: graph is 0 times 0 times 0;
+  local
+    var integer: index is 1;
+  begin
+    graph := vertexCount times (0 times 0);
+    for index range 1 to length(sources) do
+      graph[sources[index] + 1] &:= targets[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var array integer: sources is 0 times 0;
+    var array integer: targets is 0 times 0;
+  begin
+    graph := [] ([] (2, 3, 4), [] (2, 3, 4), [] (0, 1, 3),
+                 [] (0, 1, 2), [] (1));
+    check(tarjan(graph) = [] ([] (4, 3, 1, 2, 0)),
+          "dense sample has one strongly connected component");
+
+    graph := [] (0 times 0, 0 times 0, 0 times 0, 0 times 0);
+    check(tarjan(graph) = [] ([] (0), [] (1), [] (2), [] (3)),
+          "four isolated vertices yield four components");
+
+    sources := [] (0, 0, 1, 2, 3, 3, 4, 4, 6);
+    targets := [] (1, 3, 2, 0, 1, 4, 5, 6, 5);
+    graph := createGraph(7, sources, targets);
+    check(graph = [] ([] (1, 3), [] (2), [] (0), [] (1, 4),
+                      [] (5, 6), 0 times 0, [] (5)),
+          "create_graph builds the expected adjacency list");
+    check(tarjan(graph) = [] ([] (5), [] (6), [] (4), [] (3, 2, 1, 0)),
+          "seven vertex sample matches the expected components");
+
+    sources := [] (0, 1, 2, 3, 4, 5, 6);
+    graph := createGraph(7, sources, sources);
+    check(tarjan(graph) = [] ([] (0), [] (1), [] (2), [] (3),
+                              [] (4), [] (5), [] (6)),
+          "self loops produce singleton components");
+    finishTests("tarjans_scc");
+  end func;

@@ -1,0 +1,163 @@
+(********************************************************************)
+(*  Dancing links (Algorithm X exact cover)                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/dancing_links.py                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const func integer: columnPosition (in array integer: universe,
+                                    in integer: value) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(universe) do
+      if universe[index] = value then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+const func boolean: rowIsAvailable (in array integer: universe,
+                                    in array integer: row,
+                                    in array boolean: covered) is func
+  result
+    var boolean: available is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(row) do
+      if covered[columnPosition(universe, row[index])] then
+        available := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: rowContains (in array integer: row, in integer: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(row) do
+      if row[index] = value then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: searchExactCover (in array integer: universe,
+                              in intMatrix: subsets,
+                              inout array boolean: covered,
+                              inout array integer: current,
+                              inout array array integer: solutions) is func
+  local
+    var integer: column is 0;
+    var integer: chosenColumn is 0;
+    var integer: candidateCount is 0;
+    var integer: bestCount is 0;
+    var integer: row is 1;
+    var integer: index is 1;
+    var boolean: complete is TRUE;
+    var array boolean: nextCovered is 0 times FALSE;
+  begin
+    complete := TRUE;
+    for column range 1 to length(covered) do
+      if not covered[column] then
+        complete := FALSE;
+      end if;
+    end for;
+    if complete then
+      solutions &:= current;
+    else
+      (* Choose the uncovered column with the fewest available rows. *)
+      chosenColumn := 0;
+      bestCount := length(subsets) + 1;
+      for column range 1 to length(universe) do
+        if not covered[column] then
+          candidateCount := 0;
+          for row range 1 to length(subsets) do
+            if rowContains(subsets[row], universe[column]) and
+               rowIsAvailable(universe, subsets[row], covered) then
+              incr(candidateCount);
+            end if;
+          end for;
+          if candidateCount < bestCount then
+            bestCount := candidateCount;
+            chosenColumn := column;
+          end if;
+        end if;
+      end for;
+      if chosenColumn <> 0 and bestCount > 0 then
+        for row range 1 to length(subsets) do
+          if rowContains(subsets[row], universe[chosenColumn]) and
+             rowIsAvailable(universe, subsets[row], covered) then
+            nextCovered := covered;
+            for index range 1 to length(subsets[row]) do
+              nextCovered[columnPosition(universe, subsets[row][index])] := TRUE;
+            end for;
+            current &:= row;
+            searchExactCover(universe, subsets, nextCovered, current, solutions);
+            current := current[1 .. length(current) - 1];
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return every exact cover of ``universe`` by the given subsets.  Each
+ *  solution is a list of one-based subset indices.
+ *)
+const func intMatrix: dancingLinksSolve (in array integer: universe,
+                                                   in intMatrix: subsets) is func
+  result
+    var intMatrix: solutions is intMatrix.value;
+  local
+    var array boolean: covered is 0 times FALSE;
+    var array integer: current is 0 times 0;
+  begin
+    covered := length(universe) times FALSE;
+    searchExactCover(universe, subsets, covered, current, solutions);
+  end func;
+
+const func boolean: containsSolution (in intMatrix: solutions,
+                                      in array integer: wanted) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(solutions) do
+      if solutions[index] = wanted then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: universe is [] (1, 2, 3, 4, 5, 6, 7);
+    var intMatrix: subsets is [] ([] (1, 4, 7), [] (1, 4), [] (4, 5, 7),
+                                            [] (3, 5, 6), [] (2, 3, 6, 7));
+    var intMatrix: solutions is intMatrix.value;
+  begin
+    solutions := dancingLinksSolve(universe, subsets);
+    check(length(solutions) = 0, "the example has no exact cover");
+    check(length(dancingLinksSolve([] (1, 2, 3), [] ([] (1, 2, 3)))) = 1,
+          "single covering subset");
+    solutions := dancingLinksSolve([] (1, 2, 3, 4),
+                                   [] ([] (1, 2), [] (3, 4), [] (1, 3), [] (2, 4)));
+    check(length(solutions) = 2, "two exact covers");
+    check(containsSolution(solutions, [] (1, 2)), "first cover");
+    check(containsSolution(solutions, [] (3, 4)), "second cover");
+    check(length(dancingLinksSolve([] (0), [] ([] (0), [] (0)))) = 2,
+          "duplicate subsets yield two covers");
+    finishTests("dancing_links");
+  end func;

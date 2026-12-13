@@ -1,0 +1,65 @@
+(********************************************************************)
+(*  Hubble parameter                                                *)
+(*  Ported from TheAlgorithms/Python: physics/hubble_parameter.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func boolean: validHubbleInput (in float: radiationDensity,
+    in float: matterDensity, in float: darkEnergy, in float: redshift) is
+  return radiationDensity >= 0.0 and radiationDensity <= 1.0 and
+      matterDensity >= 0.0 and matterDensity <= 1.0 and
+      darkEnergy >= 0.0 and darkEnergy <= 1.0 and redshift >= 0.0;
+
+(**
+ *  Hubble parameter at a given redshift:
+ *  H = H0 * sqrt(Or * (1+z)^4 + Om * (1+z)^3 + Ok * (1+z)^2 + Ol)
+ *  with curvature Ok = 1 - (Om + Or + Ol).
+ *)
+const func float: hubbleParameter (in float: hubbleConstant,
+    in float: radiationDensity, in float: matterDensity,
+    in float: darkEnergy, in float: redshift) is func
+  result
+    var float: hubble is 0.0;
+  local
+    var float: curvature is 0.0;
+    var float: eSquared is 0.0;
+    var float: shift is 0.0;
+  begin
+    if not validHubbleInput(radiationDensity, matterDensity, darkEnergy,
+        redshift) then
+      raise RANGE_ERROR;
+    end if;
+    curvature := 1.0 - (matterDensity + radiationDensity + darkEnergy);
+    shift := redshift + 1.0;
+    eSquared := radiationDensity * shift ** 4 + matterDensity * shift ** 3 +
+        curvature * shift ** 2 + darkEnergy;
+    hubble := hubbleConstant * sqrt(eSquared);
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(close(hubbleParameter(68.3, 1.0e-4, 0.3, 0.7, 0.0), 68.3),
+        "present-day Hubble parameter equals H0");
+    check(close(hubbleParameter(68.3, 1.0e-4, 0.3, 0.7, 1.0),
+        68.3 * sqrt(3.1012)), "redshift one");
+    check(close(hubbleParameter(70.0, 0.0, 0.0, 0.0, 0.0), 70.0),
+        "curvature-only universe equals H0 today");
+    check(close(hubbleParameter(70.0, 1.0, 0.0, 0.0, 1.0), 280.0),
+        "radiation-only universe scales as (1+z)^2");
+    check(close(hubbleParameter(70.0, 0.0, 0.0, 1.0, 0.0), 70.0),
+        "pure dark energy equals H0");
+    check(not validHubbleInput(1.0e-4, -0.3, 0.7, 1.0),
+        "negative matter density is rejected");
+    check(not validHubbleInput(1.0e-4, 1.2, 0.7, 1.0),
+        "density above one is rejected");
+    check(not validHubbleInput(1.0e-4, 0.3, 0.7, -1.0),
+        "negative redshift is rejected");
+    finishTests("hubble_parameter");
+  end func;

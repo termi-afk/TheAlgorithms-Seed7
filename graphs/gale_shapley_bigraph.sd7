@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Gale-Shapley stable matching                                    *)
+(*  Ported from TheAlgorithms/Python: graphs/gale_shapley_bigraph.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Return the position of ``donor`` in the recipient's preference list.
+ *)
+const func integer: preferenceIndex (in array integer: preferences,
+                                     in integer: donor) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(preferences) do
+      if preferences[index] = donor then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Stable marriage.  ``donorRecord[i]`` is the recipient matched to donor i.
+ *  It assumes both preference matrices are complete and equal sized.
+ *)
+const func array integer: stableMatching (in intMatrix: donorPref,
+                                          in intMatrix: recipientPref) is func
+  result
+    var array integer: donorRecord is 0 times 0;
+  local
+    var array integer: donorQueue is 0 times 0;
+    var array integer: recRecord is 0 times 0;
+    var array integer: numDonations is 0 times 0;
+    var integer: n is 0;
+    var integer: donor is 0;
+    var integer: recipient is 0;
+    var integer: prevDonor is 0;
+    var integer: index is 0;
+  begin
+    n := length(donorPref);
+    donorRecord := n times -1;
+    recRecord := n times -1;
+    numDonations := n times 0;
+    donorQueue := 0 times 0;
+    for index range 0 to n - 1 do
+      donorQueue &:= index;
+    end for;
+    while length(donorQueue) > 0 do
+      donor := donorQueue[1];
+      recipient := donorPref[donor + 1][numDonations[donor + 1] + 1];
+      numDonations[donor + 1] +:= 1;
+      prevDonor := recRecord[recipient + 1];
+      if prevDonor <> -1 then
+        if preferenceIndex(recipientPref[recipient + 1], prevDonor) >
+           preferenceIndex(recipientPref[recipient + 1], donor) then
+          recRecord[recipient + 1] := donor;
+          donorRecord[donor + 1] := recipient;
+          donorQueue &:= prevDonor;
+          donorQueue := donorQueue[2 ..];
+        end if;
+      else
+        recRecord[recipient + 1] := donor;
+        donorRecord[donor + 1] := recipient;
+        donorQueue := donorQueue[2 ..];
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: donorPref is 0 times 0 times 0;
+    var intMatrix: recipientPref is 0 times 0 times 0;
+  begin
+    donorPref := [] ([] (0, 1, 3, 2), [] (0, 2, 3, 1),
+                     [] (1, 0, 2, 3), [] (0, 3, 1, 2));
+    recipientPref := [] ([] (3, 1, 2, 0), [] (3, 1, 0, 2),
+                         [] (0, 3, 1, 2), [] (1, 0, 3, 2));
+    check(stableMatching(donorPref, recipientPref) = [] (1, 2, 3, 0),
+          "sample preferences produce matching [1, 2, 3, 0]");
+
+    check(stableMatching([] ([] (0)), [] ([] (0))) = [] (0),
+          "a single donor matches the only recipient");
+
+    donorPref := [] ([] (0, 1), [] (1, 0));
+    recipientPref := [] ([] (0, 1), [] (1, 0));
+    check(stableMatching(donorPref, recipientPref) = [] (0, 1),
+          "identical preferences match the first choices");
+
+    donorPref := [] ([] (1, 0), [] (0, 1));
+    recipientPref := [] ([] (0, 1), [] (1, 0));
+    check(stableMatching(donorPref, recipientPref) = [] (1, 0),
+          "opposite preferences pair each donor with its first choice");
+
+    donorPref := [] ([] (0, 1, 2), [] (2, 1, 0), [] (1, 0, 2));
+    recipientPref := [] ([] (2, 1, 0), [] (0, 2, 1), [] (1, 0, 2));
+    check(stableMatching(donorPref, recipientPref) = [] (0, 2, 1),
+          "three-way matching is stable");
+    finishTests("gale_shapley_bigraph");
+  end func;

@@ -1,0 +1,52 @@
+(********************************************************************)
+(*  Translational partition function                                *)
+(*  Ported from TheAlgorithms/Python: physics/translation_partition *)
+(*  (the upstream file has no .py suffix)                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: PLANCK_CONSTANT is 6.62607015e-34;
+const float: BOLTZMANN_CONSTANT is 1.380649e-23;
+
+(**
+ *  Translational partition function
+ *  ``q_trans = (2*pi*m*k_B*T)^(3/2) * V / h^3``.
+ *)
+const func float: translationPartitionFunction (in float: mass,
+    in float: temperature, in float: volume) is
+  return (2.0 * PI * mass * BOLTZMANN_CONSTANT * temperature) ** 1.5 *
+         volume / PLANCK_CONSTANT ** 3;
+
+const func boolean: translationInputValid (in float: mass,
+    in float: temperature, in float: volume) is
+  return mass > 0.0 and temperature > 0.0 and volume > 0.0;
+
+const func boolean: near (in float: actual, in float: expected,
+    in float: tolerance) is
+  return abs(actual - expected) <= tolerance * (1.0 + abs(expected));
+
+const proc: main is func
+  begin
+    check(near(translationPartitionFunction(2.0e-26, 300.0, 1.0e-3),
+          4.081816847078438e28, 1.0e-12), "2e-26 kg at 300 K in 1 L");
+    check(near(translationPartitionFunction(4.0e-26, 300.0, 1.0e-3),
+          1.1545121488522627e29, 1.0e-12), "double mass doubles the result");
+    check(near(translationPartitionFunction(2.0e-26, 600.0, 1.0e-3),
+          4.081816847078438e28 * 2.0 ** 1.5, 1.0e-12),
+          "double temperature raises to the power 3/2");
+    check(near(translationPartitionFunction(2.0e-26, 300.0, 2.0e-3),
+          4.081816847078438e28 * 2.0, 1.0e-12), "double volume doubles");
+    check(translationInputValid(2.0e-26, 300.0, 1.0e-3),
+          "positive inputs accepted");
+    check(not translationInputValid(-4.0e-26, 300.0, 1.0e-3),
+          "negative mass rejected");
+    check(not translationInputValid(4.0e-26, 0.0, 1.0e-3),
+          "zero temperature rejected");
+    check(not translationInputValid(4.0e-26, 300.0, 0.0),
+          "zero volume rejected");
+    finishTests("translation_partition");
+  end func;

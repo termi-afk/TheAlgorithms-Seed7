@@ -1,0 +1,179 @@
+(********************************************************************)
+(*  Fast Walsh-Hadamard transform                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  bit_manipulation/fast_walsh_hadamard_transform.py               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: pow2 (in integer: exponent) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: iteration is 1;
+  begin
+    for iteration range 1 to exponent do
+      value *:= 2;
+    end for;
+  end func;
+
+const func boolean: isPowerOfTwo (in integer: value) is
+  return value > 0 and integer(bin64(value) & bin64(value - 1)) = 0;
+
+const func array integer: fwhtXor (in array integer: sequence,
+                                   in boolean: inverse) is func
+  result
+    var array integer: transformed is 0 times 0;
+  local
+    var integer: halfBlock is 1;
+    var integer: blockSize is 2;
+    var integer: blockStart is 1;
+    var integer: offset is 0;
+    var integer: leftIndex is 1;
+    var integer: rightIndex is 2;
+    var integer: leftValue is 0;
+    var integer: rightValue is 0;
+    var integer: index is 1;
+  begin
+    transformed := sequence;
+    while halfBlock < length(transformed) do
+      blockSize := halfBlock * 2;
+      blockStart := 1;
+      while blockStart <= length(transformed) do
+        for offset range 0 to halfBlock - 1 do
+          leftIndex := blockStart + offset;
+          rightIndex := leftIndex + halfBlock;
+          leftValue := transformed[leftIndex];
+          rightValue := transformed[rightIndex];
+          transformed[leftIndex] := leftValue + rightValue;
+          transformed[rightIndex] := leftValue - rightValue;
+        end for;
+        blockStart +:= blockSize;
+      end while;
+      halfBlock *:= 2;
+    end while;
+    if inverse then
+      for index range 1 to length(transformed) do
+        transformed[index] := transformed[index] div length(transformed);
+      end for;
+    end if;
+  end func;
+
+const func array integer: fwhtOr (in array integer: sequence,
+                                  in boolean: inverse) is func
+  result
+    var array integer: transformed is 0 times 0;
+  local
+    var integer: halfBlock is 1;
+    var integer: blockSize is 2;
+    var integer: blockStart is 1;
+    var integer: offset is 0;
+    var integer: leftIndex is 1;
+    var integer: rightIndex is 2;
+  begin
+    transformed := sequence;
+    while halfBlock < length(transformed) do
+      blockSize := halfBlock * 2;
+      blockStart := 1;
+      while blockStart <= length(transformed) do
+        for offset range 0 to halfBlock - 1 do
+          leftIndex := blockStart + offset;
+          rightIndex := leftIndex + halfBlock;
+          if inverse then
+            transformed[rightIndex] -:= transformed[leftIndex];
+          else
+            transformed[rightIndex] +:= transformed[leftIndex];
+          end if;
+        end for;
+        blockStart +:= blockSize;
+      end while;
+      halfBlock *:= 2;
+    end while;
+  end func;
+
+const func array integer: fwhtAnd (in array integer: sequence,
+                                   in boolean: inverse) is func
+  result
+    var array integer: transformed is 0 times 0;
+  local
+    var integer: halfBlock is 1;
+    var integer: blockSize is 2;
+    var integer: blockStart is 1;
+    var integer: offset is 0;
+    var integer: leftIndex is 1;
+    var integer: rightIndex is 2;
+  begin
+    transformed := sequence;
+    while halfBlock < length(transformed) do
+      blockSize := halfBlock * 2;
+      blockStart := 1;
+      while blockStart <= length(transformed) do
+        for offset range 0 to halfBlock - 1 do
+          leftIndex := blockStart + offset;
+          rightIndex := leftIndex + halfBlock;
+          if inverse then
+            transformed[leftIndex] -:= transformed[rightIndex];
+          else
+            transformed[leftIndex] +:= transformed[rightIndex];
+          end if;
+        end for;
+        blockStart +:= blockSize;
+      end while;
+      halfBlock *:= 2;
+    end while;
+  end func;
+
+const func array integer: pointwiseProduct (in array integer: left,
+                                            in array integer: right) is func
+  result
+    var array integer: product is 0 times 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(left) do
+      product &:= left[index] * right[index];
+    end for;
+  end func;
+
+const func array integer: xorConvolution (in array integer: sequenceA,
+                                          in array integer: sequenceB) is func
+  result
+    var array integer: convolution is 0 times 0;
+  begin
+    convolution := fwhtXor(pointwiseProduct(fwhtXor(sequenceA, FALSE),
+                                            fwhtXor(sequenceB, FALSE)), TRUE);
+  end func;
+
+const func array integer: orConvolution (in array integer: sequenceA,
+                                         in array integer: sequenceB) is func
+  result
+    var array integer: convolution is 0 times 0;
+  begin
+    convolution := fwhtOr(pointwiseProduct(fwhtOr(sequenceA, FALSE),
+                                           fwhtOr(sequenceB, FALSE)), TRUE);
+  end func;
+
+const func array integer: andConvolution (in array integer: sequenceA,
+                                          in array integer: sequenceB) is func
+  result
+    var array integer: convolution is 0 times 0;
+  begin
+    convolution := fwhtAnd(pointwiseProduct(fwhtAnd(sequenceA, FALSE),
+                                            fwhtAnd(sequenceB, FALSE)), TRUE);
+  end func;
+
+const proc: main is func
+  begin
+    check(fwhtXor([] (1, 2, 3, 4), FALSE) = [] (10, -2, -4, 0), "xor transform");
+    check(fwhtXor([] (10, -2, -4, 0), TRUE) = [] (1, 2, 3, 4), "xor inverse");
+    check(fwhtOr([] (1, 2), FALSE) = [] (1, 3), "or transform");
+    check(fwhtOr([] (1, 3), TRUE) = [] (1, 2), "or inverse");
+    check(fwhtAnd([] (1, 2), FALSE) = [] (3, 2), "and transform");
+    check(fwhtAnd([] (3, 2), TRUE) = [] (1, 2), "and inverse");
+    check(xorConvolution([] (1, 2), [] (3, 4)) = [] (11, 10), "xor convolution");
+    check(orConvolution([] (1, 2), [] (3, 4)) = [] (3, 18), "or convolution");
+    check(andConvolution([] (1, 2), [] (3, 4)) = [] (13, 8), "and convolution");
+    finishTests("fast_walsh_hadamard_transform");
+  end func;

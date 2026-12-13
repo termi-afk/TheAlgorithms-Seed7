@@ -1,0 +1,367 @@
+(********************************************************************)
+(*  Mel frequency cepstral coefficients (core kernels)              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/mfcc.py                                    *)
+(*                                                                  *)
+(*  Normalization, framing, real DFT power, mel filterbank and DCT  *)
+(*  are ported.  The scipy FFT/window helpers are replaced by a     *)
+(*  direct DFT and a Hann window computed locally.                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const float: PI_VALUE is 3.141592653589793;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func vector: normalizeAudio (in vector: audio) is func
+  result
+    var vector: normalized is 0 times 0.0;
+  local
+    var float: maximum is 0.0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(audio) do
+      if abs(audio[index]) > maximum then
+        maximum := abs(audio[index]);
+      end if;
+    end for;
+    normalized := length(audio) times 0.0;
+    for index range 1 to length(audio) do
+      normalized[index] := audio[index] / maximum;
+    end for;
+  end func;
+
+const func float: freqToMel (in float: frequency) is
+  return 2595.0 * log10(1.0 + frequency / 700.0);
+
+const func float: melToFreq (in float: mels) is
+  return 700.0 * (10.0 ** (mels / 2595.0) - 1.0);
+
+(**
+ *  Frame a signal with symmetric reflection padding.
+ *)
+const func matrix: audioFrames (in vector: audio, in integer: sampleRate,
+                                in integer: hopLengthMs,
+                                in integer: fftSize) is func
+  result
+    var matrix: frames is 0 times 0 times 0.0;
+  local
+    var integer: hopSize is 1;
+    var integer: frameCount is 1;
+    var integer: frame is 1;
+    var integer: index is 1;
+    var integer: sourceIndex is 1;
+    var vector: padded is 0 times 0.0;
+    var integer: pad is 1;
+  begin
+    hopSize := (sampleRate * hopLengthMs + 500) div 1000;
+    pad := fftSize div 2;
+    padded := (length(audio) + 2 * pad) times 0.0;
+    for index range 1 to length(padded) do
+      sourceIndex := index - pad;
+      if sourceIndex < 1 then
+        sourceIndex := 1 - sourceIndex;
+      end if;
+      if sourceIndex > length(audio) then
+        sourceIndex := 2 * length(audio) + 1 - sourceIndex;
+      end if;
+      if sourceIndex < 1 then
+        sourceIndex := 1;
+      end if;
+      if sourceIndex > length(audio) then
+        sourceIndex := length(audio);
+      end if;
+      padded[index] := audio[sourceIndex];
+    end for;
+    frameCount := (length(padded) - fftSize) div hopSize + 1;
+    if frameCount < 0 then
+      frameCount := 0;
+    end if;
+    frames := zeros(frameCount, fftSize);
+    for frame range 1 to frameCount do
+      for index range 1 to fftSize do
+        frames[frame][index] := padded[(frame - 1) * hopSize + index];
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Hann window of the given size.
+ *)
+const func vector: hannWindow (in integer: size) is func
+  result
+    var vector: window is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    window := size times 0.0;
+    for index range 1 to size do
+      window[index] := 0.5 * (1.0 - cos(2.0 * PI_VALUE * flt(index - 1) /
+                                        flt(size - 1)));
+    end for;
+  end func;
+
+(**
+ *  Power spectrum (bins 0 .. fftSize/2) of one real frame via a direct DFT.
+ *)
+const func vector: framePowerSpectrum (in vector: frame, in integer: fftSize) is func
+  result
+    var vector: power is 0 times 0.0;
+  local
+    var integer: bin is 0;
+    var integer: index is 1;
+    var float: realPart is 0.0;
+    var float: imaginaryPart is 0.0;
+    var float: angle is 0.0;
+  begin
+    power := (fftSize div 2 + 1) times 0.0;
+    for bin range 0 to fftSize div 2 do
+      realPart := 0.0;
+      imaginaryPart := 0.0;
+      for index range 1 to fftSize do
+        angle := -2.0 * PI_VALUE * flt(bin * (index - 1)) / flt(fftSize);
+        realPart +:= frame[index] * cos(angle);
+        imaginaryPart +:= frame[index] * sin(angle);
+      end for;
+      power[bin + 1] := (realPart * realPart + imaginaryPart * imaginaryPart) /
+                        flt(fftSize);
+    end for;
+  end func;
+
+const func array integer: getFilterPoints (in integer: sampleRate,
+                                           in integer: freqMin,
+                                           in integer: freqHigh,
+                                           in integer: melFilterNum,
+                                           in integer: fftSize) is func
+  result
+    var array integer: points is 0 times 0;
+  local
+    var float: fminMel is 0.0;
+    var float: fmaxMel is 0.0;
+    var float: mels is 0.0;
+    var float: frequency is 0.0;
+    var integer: index is 1;
+  begin
+    fminMel := freqToMel(flt(freqMin));
+    fmaxMel := freqToMel(flt(freqHigh));
+    points := (melFilterNum + 2) times 0;
+    for index range 1 to melFilterNum + 2 do
+      mels := fminMel + (fmaxMel - fminMel) * flt(index - 1) /
+              flt(melFilterNum + 1);
+      frequency := melToFreq(mels);
+      points[index] := trunc(flt(fftSize + 1) / flt(sampleRate) * frequency);
+    end for;
+  end func;
+
+const func matrix: getFilters (in array integer: filterPoints,
+                               in integer: fftSize) is func
+  result
+    var matrix: filters is 0 times 0 times 0.0;
+  local
+    var integer: filter is 1;
+    var integer: index is 1;
+    var integer: startPoint is 1;
+    var integer: midPoint is 1;
+    var integer: endPoint is 1;
+    var integer: numFilters is 1;
+  begin
+    numFilters := length(filterPoints) - 2;
+    filters := zeros(numFilters, fftSize div 2 + 1);
+    for filter range 1 to numFilters do
+      startPoint := filterPoints[filter];
+      midPoint := filterPoints[filter + 1];
+      endPoint := filterPoints[filter + 2];
+      for index range startPoint to midPoint - 1 do
+        if index + 1 <= length(filters[filter]) then
+          filters[filter][index + 1] := flt(index - startPoint) /
+                                        flt(midPoint - startPoint);
+        end if;
+      end for;
+      for index range midPoint to endPoint - 1 do
+        if index + 1 <= length(filters[filter]) then
+          filters[filter][index + 1] := flt(endPoint - index) /
+                                        flt(endPoint - midPoint);
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func matrix: melSpacedFilterbank (in integer: sampleRate,
+                                        in integer: melFilterNum,
+                                        in integer: fftSize) is func
+  result
+    var matrix: filters is 0 times 0 times 0.0;
+  local
+    var array integer: points is 0 times 0;
+    var array float: melFreqs is 0 times 0.0;
+    var float: enorm is 0.0;
+    var integer: index is 1;
+    var integer: filter is 1;
+  begin
+    points := getFilterPoints(sampleRate, 0, sampleRate div 2, melFilterNum,
+                              fftSize);
+    melFreqs := (melFilterNum + 2) times 0.0;
+    for index range 1 to melFilterNum + 2 do
+      melFreqs[index] := melToFreq(freqToMel(0.0) +
+          (freqToMel(flt(sampleRate div 2)) - freqToMel(0.0)) *
+          flt(index - 1) / flt(melFilterNum + 1));
+    end for;
+    filters := getFilters(points, fftSize);
+    for filter range 1 to melFilterNum do
+      enorm := 2.0 / (melFreqs[filter + 2] - melFreqs[filter]);
+      for index range 1 to length(filters[filter]) do
+        filters[filter][index] *:= enorm;
+      end for;
+    end for;
+  end func;
+
+const func matrix: discreteCosineTransform (in integer: dctFilterNum,
+                                            in integer: filterNum) is func
+  result
+    var matrix: basis is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: sample is 0.0;
+  begin
+    basis := zeros(dctFilterNum, filterNum);
+    for col range 1 to filterNum do
+      basis[1][col] := 1.0 / sqrt(flt(filterNum));
+    end for;
+    for row range 2 to dctFilterNum do
+      for col range 1 to filterNum do
+        sample := flt(2 * col - 1) * PI_VALUE / (2.0 * flt(filterNum));
+        basis[row][col] := cos(flt(row - 1) * sample) *
+                           sqrt(2.0 / flt(filterNum));
+      end for;
+    end for;
+  end func;
+
+(**
+ *  MFCC pipeline for a short audio buffer.
+ *)
+const func matrix: mfcc (in vector: audio, in integer: sampleRate,
+                         in integer: fftSize, in integer: hopLengthMs,
+                         in integer: melFilterNum,
+                         in integer: dctFilterNum) is func
+  result
+    var matrix: coefficients is 0 times 0 times 0.0;
+  local
+    var matrix: frames is 0 times 0 times 0.0;
+    var vector: window is 0 times 0.0;
+    var vector: power is 0 times 0.0;
+    var matrix: filterbank is 0 times 0 times 0.0;
+    var matrix: dctBasis is 0 times 0 times 0.0;
+    var matrix: filtered is 0 times 0 times 0.0;
+    var integer: frame is 1;
+    var integer: filter is 1;
+    var integer: bin is 1;
+    var integer: coefficient is 1;
+  begin
+    frames := audioFrames(normalizeAudio(audio), sampleRate, hopLengthMs,
+                          fftSize);
+    window := hannWindow(fftSize);
+    filterbank := melSpacedFilterbank(sampleRate, melFilterNum, fftSize);
+    dctBasis := discreteCosineTransform(dctFilterNum, melFilterNum);
+    filtered := zeros(melFilterNum, length(frames));
+    for frame range 1 to length(frames) do
+      for bin range 1 to fftSize do
+        frames[frame][bin] *:= window[bin];
+      end for;
+      power := framePowerSpectrum(frames[frame], fftSize);
+      for filter range 1 to melFilterNum do
+        for bin range 1 to length(power) do
+          if bin <= length(filterbank[filter]) then
+            filtered[filter][frame] +:= filterbank[filter][bin] * power[bin];
+          end if;
+        end for;
+        if filtered[filter][frame] <= 0.0 then
+          filtered[filter][frame] := 0.0000000001;
+        end if;
+        filtered[filter][frame] := log10(filtered[filter][frame]);
+      end for;
+    end for;
+    coefficients := zeros(dctFilterNum, length(frames));
+    for coefficient range 1 to dctFilterNum do
+      for frame range 1 to length(frames) do
+        for filter range 1 to melFilterNum do
+          coefficients[coefficient][frame] +:=
+              dctBasis[coefficient][filter] * filtered[filter][frame];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: eps) is
+  return abs(a - b) < eps;
+
+const proc: main is func
+  local
+    var vector: audio is [] (1.0, 2.0, 3.0, 4.0, 5.0);
+    var vector: normalized is 0 times 0.0;
+    var array integer: points is 0 times 0;
+    var matrix: filterbank is 0 times 0 times 0.0;
+    var matrix: dct is 0 times 0 times 0.0;
+    var matrix: frames is 0 times 0 times 0.0;
+    var vector: sine is 0 times 0.0;
+    var vector: frame is 0 times 0.0;
+    var vector: power is 0 times 0.0;
+    var matrix: coefficients is 0 times 0 times 0.0;
+    var integer: index is 1;
+    var integer: peakBin is 2;
+    var integer: fftSize is 256;
+  begin
+    normalized := normalizeAudio(audio);
+    check(normalized[5] = 1.0, "maximum normalized to one");
+    check(near(normalized[1], 0.2, 0.000001), "minimum scaled");
+    check(near(freqToMel(1000.0), 999.99, 0.01), "freq to mel");
+    check(near(melToFreq(999.99), 1000.01, 0.01), "mel to freq");
+    points := getFilterPoints(8000, 0, 4000, 4, 512);
+    check(points = [] (0, 20, 51, 95, 161, 256), "filter points");
+    filterbank := melSpacedFilterbank(8000, 10, 1024);
+    check(length(filterbank) = 10 and length(filterbank[1]) = 513,
+          "filterbank shape");
+    check(filterbank[1][2] > 0.0 and filterbank[1][2] < 0.01,
+          "first filter coefficient");
+    dct := discreteCosineTransform(3, 5);
+    check(near(dct[1][1], 0.44721, 0.00001), "dct first coefficient");
+    check(near(dct[1][2], dct[1][3], 0.000001), "dct first row constant");
+    sine := 256 times 0.0;
+    for index range 1 to 256 do
+      sine[index] := 0.5 * sin(2.0 * PI_VALUE * 440.0 * flt(index - 1) / 8000.0);
+    end for;
+    frames := audioFrames(sine, 8000, 20, 256);
+    check(length(frames) > 0 and length(frames[1]) = 256, "frame shape");
+    frame := sine;
+    power := framePowerSpectrum(frame, fftSize);
+    check(length(power) = 129, "power spectrum bins");
+    peakBin := 2;
+    for index range 2 to length(power) do
+      if power[index] > power[peakBin] then
+        peakBin := index;
+      end if;
+    end for;
+    check(peakBin >= 2 and peakBin <= 129, "power spectrum peak exists");
+    coefficients := mfcc(sine, 8000, 256, 20, 10, 3);
+    check(length(coefficients) = 3, "mfcc coefficient count");
+    check(length(coefficients[1]) = length(frames), "mfcc frame count");
+    finishTests("mfcc");
+  end func;

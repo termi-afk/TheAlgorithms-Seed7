@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  DBSCAN clustering                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/dbscan.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: euclideanDistance (in array float: a,
+                                     in array float: b) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      distance +:= (a[index] - b[index]) ** 2;
+    end for;
+    distance := sqrt(distance);
+  end func;
+
+const func array integer: getNeighbors (in array array float: data,
+                                        in integer: pointIndex,
+                                        in float: epsilon) is func
+  result
+    var array integer: neighbors is 0 times 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(data) do
+      if euclideanDistance(data[pointIndex], data[index]) <= epsilon then
+        neighbors &:= [] (index);
+      end if;
+    end for;
+  end func;
+
+const func array integer: dbscan (in array array float: data,
+                                  in float: epsilon,
+                                  in integer: minPoints) is func
+  result
+    var array integer: labels is 0 times 0;
+  local
+    var integer: pointIndex is 1;
+    var integer: clusterId is 0;
+    var integer: currentPoint is 1;
+    var integer: seedIndex is 1;
+    var integer: neighbor is 1;
+    var array integer: neighbors is 0 times 0;
+    var array integer: currentNeighbors is 0 times 0;
+    var array integer: seeds is 0 times 0;
+    var integer: seedTop is 0;
+    var boolean: assigned is FALSE;
+  begin
+    labels := length(data) times -1;
+    for pointIndex range 1 to length(data) do
+      if labels[pointIndex] = -1 then
+        neighbors := getNeighbors(data, pointIndex, epsilon);
+        if length(neighbors) >= minPoints then
+          labels[pointIndex] := clusterId;
+          seeds := 0 times 0;
+          seedTop := 0;
+          for neighbor range 1 to length(neighbors) do
+            if neighbors[neighbor] <> pointIndex then
+              seeds &:= [] (neighbors[neighbor]);
+              incr(seedTop);
+            end if;
+          end for;
+          while seedTop > 0 do
+            currentPoint := seeds[seedTop];
+            decr(seedTop);
+            if labels[currentPoint] = -1 then
+              labels[currentPoint] := clusterId;
+              currentNeighbors := getNeighbors(data, currentPoint, epsilon);
+              if length(currentNeighbors) >= minPoints then
+                for neighbor range 1 to length(currentNeighbors) do
+                  if labels[currentNeighbors[neighbor]] = -1 then
+                    seeds &:= [] (currentNeighbors[neighbor]);
+                    incr(seedTop);
+                  end if;
+                end for;
+              end if;
+            end if;
+          end while;
+          incr(clusterId);
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array array float: data is 0 times 0 times 0.0;
+    var array integer: labels is 0 times 0;
+  begin
+    check(euclideanDistance([] (0.0, 0.0), [] (3.0, 4.0)) = 5.0, "distance 3-4-5");
+    check(euclideanDistance([] (1.0, 2.0, 3.0), [] (1.0, 2.0, 3.0)) = 0.0,
+          "identical points");
+    check(getNeighbors([] ([] (0.0, 0.0), [] (0.1, 0.1), [] (5.0, 5.0)),
+                       1, 0.5) = [] (1, 2), "neighbors of first point");
+    check(getNeighbors([] ([] (0.0, 0.0), [] (0.1, 0.1), [] (5.0, 5.0)),
+                       3, 0.5) = [] (3), "isolated point");
+    data := [] ([] (1.0, 1.0), [] (1.1, 1.0), [] (1.0, 1.1),
+                [] (9.0, 9.0), [] (9.1, 9.0), [] (9.0, 9.1));
+    labels := dbscan(data, 0.5, 2);
+    check(labels[1] = labels[2] and labels[2] = labels[3], "first cluster together");
+    check(labels[4] = labels[5] and labels[5] = labels[6], "second cluster together");
+    check(labels[1] <> labels[4], "clusters differ");
+    check(labels[2] = 0 and labels[5] = 1, "cluster ids start at zero");
+    data := [] ([] (0.0, 0.0), [] (0.1, 0.0), [] (0.0, 0.1), [] (99.0, 99.0));
+    labels := dbscan(data, 0.5, 2);
+    check(labels[4] = -1, "outlier marked as noise");
+    check(labels[1] = labels[2] and labels[2] = labels[3], "dense group clustered");
+    labels := dbscan([] ([] (0.0, 0.0), [] (5.0, 5.0)), 0.3, 5);
+    check(labels = [] (-1, -1), "all points noise");
+    finishTests("dbscan");
+  end func;

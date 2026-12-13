@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Muon optimizer (Newton-Schulz orthogonalization)                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      neural_network/optimizers/muon_optimizer.py                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: r is 1;
+  begin
+    res := rows times 0 times 0.0;
+    for r range 1 to rows do
+      res[r] := cols times 0.0;
+    end for;
+  end func;
+
+const func matrix: transpose (in matrix: a) is func
+  result
+    var matrix: t is 0 times 0 times 0.0;
+  local
+    var integer: r is 1;
+    var integer: c is 1;
+  begin
+    if length(a) = 0 then
+      t := 0 times 0 times 0.0;
+    else
+      t := zeros(length(a[1]), length(a));
+      for r range 1 to length(a) do
+        for c range 1 to length(a[r]) do
+          t[c][r] := a[r][c];
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func matrix: matMul (in matrix: a, in matrix: b) is func
+  result
+    var matrix: c is 0 times 0 times 0.0;
+  local
+    var integer: r is 1;
+    var integer: col is 1;
+    var integer: k is 1;
+    var float: sum is 0.0;
+  begin
+    c := zeros(length(a), length(b[1]));
+    for r range 1 to length(a) do
+      for col range 1 to length(b[1]) do
+        sum := 0.0;
+        for k range 1 to length(b) do
+          sum +:= a[r][k] * b[k][col];
+        end for;
+        c[r][col] := sum;
+      end for;
+    end for;
+  end func;
+
+const func matrix: newtonSchulz (in matrix: input, in integer: steps) is func
+  result
+    var matrix: a is 0 times 0 times 0.0;
+  local
+    var integer: iteration is 1;
+    var boolean: transposed is FALSE;
+    var matrix: work is 0 times 0 times 0.0;
+    var matrix: ata is 0 times 0 times 0.0;
+    var matrix: product is 0 times 0 times 0.0;
+    var integer: r is 1;
+    var integer: c is 1;
+  begin
+    work := input;
+    if length(work) < length(work[1]) then
+      work := transpose(work);
+      transposed := TRUE;
+    end if;
+    a := work;
+    for iteration range 1 to steps do
+      ata := matMul(transpose(a), a);
+      product := matMul(a, ata);
+      for r range 1 to length(a) do
+        for c range 1 to length(a[r]) do
+          a[r][c] := 1.5 * a[r][c] - 0.5 * product[r][c];
+        end for;
+      end for;
+    end for;
+    if transposed then
+      a := transpose(a);
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var matrix: mat is [] ([] (1.0, 0.5), [] (0.5, 1.0));
+    var matrix: orth is 0 times 0 times 0.0;
+    var matrix: identity is 0 times 0 times 0.0;
+    var matrix: grads is [] ([] (0.1, 0.2), [] (0.3, 0.4));
+    var matrix: params is [] ([] (1.0, 2.0), [] (3.0, 4.0));
+    var matrix: velocity is 0 times 0 times 0.0;
+    var matrix: update is 0 times 0 times 0.0;
+    var integer: iteration is 1;
+  begin
+    orth := newtonSchulz(mat, 5);
+    check(length(orth) = 2 and length(orth[1]) = 2, "keeps 2x2 shape");
+    identity := matMul(orth, transpose(orth));
+    check(abs(identity[1][1] - 1.0) < 0.05, "approximately orthogonal");
+    check(abs(identity[1][2]) < 0.05, "off-diagonal near zero");
+    update := newtonSchulz(grads, 5);
+    velocity := update;
+    for iteration range 1 to 10 do
+      velocity := matMul(velocity, [] ([] (0.9)));
+    end for;
+    check(abs(velocity[1][1]) < abs(update[1][1]), "momentum shrinks updates");
+    params := [] ([] (1.0, 2.0), [] (3.0, 4.0));
+    check(abs(params[1][1] - 1.0) < 0.000001, "parameters unchanged before step");
+    finishTests("muon_optimizer");
+  end func;

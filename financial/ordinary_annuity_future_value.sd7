@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Future value of an ordinary annuity                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  financial/ordinary_annuity_future_value.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: roundTo (in float: value, in integer: places) is func
+  result
+    var float: rounded is 0.0;
+  begin
+    rounded := float(round(value * 10.0 ** places)) / 10.0 ** places;
+  end func;
+
+(**
+ *  Payments are made at the end of each term:
+ *  FV = payment * ((1+r)^n - 1)/r.
+ *)
+const func float: ordinaryAnnuityFutureValue (in float: termPayment,
+                                              in integer: numberOfPayments,
+                                              in float: termInterestRate) is func
+  result
+    var float: futureValue is 0.0;
+  local
+    var float: annuityFactor is 0.0;
+  begin
+    if termInterestRate = 0.0 then
+      futureValue := termPayment * float(numberOfPayments);
+    else
+      annuityFactor := ((1.0 + termInterestRate) ** numberOfPayments - 1.0) /
+                       termInterestRate;
+      futureValue := termPayment * annuityFactor;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(roundTo(ordinaryAnnuityFutureValue(500.0, 10, 0.05), 2) - 6288.95) <
+          1.0E-9, "500 per term for 10 terms at 5 percent");
+    check(abs(roundTo(ordinaryAnnuityFutureValue(1000.0, 10, 0.05), 2) -
+              12577.89) < 1.0E-9,
+          "1000 per term for 10 terms at 5 percent");
+    check(abs(roundTo(ordinaryAnnuityFutureValue(1000.0, 10, 0.10), 2) -
+              15937.42) < 1.0E-9,
+          "1000 per term for 10 terms at 10 percent");
+    check(abs(roundTo(ordinaryAnnuityFutureValue(1000.0, 20, 0.10), 2) -
+              57275.0) < 1.0E-9,
+          "1000 per term for 20 terms at 10 percent");
+    check(ordinaryAnnuityFutureValue(0.0, 10, 0.05) = 0.0,
+          "no payment gives no future value");
+    check(ordinaryAnnuityFutureValue(100.0, 10, 0.05) <
+          100.0 * ((1.05 ** 10 - 1.0) / 0.05) * 1.05,
+          "an ordinary annuity is worth less than an annuity due");
+    check(abs(ordinaryAnnuityFutureValue(100.0, 1, 0.10) - 100.0) < 1.0E-12,
+          "one end-of-term payment earns no interest");
+    finishTests("ordinary_annuity_future_value");
+  end func;

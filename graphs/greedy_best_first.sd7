@@ -1,0 +1,170 @@
+(********************************************************************)
+(*  Greedy best first search on a grid                              *)
+(*  Ported from TheAlgorithms/Python: graphs/greedy_best_first.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: boolMatrix is array array boolean;
+
+const type: point is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+  end struct;
+
+const type: node is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: f is 0;
+    var integer: parent is 0;
+  end struct;
+
+const func integer: manhattan (in integer: x1, in integer: y1,
+                               in integer: x2, in integer: y2) is func
+  result
+    var integer: distance is 0;
+  begin
+    distance := abs(x1 - x2) + abs(y1 - y2);
+  end func;
+
+(**
+ *  Greedy best first search.  Returns the path, or only the start when
+ *  no path exists.
+ *)
+const func array point: greedyBestFirst (in intMatrix: grid,
+                                         in integer: startX,
+                                         in integer: startY,
+                                         in integer: goalX,
+                                         in integer: goalY) is func
+  result
+    var array point: path is 0 times point.value;
+  local
+    var array node: nodes is 0 times node.value;
+    var array integer: openList is 0 times 0;
+    var boolMatrix: closed is 0 times (0 times FALSE);
+    var integer: best is 1;
+    var integer: index is 1;
+    var integer: currentIndex is 0;
+    var node: current is node.value;
+    var array integer: dx is [] (0, -1, 0, 1);
+    var array integer: dy is [] (-1, 0, 1, 0);
+    var integer: direction is 1;
+    var integer: nx is 0;
+    var integer: ny is 0;
+    var integer: cursor is 0;
+    var boolean: duplicate is FALSE;
+    var boolean: reached is FALSE;
+  begin
+    closed := length(grid) times (length(grid[1]) times FALSE);
+    nodes := [] (node.value);
+    nodes[1].x := startX;
+    nodes[1].y := startY;
+    nodes[1].f := manhattan(startX, startY, goalX, goalY);
+    nodes[1].parent := 0;
+    openList := [] (1);
+    while length(openList) > 0 and not reached do
+      best := 1;
+      for index range 2 to length(openList) do
+        if nodes[openList[index]].f < nodes[openList[best]].f then
+          best := index;
+        end if;
+      end for;
+      currentIndex := openList[best];
+      openList := openList[1 .. best - 1] & openList[best + 1 ..];
+      current := nodes[currentIndex];
+      if current.x = goalX and current.y = goalY then
+        reached := TRUE;
+        path := 0 times point.value;
+        cursor := currentIndex;
+        while cursor <> 0 do
+          path := [] (point.value) & path;
+          path[1].x := nodes[cursor].x;
+          path[1].y := nodes[cursor].y;
+          cursor := nodes[cursor].parent;
+        end while;
+      else
+        closed[current.y + 1][current.x + 1] := TRUE;
+        for direction range 1 to 4 do
+          nx := current.x + dx[direction];
+          ny := current.y + dy[direction];
+          if nx >= 0 and nx < length(grid[1]) and
+             ny >= 0 and ny < length(grid) and
+             grid[ny + 1][nx + 1] = 0 and
+             not closed[ny + 1][nx + 1] then
+            duplicate := FALSE;
+            for index range 1 to length(openList) do
+              if nodes[openList[index]].x = nx and
+                 nodes[openList[index]].y = ny then
+                duplicate := TRUE;
+              end if;
+            end for;
+            if not duplicate then
+              nodes &:= node.value;
+              nodes[length(nodes)].x := nx;
+              nodes[length(nodes)].y := ny;
+              nodes[length(nodes)].f := manhattan(nx, ny, goalX, goalY);
+              nodes[length(nodes)].parent := currentIndex;
+              openList &:= length(nodes);
+            end if;
+          end if;
+        end for;
+      end if;
+    end while;
+    if not reached then
+      path := [] (point.value);
+      path[1].x := startX;
+      path[1].y := startY;
+    end if;
+  end func;
+
+const func boolean: validPath (in intMatrix: grid, in array point: path) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(path) do
+      if path[index].x < 0 or path[index].x >= length(grid[1]) or
+         path[index].y < 0 or path[index].y >= length(grid) or
+         grid[path[index].y + 1][path[index].x + 1] <> 0 then
+        valid := FALSE;
+      end if;
+      if index > 1 then
+        if abs(path[index].x - path[index - 1].x) +
+           abs(path[index].y - path[index - 1].y) <> 1 then
+          valid := FALSE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+    var array point: path is 0 times point.value;
+  begin
+    check(manhattan(0, 0, 4, 5) = 9, "Manhattan distance is 9");
+    check(manhattan(1, 4, 3, 4) = 2, "Manhattan distance is 2");
+
+    grid := [] ([] (0, 0, 1, 0, 0), [] (0, 1, 0, 0, 0),
+                [] (0, 0, 1, 0, 1), [] (1, 0, 0, 1, 1),
+                [] (0, 0, 0, 0, 0));
+    path := greedyBestFirst(grid, 0, 0, 4, 4);
+    check(validPath(grid, path), "sample path is a valid grid walk");
+    check(path[1].x = 0 and path[1].y = 0, "path starts at the source");
+    check(path[length(path)].x = 4 and path[length(path)].y = 4,
+          "path reaches the goal");
+
+    grid := [] ([] (0, 0), [] (0, 0));
+    path := greedyBestFirst(grid, 0, 0, 1, 1);
+    check(length(path) = 3 and path[3].x = 1 and path[3].y = 1,
+          "an open 2x2 grid is crossed in three steps");
+
+    grid := [] ([] (0, 1), [] (1, 0));
+    path := greedyBestFirst(grid, 0, 0, 1, 1);
+    check(length(path) = 1, "a blocked goal is unreachable");
+    finishTests("greedy_best_first");
+  end func;

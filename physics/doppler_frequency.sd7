@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  Doppler effect                                                  *)
+(*  Ported from TheAlgorithms/Python: physics/doppler_frequency.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func boolean: validDopplerInput (in float: orgFreq, in float: waveVel,
+    in float: obsVel, in float: srcVel) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var float: frequency is 0.0;
+  begin
+    if waveVel <> srcVel then
+      frequency := orgFreq * (waveVel + obsVel) / (waveVel - srcVel);
+      valid := frequency > 0.0;
+    end if;
+  end func;
+
+(**
+ *  Observed frequency f = f0 * (v + v0) / (v - vs), where positive
+ *  observer and source velocities point towards each other.
+ *)
+const func float: dopplerEffect (in float: orgFreq, in float: waveVel,
+    in float: obsVel, in float: srcVel) is func
+  result
+    var float: frequency is 0.0;
+  begin
+    if not validDopplerInput(orgFreq, waveVel, obsVel, srcVel) then
+      raise RANGE_ERROR;
+    end if;
+    frequency := orgFreq * (waveVel + obsVel) / (waveVel - srcVel);
+  end func;
+
+const func boolean: close (in float: actual, in float: expected) is
+  return abs(actual - expected) < 0.000001;
+
+const proc: main is func
+  begin
+    check(close(dopplerEffect(100.0, 330.0, 10.0, 0.0), 103.03030303030303),
+        "observer moving towards the source");
+    check(close(dopplerEffect(100.0, 330.0, -10.0, 0.0), 96.96969696969697),
+        "observer moving away from the source");
+    check(close(dopplerEffect(100.0, 330.0, 0.0, 10.0), 103.125),
+        "source moving towards the observer");
+    check(close(dopplerEffect(100.0, 330.0, 0.0, -10.0), 97.05882352941177),
+        "source moving away from the observer");
+    check(close(dopplerEffect(100.0, 330.0, 10.0, 10.0), 106.25),
+        "source and observer approaching");
+    check(close(dopplerEffect(100.0, 330.0, -10.0, -10.0), 94.11764705882354),
+        "source and observer receding");
+    check(not validDopplerInput(100.0, 330.0, 10.0, 330.0),
+        "source at wave speed is rejected");
+    check(not validDopplerInput(100.0, 330.0, -340.0, 10.0),
+        "observer faster than the wave is rejected");
+    finishTests("doppler_frequency");
+  end func;

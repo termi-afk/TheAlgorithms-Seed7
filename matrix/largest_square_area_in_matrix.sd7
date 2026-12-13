@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Largest square sub-matrix of ones                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  matrix/largest_square_area_in_matrix.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+const func integer: min3 (in integer: a, in integer: b, in integer: c) is func
+  result
+    var integer: minimum is 0;
+  begin
+    minimum := a;
+    if b < minimum then
+      minimum := b;
+    end if;
+    if c < minimum then
+      minimum := c;
+    end if;
+  end func;
+
+const func integer: updateTopDown (in integer: rows, in integer: cols,
+                                   in IntMatrix: mat,
+                                   in integer: row, in integer: column,
+                                   inout integer: largest) is func
+  result
+    var integer: size is 0;
+  local
+    var integer: right is 0;
+    var integer: diagonal is 0;
+    var integer: down is 0;
+  begin
+    if row <= rows and column <= cols then
+      right := updateTopDown(rows, cols, mat, row, column + 1, largest);
+      diagonal := updateTopDown(rows, cols, mat, row + 1, column + 1, largest);
+      down := updateTopDown(rows, cols, mat, row + 1, column, largest);
+      if mat[row][column] <> 0 then
+        size := 1 + min3(right, diagonal, down);
+        if size > largest then
+          largest := size;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: largestSquareTopDown (in integer: rows, in integer: cols,
+                                          in IntMatrix: mat) is func
+  result
+    var integer: largest is 0;
+  local
+    var integer: ignored is 0;
+  begin
+    largest := 0;
+    ignored := updateTopDown(rows, cols, mat, 1, 1, largest);
+  end func;
+
+const func integer: updateTopDownDp (in integer: rows, in integer: cols,
+                                     in IntMatrix: mat,
+                                     in integer: row, in integer: column,
+                                     inout IntMatrix: dp,
+                                     inout integer: largest) is func
+  result
+    var integer: size is 0;
+  local
+    var integer: right is 0;
+    var integer: diagonal is 0;
+    var integer: down is 0;
+  begin
+    if row <= rows and column <= cols then
+      if dp[row][column] <> -1 then
+        size := dp[row][column];
+      else
+        right := updateTopDownDp(rows, cols, mat, row, column + 1, dp, largest);
+        diagonal := updateTopDownDp(rows, cols, mat, row + 1, column + 1, dp, largest);
+        down := updateTopDownDp(rows, cols, mat, row + 1, column, dp, largest);
+        if mat[row][column] <> 0 then
+          size := 1 + min3(right, diagonal, down);
+          if size > largest then
+            largest := size;
+          end if;
+          dp[row][column] := size;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: largestSquareTopDownDp (in integer: rows, in integer: cols,
+                                            in IntMatrix: mat) is func
+  result
+    var integer: largest is 0;
+  local
+    var IntMatrix: dp is 0 times 0 times 0;
+    var integer: ignored is 0;
+  begin
+    dp := rows times (cols times -1);
+    largest := 0;
+    ignored := updateTopDownDp(rows, cols, mat, 1, 1, dp, largest);
+  end func;
+
+const func integer: largestSquareBottomUp (in integer: rows, in integer: cols,
+                                           in IntMatrix: mat) is func
+  result
+    var integer: largest is 0;
+  local
+    var IntMatrix: dp is 0 times 0 times 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: size is 0;
+  begin
+    dp := (rows + 1) times ((cols + 1) times 0);
+    for row range rows downto 1 do
+      for column range cols downto 1 do
+        if mat[row][column] = 1 then
+          size := 1 + min3(dp[row][column + 1], dp[row + 1][column + 1],
+                           dp[row + 1][column]);
+          dp[row][column] := size;
+          if size > largest then
+            largest := size;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: largestSquareSpaceOptimized (in integer: rows, in integer: cols,
+                                                 in IntMatrix: mat) is func
+  result
+    var integer: largest is 0;
+  local
+    var array integer: currentRow is 0 times 0;
+    var array integer: nextRow is 0 times 0;
+    var integer: row is 1;
+    var integer: column is 1;
+    var integer: size is 0;
+  begin
+    currentRow := (cols + 1) times 0;
+    nextRow := (cols + 1) times 0;
+    for row range rows downto 1 do
+      currentRow := (cols + 1) times 0;
+      for column range cols downto 1 do
+        if mat[row][column] = 1 then
+          size := 1 + min3(currentRow[column + 1], nextRow[column + 1],
+                           nextRow[column]);
+          currentRow[column] := size;
+          if size > largest then
+            largest := size;
+          end if;
+        end if;
+      end for;
+      nextRow := currentRow;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const IntMatrix: ALL_ONES is [] ([] (1, 1), [] (1, 1));
+    const IntMatrix: ALL_ZEROS is [] ([] (0, 0), [] (0, 0));
+    const IntMatrix: THREE is [] ([] (1, 1, 1), [] (1, 1, 1), [] (1, 1, 1));
+    const IntMatrix: MIXED is [] ([] (1, 0, 1), [] (1, 1, 1), [] (1, 1, 1));
+  begin
+    check(largestSquareTopDown(2, 2, ALL_ONES) = 2, "top down all ones");
+    check(largestSquareTopDown(2, 2, ALL_ZEROS) = 0, "top down all zeros");
+    check(largestSquareTopDownDp(2, 2, ALL_ONES) = 2, "top down dp all ones");
+    check(largestSquareTopDownDp(2, 2, ALL_ZEROS) = 0, "top down dp all zeros");
+    check(largestSquareBottomUp(2, 2, ALL_ONES) = 2, "bottom up all ones");
+    check(largestSquareBottomUp(2, 2, ALL_ZEROS) = 0, "bottom up all zeros");
+    check(largestSquareBottomUp(3, 3, THREE) = 3, "bottom up full 3x3");
+    check(largestSquareSpaceOptimized(3, 3, MIXED) = 2,
+          "space optimized mixed matrix");
+    check(largestSquareTopDownDp(3, 3, MIXED) = 2, "top down dp mixed matrix");
+    finishTests("largest_square_area_in_matrix");
+  end func;

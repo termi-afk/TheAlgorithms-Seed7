@@ -1,0 +1,193 @@
+(********************************************************************)
+(*  Frequent pattern graph miner                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/frequent_pattern_graph_miner.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: stringMatrix is array array string;
+
+const func string: firstChar (in string: item) is func
+  result
+    var string: label is "";
+  local
+    var integer: index is 1;
+    var boolean: stopped is FALSE;
+  begin
+    while index <= length(item) and not stopped do
+      if item[index] = '-' then
+        stopped := TRUE;
+      else
+        label &:= str(item[index]);
+        index +:= 1;
+      end if;
+    end while;
+  end func;
+
+const func boolean: containsString (in array string: values,
+                                    in string: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = value then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Distinct one-letter edge labels, in sorted order.
+ *)
+const func array string: getDistinctEdge (in stringMatrix: edgeArray) is func
+  result
+    var array string: distinct is 0 times "";
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var string: label is "";
+  begin
+    for row range 1 to length(edgeArray) do
+      for column range 1 to length(edgeArray[row]) do
+        label := firstChar(edgeArray[row][column]);
+        if length(label) > 0 and not containsString(distinct, label) then
+          distinct &:= label;
+        end if;
+      end for;
+    end for;
+    distinct := sort(distinct);
+  end func;
+
+const func boolean: rowContainsEdge (in array string: row,
+                                     in string: edge) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(row) do
+      if firstChar(row[index]) = edge then
+        present := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Bit code of an edge across the input graphs, e.g. "11010".
+ *)
+const func string: getBitcode (in stringMatrix: edgeArray,
+                               in string: edge) is func
+  result
+    var string: code is "";
+  local
+    var integer: row is 1;
+  begin
+    for row range 1 to length(edgeArray) do
+      if rowContainsEdge(edgeArray[row], edge) then
+        code &:= "1";
+      else
+        code &:= "0";
+      end if;
+    end for;
+  end func;
+
+const func integer: getFrequency (in stringMatrix: edgeArray,
+                                  in string: edge) is func
+  result
+    var integer: frequency is 0;
+  local
+    var integer: row is 1;
+  begin
+    for row range 1 to length(edgeArray) do
+      if rowContainsEdge(edgeArray[row], edge) then
+        frequency +:= 1;
+      end if;
+    end for;
+  end func;
+
+const func integer: countOnes (in string: bits) is func
+  result
+    var integer: ones is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(bits) do
+      if bits[index] = '1' then
+        ones +:= 1;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Support percentages for bit codes, sorted by decreasing weight.
+ *)
+const func array integer: getSupport (in array string: bitcodes) is func
+  result
+    var array integer: support is 0 times 0;
+  local
+    var array integer: weights is 0 times 0;
+    var integer: index is 1;
+    var integer: outer is 1;
+    var integer: inner is 1;
+    var integer: temp is 0;
+  begin
+    for index range 1 to length(bitcodes) do
+      weights &:= countOnes(bitcodes[index]) * 100 div length(bitcodes);
+    end for;
+    for outer range 2 to length(weights) do
+      temp := weights[outer];
+      inner := outer - 1;
+      while inner >= 1 and weights[inner] < temp do
+        weights[inner + 1] := weights[inner];
+        inner -:= 1;
+      end while;
+      weights[inner + 1] := temp;
+    end for;
+    support := weights;
+  end func;
+
+const proc: main is func
+  local
+    var stringMatrix: edgeArray is 0 times (0 times "");
+    var array string: distinct is 0 times "";
+    var array string: codes is 0 times "";
+  begin
+    edgeArray := [] ([] ("ab-e1", "ac-e3", "ad-e5", "bc-e4", "bd-e2",
+                         "be-e6", "bh-e12", "cd-e2", "ce-e4", "de-e1",
+                         "df-e8", "dg-e5", "dh-e10", "ef-e3", "eg-e2",
+                         "fg-e6", "gh-e6", "hi-e3"),
+                    [] ("ab-e1", "ac-e3", "ad-e5", "bc-e4", "bd-e2",
+                         "be-e6", "cd-e2", "de-e1", "df-e8", "ef-e3",
+                         "eg-e2", "fg-e6"),
+                    [] ("ab-e1", "ac-e3", "bc-e4", "bd-e2", "de-e1",
+                         "df-e8", "dg-e5", "ef-e3", "eg-e2", "eh-e12",
+                         "fg-e6", "fh-e10", "gh-e6"),
+                    [] ("ab-e1", "ac-e3", "bc-e4", "bd-e2", "bh-e12",
+                         "cd-e2", "df-e8", "dh-e10"),
+                    [] ("ab-e1", "ac-e3", "ad-e5", "bc-e4", "bd-e2",
+                         "cd-e2", "ce-e4", "de-e1", "df-e8", "dg-e5",
+                         "ef-e3", "eg-e2", "fg-e6"));
+    distinct := getDistinctEdge(edgeArray);
+    check(distinct = [] ("ab", "ac", "ad", "bc", "bd", "be", "bh", "cd",
+                         "ce", "de", "df", "dg", "dh", "ef", "eg", "eh",
+                         "fg", "fh", "gh", "hi"),
+          "distinct edge labels are the graph's letter pairs");
+    check(getFrequency(edgeArray, "ab") = 5, "edge ab occurs in all graphs");
+    check(getFrequency(edgeArray, "fg") = 4, "edge fg occurs four times");
+    check(getFrequency(edgeArray, "bh") = 2, "edge bh occurs twice");
+    check(getBitcode(edgeArray, "ab") = "11111", "ab has bit code 11111");
+    check(getBitcode(edgeArray, "bh") = "10010", "bh has bit code 10010");
+
+    codes := [] ("1", "11", "111", "1111", "11111");
+    check(getSupport(codes) = [] (100, 80, 60, 40, 20),
+          "support percentages derive from bit weights");
+    codes := [] ("1111", "1110", "1100", "1000", "0000");
+    check(getSupport(codes) = [] (80, 60, 40, 20, 0),
+          "support handles a zero-weight pattern");
+    finishTests("frequent_pattern_graph_miner");
+  end func;

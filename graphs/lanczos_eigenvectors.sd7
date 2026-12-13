@@ -1,0 +1,230 @@
+(********************************************************************)
+(*  Lanczos eigenvalue approximation                                *)
+(*  Ported from TheAlgorithms/Python: graphs/lanczos_eigenvectors.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const type: floatMatrix is array array float;
+
+const func boolean: validAdjacency (in intMatrix: graph) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: node is 1;
+    var integer: index is 1;
+  begin
+    for node range 1 to length(graph) do
+      for index range 1 to length(graph[node]) do
+        if graph[node][index] < 0 or graph[node][index] >= length(graph) then
+          valid := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array float: multiplyMatrixVector (in intMatrix: graph,
+                                              in array float: vector) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: node is 1;
+    var integer: index is 1;
+  begin
+    if length(vector) <> length(graph) then
+      product := 0 times 0.0;
+    else
+      product := length(graph) times 0.0;
+      for node range 1 to length(graph) do
+        for index range 1 to length(graph[node]) do
+          product[node] +:= vector[graph[node][index] + 1];
+        end for;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Lanczos iteration: returns the tridiagonal matrix (k x k) and the
+ *  orthonormal basis (n x k).
+ *)
+const func floatMatrix: lanczos (in intMatrix: graph, in integer: count,
+                                 inout floatMatrix: basis) is func
+  result
+    var floatMatrix: tridiagonal is 0 times (0 times 0.0);
+  local
+    var integer: n is 0;
+    var integer: iteration is 1;
+    var array float: vector is 0 times 0.0;
+    var array float: column is 0 times 0.0;
+    var float: alpha is 0.0;
+    var float: beta is 0.0;
+    var float: norm is 0.0;
+    var integer: index is 1;
+  begin
+    n := length(graph);
+    basis := n times (count times 0.0);
+    tridiagonal := count times (count times 0.0);
+    if n > 0 then
+      norm := sqrt(flt(n));
+      for index range 1 to n do
+        basis[index][1] := 1.0 / norm;
+      end for;
+      beta := 0.0;
+      for iteration range 1 to count do
+        column := n times 0.0;
+        for index range 1 to n do
+          column[index] := basis[index][iteration];
+        end for;
+        vector := multiplyMatrixVector(graph, column);
+        if iteration > 1 then
+          for index range 1 to n do
+            vector[index] -:= beta * basis[index][iteration - 1];
+          end for;
+        end if;
+        alpha := 0.0;
+        for index range 1 to n do
+          alpha +:= basis[index][iteration] * vector[index];
+        end for;
+        for index range 1 to n do
+          vector[index] -:= alpha * basis[index][iteration];
+        end for;
+        norm := 0.0;
+        for index range 1 to n do
+          norm +:= vector[index] * vector[index];
+        end for;
+        beta := sqrt(norm);
+        if iteration < count and beta > 1.0e-10 then
+          for index range 1 to n do
+            basis[index][iteration + 1] := vector[index] / beta;
+          end for;
+        end if;
+        tridiagonal[iteration][iteration] := alpha;
+        if iteration < count then
+          tridiagonal[iteration][iteration + 1] := beta;
+          tridiagonal[iteration + 1][iteration] := beta;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Jacobi rotations for the eigenvalues of a small symmetric matrix.
+ *)
+const func array float: eigenvalues (in floatMatrix: symmetric) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var floatMatrix: matrix is 0 times (0 times 0.0);
+    var integer: n is 0;
+    var integer: iteration is 1;
+    var integer: p is 1;
+    var integer: q is 1;
+    var float: maximum is 0.0;
+    var float: theta is 0.0;
+    var float: t is 0.0;
+    var float: c is 0.0;
+    var float: s is 0.0;
+    var float: appValue is 0.0;
+    var float: aqq is 0.0;
+    var float: apq is 0.0;
+    var integer: k is 1;
+    var integer: m is 1;
+    var float: temp is 0.0;
+  begin
+    matrix := symmetric;
+    n := length(matrix);
+    for iteration range 1 to 100 do
+      maximum := 0.0;
+      p := 1;
+      q := 1;
+      for k range 1 to n do
+        for m range 1 to n do
+          if k <> m and abs(matrix[k][m]) > maximum then
+            maximum := abs(matrix[k][m]);
+            p := k;
+            q := m;
+          end if;
+        end for;
+      end for;
+      if maximum < 1.0e-12 then
+        iteration := 101;
+      else
+        appValue := matrix[p][p];
+        aqq := matrix[q][q];
+        apq := matrix[p][q];
+        theta := (aqq - appValue) / (2.0 * apq);
+        t := 1.0 / (abs(theta) + sqrt(theta * theta + 1.0));
+        if theta < 0.0 then
+          t := -t;
+        end if;
+        c := 1.0 / sqrt(t * t + 1.0);
+        s := t * c;
+        for k range 1 to n do
+          temp := matrix[k][p];
+          matrix[k][p] := c * temp - s * matrix[k][q];
+          matrix[k][q] := s * temp + c * matrix[k][q];
+        end for;
+        for k range 1 to n do
+          temp := matrix[p][k];
+          matrix[p][k] := c * temp - s * matrix[q][k];
+          matrix[q][k] := s * temp + c * matrix[q][k];
+        end for;
+      end if;
+    end for;
+    values := n times 0.0;
+    for k range 1 to n do
+      values[k] := matrix[k][k];
+    end for;
+    for k range 2 to n do
+      temp := values[k];
+      p := k - 1;
+      while p >= 1 and values[p] < temp do
+        values[p + 1] := values[p];
+        p -:= 1;
+      end while;
+      values[p + 1] := temp;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+    var floatMatrix: basis is 0 times (0 times 0.0);
+    var array float: product is 0 times 0.0;
+    var array float: valueList is 0 times 0.0;
+  begin
+    graph := [] ([] (1, 2), [] (0, 2), [] (0, 1));
+    product := multiplyMatrixVector(graph, [] (1.0, 1.0, 1.0));
+    check(product = [] (2.0, 2.0, 2.0),
+          "adjacency times all-ones vector is twice all-ones");
+    product := multiplyMatrixVector(graph, [] (0.0, 1.0, 0.0));
+    check(product = [] (1.0, 0.0, 1.0),
+          "adjacency times unit vector selects neighbours");
+    check(not validAdjacency([] ([] (1), [] (2), [] (-1))),
+          "negative neighbour is invalid");
+    check(validAdjacency([] ([] (1, 2), [] (0), [] (0))),
+          "valid adjacency list is accepted");
+
+    valueList := eigenvalues(lanczos(graph, 2, basis));
+    check(abs(valueList[1] - 2.0) < 1.0e-6,
+          "largest triangle eigenvalue is two");
+
+    valueList := eigenvalues([] ([] (0.0, 1.0), [] (1.0, 0.0)));
+    check(abs(valueList[1] - 1.0) < 1.0e-6 and
+          abs(valueList[2] + 1.0) < 1.0e-6,
+          "two node path eigenvalues are 1 and -1");
+
+    valueList := eigenvalues([] ([] (2.0, 1.0), [] (1.0, 2.0)));
+    check(abs(valueList[1] - 3.0) < 1.0e-6 and
+          abs(valueList[2] - 1.0) < 1.0e-6,
+          "Jacobi eigenvalues of [[2,1],[1,2]] are 3 and 1");
+
+    product := multiplyMatrixVector([] ([] (1), [] (0)), [] (1.0));
+    check(product = 0 times 0.0, "mismatched vector length yields no product");
+    finishTests("lanczos_eigenvectors");
+  end func;

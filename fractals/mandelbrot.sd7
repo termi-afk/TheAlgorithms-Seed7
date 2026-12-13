@@ -1,0 +1,154 @@
+(********************************************************************)
+(*  Mandelbrot set                                                  *)
+(*  Ported from TheAlgorithms/Python: fractals/mandelbrot.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: colour is new struct
+    var integer: red is 0;
+    var integer: green is 0;
+    var integer: blue is 0;
+  end struct;
+
+(**
+ *  Relative distance (step / (maxStep - 1)) after which the complex
+ *  number diverges. Members of the set return 1.0.
+ *)
+const func float: getDistance (in float: x, in float: y,
+                               in integer: maxStep) is func
+  result
+    var float: distance is 0.0;
+  local
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: aNew is 0.0;
+    var integer: iteration is 0;
+    var boolean: escaped is FALSE;
+  begin
+    a := x;
+    b := y;
+    iteration := 0;
+    while iteration < maxStep and not escaped do
+      aNew := a * a - b * b + x;
+      b := 2.0 * a * b + y;
+      a := aNew;
+      if a * a + b * b > 4.0 then
+        escaped := TRUE;
+      else
+        incr(iteration);
+      end if;
+    end while;
+    if escaped then
+      distance := float(iteration) / float(maxStep - 1);
+    else
+      distance := 1.0;
+    end if;
+  end func;
+
+(**
+ *  Black for members, white for everything else.
+ *)
+const func colour: getBlackAndWhiteRgb (in float: distance) is func
+  result
+    var colour: rgb is colour.value;
+  begin
+    if distance = 1.0 then
+      rgb.red := 0;
+      rgb.green := 0;
+      rgb.blue := 0;
+    else
+      rgb.red := 255;
+      rgb.green := 255;
+      rgb.blue := 255;
+    end if;
+  end func;
+
+(**
+ *  Convert an HSV triple (each component in [0, 1]) to RGB in [0, 1].
+ *)
+const func array float: hsvToRgb (in float: hue, in float: saturation,
+                                  in float: value) is func
+  result
+    var array float: rgb is 0 times 0.0;
+  local
+    var float: h is 0.0;
+    var integer: sector is 0;
+    var float: fraction is 0.0;
+    var float: p is 0.0;
+    var float: q is 0.0;
+    var float: t is 0.0;
+  begin
+    h := hue * 6.0;
+    sector := trunc(h) mod 6;
+    fraction := h - floor(h);
+    p := value * (1.0 - saturation);
+    q := value * (1.0 - saturation * fraction);
+    t := value * (1.0 - saturation * (1.0 - fraction));
+    case sector of
+      when {0}: rgb := [] (value, t, p);
+      when {1}: rgb := [] (q, value, p);
+      when {2}: rgb := [] (p, value, t);
+      when {3}: rgb := [] (p, q, value);
+      when {4}: rgb := [] (t, p, value);
+      otherwise: rgb := [] (value, p, q);
+    end case;
+  end func;
+
+(**
+ *  Colour coding that takes the relative distance into account.
+ *)
+const func colour: getColorCodedRgb (in float: distance) is func
+  result
+    var colour: rgb is colour.value;
+  local
+    var array float: components is 0 times 0.0;
+  begin
+    if distance = 1.0 then
+      rgb.red := 0;
+      rgb.green := 0;
+      rgb.blue := 0;
+    else
+      components := hsvToRgb(distance, 1.0, 1.0);
+      rgb.red := round(components[1] * 255.0);
+      rgb.green := round(components[2] * 255.0);
+      rgb.blue := round(components[3] * 255.0);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var colour: rgb is colour.value;
+    var array float: components is 0 times 0.0;
+  begin
+    check(getDistance(0.0, 0.0, 50) = 1.0,
+          "the origin belongs to the Mandelbrot set");
+    check(abs(getDistance(0.5, 0.5, 50) - 0.061224489795918366) < 1.0E-12,
+          "0.5 + 0.5i diverges after three steps");
+    check(getDistance(2.0, 0.0, 50) = 0.0,
+          "2 diverges immediately");
+    rgb := getBlackAndWhiteRgb(1.0);
+    check(rgb.red = 0 and rgb.green = 0 and rgb.blue = 0,
+          "set members are black");
+    rgb := getBlackAndWhiteRgb(0.5);
+    check(rgb.red = 255 and rgb.green = 255 and rgb.blue = 255,
+          "outside points are white");
+    rgb := getColorCodedRgb(1.0);
+    check(rgb.red = 0 and rgb.green = 0 and rgb.blue = 0,
+          "distance coded set members are black");
+    rgb := getColorCodedRgb(0.0);
+    check(rgb.red = 255 and rgb.green = 0 and rgb.blue = 0,
+          "distance 0 maps to red");
+    rgb := getColorCodedRgb(0.5);
+    check(rgb.red = 0 and rgb.green = 255 and rgb.blue = 255,
+          "distance 0.5 maps to cyan");
+    components := hsvToRgb(1.0 / 6.0, 1.0, 1.0);
+    check(abs(components[1] - 1.0) < 1.0E-12 and
+          abs(components[2] - 1.0) < 1.0E-12 and
+          abs(components[3]) < 1.0E-12,
+          "hue 60 degrees is yellow");
+    finishTests("mandelbrot");
+  end func;

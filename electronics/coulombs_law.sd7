@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Coulomb's law                                                   *)
+(*  Ported from TheAlgorithms/Python: electronics/coulombs_law.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: COULOMBS_CONSTANT is 8.988E9;
+
+const type: lawResult is new struct
+    var string: label is "";
+    var float: value is 0.0;
+  end struct;
+
+(**
+ *  Solve F = k*q1*q2/d^2 for the single argument that is zero.
+ *)
+const func lawResult: coulombsLaw (in float: force, in float: charge1,
+                                   in float: charge2,
+                                   in float: distance) is func
+  result
+    var lawResult: answer is lawResult.value;
+  local
+    var integer: zeros is 0;
+    var float: chargeProduct is 0.0;
+  begin
+    if force = 0.0 then incr(zeros); end if;
+    if charge1 = 0.0 then incr(zeros); end if;
+    if charge2 = 0.0 then incr(zeros); end if;
+    if distance = 0.0 then incr(zeros); end if;
+    if zeros <> 1 or distance < 0.0 then
+      raise RANGE_ERROR;
+    end if;
+    chargeProduct := abs(charge1 * charge2);
+    if force = 0.0 then
+      answer.label := "force";
+      answer.value := COULOMBS_CONSTANT * chargeProduct / distance ** 2;
+    elsif charge1 = 0.0 then
+      answer.label := "charge1";
+      answer.value := abs(force) * distance ** 2 / (COULOMBS_CONSTANT * charge2);
+    elsif charge2 = 0.0 then
+      answer.label := "charge2";
+      answer.value := abs(force) * distance ** 2 / (COULOMBS_CONSTANT * charge1);
+    else
+      answer.label := "distance";
+      answer.value := sqrt(COULOMBS_CONSTANT * chargeProduct / abs(force));
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var lawResult: answer is lawResult.value;
+  begin
+    answer := coulombsLaw(0.0, 3.0, 5.0, 2000.0);
+    check(answer.label = "force" and abs(answer.value - 33705.0) < 1.0E-9,
+          "3 C and 5 C at 2 km attract with 33705 N");
+    answer := coulombsLaw(10.0, 3.0, 5.0, 0.0);
+    check(answer.label = "distance" and
+          abs(answer.value - 116112.01488218177) < 1.0E-9,
+          "10 N between 3 C and 5 C needs 116 km");
+    answer := coulombsLaw(10.0, 0.0, 5.0, 2000.0);
+    check(answer.label = "charge1" and
+          abs(answer.value - 0.0008900756564307966) < 1.0E-18,
+          "solve for the first charge");
+    answer := coulombsLaw(10.0, 3.0, 0.0, 2000.0);
+    check(answer.label = "charge2" and
+          abs(answer.value - 0.001483459427384661) < 1.0E-15,
+          "solve for the second charge");
+    check(coulombsLaw(0.0, -3.0, 5.0, 2000.0).value =
+          coulombsLaw(0.0, 3.0, 5.0, 2000.0).value,
+          "the force magnitude ignores charge signs");
+    check(abs(coulombsLaw(0.0, 1.0, 1.0, 1.0).value - COULOMBS_CONSTANT) < 1.0E-6,
+          "unit charges at one metre give k");
+    finishTests("coulombs_law");
+  end func;

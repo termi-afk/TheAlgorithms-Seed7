@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Vicsek fractal                                                  *)
+(*  Ported from TheAlgorithms/Python: fractals/vicsek.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: floatPoints is array array float;
+
+(**
+ *  Collect the centres of every cross of the Vicsek fractal at the
+ *  given position, length and recursion depth. Each recursion keeps the
+ *  centre and the four axial neighbours, as in the turtle version.
+ *)
+const func floatPoints: vicsekCrossCenters (in float: x, in float: y,
+                                            in float: length,
+                                            in integer: depth) is func
+  result
+    var floatPoints: centers is 0 times (0 times 0.0);
+  local
+    var float: offset is 0.0;
+  begin
+    if depth = 0 then
+      centers := [] ([] (x, y));
+    else
+      offset := length / 3.0;
+      centers := vicsekCrossCenters(x, y, offset, depth - 1) &
+                 vicsekCrossCenters(x + offset, y, offset, depth - 1) &
+                 vicsekCrossCenters(x - offset, y, offset, depth - 1) &
+                 vicsekCrossCenters(x, y + offset, offset, depth - 1) &
+                 vicsekCrossCenters(x, y - offset, offset, depth - 1);
+    end if;
+  end func;
+
+(**
+ *  Number of crosses: 5^depth.
+ *)
+const func integer: crossCount (in integer: depth) is func
+  result
+    var integer: count is 1;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to depth do
+      count *:= 5;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatPoints: centers is 0 times (0 times 0.0);
+  begin
+    check(crossCount(0) = 1 and crossCount(1) = 5 and
+          crossCount(2) = 25 and crossCount(3) = 125,
+          "cross count is 5^depth");
+    centers := vicsekCrossCenters(0.0, 0.0, 9.0, 0);
+    check(centers = [] ([] (0.0, 0.0)), "depth 0 is one centre");
+    centers := vicsekCrossCenters(0.0, 0.0, 9.0, 1);
+    check(centers = [] ([] (0.0, 0.0), [] (3.0, 0.0), [] (-3.0, 0.0),
+                        [] (0.0, 3.0), [] (0.0, -3.0)),
+          "depth 1 places five crosses");
+    check(length(vicsekCrossCenters(0.0, 0.0, 9.0, 2)) = 25,
+          "depth 2 has 25 crosses");
+    check(length(vicsekCrossCenters(0.0, 0.0, 9.0, 3)) = 125,
+          "depth 3 has 125 crosses");
+    check(vicsekCrossCenters(1.0, 2.0, 9.0, 0)[1] = [] (1.0, 2.0),
+          "the centre is preserved");
+    check(vicsekCrossCenters(0.0, 0.0, 6.0, 1)[2] = [] (2.0, 0.0),
+          "the neighbour offset scales with the side length");
+    finishTests("vicsek");
+  end func;

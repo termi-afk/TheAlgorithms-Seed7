@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Banker's algorithm                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  other/bankers_algorithm.py                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return a safe execution order for the given resource tables, or an
+ *  empty list when the state is unsafe.
+ *)
+const func array integer: bankersSafeSequence (in array integer: claimVector,
+                                               in array array integer: allocated,
+                                               in array array integer: maximumClaim) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var array integer: available is 0 times 0;
+    var array array integer: need is 0 times (0 times 0);
+    var array boolean: finished is 0 times FALSE;
+    var integer: process is 1;
+    var integer: resource is 1;
+    var integer: resources is 0;
+    var integer: processes is 0;
+    var integer: sum is 0;
+    var boolean: progress is TRUE;
+    var boolean: executable is TRUE;
+  begin
+    processes := length(allocated);
+    resources := length(claimVector);
+    available := claimVector;
+    for process range 1 to processes do
+      for resource range 1 to resources do
+        available[resource] -:= allocated[process][resource];
+      end for;
+    end for;
+    for process range 1 to processes do
+      need &:= (0 times 0);
+      for resource range 1 to resources do
+        need[process] &:= maximumClaim[process][resource] -
+                          allocated[process][resource];
+      end for;
+    end for;
+    finished := processes times FALSE;
+    while progress and length(order) < processes do
+      progress := FALSE;
+      process := 1;
+      while process <= processes and not progress do
+        if not finished[process] then
+          executable := TRUE;
+          for resource range 1 to resources do
+            if need[process][resource] > available[resource] then
+              executable := FALSE;
+            end if;
+          end for;
+          if executable then
+            finished[process] := TRUE;
+            order &:= process;
+            progress := TRUE;
+            for resource range 1 to resources do
+              available[resource] +:= allocated[process][resource];
+            end for;
+          end if;
+        end if;
+        incr(process);
+      end while;
+    end while;
+    if length(order) < processes then
+      order := 0 times 0;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: claim is [] (8, 5, 9, 7);
+    var array array integer: allocated is [] ([] (2, 0, 1, 1), [] (0, 1, 2, 1),
+                                             [] (4, 0, 0, 3), [] (0, 2, 1, 0),
+                                             [] (1, 0, 3, 0));
+    var array array integer: maximum is [] ([] (3, 2, 1, 4), [] (0, 2, 5, 2),
+                                            [] (5, 1, 0, 5), [] (1, 5, 3, 0),
+                                            [] (3, 0, 3, 3));
+  begin
+    check(bankersSafeSequence(claim, allocated, maximum) = [] (3, 1, 2, 4, 5),
+          "safe order is 3, 1, 2, 4, 5");
+    check(bankersSafeSequence([] (1, 1), [] ([] (1, 0)), [] ([] (1, 1))) =
+          [] (1), "single process can finish");
+    check(bankersSafeSequence([] (0, 0), [] ([] (1, 0)), [] ([] (1, 1))) =
+          (0 times 0), "unsafe: no resources available");
+    check(bankersSafeSequence([] (2, 2), [] ([] (1, 1), [] (1, 1)),
+                              [] ([] (1, 1), [] (1, 1))) = [] (1, 2),
+          "two processes finish in order");
+    finishTests("bankers_algorithm");
+  end func;

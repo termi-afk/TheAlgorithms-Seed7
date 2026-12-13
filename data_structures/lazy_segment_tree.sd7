@@ -1,0 +1,148 @@
+(********************************************************************)
+(*  Segment tree with lazy range assignment                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/lazy_segment_tree.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: NEG_INF is -1000000000;
+
+const type: LazySegmentTree is new struct
+    var array integer: segmentTree is 0 times 0;
+    var array integer: lazy is 0 times 0;
+    var array boolean: pending is 0 times FALSE;
+    var integer: size is 0;
+  end struct;
+
+const func LazySegmentTree: createSegmentTree (in integer: size) is func
+  result
+    var LazySegmentTree: tree is LazySegmentTree.value;
+  begin
+    tree.size := size;
+    tree.segmentTree := (4 * size + 1) times 0;
+    tree.lazy := (4 * size + 1) times 0;
+    tree.pending := (4 * size + 1) times FALSE;
+  end func;
+
+const func integer: leftChild (in integer: idx) is
+  return idx * 2;
+
+const func integer: rightChild (in integer: idx) is
+  return idx * 2 + 1;
+
+const proc: pushDown (inout LazySegmentTree: tree, in integer: idx,
+                      in integer: leftElement,
+                      in integer: rightElement) is func
+  begin
+    if tree.pending[idx] then
+      tree.segmentTree[idx] := tree.lazy[idx];
+      tree.pending[idx] := FALSE;
+      if leftElement <> rightElement then
+        tree.lazy[leftChild(idx)] := tree.lazy[idx];
+        tree.lazy[rightChild(idx)] := tree.lazy[idx];
+        tree.pending[leftChild(idx)] := TRUE;
+        tree.pending[rightChild(idx)] := TRUE;
+      end if;
+    end if;
+  end func;
+
+const proc: build (inout LazySegmentTree: tree, in integer: idx,
+                   in integer: leftElement, in integer: rightElement,
+                   in array integer: values) is func
+  local
+    var integer: mid is 0;
+  begin
+    if leftElement = rightElement then
+      tree.segmentTree[idx] := values[leftElement];
+    else
+      mid := (leftElement + rightElement) div 2;
+      build(tree, leftChild(idx), leftElement, mid, values);
+      build(tree, rightChild(idx), mid + 1, rightElement, values);
+      tree.segmentTree[idx] := max(tree.segmentTree[leftChild(idx)],
+                                   tree.segmentTree[rightChild(idx)]);
+    end if;
+  end func;
+
+(**
+ *  Assign ``value`` to every element of [a, b].
+ *)
+const proc: update (inout LazySegmentTree: tree, in integer: idx,
+                    in integer: leftElement, in integer: rightElement,
+                    in integer: a, in integer: b, in integer: value) is func
+  local
+    var integer: mid is 0;
+  begin
+    pushDown(tree, idx, leftElement, rightElement);
+    if rightElement < a or leftElement > b then
+      noop;
+    elsif leftElement >= a and rightElement <= b then
+      tree.segmentTree[idx] := value;
+      if leftElement <> rightElement then
+        tree.lazy[leftChild(idx)] := value;
+        tree.lazy[rightChild(idx)] := value;
+        tree.pending[leftChild(idx)] := TRUE;
+        tree.pending[rightChild(idx)] := TRUE;
+      end if;
+    else
+      mid := (leftElement + rightElement) div 2;
+      update(tree, leftChild(idx), leftElement, mid, a, b, value);
+      update(tree, rightChild(idx), mid + 1, rightElement, a, b, value);
+      tree.segmentTree[idx] := max(tree.segmentTree[leftChild(idx)],
+                                   tree.segmentTree[rightChild(idx)]);
+    end if;
+  end func;
+
+const func integer: query (inout LazySegmentTree: tree, in integer: idx,
+                           in integer: leftElement, in integer: rightElement,
+                           in integer: a, in integer: b) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: mid is 0;
+    var integer: first is 0;
+    var integer: second is 0;
+  begin
+    pushDown(tree, idx, leftElement, rightElement);
+    if rightElement < a or leftElement > b then
+      answer := NEG_INF;
+    elsif leftElement >= a and rightElement <= b then
+      answer := tree.segmentTree[idx];
+    else
+      mid := (leftElement + rightElement) div 2;
+      first := query(tree, leftChild(idx), leftElement, mid, a, b);
+      second := query(tree, rightChild(idx), mid + 1, rightElement, a, b);
+      answer := max(first, second);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var LazySegmentTree: tree is LazySegmentTree.value;
+    var array integer: values is [] (1, 2, -4, 7, 3, -5, 6, 11, -20,
+                                     9, 14, 15, 5, 2, -8);
+  begin
+    tree := createSegmentTree(15);
+    check(leftChild(1) = 2 and rightChild(1) = 3, "child indices");
+    check(tree.size = 15 and length(tree.segmentTree) = 61,
+          "tree arrays are allocated for the size");
+
+    build(tree, 1, 1, 15, values);
+    check(query(tree, 1, 1, 15, 4, 6) = 7, "maximum over [4, 6]");
+    check(query(tree, 1, 1, 15, 7, 11) = 14 and
+          query(tree, 1, 1, 15, 7, 12) = 15, "overlapping maxima");
+    check(query(tree, 1, 1, 15, 1, 15) = 15, "maximum of the whole array");
+
+    update(tree, 1, 1, 15, 1, 3, 111);
+    check(query(tree, 1, 1, 15, 1, 15) = 111,
+          "range assignment raises the maximum");
+    update(tree, 1, 1, 15, 7, 8, 235);
+    check(query(tree, 1, 1, 15, 7, 7) = 235 and
+          query(tree, 1, 1, 15, 8, 8) = 235, "lazy update applies to both slots");
+    check(query(tree, 1, 1, 15, 4, 6) = 7 and
+          query(tree, 1, 1, 15, 15, 15) = -8,
+          "untouched ranges keep their values");
+    check(query(tree, 1, 1, 15, 1, 1) = 111, "first element after updates");
+    finishTests("lazy_segment_tree");
+  end func;

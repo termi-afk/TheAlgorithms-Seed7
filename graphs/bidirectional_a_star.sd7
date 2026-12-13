@@ -1,0 +1,206 @@
+(********************************************************************)
+(*  Bidirectional A* search on a grid                               *)
+(*  Ported from TheAlgorithms/Python: graphs/bidirectional_a_star.py*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 1000000000;
+
+const func integer: manhattan (in integer: x1, in integer: y1,
+                                in integer: x2, in integer: y2) is func
+  result
+    var integer: estimate is 0;
+  begin
+    estimate := abs(x1 - x2) + abs(y1 - y2);
+  end func;
+
+(**
+ *  A* search from one cell; when it finishes, distances and parent
+ *  indices describe optimal paths from the start cell.
+ *)
+const proc: aStarSearch (in intMatrix: grid, in integer: startY,
+                         in integer: startX, in integer: goalY,
+                         in integer: goalX, inout array integer: distances,
+                         inout array integer: parents) is func
+  local
+    var array integer: queue is 0 times 0;
+    var array boolean: closed is 0 times FALSE;
+    var integer: best is 1;
+    var integer: index is 1;
+    var integer: current is 0;
+    var integer: y is 0;
+    var integer: x is 0;
+    var integer: ny is 0;
+    var integer: nx is 0;
+    var integer: node is 0;
+    var array integer: dx is [] (-1, 0, 1, 0);
+    var array integer: dy is [] (0, -1, 0, 1);
+    var integer: direction is 1;
+    var integer: width is 1;
+    var boolean: found is FALSE;
+  begin
+    width := length(grid[1]);
+    distances := length(grid) * width times INFINITY;
+    parents := length(grid) * width times -1;
+    closed := length(grid) * width times FALSE;
+    distances[startY * width + startX + 1] := 0;
+    queue := [] (startY * width + startX);
+    while length(queue) > 0 do
+      best := 1;
+      for index range 2 to length(queue) do
+        y := queue[index] div width;
+        x := queue[index] mod width;
+        ny := queue[best] div width;
+        nx := queue[best] mod width;
+        if distances[queue[index] + 1] + manhattan(x, y, goalX, goalY) <
+           distances[queue[best] + 1] + manhattan(nx, ny, goalX, goalY) then
+          best := index;
+        end if;
+      end for;
+      current := queue[best];
+      queue := queue[1 .. best - 1] & queue[best + 1 ..];
+      if not closed[current + 1] then
+        closed[current + 1] := TRUE;
+        y := current div width;
+        x := current mod width;
+        for direction range 1 to 4 do
+          ny := y + dy[direction];
+          nx := x + dx[direction];
+          if ny >= 0 and ny < length(grid) and nx >= 0 and nx < width and
+             grid[ny + 1][nx + 1] = 0 then
+            node := ny * width + nx;
+            if distances[current + 1] + 1 < distances[node + 1] then
+              distances[node + 1] := distances[current + 1] + 1;
+              parents[node + 1] := current;
+              if not closed[node + 1] then
+                found := FALSE;
+                for index range 1 to length(queue) do
+                  if queue[index] = node then
+                    found := TRUE;
+                  end if;
+                end for;
+                if not found then
+                  queue &:= node;
+                end if;
+              end if;
+            end if;
+          end if;
+        end for;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Bidirectional A*: forward and backward searches meet at the cell
+ *  minimizing the sum of their distances.  Returns the path.
+ *)
+const func array integer: bidirectionalAStar (in intMatrix: grid,
+                                              in integer: startY,
+                                              in integer: startX,
+                                              in integer: goalY,
+                                              in integer: goalX) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var array integer: forwardDistance is 0 times 0;
+    var array integer: backwardDistance is 0 times 0;
+    var array integer: forwardParent is 0 times 0;
+    var array integer: backwardParent is 0 times 0;
+    var integer: meeting is -1;
+    var integer: best is INFINITY;
+    var integer: node is 0;
+    var integer: cursor is 0;
+    var array integer: forwardPath is 0 times 0;
+    var array integer: backwardPath is 0 times 0;
+  begin
+    aStarSearch(grid, startY, startX, goalY, goalX, forwardDistance,
+                forwardParent);
+    aStarSearch(grid, goalY, goalX, startY, startX, backwardDistance,
+                backwardParent);
+    for node range 0 to length(forwardDistance) - 1 do
+      if forwardDistance[node + 1] < INFINITY and
+         backwardDistance[node + 1] < INFINITY and
+         forwardDistance[node + 1] + backwardDistance[node + 1] < best then
+        best := forwardDistance[node + 1] + backwardDistance[node + 1];
+        meeting := node;
+      end if;
+    end for;
+    if meeting <> -1 then
+      cursor := meeting;
+      while cursor <> -1 do
+        forwardPath := [] (cursor) & forwardPath;
+        cursor := forwardParent[cursor + 1];
+      end while;
+      cursor := backwardParent[meeting + 1];
+      while cursor <> -1 do
+        backwardPath &:= cursor;
+        cursor := backwardParent[cursor + 1];
+      end while;
+      path := forwardPath & backwardPath;
+    end if;
+  end func;
+
+const func boolean: validPath (in intMatrix: grid, in array integer: path) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+    var integer: width is 1;
+    var integer: previous is 0;
+  begin
+    width := length(grid[1]);
+    for index range 1 to length(path) do
+      if path[index] div width < 0 or
+         path[index] div width >= length(grid) or
+         path[index] mod width < 0 or path[index] mod width >= width or
+         grid[path[index] div width + 1][path[index] mod width + 1] <> 0 then
+        valid := FALSE;
+      end if;
+      if index > 1 then
+        previous := path[index - 1];
+        if abs(previous div width - path[index] div width) +
+           abs(previous mod width - path[index] mod width) <> 1 then
+          valid := FALSE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: grid is 0 times 0 times 0;
+    var array integer: path is 0 times 0;
+  begin
+    check(manhattan(0, 0, 4, 3) = 7, "Manhattan heuristic is seven");
+    check(manhattan(1, 4, 3, 4) = 2, "same-row heuristic is two");
+
+    grid := [] ([] (0, 0, 0, 0, 0, 0, 0),
+                [] (0, 1, 0, 0, 0, 0, 0),
+                [] (0, 0, 0, 0, 0, 0, 0),
+                [] (0, 0, 1, 0, 0, 0, 0),
+                [] (1, 0, 1, 0, 0, 0, 0),
+                [] (0, 0, 0, 0, 0, 0, 0),
+                [] (0, 0, 0, 0, 1, 0, 0));
+    path := bidirectionalAStar(grid, 0, 0, 6, 6);
+    check(length(path) = 13, "grid path has thirteen cells");
+    check(validPath(grid, path), "grid path is a valid walk");
+    check(path[1] = 0, "path starts at the top-left cell");
+    check(path[length(path)] = 48, "path ends at the bottom-right cell");
+
+    grid := 3 times (3 times 0);
+    path := bidirectionalAStar(grid, 0, 0, 2, 2);
+    check(length(path) = 5, "open 3x3 grid path has five cells");
+
+    grid := [] ([] (0, 1), [] (1, 0));
+    check(bidirectionalAStar(grid, 0, 0, 1, 1) = 0 times 0,
+          "blocked grid has no path");
+
+    grid := [] ([] (0));
+    path := bidirectionalAStar(grid, 0, 0, 0, 0);
+    check(path = [] (0), "single cell path is one cell");
+    finishTests("bidirectional_a_star");
+  end func;

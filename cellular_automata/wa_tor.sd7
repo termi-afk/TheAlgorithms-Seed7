@@ -1,0 +1,493 @@
+(********************************************************************)
+(*  Wa-Tor predator/prey simulation                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  cellular_automata/wa_tor.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: PREY_REPRODUCTION_TIME is 5;
+const integer: PREDATOR_REPRODUCTION_TIME is 20;
+const integer: PREDATOR_INITIAL_ENERGY_VALUE is 15;
+const integer: PREDATOR_FOOD_VALUE is 5;
+const integer: MAX_ENTITIES is 500;
+const integer: DELETE_UNBALANCED_ENTITIES is 50;
+const integer: PREY_INITIAL_COUNT is 30;
+const integer: PREDATOR_INITIAL_COUNT is 50;
+
+const type: Entity is new struct
+    var boolean: prey is TRUE;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: remainingReproductionTime is 0;
+    var integer: energyValue is -1;
+    var boolean: alive is TRUE;
+  end struct;
+
+const type: planetGrid is array array integer;
+
+const type: WaTor is new struct
+    var integer: width is 0;
+    var integer: height is 0;
+    var planetGrid: planet is 0 times [] (0);
+    var array Entity: entities is 0 times Entity.value;
+  end struct;
+
+(**
+ *  Create an entity with the default reproduction timer and energy.
+ *)
+const func Entity: newEntity (in boolean: prey, in integer: row,
+                              in integer: col) is func
+  result
+    var Entity: entity is Entity.value;
+  begin
+    entity.prey := prey;
+    entity.row := row;
+    entity.col := col;
+    entity.alive := TRUE;
+    if prey then
+      entity.remainingReproductionTime := PREY_REPRODUCTION_TIME;
+      entity.energyValue := -1;
+    else
+      entity.remainingReproductionTime := PREDATOR_REPRODUCTION_TIME;
+      entity.energyValue := PREDATOR_INITIAL_ENERGY_VALUE;
+    end if;
+  end func;
+
+const proc: resetReproductionTime (inout Entity: entity) is func
+  begin
+    if entity.prey then
+      entity.remainingReproductionTime := PREY_REPRODUCTION_TIME;
+    else
+      entity.remainingReproductionTime := PREDATOR_REPRODUCTION_TIME;
+    end if;
+  end func;
+
+const func WaTor: createEmptyWaTor (in integer: width,
+                                    in integer: height) is func
+  result
+    var WaTor: wt is WaTor.value;
+  local
+    var array integer: row is 0 times 0;
+    var integer: rowIndex is 1;
+    var integer: columnIndex is 1;
+  begin
+    wt.width := width;
+    wt.height := height;
+    for rowIndex range 1 to height do
+      row := 0 times 0;
+      for columnIndex range 1 to width do
+        row &:= 0;
+      end for;
+      wt.planet &:= row;
+    end for;
+  end func;
+
+(**
+ *  Place a new entity at a known cell.  Returns its 1-based entity id.
+ *)
+const func integer: addEntityAt (inout WaTor: wt, in boolean: prey,
+                                 in integer: row, in integer: col) is func
+  result
+    var integer: entityId is 0;
+  begin
+    wt.entities &:= newEntity(prey, row, col);
+    entityId := length(wt.entities);
+    wt.planet[row + 1][col + 1] := entityId;
+  end func;
+
+(**
+ *  Place an entity on a random empty cell.
+ *)
+const proc: addEntity (inout WaTor: wt, in boolean: prey) is func
+  local
+    var integer: row is 0;
+    var integer: col is 0;
+    var boolean: placed is FALSE;
+  begin
+    while not placed do
+      row := rand(0, wt.height - 1);
+      col := rand(0, wt.width - 1);
+      if wt.planet[row + 1][col + 1] = 0 then
+        ignore(addEntityAt(wt, prey, row, col));
+        placed := TRUE;
+      end if;
+    end while;
+  end func;
+
+const func WaTor: createWaTor (in integer: width,
+                               in integer: height) is func
+  result
+    var WaTor: wt is WaTor.value;
+  local
+    var integer: index is 1;
+  begin
+    wt := createEmptyWaTor(width, height);
+    for index range 1 to PREY_INITIAL_COUNT do
+      addEntity(wt, TRUE);
+    end for;
+    for index range 1 to PREDATOR_INITIAL_COUNT do
+      addEntity(wt, FALSE);
+    end for;
+  end func;
+
+(**
+ *  Ids of every entity currently on the planet, in row-major order.
+ *)
+const func array integer: getEntities (in WaTor: wt) is func
+  result
+    var array integer: entities is 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: entityId is 0;
+  begin
+    for row range 1 to length(wt.planet) do
+      for col range 1 to length(wt.planet[row]) do
+        entityId := wt.planet[row][col];
+        if entityId <> 0 then
+          entities &:= entityId;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: entityCount (in WaTor: wt) is
+  return length(getEntities(wt));
+
+(**
+ *  Prey north, south, west and east of ``entityId`` (upstream order).
+ *)
+const func array integer: getSurroundingPrey (in WaTor: wt,
+                                              in integer: entityId) is func
+  result
+    var array integer: preyIds is 0 times 0;
+  local
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: neighbourId is 0;
+  begin
+    row := wt.entities[entityId].row;
+    col := wt.entities[entityId].col;
+    if row > 0 then
+      neighbourId := wt.planet[row][col + 1];
+      if neighbourId <> 0 and wt.entities[neighbourId].prey then
+        preyIds &:= neighbourId;
+      end if;
+    end if;
+    if row < wt.height - 1 then
+      neighbourId := wt.planet[row + 2][col + 1];
+      if neighbourId <> 0 and wt.entities[neighbourId].prey then
+        preyIds &:= neighbourId;
+      end if;
+    end if;
+    if col > 0 then
+      neighbourId := wt.planet[row + 1][col];
+      if neighbourId <> 0 and wt.entities[neighbourId].prey then
+        preyIds &:= neighbourId;
+      end if;
+    end if;
+    if col < wt.width - 1 then
+      neighbourId := wt.planet[row + 1][col + 2];
+      if neighbourId <> 0 and wt.entities[neighbourId].prey then
+        preyIds &:= neighbourId;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Move to the first free square in the given direction order and
+ *  reproduce into the old square when the timer has elapsed.
+ *)
+const proc: moveAndReproduce (inout WaTor: wt, in integer: entityId,
+                              in array string: directionOrders) is func
+  local
+    var integer: oldRow is 0;
+    var integer: oldCol is 0;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: directionIndex is 1;
+    var string: direction is "";
+    var boolean: moved is FALSE;
+    var integer: childId is 0;
+  begin
+    oldRow := wt.entities[entityId].row;
+    oldCol := wt.entities[entityId].col;
+    row := oldRow;
+    col := oldCol;
+    while directionIndex <= length(directionOrders) and not moved do
+      direction := directionOrders[directionIndex];
+      if direction = "N" then
+        row := oldRow - 1;
+        col := oldCol;
+      elsif direction = "S" then
+        row := oldRow + 1;
+        col := oldCol;
+      elsif direction = "W" then
+        row := oldRow;
+        col := oldCol - 1;
+      else
+        row := oldRow;
+        col := oldCol + 1;
+      end if;
+      if row >= 0 and row < wt.height and col >= 0 and col < wt.width and
+         wt.planet[row + 1][col + 1] = 0 then
+        wt.planet[row + 1][col + 1] := entityId;
+        wt.planet[oldRow + 1][oldCol + 1] := 0;
+        wt.entities[entityId].row := row;
+        wt.entities[entityId].col := col;
+        moved := TRUE;
+      end if;
+      incr(directionIndex);
+    end while;
+    if (wt.entities[entityId].row <> oldRow or
+        wt.entities[entityId].col <> oldCol) and
+       wt.entities[entityId].remainingReproductionTime <= 0 then
+      if entityCount(wt) < MAX_ENTITIES then
+        childId := addEntityAt(wt, wt.entities[entityId].prey, oldRow, oldCol);
+        resetReproductionTime(wt.entities[entityId]);
+      end if;
+    else
+      decr(wt.entities[entityId].remainingReproductionTime);
+    end if;
+  end func;
+
+const proc: performPreyActions (inout WaTor: wt, in integer: entityId,
+                                in array string: directionOrders) is func
+  begin
+    moveAndReproduce(wt, entityId, directionOrders);
+  end func;
+
+(**
+ *  Predator action: eat if prey was found, otherwise move; then spend
+ *  one unit of energy.  A predator at zero energy dies immediately.
+ *)
+const proc: performPredatorActions (inout WaTor: wt, in integer: entityId,
+    in boolean: hasPrey, in integer: preyRow, in integer: preyCol,
+    in array string: directionOrders) is func
+  local
+    var integer: preyId is 0;
+    var integer: oldRow is 0;
+    var integer: oldCol is 0;
+  begin
+    if wt.entities[entityId].energyValue = 0 then
+      wt.planet[wt.entities[entityId].row + 1]
+                [wt.entities[entityId].col + 1] := 0;
+      wt.entities[entityId].alive := FALSE;
+    else
+      if hasPrey then
+        preyId := wt.planet[preyRow + 1][preyCol + 1];
+        if preyId <> 0 then
+          wt.entities[preyId].alive := FALSE;
+          oldRow := wt.entities[entityId].row;
+          oldCol := wt.entities[entityId].col;
+          wt.planet[preyRow + 1][preyCol + 1] := entityId;
+          wt.planet[oldRow + 1][oldCol + 1] := 0;
+          wt.entities[entityId].row := preyRow;
+          wt.entities[entityId].col := preyCol;
+          wt.entities[entityId].energyValue +:= PREDATOR_FOOD_VALUE;
+        end if;
+      else
+        moveAndReproduce(wt, entityId, directionOrders);
+      end if;
+      wt.entities[entityId].energyValue -:= 1;
+    end if;
+  end func;
+
+const proc: shuffleIntegers (inout array integer: values) is func
+  local
+    var integer: index is 1;
+    var integer: other is 1;
+    var integer: temporary is 0;
+  begin
+    for index range length(values) downto 2 do
+      other := rand(1, index);
+      temporary := values[index];
+      values[index] := values[other];
+      values[other] := temporary;
+    end for;
+  end func;
+
+const proc: shuffleStrings (inout array string: values) is func
+  local
+    var integer: index is 1;
+    var integer: other is 1;
+    var string: temporary is "";
+  begin
+    for index range length(values) downto 2 do
+      other := rand(1, index);
+      temporary := values[index];
+      values[index] := values[other];
+      values[other] := temporary;
+    end for;
+  end func;
+
+(**
+ *  Remove entities from the more numerous side when the planet is full.
+ *)
+const proc: balancePredatorsAndPrey (inout WaTor: wt) is func
+  local
+    var array integer: entities is 0 times 0;
+    var array integer: prey is 0 times 0;
+    var array integer: predators is 0 times 0;
+    var array integer: toPurge is 0 times 0;
+    var integer: index is 1;
+    var integer: entityId is 0;
+  begin
+    entities := getEntities(wt);
+    shuffleIntegers(entities);
+    if length(entities) >= MAX_ENTITIES - MAX_ENTITIES div 10 then
+      for index range 1 to length(entities) do
+        entityId := entities[index];
+        if wt.entities[entityId].prey then
+          prey &:= entityId;
+        else
+          predators &:= entityId;
+        end if;
+      end for;
+      if length(prey) > length(predators) then
+        for index range 1 to length(prey) do
+          if index <= DELETE_UNBALANCED_ENTITIES then
+            toPurge &:= prey[index];
+          end if;
+        end for;
+      else
+        for index range 1 to length(predators) do
+          if index <= DELETE_UNBALANCED_ENTITIES then
+            toPurge &:= predators[index];
+          end if;
+        end for;
+      end if;
+      for index range 1 to length(toPurge) do
+        entityId := toPurge[index];
+        wt.planet[wt.entities[entityId].row + 1]
+                  [wt.entities[entityId].col + 1] := 0;
+        wt.entities[entityId].alive := FALSE;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Run the simulation for a number of chronons, acting in random order.
+ *)
+const proc: run (inout WaTor: wt, in integer: iterationCount) is func
+  local
+    var array integer: allEntities is 0 times 0;
+    var array integer: remaining is 0 times 0;
+    var array integer: surroundingPrey is 0 times 0;
+    var array string: directions is 0 times "";
+    var integer: iteration is 1;
+    var integer: index is 1;
+    var integer: pick is 1;
+    var integer: entityId is 0;
+    var boolean: present is FALSE;
+  begin
+    for iteration range 1 to iterationCount do
+      allEntities := getEntities(wt);
+      while length(allEntities) > 0 do
+        pick := rand(1, length(allEntities));
+        entityId := allEntities[pick];
+        remaining := 0 times 0;
+        for index range 1 to length(allEntities) do
+          if index <> pick then
+            remaining &:= allEntities[index];
+          end if;
+        end for;
+        allEntities := remaining;
+        present := wt.entities[entityId].alive;
+        if present then
+          present := wt.planet[wt.entities[entityId].row + 1]
+                               [wt.entities[entityId].col + 1] = entityId;
+        end if;
+        if present then
+          directions := [] ("N", "E", "S", "W");
+          shuffleStrings(directions);
+          if wt.entities[entityId].prey then
+            performPreyActions(wt, entityId, directions);
+          else
+            surroundingPrey := getSurroundingPrey(wt, entityId);
+            if length(surroundingPrey) > 0 then
+              shuffleIntegers(surroundingPrey);
+              performPredatorActions(wt, entityId, TRUE,
+                  wt.entities[surroundingPrey[1]].row,
+                  wt.entities[surroundingPrey[1]].col, directions);
+            else
+              performPredatorActions(wt, entityId, FALSE, 0, 0, directions);
+            end if;
+          end if;
+        end if;
+      end while;
+      balancePredatorsAndPrey(wt);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var WaTor: wt is WaTor.value;
+    var Entity: preyEntity is Entity.value;
+    var Entity: predatorEntity is Entity.value;
+    var integer: preyId is 0;
+    var integer: predatorId is 0;
+    var integer: secondPreyId is 0;
+    var integer: childId is 0;
+  begin
+    preyEntity := newEntity(TRUE, 0, 0);
+    predatorEntity := newEntity(FALSE, 0, 0);
+    check(preyEntity.remainingReproductionTime = PREY_REPRODUCTION_TIME and
+          preyEntity.energyValue = -1, "prey defaults");
+    check(predatorEntity.remainingReproductionTime = PREDATOR_REPRODUCTION_TIME and
+          predatorEntity.energyValue = PREDATOR_INITIAL_ENERGY_VALUE,
+          "predator defaults");
+
+    wt := createEmptyWaTor(3, 3);
+    preyId := addEntityAt(wt, TRUE, 0, 1);
+    predatorId := addEntityAt(wt, FALSE, 1, 1);
+    secondPreyId := addEntityAt(wt, TRUE, 2, 1);
+    check(getSurroundingPrey(wt, predatorId) = [] (preyId, secondPreyId),
+          "predator sees prey north and south");
+
+    wt := createEmptyWaTor(3, 3);
+    preyId := addEntityAt(wt, TRUE, 1, 1);
+    moveAndReproduce(wt, preyId, [] ("N"));
+    check(wt.entities[preyId].row = 0 and wt.entities[preyId].col = 1 and
+          wt.entities[preyId].remainingReproductionTime =
+              PREY_REPRODUCTION_TIME - 1,
+          "prey moves north and loses one reproduction tick");
+    check(wt.planet[2][2] = 0, "old square is cleared");
+
+    wt := createEmptyWaTor(2, 1);
+    preyId := addEntityAt(wt, TRUE, 0, 1);
+    wt.entities[preyId].remainingReproductionTime := 0;
+    moveAndReproduce(wt, preyId, [] ("N", "W", "S", "E"));
+    childId := wt.planet[1][2];
+    check(wt.entities[preyId].remainingReproductionTime = PREY_REPRODUCTION_TIME and
+          childId <> 0 and wt.entities[childId].prey,
+          "prey reproduces after its timer reaches zero");
+    check(entityCount(wt) = 2, "reproduction adds one entity");
+
+    wt := createEmptyWaTor(2, 1);
+    preyId := addEntityAt(wt, TRUE, 0, 0);
+    predatorId := addEntityAt(wt, FALSE, 0, 1);
+    performPredatorActions(wt, predatorId, TRUE, 0, 0, 0 times "");
+    check(wt.entities[predatorId].row = 0 and wt.entities[predatorId].col = 0 and
+          wt.entities[predatorId].energyValue =
+              PREDATOR_INITIAL_ENERGY_VALUE + PREDATOR_FOOD_VALUE - 1,
+          "predator eats prey and gains energy");
+    check(wt.entities[preyId].alive = FALSE and entityCount(wt) = 1,
+          "eaten prey is removed");
+
+    wt := createEmptyWaTor(1, 1);
+    predatorId := addEntityAt(wt, FALSE, 0, 0);
+    wt.entities[predatorId].energyValue := 0;
+    performPredatorActions(wt, predatorId, FALSE, 0, 0, 0 times "");
+    check(entityCount(wt) = 0 and wt.entities[predatorId].alive = FALSE,
+          "predator with zero energy dies");
+
+    wt := createWaTor(10, 15);
+    check(wt.width = 10 and wt.height = 15 and length(wt.planet) = 15 and
+          length(wt.planet[1]) = 10, "populated planet dimensions");
+    check(entityCount(wt) = PREY_INITIAL_COUNT + PREDATOR_INITIAL_COUNT,
+          "initial population count");
+    finishTests("wa_tor");
+  end func;

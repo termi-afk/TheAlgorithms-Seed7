@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  Truncatable primes                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_037      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 1000000;
+
+const func array boolean: primeSieve (in integer: limit) is func
+  result
+    var array boolean: prime is 0 times FALSE;
+  local
+    var integer: number is 2;
+    var integer: multiple is 0;
+  begin
+    prime := (limit + 1) times TRUE;
+    prime[1] := FALSE;
+    while number * number <= limit do
+      if prime[number] then
+        multiple := number * number;
+        while multiple <= limit do
+          prime[multiple] := FALSE;
+          multiple +:= number;
+        end while;
+      end if;
+      number +:= 1;
+    end while;
+  end func;
+
+const func boolean: isTruncatable (in integer: number,
+    in array boolean: prime) is func
+  result
+    var boolean: truncatable is TRUE;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: divisor is 1;
+  begin
+    left := number;
+    right := number;
+    divisor := 1;
+    while divisor * 10 <= number do
+      divisor *:= 10;
+    end while;
+    while left > 0 do
+      if not prime[left] or not prime[right] then
+        truncatable := FALSE;
+      end if;
+      left := left div 10;
+      right := right mod divisor;
+      divisor := divisor div 10;
+    end while;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+    local
+      var array boolean: prime is 0 times FALSE;
+      var integer: number is 10;
+      var integer: found is 0;
+  begin
+    prime := primeSieve(LIMIT);
+    for number range 10 to LIMIT do
+      if prime[number] and isTruncatable(number, prime) then
+        total +:= number;
+        found +:= 1;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve = 748317, "problem 37");
+    finishTests("problem_037");
+  end func;

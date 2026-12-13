@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Polybius square cipher                                           *)
+(*  Ported from TheAlgorithms/Python: ciphers/polybius.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: SQUARE is "abcdefghiklmnopqrstuvwxyz";
+
+(**
+ *  Return the row and column of a letter; 'j' is folded to 'i'.
+ *)
+const func array integer: polybiusLetterToNumbers (in char: letter) is func
+  result
+    var array integer: numbers is 0 times 0;
+  local
+    var integer: index is 0;
+  begin
+    index := pos(SQUARE, lower(str(letter)));
+    if index = 0 then
+      raise RANGE_ERROR;
+    end if;
+    numbers := [] ((index - 1) mdiv 5 + 1, (index - 1) mod 5 + 1);
+  end func;
+
+(**
+ *  Return the letter at a row and column.
+ *)
+const func char: polybiusNumbersToLetter (in integer: row,
+                                          in integer: column) is func
+  result
+    var char: letter is ' ';
+  begin
+    if row < 1 or row > 5 or column < 1 or column > 5 then
+      raise RANGE_ERROR;
+    end if;
+    letter := SQUARE[(row - 1) * 5 + column];
+  end func;
+
+(**
+ *  Encode a message as digit pairs; spaces are kept.
+ *)
+const func string: polybiusEncode (in string: message) is func
+  result
+    var string: encoded is "";
+  local
+    var string: prepared is "";
+    var integer: index is 1;
+    var array integer: numbers is 0 times 0;
+  begin
+    prepared := replace(lower(message), "j", "i");
+    for index range 1 to length(prepared) do
+      if prepared[index] = ' ' then
+        encoded &:= " ";
+      else
+        numbers := polybiusLetterToNumbers(prepared[index]);
+        encoded &:= str(numbers[1]) & str(numbers[2]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Decode digit pairs, where a space stands for a word break.
+ *)
+const func string: polybiusDecode (in string: message) is func
+  result
+    var string: decoded is "";
+  local
+    var integer: index is 1;
+  begin
+    while index <= length(message) do
+      if message[index] = ' ' then
+        decoded &:= " ";
+        incr(index);
+      else
+        if index + 1 > length(message) then
+          raise RANGE_ERROR;
+        end if;
+        decoded &:= polybiusNumbersToLetter(ord(message[index]) - ord('0'),
+                                            ord(message[index + 1]) - ord('0'));
+        index +:= 2;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(polybiusLetterToNumbers('a') = [] (1, 1), "a is 1 1");
+    check(polybiusLetterToNumbers('u') = [] (4, 5), "u is 4 5");
+    check(polybiusNumbersToLetter(4, 5) = 'u', "4 5 is u");
+    check(polybiusNumbersToLetter(1, 1) = 'a', "1 1 is a");
+    check(polybiusEncode("test message") = "44154344 32154343112215",
+          "encode test message");
+    check(polybiusEncode("Test Message") = "44154344 32154343112215",
+          "encode is case insensitive");
+    check(polybiusDecode("44154344 32154343112215") = "test message",
+          "decode test message");
+    check(polybiusDecode("4415434432154343112215") = "testmessage",
+          "decode without spaces");
+    check(polybiusEncode("jig") = polybiusEncode("iig"), "j folds to i");
+    finishTests("polybius");
+  end func;

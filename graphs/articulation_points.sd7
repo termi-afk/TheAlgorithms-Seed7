@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Articulation points                                             *)
+(*  Ported from TheAlgorithms/Python: graphs/articulation_points.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const proc: searchArticulation (in intMatrix: graph, in integer: root,
+                                in integer: at, in integer: parent,
+                                inout array integer: low,
+                                inout array boolean: visited,
+                                inout array boolean: isArt,
+                                inout integer: outEdgeCount) is func
+  local
+    var integer: index is 1;
+    var integer: toVertex is 0;
+  begin
+    if parent = root then
+      outEdgeCount +:= 1;
+    end if;
+    visited[at + 1] := TRUE;
+    low[at + 1] := at;
+    for index range 1 to length(graph[at + 1]) do
+      toVertex := graph[at + 1][index];
+      if toVertex = parent then
+        noop;
+      elsif not visited[toVertex + 1] then
+        searchArticulation(graph, root, toVertex, at, low, visited,
+                           isArt, outEdgeCount);
+        if low[toVertex + 1] < low[at + 1] then
+          low[at + 1] := low[toVertex + 1];
+        end if;
+        if at < low[toVertex + 1] or at = low[toVertex + 1] then
+          isArt[at + 1] := TRUE;
+        end if;
+      elsif toVertex < low[at + 1] then
+        low[at + 1] := toVertex;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return the articulation points in ascending vertex order.
+ *)
+const func array integer: articulationPoints (in intMatrix: graph) is func
+  result
+    var array integer: points is 0 times 0;
+  local
+    var array integer: low is 0 times 0;
+    var array boolean: visited is 0 times FALSE;
+    var array boolean: isArt is 0 times FALSE;
+    var integer: outEdgeCount is 0;
+    var integer: vertex is 0;
+  begin
+    low := length(graph) times 0;
+    visited := length(graph) times FALSE;
+    isArt := length(graph) times FALSE;
+    for vertex range 0 to length(graph) - 1 do
+      if not visited[vertex + 1] then
+        outEdgeCount := 0;
+        searchArticulation(graph, vertex, vertex, -1, low, visited,
+                           isArt, outEdgeCount);
+        isArt[vertex + 1] := outEdgeCount > 1;
+      end if;
+    end for;
+    for vertex range 0 to length(graph) - 1 do
+      if isArt[vertex + 1] then
+        points &:= vertex;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    graph := [] ([] (1, 2), [] (0, 2), [] (0, 1, 3, 5), [] (2, 4),
+                 [] (3), [] (2, 6, 8), [] (5, 7), [] (6, 8), [] (5, 7));
+    check(articulationPoints(graph) = [] (2, 3, 5),
+          "sample graph has articulation points 2, 3 and 5");
+
+    graph := [] ([] (1), [] (0, 2), [] (1, 3), [] (2, 4), [] (3));
+    check(articulationPoints(graph) = [] (1, 2, 3),
+          "a path has every internal vertex as articulation point");
+
+    graph := [] ([] (1, 2), [] (0, 2), [] (0, 1));
+    check(articulationPoints(graph) = 0 times 0,
+          "a triangle has no articulation points");
+
+    graph := [] ([] (1), [] (0), [] (3), [] (2));
+    check(articulationPoints(graph) = 0 times 0,
+          "two disjoint edges have no articulation points");
+
+    graph := [] (0 times 0);
+    check(articulationPoints(graph) = 0 times 0,
+          "a single vertex has no articulation points");
+
+    graph := [] ([] (1, 2), [] (0), [] (0));
+    check(articulationPoints(graph) = [] (0),
+          "the root with two children is an articulation point");
+    finishTests("articulation_points");
+  end func;

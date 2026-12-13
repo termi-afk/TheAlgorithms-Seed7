@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Jaccard similarity                                              *)
+(*  Ported from TheAlgorithms/Python: maths/jaccard_similarity.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func boolean: contains (in array string: values, in string: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = value then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func float: jaccardSimilarity (in array string: setA,
+    in array string: setB, in boolean: alternativeUnion) is func
+  result
+    var float: similarity is 0.0;
+  local
+    var array string: intersection is 0 times "";
+    var array string: union is 0 times "";
+    var integer: index is 1;
+    var integer: unionLength is 0;
+  begin
+    for index range 1 to length(setA) do
+      if contains(setB, setA[index]) then
+        intersection &:= setA[index];
+      end if;
+    end for;
+    if alternativeUnion then
+      unionLength := length(setA) + length(setB);
+    else
+      union := setA;
+      for index range 1 to length(setB) do
+        if not contains(setA, setB[index]) then
+          union &:= setB[index];
+        end if;
+      end for;
+      unionLength := length(union);
+    end if;
+    similarity := flt(length(intersection)) / flt(unionLength);
+  end func;
+
+const proc: main is func
+  local
+    const array string: setA is [] ("a", "b", "c", "d", "e");
+    const array string: setB is [] ("c", "d", "e", "f", "h", "i");
+  begin
+    check(jaccardSimilarity(setA, setB, FALSE) = 0.375,
+        "similarity of two five element sets");
+    check(jaccardSimilarity(setA, setA, FALSE) = 1.0,
+        "a set has similarity one with itself");
+    check(jaccardSimilarity(setA, setA, TRUE) = 0.5,
+        "alternative union doubles a set");
+    check(jaccardSimilarity(setB, [] ("a", "b", "c", "d"), FALSE) = 0.25,
+        "similarity is symmetric");
+    check(jaccardSimilarity(setB, [] ("a", "b", "c", "d"), TRUE) = 0.2,
+        "alternative union with four element set");
+    check(jaccardSimilarity([] ("a", "b"), [] ("c", "d"), FALSE) = 0.0,
+        "disjoint sets have zero similarity");
+    finishTests("jaccard_similarity");
+  end func;
