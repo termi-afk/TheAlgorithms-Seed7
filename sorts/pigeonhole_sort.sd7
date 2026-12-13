@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Pigeonhole sort                                                 *)
+(*  Ported from TheAlgorithms/Python: sorts/pigeonhole_sort.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort ``a`` in place with pigeonhole sort (destructive, as upstream).
+ *  Time complexity: O(n + k) where k is the value range.
+ *)
+const proc: pigeonholeSort (inout array integer: a) is func
+  local
+    var integer: minVal is 0;
+    var integer: maxVal is 0;
+    var integer: holeSize is 0;
+    var integer: index is 1;
+    var integer: hole is 1;
+    var integer: position is 1;
+    var array integer: holes is 0 times 0;
+  begin
+    if length(a) <> 0 then
+      minVal := a[1];
+      maxVal := a[1];
+      for index range 2 to length(a) do
+        if a[index] < minVal then
+          minVal := a[index];
+        elsif a[index] > maxVal then
+          maxVal := a[index];
+        end if;
+      end for;
+      holeSize := maxVal - minVal + 1;
+      holes := holeSize times 0;
+      for index range 1 to length(a) do
+        incr(holes[a[index] - minVal + 1]);
+      end for;
+      position := 1;
+      for hole range 1 to holeSize do
+        while holes[hole] > 0 do
+          decr(holes[hole]);
+          a[position] := hole + minVal - 1;
+          incr(position);
+        end while;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: values is [] (8, 3, 2, 7, 4, 6, 8);
+    var array integer: duplicates is [] (4, 1, 4, 2, 1);
+    var array integer: empty is 0 times 0;
+    var array integer: single is [] (5);
+  begin
+    pigeonholeSort(values);
+    check(values = [] (2, 3, 4, 6, 7, 8, 8),
+          "sorts a collection in place");
+    pigeonholeSort(duplicates);
+    check(duplicates = [] (1, 1, 2, 4, 4),
+          "handles duplicates");
+    pigeonholeSort(empty);
+    check(empty = (0 times 0),
+          "empty collection stays empty");
+    pigeonholeSort(single);
+    check(single = [] (5),
+          "single element is already sorted");
+    finishTests("pigeonhole_sort");
+  end func;

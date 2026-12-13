@@ -1,0 +1,67 @@
+(********************************************************************)
+(*  Wiggle sort                                                     *)
+(*  Ported from TheAlgorithms/Python: sorts/wiggle_sort.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Reorder ``nums`` so that nums[1] <= nums[2] >= nums[3] <= nums[4] ...
+ *  (the upstream predicate uses strict comparisons).  The array is
+ *  modified in place and also returned.
+ *)
+const func array integer: wiggleSort (in array integer: values) is func
+  result
+    var array integer: nums is 0 times 0;
+  local
+    var integer: index is 2;
+    var integer: temp is 0;
+  begin
+    nums := values;
+    for index range 2 to length(nums) do
+      if (index mod 2 = 0 and nums[index - 1] > nums[index]) or
+         (index mod 2 = 1 and nums[index - 1] < nums[index]) then
+        temp := nums[index - 1];
+        nums[index - 1] := nums[index];
+        nums[index] := temp;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return TRUE when ``nums`` satisfies the wiggle predicate of the
+ *  upstream docstring: nums[0] <= nums[1] >= nums[2] <= nums[3] ...
+ *)
+const func boolean: isWiggleSorted (in array integer: nums) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 2;
+  begin
+    for index range 2 to length(nums) do
+      if index mod 2 = 0 then
+        if nums[index - 1] > nums[index] then
+          valid := FALSE;
+        end if;
+      elsif nums[index - 1] < nums[index] then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: example is [] (3, 5, 2, 1, 6, 4);
+    var array integer: result is 0 times 0;
+  begin
+    check(wiggleSort([] (0, 5, 3, 2, 2)) = [] (0, 5, 2, 3, 2),
+          "matches the first upstream doctest");
+    check(wiggleSort(0 times 0) = (0 times 0), "handles empty input");
+    check(wiggleSort([] (-2, -5, -45)) = [] (-5, -2, -45),
+          "matches the negative doctest");
+    result := wiggleSort(example);
+    check(isWiggleSorted(result), "produces a valid wiggle ordering");
+    check(length(result) = length(example), "keeps every element");
+    finishTests("wiggle_sort");
+  end func;

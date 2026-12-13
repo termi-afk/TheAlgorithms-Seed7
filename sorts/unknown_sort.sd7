@@ -1,0 +1,94 @@
+(********************************************************************)
+(*  Unknown sort (min/max merge sort)                               *)
+(*  Ported from TheAlgorithms/Python: sorts/unknown_sort.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return a copy of ``collection`` with its first occurrence of ``value``
+ *  removed, mirroring list.remove in the upstream implementation.
+ *)
+const func array integer: removeFirstValue (in array integer: collection,
+                                            in integer: value) is func
+  result
+    var array integer: reduced is 0 times 0;
+  local
+    var integer: index is 1;
+    var boolean: removed is FALSE;
+  begin
+    for index range 1 to length(collection) do
+      if not removed and collection[index] = value then
+        removed := TRUE;
+      else
+        reduced &:= [] (collection[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Reverse a copy of ``values``.
+ *)
+const func array integer: reverseValues (in array integer: values) is func
+  result
+    var array integer: reversed is 0 times 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range length(values) downto 1 do
+      reversed &:= [] (values[index]);
+    end for;
+  end func;
+
+(**
+ *  Sort ``collection`` by repeatedly extracting its minimum and maximum,
+ *  collecting minima at the front and maxima at the back.
+ *  Best case O(n), worst case O(n^2) because min/max/remove scan the list.
+ *)
+const func array integer: mergeSort (in array integer: collection) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var array integer: remaining is 0 times 0;
+    var array integer: startValues is 0 times 0;
+    var array integer: endValues is 0 times 0;
+    var integer: minimum is 0;
+    var integer: maximum is 0;
+    var integer: index is 1;
+  begin
+    remaining := collection;
+    while length(remaining) > 1 do
+      minimum := remaining[1];
+      maximum := remaining[1];
+      for index range 2 to length(remaining) do
+        if remaining[index] < minimum then
+          minimum := remaining[index];
+        end if;
+        if remaining[index] > maximum then
+          maximum := remaining[index];
+        end if;
+      end for;
+      startValues &:= [] (minimum);
+      endValues &:= [] (maximum);
+      remaining := removeFirstValue(remaining, minimum);
+      remaining := removeFirstValue(remaining, maximum);
+    end while;
+    endValues := reverseValues(endValues);
+    sorted := startValues & remaining & endValues;
+  end func;
+
+const proc: main is func
+  begin
+    check(mergeSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts the upstream example");
+    check(mergeSort(0 times 0) = (0 times 0), "handles empty input");
+    check(mergeSort([] (-2, -5, -45)) = [] (-45, -5, -2),
+          "sorts negative values");
+    check(mergeSort([] (1, 2, 3)) = [] (1, 2, 3), "keeps sorted input");
+    check(mergeSort([] (9, 4, 7, 1, 8, 3)) = [] (1, 3, 4, 7, 8, 9),
+          "sorts an even-length mixed input");
+    check(mergeSort([] (2, 2, 2)) = [] (2, 2, 2), "keeps duplicates");
+    check(mergeSort([] (42)) = [] (42), "handles a single element");
+    finishTests("unknown_sort");
+  end func;

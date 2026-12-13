@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Adaptive merge sort                                             *)
+(*  Ported from TheAlgorithms/Python: sorts/adaptive_merge_sort.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Merge the two sorted halves ``low .. mid`` and ``mid + 1 .. high``
+ *  of ``array``, using ``aux`` as scratch space.
+ *)
+const proc: mergeParts (inout array integer: arr, inout array integer: aux,
+                        in integer: low, in integer: mid, in integer: high) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+  begin
+    i := low;
+    j := mid + 1;
+    for k range low to high do
+      if i > mid then
+        aux[k] := arr[j];
+        incr(j);
+      elsif j > high then
+        aux[k] := arr[i];
+        incr(i);
+      elsif arr[j] >= arr[i] then
+        aux[k] := arr[i];
+        incr(i);
+      else
+        aux[k] := arr[j];
+        incr(j);
+      end if;
+    end for;
+    for k range low to high do
+      arr[k] := aux[k];
+    end for;
+  end func;
+
+(**
+ *  Recursive adaptive merge sort.  ``array`` and ``aux`` are swapped
+ *  between levels so that a half that is already ordered can simply be
+ *  copied back.
+ *)
+const proc: adaptiveMergeSortHelper (inout array integer: arr,
+                                     inout array integer: aux,
+                                     in integer: low, in integer: high) is func
+  local
+    var integer: mid is 0;
+    var integer: k is 0;
+  begin
+    if high > low then
+      mid := (low + high) div 2;
+      adaptiveMergeSortHelper(aux, arr, low, mid);
+      adaptiveMergeSortHelper(aux, arr, mid + 1, high);
+      if arr[mid + 1] >= arr[mid] then
+        for k range low to high do
+          arr[k] := aux[k];
+        end for;
+      else
+        mergeParts(arr, aux, low, mid, high);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Sort a copy of ``values`` with adaptive merge sort.
+ *  Time complexity: O(n log n), space complexity: O(n).
+ *)
+const func array integer: adaptiveMergeSort (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var array integer: aux is 0 times 0;
+  begin
+    sorted := values;
+    if length(sorted) >= 2 then
+      aux := values;
+      adaptiveMergeSortHelper(sorted, aux, 1, length(sorted));
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(adaptiveMergeSort([] (4, 3, 2, 1)) = [] (1, 2, 3, 4),
+          "sorts descending input");
+    check(adaptiveMergeSort([] (1, 2, 3, 4)) = [] (1, 2, 3, 4),
+          "keeps sorted input");
+    check(adaptiveMergeSort([] (5, 1, 4, 2, 8)) = [] (1, 2, 4, 5, 8),
+          "sorts mixed input");
+    check(adaptiveMergeSort([] (-3, 7, -3, 0, 2)) = [] (-3, -3, 0, 2, 7),
+          "sorts negatives and duplicates");
+    check(adaptiveMergeSort(0 times 0) = (0 times 0),
+          "handles empty input");
+    check(adaptiveMergeSort([] (42)) = [] (42),
+          "handles single element");
+    check(adaptiveMergeSort([] (2, 1, 2, 1, 2, 1)) = [] (1, 1, 1, 2, 2, 2),
+          "sorts alternating input");
+    finishTests("adaptive_merge_sort");
+  end func;

@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Bucket sort                                                     *)
+(*  Ported from TheAlgorithms/Python: sorts/bucket_sort.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort one bucket with insertion sort.
+ *)
+const proc: sortBucket (inout array integer: bucket) is func
+  local
+    var integer: index is 1;
+    var integer: value is 0;
+    var integer: position is 1;
+  begin
+    for index range 2 to length(bucket) do
+      value := bucket[index];
+      position := index;
+      while position > 1 and value < bucket[position - 1] do
+        bucket[position] := bucket[position - 1];
+        decr(position);
+      end while;
+      bucket[position] := value;
+    end for;
+  end func;
+
+(**
+ *  Sort a copy of ``myList`` with bucket sort into ``bucketCount`` buckets.
+ *  Time complexity: O(n + k) for a good distribution.
+ *)
+const func array integer: bucketSort (in array integer: myList,
+                                       in integer: bucketCount) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: minValue is 0;
+    var integer: maxValue is 0;
+    var integer: index is 1;
+    var integer: bucketIndex is 1;
+    var integer: bucketNumber is 1;
+    var array array integer: buckets is 0 times (0 times 0);
+  begin
+    if length(myList) = 0 or bucketCount <= 0 then
+      sorted := 0 times 0;
+    else
+      minValue := myList[1];
+      maxValue := myList[1];
+      for index range 2 to length(myList) do
+        if myList[index] < minValue then
+          minValue := myList[index];
+        elsif myList[index] > maxValue then
+          maxValue := myList[index];
+        end if;
+      end for;
+      if minValue = maxValue then
+        sorted := myList;
+      else
+        buckets := bucketCount times (0 times 0);
+        for index range 1 to length(myList) do
+          bucketIndex := ((myList[index] - minValue) * bucketCount) div
+                         (maxValue - minValue + 1);
+          if bucketIndex >= bucketCount then
+            bucketIndex := bucketCount - 1;
+          end if;
+          buckets[bucketIndex + 1] &:= myList[index];
+        end for;
+        sorted := 0 times 0;
+        for bucketNumber range 1 to bucketCount do
+          sortBucket(buckets[bucketNumber]);
+          sorted &:= buckets[bucketNumber];
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func array integer: bucketSort (in array integer: myList) is func
+  result
+    var array integer: sorted is 0 times 0;
+  begin
+    sorted := bucketSort(myList, 10);
+  end func;
+
+const proc: main is func
+  begin
+    check(bucketSort([] (-1, 2, -5, 0)) = [] (-5, -1, 0, 2),
+          "sorts negative values");
+    check(bucketSort([] (9, 8, 7, 6, -12)) = [] (-12, 6, 7, 8, 9),
+          "sorts a mixed collection");
+    check(bucketSort(0 times 0) = (0 times 0),
+          "empty collection stays empty");
+    check(bucketSort([] (1, 2, 2, 1, 1, 3)) = [] (1, 1, 1, 2, 2, 3),
+          "handles duplicates");
+    check(bucketSort([] (5, 5, 5, 5, 5)) = [] (5, 5, 5, 5, 5),
+          "handles a single distinct value");
+    check(bucketSort([] (1000, -1000, 500, -500, 0)) =
+          [] (-1000, -500, 0, 500, 1000),
+          "sorts widely spread values");
+    check(bucketSort([] (9, 2, 7, 1, 5), 3) = [] (1, 2, 5, 7, 9),
+          "honours a custom bucket count");
+    finishTests("bucket_sort");
+  end func;

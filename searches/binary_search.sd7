@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  Binary search                                                   *)
+(*  Ported from TheAlgorithms/Python: searches/binary_search.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return TRUE when ``sortedCollection`` is in ascending order.
+ *)
+const func boolean: binaryIsSorted (in array integer: sortedCollection) is func
+  result
+    var boolean: sorted is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 2 to length(sortedCollection) do
+      if sortedCollection[index - 1] > sortedCollection[index] then
+        sorted := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return the 1-based index of the leftmost occurrence of ``item``,
+ *  or -1 when it is absent.  ``sortedCollection`` must be ascending.
+ *)
+const func integer: binarySearch (in array integer: sortedCollection,
+                                  in integer: item) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: midpoint is 1;
+    var integer: currentItem is 0;
+  begin
+    left := 1;
+    right := length(sortedCollection);
+    while left <= right do
+      midpoint := left + (right - left) div 2;
+      currentItem := sortedCollection[midpoint];
+      if currentItem = item then
+        found := midpoint;
+        right := midpoint - 1;
+      elsif item < currentItem then
+        right := midpoint - 1;
+      else
+        left := midpoint + 1;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Recursive binary search over the 1-based inclusive bounds ``left .. right``.
+ *  Returns the leftmost found index or -1.
+ *)
+const func integer: binarySearchByRecursion (in array integer: sortedCollection,
+                                             in integer: item, in integer: left,
+                                             in integer: right) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: midpoint is 1;
+    var integer: currentItem is 0;
+    var integer: leftmost is -1;
+  begin
+    if right >= left then
+      midpoint := left + (right - left) div 2;
+      currentItem := sortedCollection[midpoint];
+      if currentItem = item then
+        leftmost := binarySearchByRecursion(sortedCollection, item, left, midpoint - 1);
+        if leftmost <> -1 then
+          found := leftmost;
+        else
+          found := midpoint;
+        end if;
+      elsif item < currentItem then
+        found := binarySearchByRecursion(sortedCollection, item, left, midpoint - 1);
+      else
+        found := binarySearchByRecursion(sortedCollection, item, midpoint + 1, right);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return all 1-based indexes of ``item`` in ``sortedCollection``.
+ *)
+const func array integer: binarySearchWithDuplicates (
+    in array integer: sortedCollection, in integer: item) is func
+  result
+    var array integer: found is 0 times 0;
+  local
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: midpoint is 1;
+    var integer: lower is 1;
+    var integer: upper is 1;
+    var integer: index is 1;
+  begin
+    left := 1;
+    right := length(sortedCollection) + 1;
+    while left < right do
+      midpoint := left + (right - left) div 2;
+      if sortedCollection[midpoint] < item then
+        left := midpoint + 1;
+      else
+        right := midpoint;
+      end if;
+    end while;
+    lower := left;
+    left := 1;
+    right := length(sortedCollection) + 1;
+    while left < right do
+      midpoint := left + (right - left) div 2;
+      if sortedCollection[midpoint] <= item then
+        left := midpoint + 1;
+      else
+        right := midpoint;
+      end if;
+    end while;
+    upper := left;
+    if lower < upper then
+      for index range lower to upper - 1 do
+        found &:= index;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: collection is [] (0, 5, 7, 10, 15);
+    const array integer: duplicated is [] (1, 2, 4, 4, 4, 6, 7);
+    const array integer: repeated is [] (0, 5, 7, 10, 10, 10);
+  begin
+    check(binarySearch(collection, 0) = 1, "finds the first element");
+    check(binarySearch(collection, 15) = 5, "finds the last element");
+    check(binarySearch(collection, 5) = 2, "finds a middle element");
+    check(binarySearch(collection, 6) = -1, "returns -1 for a missing element");
+    check(binarySearch(duplicated, 4) = 3, "returns the leftmost duplicate");
+    check(binarySearch(repeated, 10) = 4, "returns the leftmost of three duplicates");
+    check(binarySearch(0 times 0, 1) = -1, "handles an empty collection");
+    check(binarySearchByRecursion(collection, 5, 1, 5) = 2,
+          "recursive search finds a middle element");
+    check(binarySearchByRecursion(duplicated, 4, 1, 7) = 3,
+          "recursive search returns the leftmost duplicate");
+    check(binarySearchWithDuplicates(duplicated, 4) = [] (3, 4, 5),
+          "reports every duplicate index");
+    check(binarySearchWithDuplicates(duplicated, 5) = (0 times 0),
+          "reports no index for a missing element");
+    check(binaryIsSorted(collection) = TRUE and binaryIsSorted([] (2, 1)) = FALSE,
+          "validates ascending order");
+    finishTests("binary_search");
+  end func;

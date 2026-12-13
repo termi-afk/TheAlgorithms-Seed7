@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Flash sort                                                      *)
+(*  Ported from TheAlgorithms/Python: sorts/flash_sort.py            *)
+(*  Distribution sort: O(n) for uniformly distributed data.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the 1-based class (bucket) of ``value`` for ``m`` classes.
+ *)
+const func integer: flashClass (in integer: value, in integer: minVal,
+                                in integer: maxVal, in integer: m) is func
+  result
+    var integer: classIndex is 1;
+  begin
+    classIndex := ((m - 1) * (value - minVal)) div (maxVal - minVal) + 1;
+    if classIndex > m then
+      classIndex := m;
+    end if;
+  end func;
+
+(**
+ *  Sort a copy of ``values`` with flash sort: classify values into
+ *  buckets, permute them into place, then finish with insertion sort.
+ *)
+const func array integer: flashSort (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: minVal is 0;
+    var integer: maxVal is 0;
+    var integer: m is 0;
+    var array integer: classSizes is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: moves is 0;
+    var integer: flash is 0;
+    var integer: pos is 0;
+    var integer: temp is 0;
+    var integer: keyValue is 0;
+  begin
+    sorted := values;
+    n := length(sorted);
+    if n > 1 then
+      minVal := sorted[1];
+      maxVal := sorted[1];
+      for i range 2 to n do
+        if sorted[i] < minVal then
+          minVal := sorted[i];
+        end if;
+        if sorted[i] > maxVal then
+          maxVal := sorted[i];
+        end if;
+      end for;
+      if minVal <> maxVal then
+        m := (45 * n) div 100;
+        if m < 1 then
+          m := 1;
+        end if;
+        classSizes := m times 0;
+        for i range 1 to n do
+          k := flashClass(sorted[i], minVal, maxVal, m);
+          classSizes[k] +:= 1;
+        end for;
+        for i range 2 to m do
+          classSizes[i] +:= classSizes[i - 1];
+        end for;
+        moves := 0;
+        j := 1;
+        k := m;
+        while moves < n - 1 do
+          while j > classSizes[k] do
+            incr(j);
+            k := flashClass(sorted[j], minVal, maxVal, m);
+          end while;
+          flash := sorted[j];
+          while j <> classSizes[k] + 1 do
+            k := flashClass(flash, minVal, maxVal, m);
+            decr(classSizes[k]);
+            pos := classSizes[k] + 1;
+            temp := sorted[pos];
+            sorted[pos] := flash;
+            flash := temp;
+            incr(moves);
+          end while;
+        end while;
+        for i range 2 to n do
+          keyValue := sorted[i];
+          j := i - 1;
+          while j >= 1 and sorted[j] > keyValue do
+            sorted[j + 1] := sorted[j];
+            decr(j);
+          end while;
+          sorted[j + 1] := keyValue;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(flashSort([] (4, 2, 7, 1, 9, 3)) = [] (1, 2, 3, 4, 7, 9),
+          "sorts mixed input");
+    check(flashSort(0 times 0) = (0 times 0), "sorts empty input");
+    check(flashSort([] (5)) = [] (5), "handles single element");
+    check(flashSort([] (3, 3, 3, 3)) = [] (3, 3, 3, 3),
+          "handles equal elements");
+    check(flashSort([] (-1, -5, 0, 3, 2)) = [] (-5, -1, 0, 2, 3),
+          "sorts negatives");
+    check(flashSort([] (10, 9, 8, 7, 6, 5, 4, 3, 2, 1)) =
+          [] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10), "sorts reversed input");
+    check(flashSort([] (6, 6, 4, 4, 6)) = [] (4, 4, 6, 6, 6),
+          "sorts duplicates");
+    check(flashSort([] (8, 3, 8, 6, 8)) = [] (3, 6, 8, 8, 8),
+          "sorts repeated maxima");
+    finishTests("flash_sort");
+  end func;

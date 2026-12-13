@@ -1,0 +1,192 @@
+(********************************************************************)
+(*  MSD radix sort                                                  *)
+(*  Ported from TheAlgorithms/Python: sorts/msd_radix_sort.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Number of bits needed to represent ``value`` (0 for zero).
+ *)
+const func integer: bitsNeeded (in integer: value) is func
+  result
+    var integer: bits is 0;
+  local
+    var integer: remaining is 0;
+  begin
+    remaining := value;
+    while remaining > 0 do
+      incr(bits);
+      remaining := remaining div 2;
+    end while;
+  end func;
+
+(**
+ *  Recursively sort ``values`` on the bit at ``bitPosition`` (counted
+ *  from the right, 1-based). Numbers with a 0 at that position come
+ *  first, numbers with a 1 come last.
+ *)
+const func array integer: msdRadixSortRec (in array integer: values,
+                                           in integer: bitPosition) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var array integer: zeros is 0 times 0;
+    var array integer: ones is 0 times 0;
+    var integer: powerOfTwo is 1;
+    var integer: index is 0;
+    var integer: k is 0;
+  begin
+    if bitPosition = 0 or length(values) <= 1 then
+      sorted := values;
+    else
+      zeros := 0 times 0;
+      ones := 0 times 0;
+      powerOfTwo := 1;
+      for k range 1 to bitPosition - 1 do
+        powerOfTwo *:= 2;
+      end for;
+      for index range 1 to length(values) do
+        if (values[index] div powerOfTwo) mod 2 = 1 then
+          ones &:= values[index];
+        else
+          zeros &:= values[index];
+        end if;
+      end for;
+      zeros := msdRadixSortRec(zeros, bitPosition - 1);
+      ones := msdRadixSortRec(ones, bitPosition - 1);
+      sorted := zeros & ones;
+    end if;
+  end func;
+
+(**
+ *  Return a sorted copy of ``values`` with MSD radix sort. All values
+ *  must be non-negative.
+ *)
+const func array integer: msdRadixSort (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: mostBits is 0;
+    var integer: index is 0;
+    var integer: bits is 0;
+  begin
+    if length(values) <= 1 then
+      sorted := values;
+    else
+      for index range 1 to length(values) do
+        bits := bitsNeeded(values[index]);
+        if bits > mostBits then
+          mostBits := bits;
+        end if;
+      end for;
+      sorted := msdRadixSortRec(values, mostBits);
+    end if;
+  end func;
+
+(**
+ *  In-place MSD radix sort of the half-open range [beginIndex, endIndex)
+ *  of 0-based positions.
+ *)
+const proc: msdRadixSortInplaceRec (inout array integer: list,
+                                    in integer: bitPosition,
+                                    in integer: beginIndex,
+                                    in integer: endIndex) is func
+  local
+    var integer: pos is 0;
+    var integer: j is 0;
+    var integer: powerOfTwo is 1;
+    var integer: k is 0;
+    var integer: temp is 0;
+    var boolean: changed is FALSE;
+  begin
+    if bitPosition <> 0 and endIndex - beginIndex > 1 then
+      powerOfTwo := 1;
+      for k range 1 to bitPosition - 1 do
+        powerOfTwo *:= 2;
+      end for;
+
+      pos := beginIndex;
+      j := endIndex - 1;
+      while pos <= j do
+        changed := FALSE;
+        if (list[pos + 1] div powerOfTwo) mod 2 = 0 then
+          incr(pos);
+          changed := TRUE;
+        end if;
+        if (list[j + 1] div powerOfTwo) mod 2 = 1 then
+          decr(j);
+          changed := TRUE;
+        end if;
+        if not changed then
+          temp := list[pos + 1];
+          list[pos + 1] := list[j + 1];
+          list[j + 1] := temp;
+          decr(j);
+          if j <> pos then
+            incr(pos);
+          end if;
+        end if;
+      end while;
+
+      msdRadixSortInplaceRec(list, bitPosition - 1, beginIndex, pos);
+      msdRadixSortInplaceRec(list, bitPosition - 1, pos, endIndex);
+    end if;
+  end func;
+
+(**
+ *  Sort ``list`` in place with MSD radix sort. All values must be
+ *  non-negative.
+ *)
+const proc: msdRadixSortInplace (inout array integer: list) is func
+  local
+    var integer: mostBits is 0;
+    var integer: index is 0;
+    var integer: bits is 0;
+  begin
+    if length(list) > 1 then
+      for index range 1 to length(list) do
+        bits := bitsNeeded(list[index]);
+        if bits > mostBits then
+          mostBits := bits;
+        end if;
+      end for;
+      msdRadixSortInplaceRec(list, mostBits, 0, length(list));
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: data is 0 times 0;
+  begin
+    check(msdRadixSort([] (40, 12, 1, 100, 4)) = [] (1, 4, 12, 40, 100),
+          "sorts the first doctest example");
+    check(msdRadixSort(0 times 0) = (0 times 0), "handles empty input");
+    check(msdRadixSort([] (123, 345, 123, 80)) = [] (80, 123, 123, 345),
+          "handles duplicates");
+    check(msdRadixSort([] (1209, 834598, 1, 540402, 45)) =
+          [] (1, 45, 1209, 540402, 834598), "sorts mixed bit lengths");
+    check(msdRadixSort([] (0)) = [] (0), "handles zero");
+
+    data := [] (1, 345, 23, 89, 0, 3);
+    msdRadixSortInplace(data);
+    check(data = [] (0, 1, 3, 23, 89, 345), "in-place sort of doctest array");
+
+    data := [] (1, 43, 0, 0, 0, 24, 3, 3);
+    msdRadixSortInplace(data);
+    check(data = [] (0, 0, 0, 1, 3, 3, 24, 43),
+          "in-place sort with duplicates");
+
+    data := [] (45, 2, 32, 24, 534, 2932);
+    msdRadixSortInplaceRec(data, 1, 0, 3);
+    check(data = [] (32, 2, 45, 24, 534, 2932),
+          "in-place partial sort bit position 1");
+
+    data := [] (0, 2, 1, 3, 12, 10, 4, 90, 54, 2323, 756);
+    msdRadixSortInplaceRec(data, 2, 4, 7);
+    check(data = [] (0, 2, 1, 3, 12, 4, 10, 90, 54, 2323, 756),
+          "in-place partial sort bit position 2");
+    finishTests("msd_radix_sort");
+  end func;

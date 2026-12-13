@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Interpolation search                                            *)
+(*  Ported from TheAlgorithms/Python: searches/interpolation_search.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the 1-based index of ``item`` in ``sortedCollection``, or -1.
+ *  Time complexity: O(log log n) for uniformly distributed data.
+ *)
+const func integer: interpolationSearch (in array integer: sortedCollection,
+                                         in integer: item) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: point is 1;
+    var integer: currentItem is 0;
+  begin
+    left := 1;
+    right := length(sortedCollection);
+    while left <= right do
+      if sortedCollection[left] = sortedCollection[right] then
+        if sortedCollection[left] = item then
+          found := left;
+        end if;
+        left := right + 1;
+      else
+        point := left + ((item - sortedCollection[left]) * (right - left)) div
+                 (sortedCollection[right] - sortedCollection[left]);
+        if point < 1 or point > length(sortedCollection) then
+          left := right + 1;
+        else
+          currentItem := sortedCollection[point];
+          if currentItem = item then
+            found := point;
+            left := right + 1;
+          elsif point < left then
+            right := left;
+            left := point;
+          elsif point > right then
+            left := right;
+            right := point;
+          elsif item < currentItem then
+            right := point - 1;
+          else
+            left := point + 1;
+          end if;
+        end if;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Recursive interpolation search over the 1-based inclusive bounds.
+ *)
+const func integer: interpolationSearchByRecursion (
+    in array integer: sortedCollection, in integer: item,
+    in integer: left, in integer: right) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: point is 1;
+  begin
+    if left <= right then
+      if sortedCollection[left] = sortedCollection[right] then
+        if sortedCollection[left] = item then
+          found := left;
+        end if;
+      else
+        point := left + ((item - sortedCollection[left]) * (right - left)) div
+                 (sortedCollection[right] - sortedCollection[left]);
+        if point < 1 or point > length(sortedCollection) then
+          found := -1;
+        elsif sortedCollection[point] = item then
+          found := point;
+        elsif point < left then
+          found := interpolationSearchByRecursion(sortedCollection, item, point, left);
+        elsif point > right then
+          found := interpolationSearchByRecursion(sortedCollection, item, right, left);
+        elsif sortedCollection[point] > item then
+          found := interpolationSearchByRecursion(sortedCollection, item, left,
+                                                   point - 1);
+        else
+          found := interpolationSearchByRecursion(sortedCollection, item, point + 1,
+                                                   right);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: interpolationSearchByRecursion (
+    in array integer: sortedCollection, in integer: item) is func
+  result
+    var integer: found is -1;
+  begin
+    found := interpolationSearchByRecursion(sortedCollection, item, 1,
+                                            length(sortedCollection));
+  end func;
+
+const proc: main is func
+  local
+    const array integer: sequence is [] (1, 2, 3, 4, 5);
+    const array integer: visible is [] (0, 5, 7, 10, 15);
+  begin
+    check(interpolationSearch(sequence, 2) = 2, "finds the second element");
+    check(interpolationSearch(sequence, 4) = 4, "finds the fourth element");
+    check(interpolationSearch(sequence, 6) = -1, "returns -1 for a missing element");
+    check(interpolationSearch(0 times 0, 1) = -1, "handles an empty collection");
+    check(interpolationSearch([] (100), 100) = 1, "handles a single element");
+    check(interpolationSearch(sequence, 0) = -1, "returns -1 below the range");
+    check(interpolationSearch(sequence, 7) = -1, "returns -1 above the range");
+    check(interpolationSearch([] (5, 5, 5, 5, 5), 3) = -1,
+          "handles a constant collection");
+    check(interpolationSearchByRecursion(visible, 0) = 1,
+          "recursive search finds the first element");
+    check(interpolationSearchByRecursion(visible, 15) = 5,
+          "recursive search finds the last element");
+    check(interpolationSearchByRecursion(visible, 100) = -1,
+          "recursive search returns -1 above the range");
+    check(interpolationSearchByRecursion([] (0, 3, 6, 12, 14, 15, 20), 10) = -1,
+          "recursive search returns -1 for a gap");
+    finishTests("interpolation_search");
+  end func;

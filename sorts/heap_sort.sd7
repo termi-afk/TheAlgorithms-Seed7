@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Heap sort                                                       *)
+(*  Ported from TheAlgorithms/Python: sorts/heap_sort.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Restore the max-heap property of the subtree rooted at ``index``.
+ *  ``heapSize`` is the number of elements participating in the heap.
+ *)
+const proc: heapify (inout array integer: unsorted, in integer: index,
+                     in integer: heapSize) is func
+  local
+    var integer: largest is 1;
+    var integer: leftIndex is 1;
+    var integer: rightIndex is 1;
+    var integer: temp is 0;
+  begin
+    largest := index;
+    leftIndex := 2 * index;
+    rightIndex := 2 * index + 1;
+    if leftIndex <= heapSize and unsorted[largest] < unsorted[leftIndex] then
+      largest := leftIndex;
+    end if;
+    if rightIndex <= heapSize and unsorted[largest] < unsorted[rightIndex] then
+      largest := rightIndex;
+    end if;
+    if largest <> index then
+      temp := unsorted[largest];
+      unsorted[largest] := unsorted[index];
+      unsorted[index] := temp;
+      heapify(unsorted, largest, heapSize);
+    end if;
+  end func;
+
+(**
+ *  Sort a copy of ``unsorted`` with heap sort.
+ *  Time complexity: O(n log n); space complexity O(n).
+ *)
+const func array integer: heapSort (in array integer: unsorted) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: item is 0;
+    var integer: temp is 0;
+  begin
+    sorted := unsorted;
+    for item range length(sorted) div 2 downto 1 do
+      heapify(sorted, item, length(sorted));
+    end for;
+    for item range length(sorted) downto 2 do
+      temp := sorted[1];
+      sorted[1] := sorted[item];
+      sorted[item] := temp;
+      heapify(sorted, 1, item - 1);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(heapSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts a mixed collection");
+    check(heapSort(0 times 0) = (0 times 0),
+          "empty collection stays empty");
+    check(heapSort([] (-2, -5, -45)) = [] (-45, -5, -2),
+          "sorts negative values");
+    check(heapSort([] (3, 7, 9, 28, 123, -5, 8, -30, -200, 0, 4)) =
+          [] (-200, -30, -5, 0, 3, 4, 7, 8, 9, 28, 123),
+          "sorts a longer collection");
+    check(heapSort([] (4)) = [] (4),
+          "single element is already sorted");
+    check(heapSort([] (5, 5, 1, 5)) = [] (1, 5, 5, 5),
+          "handles duplicates");
+    finishTests("heap_sort");
+  end func;

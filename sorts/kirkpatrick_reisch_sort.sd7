@@ -1,0 +1,219 @@
+(********************************************************************)
+(*  Kirkpatrick-Reisch sort                                         *)
+(*  Ported from TheAlgorithms/Python: sorts/kirkpatrick_reisch_sort.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort one chunk with insertion sort.
+ *)
+const proc: sortBlock (inout array integer: chunk) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: value is 0;
+  begin
+    for i range 2 to length(chunk) do
+      value := chunk[i];
+      j := i - 1;
+      while j >= 1 and chunk[j] > value do
+        chunk[j + 1] := chunk[j];
+        decr(j);
+      end while;
+      chunk[j + 1] := value;
+    end for;
+  end func;
+
+(**
+ *  Insert one heap entry (value, chunk number, element number) into the
+ *  min-heap stored in the parallel arrays ``heapValues``, ``heapBlocks``
+ *  and ``heapElements``.
+ *)
+const proc: heapPush (inout array integer: heapValues,
+                      inout array integer: heapBlocks,
+                      inout array integer: heapElements,
+                      in integer: value, in integer: blockNo,
+                      in integer: elemNo) is func
+  local
+    var integer: position is 0;
+    var integer: parent is 0;
+    var integer: temp is 0;
+  begin
+    heapValues &:= value;
+    heapBlocks &:= blockNo;
+    heapElements &:= elemNo;
+    position := length(heapValues);
+    while position > 1 do
+      parent := position div 2;
+      if heapValues[parent] < heapValues[position] or
+         (heapValues[parent] = heapValues[position] and
+          (heapBlocks[parent] < heapBlocks[position] or
+           (heapBlocks[parent] = heapBlocks[position] and
+            heapElements[parent] <= heapElements[position]))) then
+        position := 1;
+      else
+        temp := heapValues[parent];
+        heapValues[parent] := heapValues[position];
+        heapValues[position] := temp;
+        temp := heapBlocks[parent];
+        heapBlocks[parent] := heapBlocks[position];
+        heapBlocks[position] := temp;
+        temp := heapElements[parent];
+        heapElements[parent] := heapElements[position];
+        heapElements[position] := temp;
+        position := parent;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Remove and return the smallest heap entry. The heap is stored in the
+ *  three parallel arrays; ``outValue``, ``outBlock`` and ``outElem``
+ *  receive the removed entry.
+ *)
+const proc: heapPop (inout array integer: heapValues,
+                     inout array integer: heapBlocks,
+                     inout array integer: heapElements,
+                     inout integer: outValue, inout integer: outBlock,
+                     inout integer: outElem) is func
+  local
+    var integer: last is 0;
+    var integer: position is 0;
+    var integer: leftChild is 0;
+    var integer: rightChild is 0;
+    var integer: smallest is 0;
+    var integer: temp is 0;
+  begin
+    outValue := heapValues[1];
+    outBlock := heapBlocks[1];
+    outElem := heapElements[1];
+    last := length(heapValues);
+    heapValues[1] := heapValues[last];
+    heapBlocks[1] := heapBlocks[last];
+    heapElements[1] := heapElements[last];
+    heapValues := heapValues[1 .. last - 1];
+    heapBlocks := heapBlocks[1 .. last - 1];
+    heapElements := heapElements[1 .. last - 1];
+
+    position := 1;
+    while 2 * position <= length(heapValues) do
+      leftChild := 2 * position;
+      rightChild := leftChild + 1;
+      smallest := position;
+      if heapValues[leftChild] < heapValues[smallest] or
+         (heapValues[leftChild] = heapValues[smallest] and
+          (heapBlocks[leftChild] < heapBlocks[smallest] or
+           (heapBlocks[leftChild] = heapBlocks[smallest] and
+            heapElements[leftChild] < heapElements[smallest]))) then
+        smallest := leftChild;
+      end if;
+      if rightChild <= length(heapValues) and
+         (heapValues[rightChild] < heapValues[smallest] or
+          (heapValues[rightChild] = heapValues[smallest] and
+           (heapBlocks[rightChild] < heapBlocks[smallest] or
+            (heapBlocks[rightChild] = heapBlocks[smallest] and
+             heapElements[rightChild] < heapElements[smallest])))) then
+        smallest := rightChild;
+      end if;
+      if smallest = position then
+        position := length(heapValues) + 1;
+      else
+        temp := heapValues[position];
+        heapValues[position] := heapValues[smallest];
+        heapValues[smallest] := temp;
+        temp := heapBlocks[position];
+        heapBlocks[position] := heapBlocks[smallest];
+        heapBlocks[smallest] := temp;
+        temp := heapElements[position];
+        heapElements[position] := heapElements[smallest];
+        heapElements[smallest] := temp;
+        position := smallest;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Return a sorted copy of ``values`` using Kirkpatrick-Reisch sorting:
+ *  divide into sqrt(n) blocks, sort each chunk and merge them through
+ *  a min-heap.
+ *)
+const func array integer: kirkpatrickReischSort (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: blockSize is 0;
+    var integer: blockCount is 0;
+    var integer: blockNo is 0;
+    var integer: elemNo is 0;
+    var integer: blockStart is 0;
+    var integer: blockEnd is 0;
+    var integer: value is 0;
+    var integer: heapValue is 0;
+    var integer: heapBlock is 0;
+    var integer: heapElem is 0;
+    var array array integer: blocks is 0 times (0 times 0);
+    var array integer: heapValues is 0 times 0;
+    var array integer: heapBlocks is 0 times 0;
+    var array integer: heapElements is 0 times 0;
+    var array integer: chunk is 0 times 0;
+  begin
+    n := length(values);
+    sorted := values;
+    if n > 1 then
+      blockSize := 1;
+      while (blockSize + 1) * (blockSize + 1) <= n do
+        incr(blockSize);
+      end while;
+
+      blockStart := 1;
+      while blockStart <= n do
+        blockEnd := blockStart + blockSize - 1;
+        if blockEnd > n then
+          blockEnd := n;
+        end if;
+        chunk := values[blockStart .. blockEnd];
+        sortBlock(chunk);
+        blocks &:= [] (chunk);
+        blockStart := blockEnd + 1;
+      end while;
+      blockCount := length(blocks);
+
+      for blockNo range 1 to blockCount do
+        heapPush(heapValues, heapBlocks, heapElements, blocks[blockNo][1],
+                 blockNo, 1);
+      end for;
+
+      sorted := 0 times 0;
+      while length(heapValues) > 0 do
+        heapPop(heapValues, heapBlocks, heapElements, heapValue, heapBlock,
+                heapElem);
+        sorted &:= heapValue;
+        if heapElem + 1 <= length(blocks[heapBlock]) then
+          heapPush(heapValues, heapBlocks, heapElements,
+                   blocks[heapBlock][heapElem + 1], heapBlock, heapElem + 1);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(kirkpatrickReischSort([] (3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5)) =
+          [] (1, 1, 2, 3, 3, 4, 5, 5, 5, 6, 9), "sorts the doctest example");
+    check(kirkpatrickReischSort(0 times 0) = (0 times 0),
+          "handles empty input");
+    check(kirkpatrickReischSort([] (1)) = [] (1), "handles single element");
+    check(kirkpatrickReischSort([] (5, 4, 3, 2, 1)) = [] (1, 2, 3, 4, 5),
+          "sorts descending input");
+    check(kirkpatrickReischSort([] (-1, -3, 5, 0, 2)) = [] (-3, -1, 0, 2, 5),
+          "sorts negative input");
+    check(kirkpatrickReischSort([] (2, 2, 2)) = [] (2, 2, 2),
+          "handles duplicates");
+    check(kirkpatrickReischSort([] (10, 1, 9, 2, 8, 3)) = [] (1, 2, 3, 8, 9, 10),
+          "sorts six elements");
+    finishTests("kirkpatrick_reisch_sort");
+  end func;

@@ -1,0 +1,131 @@
+(********************************************************************)
+(*  Median of medians selection                                     *)
+(*  Ported from TheAlgorithms/Python:                              *)
+(*      searches/median_of_medians.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the median of ``values``.  The array is copied and sorted;
+ *  for an even length the upper of the two middle values is used,
+ *  matching Python's ``arr[len(arr) // 2]`` on the sorted list.
+ *)
+const func integer: medianOfFive (in array integer: values) is func
+  result
+    var integer: median is 0;
+  local
+    var array integer: sortedValues is 0 times 0;
+    var integer: index is 2;
+    var integer: position is 1;
+    var integer: currentKey is 0;
+  begin
+    sortedValues := values;
+    for index range 2 to length(sortedValues) do
+      currentKey := sortedValues[index];
+      position := index - 1;
+      while position >= 1 and sortedValues[position] > currentKey do
+        sortedValues[position + 1] := sortedValues[position];
+        decr(position);
+      end while;
+      sortedValues[position + 1] := currentKey;
+    end for;
+    if length(sortedValues) <> 0 then
+      median := sortedValues[length(sortedValues) div 2 + 1];
+    end if;
+  end func;
+
+(**
+ *  Return a pivot for ``arr`` by recursively taking the medians of
+ *  successive five-element groups.
+ *)
+const func integer: medianOfMedians (in array integer: arr) is func
+  result
+    var integer: pivot is 0;
+  local
+    var array integer: medians is 0 times 0;
+    var integer: index is 1;
+  begin
+    if length(arr) <= 5 then
+      pivot := medianOfFive(arr);
+    else
+      medians := 0 times 0;
+      index := 1;
+      while index <= length(arr) do
+        medians &:= medianOfFive(arr[index .. length(arr)]);
+        index +:= 5;
+      end while;
+      pivot := medianOfMedians(medians);
+    end if;
+  end func;
+
+(**
+ *  Return the element of rank ``target`` (1-based) in ``arr``.
+ *  Returns -1 when the requested rank exceeds the array length.
+ *)
+const func integer: quickSelect (in array integer: arr,
+                                 in integer: target) is func
+  result
+    var integer: answer is -1;
+  local
+    var integer: pivot is 0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var boolean: pivotPlaced is FALSE;
+    var integer: index is 1;
+    var integer: rankPivot is 1;
+  begin
+    if target > length(arr) then
+      answer := -1;
+    else
+      pivot := medianOfMedians(arr);
+      left := 0 times 0;
+      right := 0 times 0;
+      pivotPlaced := FALSE;
+      for index range 1 to length(arr) do
+        if arr[index] < pivot then
+          left &:= arr[index];
+        elsif arr[index] > pivot then
+          right &:= arr[index];
+        elsif not pivotPlaced then
+          pivotPlaced := TRUE;
+        else
+          right &:= arr[index];
+        end if;
+      end for;
+      rankPivot := length(left) + 1;
+      if rankPivot = target then
+        answer := pivot;
+      elsif rankPivot > target then
+        answer := quickSelect(left, target);
+      else
+        answer := quickSelect(right, target - rankPivot);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(medianOfFive([] (2, 4, 5, 7, 899)) = 5,
+          "median of five distinct values");
+    check(medianOfFive([] (5, 4, 3, 2)) = 4,
+          "median of four values uses the upper middle");
+    check(medianOfMedians([] (2, 4, 5, 7, 899, 54, 32)) = 54,
+          "median of medians of seven values");
+    check(medianOfMedians([] (5, 7, 899, 54, 32)) = 32,
+          "median of medians falls back to median of five");
+    check(medianOfMedians([] (3, 5, 7, 10, 2, 12)) = 12,
+          "median of medians of six values");
+    check(quickSelect([] (2, 4, 5, 7, 899, 54, 32), 5) = 32,
+          "selects the fifth smallest value");
+    check(quickSelect([] (2, 4, 5, 7, 899, 54, 32), 1) = 2,
+          "selects the minimum");
+    check(quickSelect([] (5, 4, 3, 2), 2) = 3,
+          "selects the second smallest value");
+    check(quickSelect([] (3, 5, 7, 10, 2, 12), 3) = 5,
+          "selects the third smallest value");
+    check(quickSelect([] (1, 2), 3) = -1,
+          "returns -1 for a rank beyond the array");
+    finishTests("median_of_medians");
+  end func;

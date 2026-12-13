@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Tim sort                                                        *)
+(*  Ported from TheAlgorithms/Python: sorts/tim_sort.py             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the insertion index for ``item`` inside the sorted sublist
+ *  ``lst[start .. end]`` using zero-based bounds, as in the upstream code.
+ *  When ``item`` is already present its index is returned.
+ *)
+const func integer: binarySearch (in array integer: lst, in integer: item,
+                                  in integer: start, in integer: endPos) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: middle is 0;
+  begin
+    if start = endPos then
+      if item < lst[start + 1] then
+        position := start;
+      else
+        position := start + 1;
+      end if;
+    elsif start > endPos then
+      position := start;
+    else
+      middle := (start + endPos) div 2;
+      if lst[middle + 1] < item then
+        position := binarySearch(lst, item, middle + 1, endPos);
+      elsif item < lst[middle + 1] then
+        position := binarySearch(lst, item, start, middle - 1);
+      else
+        position := middle;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return a sorted copy of ``lst`` using insertion sort with binary search
+ *  for the insertion position.
+ *)
+const func array integer: insertionSort (in array integer: lst) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: value is 0;
+    var integer: position is 0;
+  begin
+    sorted := lst;
+    for index range 2 to length(sorted) do
+      value := sorted[index];
+      position := binarySearch(sorted, value, 0, index - 2);
+      sorted := sorted[1 .. position] & [] (value) &
+                sorted[position + 1 .. index - 1] & sorted[index + 1 ..];
+    end for;
+  end func;
+
+(**
+ *  Merge two ascending ``array integer`` values into one ascending array.
+ *)
+const func array integer: merge (in array integer: left,
+                                 in array integer: right) is func
+  result
+    var array integer: merged is 0 times 0;
+  local
+    var integer: leftIndex is 1;
+    var integer: rightIndex is 1;
+  begin
+    while leftIndex <= length(left) and rightIndex <= length(right) do
+      if left[leftIndex] < right[rightIndex] then
+        merged &:= [] (left[leftIndex]);
+        incr(leftIndex);
+      else
+        merged &:= [] (right[rightIndex]);
+        incr(rightIndex);
+      end if;
+    end while;
+    while leftIndex <= length(left) do
+      merged &:= [] (left[leftIndex]);
+      incr(leftIndex);
+    end while;
+    while rightIndex <= length(right) do
+      merged &:= [] (right[rightIndex]);
+      incr(rightIndex);
+    end while;
+  end func;
+
+(**
+ *  Sort ``lst`` by detecting natural runs, sorting each run with insertion
+ *  sort, then merging the runs in order.
+ *)
+const func array integer: timSort (in array integer: lst) is func
+  result
+    var array integer: sortedArray is 0 times 0;
+  local
+    var array integer: newRun is 0 times 0;
+    var integer: index is 2;
+  begin
+    if length(lst) = 0 then
+      sortedArray := 0 times 0;
+    else
+      newRun := [] (lst[1]);
+      while index <= length(lst) do
+        if lst[index] < lst[index - 1] then
+          sortedArray := merge(sortedArray, insertionSort(newRun));
+          newRun := [] (lst[index]);
+        else
+          newRun &:= [] (lst[index]);
+        end if;
+        incr(index);
+      end while;
+      sortedArray := merge(sortedArray, insertionSort(newRun));
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: example is
+        [] (5, 9, 10, 3, -4, 5, 178, 92, 46, -18, 0, 7);
+  begin
+    check(binarySearch([] (1, 3, 5), 4, 0, 2) = 2,
+          "finds the insertion index between values");
+    check(binarySearch([] (1, 3, 5), 0, 0, 2) = 0,
+          "finds the insertion index at the front");
+    check(binarySearch([] (1, 3, 5), 6, 0, 2) = 3,
+          "finds the insertion index at the end");
+    check(insertionSort([] (3, 2, 1)) = [] (1, 2, 3),
+          "sorts the insertion sort doctest");
+    check(merge([] (1, 4), [] (2, 3)) = [] (1, 2, 3, 4),
+          "merges two sorted lists");
+    check(timSort(0 times 0) = (0 times 0), "handles empty input");
+    check(timSort([] (3, 2, 1)) = [] (1, 2, 3),
+          "sorts a fully descending list");
+    check(timSort([] (6, 5, 4, 3, 2, 1, 0)) = [] (0, 1, 2, 3, 4, 5, 6),
+          "sorts the reversed range doctest");
+    check(timSort(example) =
+          [] (-18, -4, 0, 3, 5, 5, 7, 9, 10, 46, 92, 178),
+          "sorts the __main__ example");
+    finishTests("tim_sort");
+  end func;

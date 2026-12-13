@@ -1,0 +1,68 @@
+(********************************************************************)
+(*  Quick select                                                    *)
+(*  Ported from TheAlgorithms/Python: searches/quick_select.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the value that would appear at position ``index`` (0-based, as
+ *  in the upstream Python version) after sorting ``items``.
+ *  Returns -1 for an out-of-range index.  Average time complexity O(n).
+ *)
+const func integer: quickSelect (in array integer: items, in integer: index) is func
+  result
+    var integer: selected is -1;
+  local
+    var integer: pivot is 0;
+    var integer: item is 1;
+    var integer: m is 0;
+    var integer: count is 0;
+    var array integer: smaller is 0 times 0;
+    var array integer: equal is 0 times 0;
+    var array integer: larger is 0 times 0;
+  begin
+    if index >= 0 and index < length(items) then
+      pivot := items[1];
+      smaller := 0 times 0;
+      equal := 0 times 0;
+      larger := 0 times 0;
+      for item range 1 to length(items) do
+        if items[item] < pivot then
+          smaller &:= items[item];
+        elsif items[item] > pivot then
+          larger &:= items[item];
+        else
+          equal &:= items[item];
+        end if;
+      end for;
+      m := length(smaller);
+      count := length(equal);
+      if index >= m and index < m + count then
+        selected := pivot;
+      elsif m > index then
+        selected := quickSelect(smaller, index);
+      else
+        selected := quickSelect(larger, index - (m + count));
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: items is [] (2, 4, 5, 7, 899, 54, 32);
+    const array integer: small is [] (5, 4, 3, 2);
+    const array integer: mixed is [] (3, 5, 7, 10, 2, 12);
+  begin
+    check(quickSelect(items, 5) = 54, "selects the sixth value");
+    check(quickSelect(items, 1) = 4, "selects the second value");
+    check(quickSelect(small, 2) = 4, "selects the middle value");
+    check(quickSelect(mixed, 3) = 7, "selects from a mixed collection");
+    check(quickSelect(items, 0) = 2, "selects the minimum value");
+    check(quickSelect(items, 6) = 899, "selects the maximum value");
+    check(quickSelect(items, 7) = -1, "rejects an index past the end");
+    check(quickSelect(items, -1) = -1, "rejects a negative index");
+    check(quickSelect([] (42), 0) = 42, "selects from a single element");
+    finishTests("quick_select");
+  end func;

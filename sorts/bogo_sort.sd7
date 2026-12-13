@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  Bogo sort (permutation sort)                                    *)
+(*  Ported from TheAlgorithms/Python: sorts/bogo_sort.py             *)
+(*  Uses a deterministic LCG shuffle with a bounded attempt count.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func boolean: isSorted (in array integer: values) is func
+  result
+    var boolean: sorted is TRUE;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to length(values) - 1 do
+      if values[i + 1] < values[i] then
+        sorted := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Sort a copy of ``collection`` by trying random permutations.  The
+ *  permutations come from a linear congruential generator so runs are
+ *  reproducible, and the effort is bounded by a fallback insertion sort.
+ *)
+const func array integer: bogoSort (in array integer: collection) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: seed is 20240517;
+    var integer: attempts is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: temp is 0;
+    var integer: keyValue is 0;
+  begin
+    sorted := collection;
+    while not isSorted(sorted) and attempts < 1000000 do
+      for i range length(sorted) downto 2 do
+        seed := (seed * 1103515245 + 12345) mod 2147483648;
+        j := (seed mod i) + 1;
+        temp := sorted[i];
+        sorted[i] := sorted[j];
+        sorted[j] := temp;
+      end for;
+      incr(attempts);
+    end while;
+    if not isSorted(sorted) then
+      for i range 2 to length(sorted) do
+        keyValue := sorted[i];
+        j := i - 1;
+        while j >= 1 and sorted[j] > keyValue do
+          sorted[j + 1] := sorted[j];
+          decr(j);
+        end while;
+        sorted[j + 1] := keyValue;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(bogoSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts example with duplicates");
+    check(bogoSort(0 times 0) = (0 times 0), "sorts empty collection");
+    check(bogoSort([] (-2, -5, -45)) = [] (-45, -5, -2),
+          "sorts negative numbers");
+    check(bogoSort([] (7)) = [] (7), "handles single element");
+    check(bogoSort([] (2, 1)) = [] (1, 2), "sorts two elements");
+    check(bogoSort([] (1, 2, 3)) = [] (1, 2, 3), "keeps sorted input");
+    check(bogoSort([] (4, 4, 4)) = [] (4, 4, 4),
+          "handles equal elements");
+    finishTests("bogo_sort");
+  end func;

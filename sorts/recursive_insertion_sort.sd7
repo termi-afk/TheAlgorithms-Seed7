@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Recursive insertion sort                                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  sorts/recursive_insertion_sort.py                               *)
+(*                                                                  *)
+(*  Indices are 1-based; ``index`` is the position of the element   *)
+(*  that may bubble right past already-sorted neighbours.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Move the element at ``index`` rightwards while it is smaller than
+ *  the element before it, then continue with the next position.
+ *)
+const proc: insertNext (inout array integer: collection,
+                        in integer: index) is func
+  local
+    var integer: temp is 0;
+  begin
+    if index >= 2 and index <= length(collection) and
+       collection[index] < collection[index - 1] then
+      temp := collection[index - 1];
+      collection[index - 1] := collection[index];
+      collection[index] := temp;
+      insertNext(collection, index + 1);
+    end if;
+  end func;
+
+(**
+ *  Recursively insert the element at position ``n`` into the sorted
+ *  prefix, then sort the first ``n - 1`` elements.
+ *)
+const proc: recInsertionSort (inout array integer: collection,
+                              in integer: n) is func
+  begin
+    if length(collection) > 1 and n > 1 then
+      insertNext(collection, n);
+      recInsertionSort(collection, n - 1);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: collection is 0 times 0;
+  begin
+    collection := [] (1, 2, 1);
+    recInsertionSort(collection, length(collection));
+    check(collection = [] (1, 1, 2), "sorts duplicates");
+
+    collection := [] (2, 1, 0, -1, -2);
+    recInsertionSort(collection, length(collection));
+    check(collection = [] (-2, -1, 0, 1, 2), "sorts negative values");
+
+    collection := [] (1);
+    recInsertionSort(collection, length(collection));
+    check(collection = [] (1), "single element stays unchanged");
+
+    collection := [] (5, 4, 3, 2, 1);
+    recInsertionSort(collection, length(collection));
+    check(collection = [] (1, 2, 3, 4, 5), "sorts descending input");
+
+    collection := 0 times 0;
+    recInsertionSort(collection, length(collection));
+    check(collection = (0 times 0), "empty collection stays empty");
+
+    collection := [] (3, 2, 4, 2);
+    insertNext(collection, 2);
+    check(collection = [] (2, 3, 4, 2), "insertNext shifts one element");
+
+    collection := [] (3, 2, 3);
+    insertNext(collection, 3);
+    check(collection = [] (3, 2, 3), "insertNext leaves ordered pair alone");
+    finishTests("recursive_insertion_sort");
+  end func;

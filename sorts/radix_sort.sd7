@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Radix sort (least significant digit, base 10)                   *)
+(*  Ported from TheAlgorithms/Python: sorts/radix_sort.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: RADIX is 10;
+
+(**
+ *  Sort a copy of ``listOfInts`` with LSD radix sort.
+ *  All elements must be non-negative; call radixIsValid first otherwise.
+ *  Time complexity: O(d * n) for d decimal digits.
+ *)
+const func array integer: radixSort (in array integer: listOfInts) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: placement is 1;
+    var integer: maxDigit is 0;
+    var integer: index is 1;
+    var integer: digit is 0;
+    var array integer: counts is 0 times 0;
+    var array integer: output is 0 times 0;
+  begin
+    sorted := listOfInts;
+    if length(sorted) <> 0 then
+      maxDigit := sorted[1];
+      for index range 2 to length(sorted) do
+        if sorted[index] > maxDigit then
+          maxDigit := sorted[index];
+        end if;
+      end for;
+      placement := 1;
+      while placement <= maxDigit do
+        counts := RADIX times 0;
+        for index range 1 to length(sorted) do
+          digit := (sorted[index] div placement) mod RADIX;
+          incr(counts[digit + 1]);
+        end for;
+        for index range 2 to RADIX do
+          counts[index] +:= counts[index - 1];
+        end for;
+        output := length(sorted) times 0;
+        for index range length(sorted) downto 1 do
+          digit := (sorted[index] div placement) mod RADIX;
+          output[counts[digit + 1]] := sorted[index];
+          decr(counts[digit + 1]);
+        end for;
+        sorted := output;
+        placement *:= RADIX;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Return TRUE when every element can be radix sorted.
+ *)
+const func boolean: radixIsValid (in array integer: listOfInts) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(listOfInts) do
+      if listOfInts[index] < 0 then
+        valid := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(radixSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts a mixed collection");
+    check(radixSort(0 times 0) = (0 times 0),
+          "empty collection stays empty");
+    check(radixSort([] (1, 100, 10, 1000)) = [] (1, 10, 100, 1000),
+          "sorts numbers with different digit counts");
+    check(radixSort([] (14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0)) =
+          [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14),
+          "sorts a longer descending collection");
+    check(radixIsValid([] (-1, 2, 3)) = FALSE,
+          "rejects negative values");
+    check(radixIsValid([] (0, 2, 3)) = TRUE,
+          "accepts non-negative values");
+    finishTests("radix_sort");
+  end func;

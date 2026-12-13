@@ -1,0 +1,165 @@
+(********************************************************************)
+(*  Quick sort with 3-way partition                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  sorts/quick_sort_3_partition.py                                 *)
+(*                                                                  *)
+(*  Indices are 1-based.  ``left`` and ``right`` are inclusive.     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Swap two elements of ``values``.
+ *)
+const proc: swapValues (inout array integer: values,
+                        in integer: first, in integer: second) is func
+  local
+    var integer: temp is 0;
+  begin
+    temp := values[first];
+    values[first] := values[second];
+    values[second] := temp;
+  end func;
+
+(**
+ *  Sort ``sorting[left .. right]`` in place with the Dutch National
+ *  Flag 3-way partition (smaller | equal | greater than the pivot).
+ *)
+const proc: quickSort3Partition (inout array integer: sorting,
+                                 in integer: left, in integer: right) is func
+  local
+    var integer: a is 0;
+    var integer: i is 0;
+    var integer: b is 0;
+    var integer: pivot is 0;
+  begin
+    if left < right then
+      a := left;
+      i := left;
+      b := right;
+      pivot := sorting[left];
+      while i <= b do
+        if sorting[i] < pivot then
+          swapValues(sorting, a, i);
+          a +:= 1;
+          i +:= 1;
+        elsif sorting[i] > pivot then
+          swapValues(sorting, b, i);
+          b -:= 1;
+        else
+          i +:= 1;
+        end if;
+      end while;
+      quickSort3Partition(sorting, left, a - 1);
+      quickSort3Partition(sorting, b + 1, right);
+    end if;
+  end func;
+
+(**
+ *  Lomuto partition scheme: returns the final pivot index.
+ *)
+const func integer: lomutoPartition (inout array integer: sorting,
+                                     in integer: left,
+                                     in integer: right) is func
+  result
+    var integer: storeIndex is 0;
+  local
+    var integer: pivot is 0;
+    var integer: i is 0;
+  begin
+    pivot := sorting[right];
+    storeIndex := left;
+    for i range left to right - 1 do
+      if sorting[i] < pivot then
+        swapValues(sorting, storeIndex, i);
+        storeIndex +:= 1;
+      end if;
+    end for;
+    swapValues(sorting, right, storeIndex);
+  end func;
+
+(**
+ *  Quick sort using the Lomuto partition scheme.
+ *)
+const proc: quickSortLomuto (inout array integer: sorting,
+                             in integer: left, in integer: right) is func
+  local
+    var integer: pivotIndex is 0;
+  begin
+    if left < right then
+      pivotIndex := lomutoPartition(sorting, left, right);
+      quickSortLomuto(sorting, left, pivotIndex - 1);
+      quickSortLomuto(sorting, pivotIndex + 1, right);
+    end if;
+  end func;
+
+(**
+ *  Three-way radix quicksort on the first character/value.
+ *  Returns a new sorted array; the argument is left unchanged.
+ *)
+const func array integer: threeWayRadixQuicksort (in array integer: sorting) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var array integer: lesser is 0 times 0;
+    var array integer: equal is 0 times 0;
+    var array integer: greater is 0 times 0;
+    var integer: pivot is 0;
+    var integer: item is 0;
+  begin
+    if length(sorting) <= 1 then
+      sorted := sorting;
+    else
+      pivot := sorting[1];
+      for item range 1 to length(sorting) do
+        if sorting[item] < pivot then
+          lesser &:= sorting[item];
+        elsif sorting[item] > pivot then
+          greater &:= sorting[item];
+        else
+          equal &:= sorting[item];
+        end if;
+      end for;
+      sorted := threeWayRadixQuicksort(lesser) & equal &
+                threeWayRadixQuicksort(greater);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: values is 0 times 0;
+  begin
+    values := [] (5, -1, -1, 5, 5, 24, 0);
+    quickSort3Partition(values, 1, length(values));
+    check(values = [] (-1, -1, 0, 5, 5, 5, 24),
+          "3-way partition sorts a mixed array");
+    values := [] (9, 0, 2, 6);
+    quickSort3Partition(values, 1, length(values));
+    check(values = [] (0, 2, 6, 9), "3-way partition sorts distinct values");
+    values := 0 times 0;
+    quickSort3Partition(values, 1, length(values));
+    check(values = (0 times 0), "empty array stays empty");
+
+    values := [] (1, 5, 7, 6);
+    check(lomutoPartition(values, 1, 4) = 3,
+          "Lomuto partition returns pivot position");
+    values := [] (0, 5, 3, 1, 2);
+    quickSortLomuto(values, 1, length(values));
+    check(values = [] (0, 1, 2, 3, 5), "Lomuto quicksort sorts mixed values");
+    values := [] (-2, 5, 0, -4);
+    quickSortLomuto(values, 1, length(values));
+    check(values = [] (-4, -2, 0, 5), "Lomuto quicksort sorts negatives");
+
+    check(threeWayRadixQuicksort(0 times 0) = (0 times 0),
+          "radix quicksort handles empty input");
+    check(threeWayRadixQuicksort([] (1)) = [] (1),
+          "radix quicksort handles one element");
+    check(threeWayRadixQuicksort([] (-5, -2, 1, -2, 0, 1)) =
+          [] (-5, -2, -2, 0, 1, 1),
+          "radix quicksort sorts duplicate values");
+    check(threeWayRadixQuicksort([] (1, 2, 5, 1, 2, 0, 0, 5, 2, -1)) =
+          [] (-1, 0, 0, 1, 1, 2, 2, 2, 5, 5),
+          "radix quicksort sorts a longer mixed array");
+    finishTests("quick_sort_3_partition");
+  end func;

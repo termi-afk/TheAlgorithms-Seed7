@@ -1,0 +1,234 @@
+(********************************************************************)
+(*  Smoothsort                                                      *)
+(*  Ported from TheAlgorithms/Python: sorts/smoothsort.py           *)
+(*                                                                  *)
+(*  Dijkstra's adaptive in-place sort.  It maintains a forest of    *)
+(*  Leonardo max-heaps whose shapes follow the sorted prefix.       *)
+(*                                                                  *)
+(*  Leonardo numbers: L(0)=1, L(1)=1, L(k)=L(k-1)+L(k-2)+1.         *)
+(*  Indices into the arrays are 1-based, exactly like the Python    *)
+(*  implementation except for the usual +1 shift of stored orders.  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  Leonardo numbers, built on demand (L(0)=1, L(1)=1).  *)
+var array integer: leonardo is 0 times 0;
+
+(**
+ *  Fill ``leonardo`` with enough values to cover practical arrays.
+ *)
+const proc: initLeonardo is func
+  begin
+    if length(leonardo) = 0 then
+      leonardo := [] (1, 1);
+      while leonardo[length(leonardo)] < 1073741824 do
+        leonardo &:= leonardo[length(leonardo)] +
+                      leonardo[length(leonardo) - 1] + 1;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Remove the last element of ``values``.
+ *)
+const proc: removeLast (inout array integer: values) is func
+  begin
+    if length(values) <= 1 then
+      values := 0 times 0;
+    else
+      values := values[1 .. length(values) - 1];
+    end if;
+  end func;
+
+(**
+ *  Restore the max-heap property inside a Leonardo tree of ``order``
+ *  rooted at ``root``.  Orders 0 and 1 are single nodes.
+ *)
+const proc: sift (inout array integer: seq,
+                  in integer: root, in integer: order) is func
+  local
+    var integer: currentRoot is 0;
+    var integer: currentOrder is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: temp is 0;
+    var boolean: done is FALSE;
+  begin
+    currentRoot := root;
+    currentOrder := order;
+    while currentOrder > 1 and not done do
+      right := currentRoot - 1;
+      left := currentRoot - 1 - leonardo[currentOrder - 1];
+      if not (seq[left] < seq[right]) and seq[currentRoot] < seq[left] then
+        temp := seq[currentRoot];
+        seq[currentRoot] := seq[left];
+        seq[left] := temp;
+        currentRoot := left;
+        currentOrder := currentOrder - 1;
+      elsif seq[left] < seq[right] and seq[currentRoot] < seq[right] then
+        temp := seq[currentRoot];
+        seq[currentRoot] := seq[right];
+        seq[right] := temp;
+        currentRoot := right;
+        currentOrder := currentOrder - 2;
+      else
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Restore the ordering between neighbouring forest roots and then
+ *  sift the value at ``position`` inside its own heap.
+ *  ``heapSizes`` holds the Leonardo orders of the forest, left to
+ *  right; ``idx`` is the 1-based position of the tree at ``position``.
+ *)
+const proc: trinkle (inout array integer: seq, in integer: position,
+                     in array integer: heapSizes, in integer: idx) is func
+  local
+    var integer: pos is 0;
+    var integer: currentIdx is 0;
+    var integer: prevRoot is 0;
+    var integer: right is 0;
+    var integer: left is 0;
+    var integer: temp is 0;
+    var boolean: done is FALSE;
+  begin
+    pos := position;
+    currentIdx := idx;
+    while currentIdx > 1 and not done do
+      prevRoot := pos - leonardo[heapSizes[currentIdx] + 1];
+      if not (seq[pos] < seq[prevRoot]) then
+        done := TRUE;
+      else
+        if heapSizes[currentIdx] > 1 then
+          right := pos - 1;
+          left := pos - 1 - leonardo[heapSizes[currentIdx] - 1];
+          if not (seq[right] < seq[prevRoot]) or
+             not (seq[left] < seq[prevRoot]) then
+            done := TRUE;
+          end if;
+        end if;
+        if not done then
+          temp := seq[pos];
+          seq[pos] := seq[prevRoot];
+          seq[prevRoot] := temp;
+          pos := prevRoot;
+          currentIdx := currentIdx - 1;
+        end if;
+      end if;
+    end while;
+    sift(seq, pos, heapSizes[currentIdx]);
+  end func;
+
+(**
+ *  Sort a copy of ``values`` with smoothsort and return it.
+ *)
+const func array integer: smoothsort (in array integer: values) is func
+  result
+    var array integer: seq is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: order is 0;
+    var integer: rightOrder is 0;
+    var integer: leftOrder is 0;
+    var integer: rightPos is 1;
+    var integer: leftPos is 1;
+    var array integer: heapSizes is 0 times 0;
+  begin
+    initLeonardo;
+    seq := values;
+    n := length(seq);
+    if n >= 2 then
+      heapSizes := 0 times 0;
+
+      (*  Phase 1: build the forest of Leonardo heaps.  *)
+      for i range 1 to n do
+        if length(heapSizes) >= 2 and
+           heapSizes[length(heapSizes) - 1] = heapSizes[length(heapSizes)] + 1 then
+          removeLast(heapSizes);
+          heapSizes[length(heapSizes)] +:= 1;
+        elsif length(heapSizes) > 0 and
+              heapSizes[length(heapSizes)] = 1 then
+          heapSizes &:= 0;
+        else
+          heapSizes &:= 1;
+        end if;
+        trinkle(seq, i, heapSizes, length(heapSizes));
+      end for;
+
+      (*  Phase 2: extract the maximum elements right to left.  *)
+      for i range n downto 1 do
+        order := heapSizes[length(heapSizes)];
+        removeLast(heapSizes);
+        if order > 1 then
+          rightOrder := order - 2;
+          leftOrder := order - 1;
+          rightPos := i - 1;
+          leftPos := i - 1 - leonardo[rightOrder + 1];
+
+          heapSizes &:= leftOrder;
+          trinkle(seq, leftPos, heapSizes, length(heapSizes));
+
+          heapSizes &:= rightOrder;
+          trinkle(seq, rightPos, heapSizes, length(heapSizes));
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: values is 0 times 0;
+  begin
+    initLeonardo;
+
+    check(smoothsort([] (4, 1, 3, 9, 7)) = [] (1, 3, 4, 7, 9),
+          "sorts a mixed five element array");
+    check(smoothsort(0 times 0) = (0 times 0), "empty array stays empty");
+    check(smoothsort([] (1)) = [] (1), "single element stays unchanged");
+    check(smoothsort([] (5, 4, 3, 2, 1)) = [] (1, 2, 3, 4, 5),
+          "sorts descending input");
+    check(smoothsort([] (3, 3, 2, 1, 2)) = [] (1, 2, 2, 3, 3),
+          "handles duplicates");
+    check(smoothsort([] (1, 2, 3, 4, 5)) = [] (1, 2, 3, 4, 5),
+          "keeps sorted input");
+    check(smoothsort([] (-3, 0, -1, 5, 2)) = [] (-3, -1, 0, 2, 5),
+          "sorts negative values");
+    check(smoothsort([] (10, 9, 8, 7, 6, 5, 4, 3, 2, 1)) =
+          [] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+          "sorts ten descending elements");
+    check(smoothsort([] (6, 2, 9, 1, 5, 3, 8, 7)) =
+          [] (1, 2, 3, 5, 6, 7, 8, 9),
+          "sorts eight scrambled elements");
+    check(smoothsort([] (3, 1, 4, 1, 5, 9, 2, 6)) =
+          [] (1, 1, 2, 3, 4, 5, 6, 9),
+          "sorts eight elements with a duplicate");
+    check(smoothsort([] (11, 2, 5, 3, 9, 1, 6, 4, 8, 7, 10)) =
+          [] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11),
+          "sorts eleven scrambled elements");
+
+    values := [] (3, 5, 4);
+    sift(values, 3, 2);
+    check(values = [] (3, 4, 5), "sift restores a two-node Leonardo heap");
+    values := [] (1, 2, 3);
+    sift(values, 3, 2);
+    check(values = [] (1, 2, 3), "sift leaves an ordered heap alone");
+    values := [] (7);
+    sift(values, 1, 1);
+    check(values = [] (7), "sift of order one is a no-op");
+    values := [] (9, 1, 8, 5, 3);
+    sift(values, 5, 3);
+    check(values = [] (3, 1, 9, 5, 8), "sift restores a three-node heap");
+
+    values := [] (1, 5, 3);
+    trinkle(values, 3, [] (1, 1), 2);
+    check(values = [] (1, 3, 5), "trinkle orders two forest roots");
+    values := [] (3, 5, 4);
+    trinkle(values, 3, [] (2), 1);
+    check(values = [] (3, 4, 5), "trinkle sifts a single heap root");
+    finishTests("smoothsort");
+  end func;

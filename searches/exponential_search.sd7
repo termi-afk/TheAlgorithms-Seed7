@@ -1,0 +1,82 @@
+(********************************************************************)
+(*  Exponential search                                              *)
+(*  Ported from TheAlgorithms/Python: searches/exponential_search.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Recursive binary search over the 1-based inclusive bounds.
+ *  Returns the index of ``item`` or -1.
+ *)
+const func integer: binarySearchByRecursion (in array integer: sortedCollection,
+                                             in integer: item, in integer: left,
+                                             in integer: right) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: midpoint is 1;
+  begin
+    if right >= left then
+      midpoint := left + (right - left) div 2;
+      if sortedCollection[midpoint] = item then
+        found := midpoint;
+      elsif sortedCollection[midpoint] > item then
+        found := binarySearchByRecursion(sortedCollection, item, left, midpoint - 1);
+      else
+        found := binarySearchByRecursion(sortedCollection, item, midpoint + 1, right);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return the 1-based index of ``item`` in ascending ``sortedCollection``.
+ *  Doubles the search bound until it covers the item, then binary searches.
+ *  Time complexity: O(log i) where i is the index of the item.
+ *)
+const func integer: exponentialSearch (in array integer: sortedCollection,
+                                       in integer: item) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: bound is 2;
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: collectionSize is 0;
+  begin
+    collectionSize := length(sortedCollection);
+    if collectionSize <> 0 then
+      if sortedCollection[1] = item then
+        found := 1;
+      else
+        bound := 2;
+        while bound <= collectionSize and sortedCollection[bound] < item do
+          bound *:= 2;
+        end while;
+        left := ((bound - 1) div 2) + 1;
+        right := bound;
+        if right > collectionSize then
+          right := collectionSize;
+        end if;
+        found := binarySearchByRecursion(sortedCollection, item, left, right);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: sequence is [] (0, 5, 7, 10, 15);
+  begin
+    check(exponentialSearch(sequence, 0) = 1, "finds the first element");
+    check(exponentialSearch(sequence, 15) = 5, "finds the last element");
+    check(exponentialSearch(sequence, 5) = 2, "finds a middle element");
+    check(exponentialSearch(sequence, 6) = -1, "returns -1 for a missing element");
+    check(exponentialSearch(sequence, -3) = -1, "returns -1 below the range");
+    check(exponentialSearch(sequence, 20) = -1, "returns -1 above the range");
+    check(exponentialSearch(0 times 0, 1) = -1, "handles an empty collection");
+    check(exponentialSearch([] (42), 42) = 1, "handles a single element");
+    check(binarySearchByRecursion(sequence, 10, 1, 5) = 4,
+          "recursive binary search finds the target");
+    finishTests("exponential_search");
+  end func;

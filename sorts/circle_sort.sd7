@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Circle sort                                                     *)
+(*  Ported from TheAlgorithms/Python: sorts/circle_sort.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  One recursive circle-sort pass over ``collection[low .. high]``.
+ *  Returns TRUE when a swap happened anywhere in the range.
+ *)
+const func boolean: circleSortUtil (inout array integer: collection,
+                                    in integer: low, in integer: high) is func
+  result
+    var boolean: swapped is FALSE;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: mid is 0;
+    var integer: temp is 0;
+    var boolean: leftSwap is FALSE;
+    var boolean: rightSwap is FALSE;
+  begin
+    if low <> high then
+      left := low;
+      right := high;
+      while left < right do
+        if collection[right] < collection[left] then
+          temp := collection[left];
+          collection[left] := collection[right];
+          collection[right] := temp;
+          swapped := TRUE;
+        end if;
+        incr(left);
+        decr(right);
+      end while;
+      if left = right and right + 1 <= high then
+        if collection[right + 1] < collection[left] then
+          temp := collection[left];
+          collection[left] := collection[right + 1];
+          collection[right + 1] := temp;
+          swapped := TRUE;
+        end if;
+      end if;
+      mid := low + (high - low) div 2;
+      leftSwap := circleSortUtil(collection, low, mid);
+      rightSwap := circleSortUtil(collection, mid + 1, high);
+      swapped := swapped or leftSwap or rightSwap;
+    end if;
+  end func;
+
+(**
+ *  Sort a copy of ``collection`` with circle sort, repeating passes
+ *  until a complete pass performs no swap.
+ *)
+const func array integer: circleSort (in array integer: collection) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var boolean: isNotSorted is TRUE;
+  begin
+    sorted := collection;
+    if length(sorted) >= 2 then
+      while isNotSorted do
+        isNotSorted := circleSortUtil(sorted, 1, length(sorted));
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: arr is [] (5, 4, 3, 2, 1);
+  begin
+    check(circleSortUtil(arr, 1, 3) = TRUE, "util reports a swap");
+    check(arr = [] (3, 4, 5, 2, 1), "util sorts its range");
+    check(circleSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts example with duplicates");
+    check(circleSort(0 times 0) = (0 times 0), "sorts empty collection");
+    check(circleSort([] (-2, 5, 0, -45)) = [] (-45, -2, 0, 5),
+          "sorts negative numbers");
+    check(circleSort([] (2, 1)) = [] (1, 2), "sorts two elements");
+    check(circleSort([] (4, 3, 2, 1)) = [] (1, 2, 3, 4),
+          "sorts descending input");
+    finishTests("circle_sort");
+  end func;

@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Jump search                                                     *)
+(*  Ported from TheAlgorithms/Python: searches/jump_search.py       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the 1-based index of ``item`` in the sorted ``arr``, or -1.
+ *  The array is scanned in blocks of floor(sqrt(n)) elements.
+ *  Time complexity: O(sqrt(n)).
+ *)
+const func integer: jumpSearch (in array integer: arr, in integer: item) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: arrSize is 0;
+    var integer: blockSize is 1;
+    var integer: prev is 1;
+    var integer: stride is 1;
+    var integer: blockEnd is 1;
+  begin
+    arrSize := length(arr);
+    if arrSize <> 0 then
+      blockSize := trunc(sqrt(float(arrSize)));
+      prev := 1;
+      stride := blockSize;
+      blockEnd := stride;
+      if blockEnd > arrSize then
+        blockEnd := arrSize;
+      end if;
+      while arr[blockEnd] < item and prev <= arrSize do
+        prev := stride + 1;
+        stride := stride + blockSize;
+        if prev <= arrSize then
+          blockEnd := stride;
+          if blockEnd > arrSize then
+            blockEnd := arrSize;
+          end if;
+        end if;
+      end while;
+      if prev <= arrSize then
+        while prev <= arrSize and arr[prev] < item do
+          incr(prev);
+        end while;
+        if prev <= arrSize and arr[prev] = item then
+          found := prev;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: allValues is 0 times 0;
+    var integer: index is 0;
+    const array integer: fibonacciValues is
+        [] (0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610);
+  begin
+    check(jumpSearch([] (0, 1, 2, 3, 4, 5), 3) = 4, "finds a middle element");
+    check(jumpSearch([] (-5, -2, -1), -1) = 3, "finds the last of negative values");
+    check(jumpSearch([] (0, 5, 10, 20), 8) = -1, "returns -1 for a missing element");
+    check(jumpSearch(fibonacciValues, 55) = 11, "finds an element in a longer array");
+    check(jumpSearch(0 times 0, 1) = -1, "handles an empty collection");
+    for index range 0 to 99 do
+      allValues &:= index;
+    end for;
+    check(jumpSearch(allValues, 0) = 1, "finds the first element");
+    check(jumpSearch(allValues, 99) = 100, "finds the last element");
+    finishTests("jump_search");
+  end func;

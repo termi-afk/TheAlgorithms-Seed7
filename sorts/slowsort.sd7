@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  Slowsort (multiply and surrender)                               *)
+(*  Ported from TheAlgorithms/Python: sorts/slowsort.py            *)
+(*                                                                  *)
+(*  Sorts sequence[start .. end] in place (1-based, inclusive).     *)
+(*  Deliberately pessimal: keep test inputs small.                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Recursively slowsort ``sequence[start .. lastIndex]``.
+ *)
+const proc: slowsortRange (inout array integer: sequence,
+                           in integer: start, in integer: lastIndex) is func
+  local
+    var integer: mid is 0;
+    var integer: temp is 0;
+  begin
+    if start < lastIndex then
+      mid := (start + lastIndex) div 2;
+      slowsortRange(sequence, start, mid);
+      slowsortRange(sequence, mid + 1, lastIndex);
+      if sequence[lastIndex] < sequence[mid] then
+        temp := sequence[lastIndex];
+        sequence[lastIndex] := sequence[mid];
+        sequence[mid] := temp;
+      end if;
+      slowsortRange(sequence, start, lastIndex - 1);
+    end if;
+  end func;
+
+(**
+ *  Return a sorted copy of ``sequence``.
+ *)
+const func array integer: slowsort (in array integer: sequence) is func
+  result
+    var array integer: arr is 0 times 0;
+  begin
+    arr := sequence;
+    slowsortRange(arr, 1, length(arr));
+  end func;
+
+const proc: main is func
+  local
+    var array integer: seq is 0 times 0;
+  begin
+    check(slowsort([] (1, 6, 2, 5, 3, 4, 4, 5)) =
+          [] (1, 2, 3, 4, 4, 5, 5, 6),
+          "sorts an eight element sequence");
+    check(slowsort(0 times 0) = (0 times 0), "empty sequence stays empty");
+    check(slowsort([] (2)) = [] (2), "single element stays unchanged");
+    check(slowsort([] (1, 2, 3, 4)) = [] (1, 2, 3, 4),
+          "keeps sorted input");
+    check(slowsort([] (4, 3, 2, 1)) = [] (1, 2, 3, 4),
+          "sorts descending input");
+
+    seq := [] (9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
+    slowsortRange(seq, 3, 8);
+    check(seq = [] (9, 8, 2, 3, 4, 5, 6, 7, 1, 0),
+          "sorts an interior segment [3..8]");
+
+    seq := [] (9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
+    slowsortRange(seq, 1, 5);
+    check(seq = [] (5, 6, 7, 8, 9, 4, 3, 2, 1, 0),
+          "sorts the prefix ending at 5");
+
+    seq := [] (9, 8, 7, 6, 5, 4, 3, 2, 1, 0);
+    slowsortRange(seq, 6, 10);
+    check(seq = [] (9, 8, 7, 6, 5, 0, 1, 2, 3, 4),
+          "sorts the suffix starting at 6");
+    finishTests("slowsort");
+  end func;

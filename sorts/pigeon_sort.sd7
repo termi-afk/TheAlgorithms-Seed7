@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Pigeonhole sort                                                 *)
+(*  Ported from TheAlgorithms/Python: sorts/pigeon_sort.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort a copy of ``values`` with pigeonhole sort.
+ *  Time complexity: O(n + range), space complexity: O(range).
+ *)
+const func array integer: pigeonSort (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: holesRange is 0;
+    var integer: index is 1;
+    var integer: value is 0;
+    var array integer: holes is 0 times 0;
+    var array integer: repeats is 0 times 0;
+  begin
+    sorted := values;
+    if length(sorted) <> 0 then
+      low := sorted[1];
+      high := sorted[1];
+      for index range 2 to length(sorted) do
+        if sorted[index] < low then
+          low := sorted[index];
+        end if;
+        if sorted[index] > high then
+          high := sorted[index];
+        end if;
+      end for;
+
+      holesRange := high - low + 1;
+      holes := holesRange times 0;
+      repeats := holesRange times 0;
+
+      for index range 1 to length(sorted) do
+        value := sorted[index] - low + 1;
+        holes[value] := sorted[index];
+        repeats[value] +:= 1;
+      end for;
+
+      index := 1;
+      for value range 1 to holesRange do
+        while repeats[value] > 0 do
+          sorted[index] := holes[value];
+          incr(index);
+          decr(repeats[value]);
+        end while;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(pigeonSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5), "sorts example input");
+    check(pigeonSort(0 times 0) = (0 times 0), "handles empty input");
+    check(pigeonSort([] (-2, -5, -45)) = [] (-45, -5, -2), "sorts negative input");
+    check(pigeonSort([] (42)) = [] (42), "handles single element");
+    check(pigeonSort([] (7, 7, 7)) = [] (7, 7, 7), "handles duplicates");
+    check(pigeonSort([] (1, 2, 3, 4)) = [] (1, 2, 3, 4), "keeps sorted input");
+    check(pigeonSort([] (10, -1, 3, 3, 0)) = [] (-1, 0, 3, 3, 10), "sorts mixed input");
+    finishTests("pigeon_sort");
+  end func;

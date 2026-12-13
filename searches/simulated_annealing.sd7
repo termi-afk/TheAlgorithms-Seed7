@@ -1,0 +1,236 @@
+(********************************************************************)
+(*  Simulated annealing                                             *)
+(*  Ported from TheAlgorithms/Python:                              *)
+(*      searches/simulated_annealing.py                             *)
+(*                                                                  *)
+(*  The reference imports SearchProblem from hill_climbing; this    *)
+(*  program is standalone and repeats the state helpers.  The       *)
+(*  objective is selected by an integer:                            *)
+(*      1 -> f(x, y) = x * x + y * y                                *)
+(*      2 -> f(x, y) = 3 * x * x - 6 * y                            *)
+(*  Randomness comes from a deterministic linear congruential       *)
+(*  generator so the self-tests are reproducible.                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: NO_BOUND is 1000000;
+const integer: RANDOM_MODULUS is 2147483648;   (* 2 ** 31 *)
+
+var integer: randomState is 123456789;
+
+const proc: seedRandom (in integer: seed) is func
+  begin
+    randomState := seed mod RANDOM_MODULUS;
+    if randomState <= 0 then
+      randomState := 1;
+    end if;
+  end func;
+
+(**
+ *  Next value of the LCG (Numerical Recipes constants), in the
+ *  range 0 .. RANDOM_MODULUS - 1.
+ *)
+const func integer: nextRandomInt is func
+  result
+    var integer: value is 0;
+  begin
+    randomState := (randomState * 1103515245 + 12345) mod RANDOM_MODULUS;
+    value := randomState;
+  end func;
+
+(**
+ *  Uniform integer in 1 .. bound.
+ *)
+const func integer: randomBelow (in integer: bound) is func
+  result
+    var integer: value is 1;
+  begin
+    value := nextRandomInt mod bound + 1;
+  end func;
+
+(**
+ *  Uniform real in [0, 1).
+ *)
+const func float: randomFraction is func
+  result
+    var float: value is 0.0;
+  begin
+    value := flt(nextRandomInt) / flt(RANDOM_MODULUS);
+  end func;
+
+const type: SearchProblem is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: stepSize is 1;
+    var integer: objective is 1;
+  end struct;
+
+const func SearchProblem: makeProblem (in integer: x, in integer: y,
+                                       in integer: stepSize,
+                                       in integer: objective) is func
+  result
+    var SearchProblem: problem is SearchProblem.value;
+  begin
+    problem.x := x;
+    problem.y := y;
+    problem.stepSize := stepSize;
+    problem.objective := objective;
+  end func;
+
+const func integer: score (in SearchProblem: problem) is func
+  result
+    var integer: value is 0;
+  begin
+    if problem.objective = 1 then
+      value := problem.x * problem.x + problem.y * problem.y;
+    else
+      value := 3 * problem.x * problem.x - 6 * problem.y;
+    end if;
+  end func;
+
+const func array SearchProblem: getNeighbors (in SearchProblem: problem) is func
+  result
+    var array SearchProblem: neighbors is 0 times SearchProblem.value;
+  local
+    var integer: delta is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    delta := problem.stepSize;
+    x := problem.x;
+    y := problem.y;
+    neighbors &:= makeProblem(x - delta, y - delta, delta, problem.objective);
+    neighbors &:= makeProblem(x - delta, y, delta, problem.objective);
+    neighbors &:= makeProblem(x - delta, y + delta, delta, problem.objective);
+    neighbors &:= makeProblem(x, y - delta, delta, problem.objective);
+    neighbors &:= makeProblem(x, y + delta, delta, problem.objective);
+    neighbors &:= makeProblem(x + delta, y - delta, delta, problem.objective);
+    neighbors &:= makeProblem(x + delta, y, delta, problem.objective);
+    neighbors &:= makeProblem(x + delta, y + delta, delta, problem.objective);
+  end func;
+
+(**
+ *  Geometric cooling step: temp - temp * rate.
+ *)
+const func float: coolDown (in float: temperature, in float: rate) is func
+  result
+    var float: cooled is 0.0;
+  begin
+    cooled := temperature - temperature * rate;
+  end func;
+
+(**
+ *  Pick random neighbors and move to them when they improve the score
+ *  or when the temperature-based probability admits the move.  The
+ *  search ends below ``thresholdTemp`` or when no move is possible.
+ *)
+const func SearchProblem: simulatedAnnealing (in SearchProblem: searchProb,
+                                              in boolean: findMax,
+                                              in integer: maxX, in integer: minX,
+                                              in integer: maxY, in integer: minY,
+                                              in float: startTemperature,
+                                              in float: rateOfDecrease,
+                                              in float: thresholdTemp,
+                                              in integer: maxIter) is func
+  result
+    var SearchProblem: bestState is SearchProblem.value;
+  local
+    var SearchProblem: currentState is SearchProblem.value;
+    var SearchProblem: nextState is SearchProblem.value;
+    var SearchProblem: pickedNeighbor is SearchProblem.value;
+    var array SearchProblem: neighbors is 0 times SearchProblem.value;
+    var integer: currentScore is 0;
+    var integer: bestScore is 0;
+    var integer: change is 0;
+    var integer: remaining is 0;
+    var integer: index is 0;
+    var integer: iterations is 0;
+    var float: currentTemp is 0.0;
+    var float: probability is 0.0;
+    var boolean: searchEnd is FALSE;
+    var boolean: foundNext is FALSE;
+  begin
+    seedRandom(12345);
+    currentState := searchProb;
+    bestState := searchProb;
+    bestScore := score(searchProb);
+    currentTemp := startTemperature;
+    iterations := 0;
+    searchEnd := FALSE;
+    while not searchEnd and iterations < maxIter do
+      currentScore := score(currentState);
+      if (findMax and currentScore > bestScore) or
+         ((not findMax) and currentScore < bestScore) then
+        bestState := currentState;
+        bestScore := currentScore;
+      end if;
+      incr(iterations);
+      neighbors := getNeighbors(currentState);
+      remaining := length(neighbors);
+      foundNext := FALSE;
+      while not foundNext and remaining > 0 do
+        index := randomBelow(remaining);
+        pickedNeighbor := neighbors[index];
+        neighbors[index] := neighbors[remaining];
+        decr(remaining);
+        change := score(pickedNeighbor) - currentScore;
+        if not findMax then
+          change := -change;
+        end if;
+        if pickedNeighbor.x > maxX or pickedNeighbor.x < minX or
+           pickedNeighbor.y > maxY or pickedNeighbor.y < minY then
+          (* neighbor outside the bounds: try another one *)
+        elsif change > 0 then
+          nextState := pickedNeighbor;
+          foundNext := TRUE;
+        else
+          probability := exp(flt(change) / currentTemp);
+          if randomFraction < probability then
+            nextState := pickedNeighbor;
+            foundNext := TRUE;
+          end if;
+        end if;
+      end while;
+      currentTemp := coolDown(currentTemp, rateOfDecrease);
+      if currentTemp < thresholdTemp or not foundNext then
+        searchEnd := TRUE;
+      else
+        currentState := nextState;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var SearchProblem: problem is SearchProblem.value;
+    var SearchProblem: result is SearchProblem.value;
+  begin
+    check(abs(coolDown(100.0, 0.01) - 99.0) < 1.0e-9,
+          "temperature falls by the decrease rate");
+
+    problem := makeProblem(3, 4, 1, 1);
+    result := simulatedAnnealing(problem, FALSE, NO_BOUND, -NO_BOUND,
+                                 NO_BOUND, -NO_BOUND, 100.0, 0.01, 1.0, 10000);
+    check(result.x = 0 and result.y = 0 and score(result) = 0,
+          "finds the minimum (0, 0) from (3, 4)");
+
+    problem := makeProblem(3, 4, 1, 1);
+    result := simulatedAnnealing(problem, TRUE, 10, 0, 10, 0,
+                                 100.0, 0.01, 1.0, 10000);
+    check(result.x = 10 and result.y = 10 and score(result) = 200,
+          "finds the bounded maximum (10, 10)");
+
+    problem := makeProblem(3, 4, 1, 1);
+    result := simulatedAnnealing(problem, TRUE, NO_BOUND, -NO_BOUND,
+                                 NO_BOUND, -NO_BOUND, 100.0, 0.01, 1000.0, 10000);
+    check(result.x = 3 and result.y = 4,
+          "terminates at once when the threshold exceeds the start temperature");
+
+    check(score(makeProblem(5, 7, 1, 1)) = 74 and
+          score(makeProblem(3, 4, 1, 2)) = 3,
+          "scores both objectives correctly");
+    finishTests("simulated_annealing");
+  end func;

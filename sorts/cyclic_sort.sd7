@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Cyclic sort                                                     *)
+(*  Ported from TheAlgorithms/Python: sorts/cyclic_sort.py           *)
+(*  The input must be a permutation of 1 .. n.                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Check that ``nums`` is a permutation of 1 .. length(nums), i.e. all
+ *  values are unique and inside the valid range.
+ *)
+const func boolean: isValidPermutation (in array integer: nums) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: n is 0;
+  begin
+    n := length(nums);
+    for i range 1 to n do
+      if nums[i] < 1 or nums[i] > n then
+        valid := FALSE;
+      end if;
+      if i > 1 then
+        for j range 1 to i - 1 do
+          if nums[j] = nums[i] then
+            valid := FALSE;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Sort a copy of ``nums`` in O(n) by cycling every value into its
+ *  position.  The caller must pass a permutation of 1 .. n.
+ *)
+const func array integer: cyclicSort (in array integer: nums) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: correctIndex is 0;
+    var integer: temp is 0;
+  begin
+    sorted := nums;
+    while index <= length(sorted) do
+      correctIndex := sorted[index];
+      if index <> correctIndex then
+        temp := sorted[index];
+        sorted[index] := sorted[correctIndex];
+        sorted[correctIndex] := temp;
+      else
+        incr(index);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(cyclicSort(0 times 0) = (0 times 0), "sorts empty list");
+    check(cyclicSort([] (3, 5, 2, 1, 4)) = [] (1, 2, 3, 4, 5),
+          "sorts a permutation of 1 to 5");
+    check(cyclicSort([] (1, 2, 3, 4, 5)) = [] (1, 2, 3, 4, 5),
+          "keeps sorted permutation");
+    check(cyclicSort([] (5, 4, 3, 2, 1)) = [] (1, 2, 3, 4, 5),
+          "sorts reversed permutation");
+    check(cyclicSort([] (1)) = [] (1), "handles single element");
+    check(not isValidPermutation([] (1, 2, 2)),
+          "rejects duplicate values");
+    check(not isValidPermutation([] (1, 5)),
+          "rejects value out of range");
+    check(isValidPermutation([] (3, 1, 2)),
+          "accepts a valid permutation");
+    finishTests("cyclic_sort");
+  end func;

@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Bitonic sort                                                    *)
+(*  Ported from TheAlgorithms/Python: sorts/bitonic_sort.py          *)
+(*  The length of the input must be a power of two.                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Compare the values at ``index1`` and ``index2`` and swap them when
+ *  they disagree with ``direction`` (1 = ascending, 0 = descending).
+ *)
+const proc: compAndSwap (inout array integer: arr, in integer: index1,
+                         in integer: index2, in integer: direction) is func
+  local
+    var integer: temp is 0;
+  begin
+    if (direction = 1 and arr[index2] < arr[index1]) or
+       (direction = 0 and arr[index1] < arr[index2]) then
+      temp := arr[index1];
+      arr[index1] := arr[index2];
+      arr[index2] := temp;
+    end if;
+  end func;
+
+(**
+ *  Sort a bitonic sequence in ascending (direction = 1) or descending
+ *  (direction = 0) order.
+ *)
+const proc: bitonicMerge (inout array integer: arr, in integer: low,
+                          in integer: length, in integer: direction) is func
+  local
+    var integer: middle is 0;
+    var integer: i is 0;
+  begin
+    if length > 1 then
+      middle := length div 2;
+      for i range low to low + middle - 1 do
+        compAndSwap(arr, i, i + middle, direction);
+      end for;
+      bitonicMerge(arr, low, middle, direction);
+      bitonicMerge(arr, low + middle, middle, direction);
+    end if;
+  end func;
+
+(**
+ *  Recursively produce a bitonic sequence and merge it.  ``low`` is the
+ *  first position (1-based) and ``length`` the number of elements.
+ *)
+const proc: bitonicSort (inout array integer: arr, in integer: low,
+                         in integer: length, in integer: direction) is func
+  local
+    var integer: middle is 0;
+  begin
+    if length > 1 then
+      middle := length div 2;
+      bitonicSort(arr, low, middle, 1);
+      bitonicSort(arr, low + middle, middle, 0);
+      bitonicMerge(arr, low, length, direction);
+    end if;
+  end func;
+
+(**
+ *  Sort a copy of ``values`` in ascending order (length must be a power
+ *  of two).
+ *)
+const func array integer: bitonicSortArray (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  begin
+    sorted := values;
+    bitonicSort(sorted, 1, length(sorted), 1);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: arr is [] (12, 42, -21, 1);
+  begin
+    compAndSwap(arr, 2, 3, 1);
+    check(arr = [] (12, -21, 42, 1), "compAndSwap swaps ascending");
+    compAndSwap(arr, 2, 3, 0);
+    check(arr = [] (12, 42, -21, 1), "compAndSwap swaps descending");
+    compAndSwap(arr, 1, 4, 1);
+    check(arr = [] (1, 42, -21, 12), "compAndSwap exchanges ends");
+    check(bitonicSortArray([] (12, 34, 92, -23, 0, -121, -167, 145)) =
+          [] (-167, -121, -23, 0, 12, 34, 92, 145),
+          "sorts eight elements ascending");
+    check(bitonicSortArray([] (4, 3, 2, 1)) = [] (1, 2, 3, 4),
+          "sorts four elements");
+    check(bitonicSortArray(0 times 0) = (0 times 0),
+          "handles empty input");
+    check(bitonicSortArray([] (42)) = [] (42),
+          "handles single element");
+    arr := [] (12, 34, 92, -23, 0, -121, -167, 145);
+    bitonicSort(arr, 1, length(arr), 1);
+    bitonicMerge(arr, 1, length(arr), 0);
+    check(arr = [] (145, 92, 34, 12, 0, -23, -121, -167),
+          "merges into descending order");
+    finishTests("bitonic_sort");
+  end func;

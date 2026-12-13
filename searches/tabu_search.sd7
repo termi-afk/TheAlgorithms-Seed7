@@ -1,0 +1,319 @@
+(********************************************************************)
+(*  Tabu search for the symmetric travelling salesman problem       *)
+(*  Ported from TheAlgorithms/Python:                              *)
+(*      searches/tabu_search.py                                     *)
+(*                                                                  *)
+(*  Upstream reads tabu_test_data.txt.  Here the same 10 edges are  *)
+(*  embedded as a distance matrix over the cities a .. e, so the    *)
+(*  program is self-contained.                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const type: tour is new struct
+    var array string: cities is 0 times "";
+    var integer: cost is 0;
+  end struct;
+
+const type: exchange is new struct
+    var string: first is "";
+    var string: second is "";
+  end struct;
+
+const array string: cityNames is [] ("a", "b", "c", "d", "e");
+
+(*  Symmetric distances from tabu_test_data.txt:
+    a b 20, a c 18, a d 22, a e 26, b c 10,
+    b d 11, b e 12, c d 23, c e 24, d e 40.       *)
+const intMatrix: distances is [] (
+    [] (0, 20, 18, 22, 26),
+    [] (20, 0, 10, 11, 12),
+    [] (18, 10, 0, 23, 24),
+    [] (22, 11, 23, 0, 40),
+    [] (26, 12, 24, 40, 0)
+  );
+
+const func integer: cityIndex (in string: name) is func
+  result
+    var integer: index is 0;
+  begin
+    if name = "a" then
+      index := 1;
+    elsif name = "b" then
+      index := 2;
+    elsif name = "c" then
+      index := 3;
+    elsif name = "d" then
+      index := 4;
+    elsif name = "e" then
+      index := 5;
+    end if;
+  end func;
+
+const func integer: distanceBetween (in string: fromCity,
+                                     in string: toCity) is func
+  result
+    var integer: distance is 0;
+  begin
+    distance := distances[cityIndex(fromCity)][cityIndex(toCity)];
+  end func;
+
+const func boolean: containsCity (in array string: cities,
+                                  in string: name) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(cities) <> 0 then
+      for index range 1 to length(cities) do
+        if cities[index] = name then
+          present := TRUE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func exchange: makeExchange (in string: first,
+                                   in string: second) is func
+  result
+    var exchange: item is exchange.value;
+  begin
+    item.first := first;
+    item.second := second;
+  end func;
+
+(**
+ *  Redundant resolution strategy: start at ``startNode`` and always
+ *  travel to the nearest city that has not been visited yet, then
+ *  close the tour.  The 10000 sentinel of the reference is used for
+ *  the final step and subtracted again afterwards.
+ *)
+const proc: generateFirstSolution (in string: startNode,
+                                   inout array string: firstSolution,
+                                   inout integer: distanceOfFirstSolution) is func
+  local
+    var array string: solution is 0 times "";
+    var string: endNode is "";
+    var string: visiting is "";
+    var string: bestNode is "";
+    var integer: minim is 0;
+    var integer: edgeDistance is 0;
+    var integer: index is 1;
+    var integer: previousIndex is 1;
+  begin
+    endNode := startNode;
+    solution := 0 times "";
+    visiting := startNode;
+    bestNode := startNode;
+    distanceOfFirstSolution := 0;
+    while not containsCity(solution, visiting) do
+      minim := 10000;
+      for index range 1 to length(cityNames) do
+        if cityNames[index] <> visiting and
+           not containsCity(solution, cityNames[index]) then
+          edgeDistance := distanceBetween(visiting, cityNames[index]);
+          if edgeDistance < minim then
+            minim := edgeDistance;
+            bestNode := cityNames[index];
+          end if;
+        end if;
+      end for;
+      solution &:= visiting;
+      distanceOfFirstSolution +:= minim;
+      visiting := bestNode;
+    end while;
+    solution &:= endNode;
+    previousIndex := cityIndex(solution[length(solution) - 1]);
+    distanceOfFirstSolution := distanceOfFirstSolution +
+        distances[previousIndex][cityIndex(startNode)] - 10000;
+    firstSolution := solution;
+  end func;
+
+(**
+ *  All tours reachable from ``solution`` by exchanging two interior
+ *  cities (1-1 exchange), deduplicated and ordered by total distance.
+ *)
+const func array tour: findNeighborhood (in array string: solution) is func
+  result
+    var array tour: neighborhood is 0 times tour.value;
+  local
+    var array string: candidate is 0 times "";
+    var array tour: sortedNeighborhood is 0 times tour.value;
+    var array boolean: used is 0 times FALSE;
+    var tour: entry is tour.value;
+    var integer: position1 is 1;
+    var integer: position2 is 1;
+    var integer: index is 1;
+    var integer: scan is 1;
+    var integer: cost is 0;
+    var integer: bestIndex is 1;
+    var integer: bestCost is 0;
+    var boolean: duplicate is FALSE;
+    var boolean: haveBest is FALSE;
+  begin
+    if length(solution) > 2 then
+      for position1 range 2 to length(solution) - 1 do
+        for position2 range 2 to length(solution) - 1 do
+          if position1 <> position2 then
+            candidate := solution;
+            candidate[position1] := solution[position2];
+            candidate[position2] := solution[position1];
+            cost := 0;
+            for index range 1 to length(candidate) - 1 do
+              cost +:= distanceBetween(candidate[index], candidate[index + 1]);
+            end for;
+            duplicate := FALSE;
+            for index range 1 to length(neighborhood) do
+              if neighborhood[index].cities = candidate then
+                duplicate := TRUE;
+              end if;
+            end for;
+            if not duplicate then
+              entry := tour.value;
+              entry.cities := candidate;
+              entry.cost := cost;
+              neighborhood &:= entry;
+            end if;
+          end if;
+        end for;
+      end for;
+      (* Stable selection sort by cost. *)
+      used := length(neighborhood) times FALSE;
+      for index range 1 to length(neighborhood) do
+        haveBest := FALSE;
+        for scan range 1 to length(neighborhood) do
+          if not used[scan] then
+            if not haveBest or neighborhood[scan].cost < bestCost then
+              haveBest := TRUE;
+              bestCost := neighborhood[scan].cost;
+              bestIndex := scan;
+            end if;
+          end if;
+        end for;
+        sortedNeighborhood &:= neighborhood[bestIndex];
+        used[bestIndex] := TRUE;
+      end for;
+      neighborhood := sortedNeighborhood;
+    end if;
+  end func;
+
+(**
+ *  Tabu search over the neighbourhood of a TSP tour.  The first
+ *  element of a tour and its closing city are not exchanged.
+ *)
+const proc: tabuSearch (in array string: firstSolution,
+                        in integer: distanceOfFirstSolution,
+                        in integer: iters,
+                        in integer: size,
+                        inout array string: bestSolutionEver,
+                        inout integer: bestCost) is func
+  local
+    var array string: solution is 0 times "";
+    var array tour: neighborhood is 0 times tour.value;
+    var array exchange: tabuList is 0 times exchange.value;
+    var array string: bestSolution is 0 times "";
+    var string: firstExchangeNode is "";
+    var string: secondExchangeNode is "";
+    var integer: count is 1;
+    var integer: index is 1;
+    var integer: position is 1;
+    var integer: cost is 0;
+    var boolean: found is FALSE;
+    var boolean: isTabu is FALSE;
+    var boolean: differenceFound is FALSE;
+  begin
+    count := 1;
+    solution := firstSolution;
+    tabuList := 0 times exchange.value;
+    bestCost := distanceOfFirstSolution;
+    bestSolutionEver := solution;
+    while count <= iters do
+      neighborhood := findNeighborhood(solution);
+      index := 1;
+      bestSolution := neighborhood[index].cities;
+      found := FALSE;
+      while not found do
+        firstExchangeNode := "";
+        secondExchangeNode := "";
+        differenceFound := FALSE;
+        for position range 1 to length(bestSolution) do
+          if not differenceFound and
+             bestSolution[position] <> solution[position] then
+            firstExchangeNode := bestSolution[position];
+            secondExchangeNode := solution[position];
+            differenceFound := TRUE;
+          end if;
+        end for;
+        isTabu := FALSE;
+        for position range 1 to length(tabuList) do
+          if (tabuList[position].first = firstExchangeNode and
+              tabuList[position].second = secondExchangeNode) or
+             (tabuList[position].first = secondExchangeNode and
+              tabuList[position].second = firstExchangeNode) then
+            isTabu := TRUE;
+          end if;
+        end for;
+        if not isTabu then
+          tabuList &:= makeExchange(firstExchangeNode, secondExchangeNode);
+          found := TRUE;
+          solution := bestSolution;
+          cost := neighborhood[index].cost;
+          if cost < bestCost then
+            bestCost := cost;
+            bestSolutionEver := solution;
+          end if;
+        else
+          incr(index);
+          bestSolution := neighborhood[index].cities;
+        end if;
+      end while;
+      if length(tabuList) >= size then
+        if length(tabuList) = 1 then
+          tabuList := 0 times exchange.value;
+        else
+          for position range 2 to length(tabuList) do
+            tabuList[position - 1] := tabuList[position];
+          end for;
+          tabuList := tabuList[1 .. length(tabuList) - 1];
+        end if;
+      end if;
+      incr(count);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array string: firstSolution is 0 times "";
+    var array string: bestSolution is 0 times "";
+    var array tour: neighborhood is 0 times tour.value;
+    var integer: firstCost is 0;
+    var integer: bestCost is 0;
+  begin
+    generateFirstSolution("a", firstSolution, firstCost);
+    check(firstSolution = [] ("a", "c", "b", "d", "e", "a"),
+          "nearest-neighbour first solution visits a c b d e a");
+    check(firstCost = 105,
+          "first solution has distance 105");
+
+    neighborhood := findNeighborhood(firstSolution);
+    check(length(neighborhood) = 6,
+          "finds six distinct 1-1 exchange tours");
+    check(neighborhood[1].cities = [] ("a", "e", "b", "d", "c", "a") and
+          neighborhood[1].cost = 90,
+          "best exchange is a e b d c a with distance 90");
+    check(neighborhood[2].cities = [] ("a", "c", "d", "b", "e", "a") and
+          neighborhood[2].cost = 90,
+          "second best exchange keeps stable order at distance 90");
+
+    tabuSearch(firstSolution, firstCost, 4, 3, bestSolution, bestCost);
+    check(bestSolution = [] ("a", "d", "b", "e", "c", "a") and bestCost = 87,
+          "four iterations with tabu size three reach distance 87");
+
+    check(distanceBetween("a", "b") = 20 and distanceBetween("b", "a") = 20,
+          "distance matrix is symmetric");
+    finishTests("tabu_search");
+  end func;

@@ -1,0 +1,152 @@
+(********************************************************************)
+(*  Topological sort                                                *)
+(*  Ported from TheAlgorithms/Python: sorts/topological_sort.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  Fixed DAG from the upstream module:
+
+         a
+        / \
+       b   c
+      / \
+     d   e
+*)
+const array string: vertices is [] ("a", "b", "c", "d", "e");
+
+(**
+ *  Return the 1-based position of ``item`` in ``list``, or 0 when absent.
+ *)
+const func integer: positionIn (in array string: list, in string: item) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(list) do
+      if position = 0 and list[index] = item then
+        position := index;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return a reversed copy of ``list``.
+ *)
+const func array string: reverseStrings (in array string: list) is func
+  result
+    var array string: reversed is 0 times "";
+  local
+    var integer: index is 1;
+  begin
+    for index range length(list) downto 1 do
+      reversed &:= [] (list[index]);
+    end for;
+  end func;
+
+(**
+ *  Return the outgoing neighbors of ``vertex`` in the fixed DAG.
+ *)
+const func array string: neighborsOf (in string: vertex) is func
+  result
+    var array string: neighbors is 0 times "";
+  begin
+    case vertex of
+      when {"a"}: neighbors := [] ("c", "b");
+      when {"b"}: neighbors := [] ("d", "e");
+    end case;
+  end func;
+
+(**
+ *  Depth-first postorder visit starting at ``start``.
+ *  ``sort`` collects nodes after all of their descendants.
+ *)
+const proc: topoVisit (in string: start, inout array string: visited,
+                       inout array string: sort) is func
+  local
+    var string: neighbor is "";
+  begin
+    visited &:= [] (start);
+    for neighbor range neighborsOf(start) do
+      if positionIn(visited, neighbor) = 0 then
+        topoVisit(neighbor, visited, sort);
+      end if;
+    end for;
+    sort &:= [] (start);
+  end func;
+
+(**
+ *  Perform a topological sort of the fixed DAG starting at ``start``.
+ *  The result is the bottom-up postorder, as returned upstream.
+ *)
+const func array string: topologicalSort (in string: start) is func
+  result
+    var array string: sort is 0 times "";
+  local
+    var array string: visited is 0 times "";
+    var string: vertex is "";
+  begin
+    if positionIn(vertices, start) = 0 then
+      sort := 0 times "";
+    else
+      topoVisit(start, visited, sort);
+      for vertex range vertices do
+        if positionIn(visited, vertex) = 0 then
+          topoVisit(vertex, visited, sort);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Return TRUE when for every edge ``from -> to`` the source appears
+ *  before the target in ``order``.
+ *)
+const func boolean: isTopologicalOrder (in array string: order) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var string: source is "";
+    var string: target is "";
+    var integer: sourcePos is 0;
+    var integer: targetPos is 0;
+  begin
+    for source range vertices do
+      for target range neighborsOf(source) do
+        sourcePos := positionIn(order, source);
+        targetPos := positionIn(order, target);
+        if sourcePos = 0 or targetPos = 0 or sourcePos > targetPos then
+          valid := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: bottomUp is 0 times "";
+    var array string: topDown is 0 times "";
+    var array string: fromC is 0 times "";
+  begin
+    bottomUp := topologicalSort("a");
+    check(bottomUp = [] ("c", "d", "e", "b", "a"),
+          "returns the upstream bottom-up order");
+
+    topDown := reverseStrings(bottomUp);
+    check(topDown = [] ("a", "b", "e", "d", "c"),
+          "reverses to the exact upstream topological order");
+    check(isTopologicalOrder(topDown),
+          "every edge points forward in the reversed order");
+
+    fromC := reverseStrings(topologicalSort("c"));
+    check(isTopologicalOrder(fromC),
+          "produces a valid order when starting from c");
+    check(length(fromC) = length(vertices),
+          "covers every vertex from a disconnected start");
+
+    check(topologicalSort("z") = (0 times ""),
+          "rejects a vertex that is not in the graph");
+    finishTests("topological_sort");
+  end func;

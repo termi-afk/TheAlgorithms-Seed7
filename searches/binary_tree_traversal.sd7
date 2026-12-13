@@ -1,0 +1,182 @@
+(********************************************************************)
+(*  Binary tree traversals                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*      searches/binary_tree_traversal.py                           *)
+(*                                                                  *)
+(*  The fixed seven-node tree from the upstream doctests is stored  *)
+(*  in parallel arrays; every traversal returns an integer array.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*          1
+           / \
+          2   3
+         / \ / \
+        4  5 6  7   *)
+const array integer: nodeValues is [] (1, 2, 3, 4, 5, 6, 7);
+const array integer: nodeLefts is [] (2, 4, 6, 0, 0, 0, 0);
+const array integer: nodeRights is [] (3, 5, 7, 0, 0, 0, 0);
+
+const proc: preOrderRec (in integer: node,
+                         inout array integer: output) is func
+  begin
+    if node <> 0 then
+      output &:= [] (nodeValues[node]);
+      preOrderRec(nodeLefts[node], output);
+      preOrderRec(nodeRights[node], output);
+    end if;
+  end func;
+
+const proc: inOrderRec (in integer: node,
+                        inout array integer: output) is func
+  begin
+    if node <> 0 then
+      inOrderRec(nodeLefts[node], output);
+      output &:= [] (nodeValues[node]);
+      inOrderRec(nodeRights[node], output);
+    end if;
+  end func;
+
+const proc: postOrderRec (in integer: node,
+                          inout array integer: output) is func
+  begin
+    if node <> 0 then
+      postOrderRec(nodeLefts[node], output);
+      postOrderRec(nodeRights[node], output);
+      output &:= [] (nodeValues[node]);
+    end if;
+  end func;
+
+(**
+ *  Breadth-first (level order) traversal, implemented with an array queue.
+ *)
+const func array integer: levelOrder (in integer: root) is func
+  result
+    var array integer: output is 0 times 0;
+  local
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: node is 1;
+  begin
+    if root <> 0 then
+      queue := [] (root);
+      while head <= length(queue) do
+        node := queue[head];
+        output &:= [] (nodeValues[node]);
+        if nodeLefts[node] <> 0 then
+          queue &:= [] (nodeLefts[node]);
+        end if;
+        if nodeRights[node] <> 0 then
+          queue &:= [] (nodeRights[node]);
+        end if;
+        incr(head);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Iterative pre-order traversal using an explicit stack.
+ *)
+const func array integer: preOrderIter (in integer: root) is func
+  result
+    var array integer: output is 0 times 0;
+  local
+    var array integer: stack is 0 times 0;
+    var integer: node is 1;
+  begin
+    node := root;
+    while node <> 0 or length(stack) > 0 do
+      while node <> 0 do
+        output &:= [] (nodeValues[node]);
+        stack &:= [] (node);
+        node := nodeLefts[node];
+      end while;
+      node := stack[length(stack)];
+      stack := stack[1 .. length(stack) - 1];
+      node := nodeRights[node];
+    end while;
+  end func;
+
+(**
+ *  Iterative in-order traversal using an explicit stack.
+ *)
+const func array integer: inOrderIter (in integer: root) is func
+  result
+    var array integer: output is 0 times 0;
+  local
+    var array integer: stack is 0 times 0;
+    var integer: node is 1;
+  begin
+    node := root;
+    while node <> 0 or length(stack) > 0 do
+      while node <> 0 do
+        stack &:= [] (node);
+        node := nodeLefts[node];
+      end while;
+      node := stack[length(stack)];
+      stack := stack[1 .. length(stack) - 1];
+      output &:= [] (nodeValues[node]);
+      node := nodeRights[node];
+    end while;
+  end func;
+
+(**
+ *  Iterative post-order traversal using the reversed pre-order trick.
+ *)
+const func array integer: postOrderIter (in integer: root) is func
+  result
+    var array integer: output is 0 times 0;
+  local
+    var array integer: stack1 is 0 times 0;
+    var array integer: stack2 is 0 times 0;
+    var integer: node is 1;
+  begin
+    if root <> 0 then
+      stack1 := [] (root);
+      while length(stack1) > 0 do
+        node := stack1[length(stack1)];
+        stack1 := stack1[1 .. length(stack1) - 1];
+        if nodeLefts[node] <> 0 then
+          stack1 &:= [] (nodeLefts[node]);
+        end if;
+        if nodeRights[node] <> 0 then
+          stack1 &:= [] (nodeRights[node]);
+        end if;
+        stack2 &:= [] (node);
+      end while;
+      while length(stack2) > 0 do
+        node := stack2[length(stack2)];
+        stack2 := stack2[1 .. length(stack2) - 1];
+        output &:= [] (nodeValues[node]);
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: pre is 0 times 0;
+    var array integer: inorder is 0 times 0;
+    var array integer: post is 0 times 0;
+    var array integer: emptyPre is 0 times 0;
+  begin
+    preOrderRec(1, pre);
+    check(pre = [] (1, 2, 4, 5, 3, 6, 7),
+          "pre-order doctest order");
+    inOrderRec(1, inorder);
+    check(inorder = [] (4, 2, 5, 1, 6, 3, 7),
+          "in-order doctest order");
+    postOrderRec(1, post);
+    check(post = [] (4, 5, 2, 6, 7, 3, 1),
+          "post-order doctest order");
+    check(levelOrder(1) = [] (1, 2, 3, 4, 5, 6, 7),
+          "level-order doctest order");
+    check(preOrderIter(1) = pre, "iterative pre-order matches recursion");
+    check(inOrderIter(1) = inorder, "iterative in-order matches recursion");
+    check(postOrderIter(1) = post, "iterative post-order matches recursion");
+    preOrderRec(0, emptyPre);
+    check(emptyPre = (0 times 0) and levelOrder(0) = (0 times 0),
+          "empty tree yields no nodes");
+    finishTests("binary_tree_traversal");
+  end func;

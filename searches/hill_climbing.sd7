@@ -1,0 +1,200 @@
+(********************************************************************)
+(*  Hill climbing                                                   *)
+(*  Ported from TheAlgorithms/Python:                              *)
+(*      searches/hill_climbing.py                                   *)
+(*                                                                  *)
+(*  Python passes a function object to SearchProblem.  Here the     *)
+(*  objective is selected by an integer:                            *)
+(*      1 -> f(x, y) = x * x + y * y                                *)
+(*      2 -> f(x, y) = 3 * x * x - 6 * y                            *)
+(*  Float infinity for the bounds is replaced by a large sentinel.  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: NO_BOUND is 1000000;
+
+const type: SearchProblem is new struct
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: stepSize is 1;
+    var integer: objective is 1;
+  end struct;
+
+const func SearchProblem: makeProblem (in integer: x, in integer: y,
+                                       in integer: stepSize,
+                                       in integer: objective) is func
+  result
+    var SearchProblem: problem is SearchProblem.value;
+  begin
+    problem.x := x;
+    problem.y := y;
+    problem.stepSize := stepSize;
+    problem.objective := objective;
+  end func;
+
+(**
+ *  Score of a search state, selected by its objective number.
+ *)
+const func integer: score (in SearchProblem: problem) is func
+  result
+    var integer: value is 0;
+  begin
+    if problem.objective = 1 then
+      value := problem.x * problem.x + problem.y * problem.y;
+    else
+      value := 3 * problem.x * problem.x - 6 * problem.y;
+    end if;
+  end func;
+
+(**
+ *  The eight surrounding states, in the same order as the reference.
+ *)
+const func array SearchProblem: getNeighbors (in SearchProblem: problem) is func
+  result
+    var array SearchProblem: neighbors is 0 times SearchProblem.value;
+  local
+    var integer: delta is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    delta := problem.stepSize;
+    x := problem.x;
+    y := problem.y;
+    neighbors &:= makeProblem(x - delta, y - delta, delta, problem.objective);
+    neighbors &:= makeProblem(x - delta, y, delta, problem.objective);
+    neighbors &:= makeProblem(x - delta, y + delta, delta, problem.objective);
+    neighbors &:= makeProblem(x, y - delta, delta, problem.objective);
+    neighbors &:= makeProblem(x, y + delta, delta, problem.objective);
+    neighbors &:= makeProblem(x + delta, y - delta, delta, problem.objective);
+    neighbors &:= makeProblem(x + delta, y, delta, problem.objective);
+    neighbors &:= makeProblem(x + delta, y + delta, delta, problem.objective);
+  end func;
+
+(**
+ *  Python's __hash__ / __eq__ use only the coordinates, so two states
+ *  are equal when x and y match.
+ *)
+const func boolean: sameState (in SearchProblem: left,
+                               in SearchProblem: right) is func
+  result
+    var boolean: equal is FALSE;
+  begin
+    equal := left.x = right.x and left.y = right.y;
+  end func;
+
+const func boolean: isVisited (in array SearchProblem: visited,
+                               in SearchProblem: state) is func
+  result
+    var boolean: seen is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(visited) <> 0 then
+      for index range 1 to length(visited) do
+        if sameState(visited[index], state) then
+          seen := TRUE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Move repeatedly to the improving neighbor with the greatest change
+ *  until no neighbor improves the score or ``maxIter`` is reached.
+ *)
+const func SearchProblem: hillClimbing (in SearchProblem: searchProb,
+                                        in boolean: findMax,
+                                        in integer: maxX, in integer: minX,
+                                        in integer: maxY, in integer: minY,
+                                        in integer: maxIter) is func
+  result
+    var SearchProblem: currentState is SearchProblem.value;
+  local
+    var array SearchProblem: visited is 0 times SearchProblem.value;
+    var array SearchProblem: neighbors is 0 times SearchProblem.value;
+    var SearchProblem: nextState is SearchProblem.value;
+    var SearchProblem: neighbor is SearchProblem.value;
+    var integer: currentScore is 0;
+    var integer: change is 0;
+    var integer: maxChange is 0;
+    var integer: minChange is 0;
+    var integer: iterations is 0;
+    var integer: index is 1;
+    var boolean: solutionFound is FALSE;
+    var boolean: hasNext is FALSE;
+  begin
+    currentState := searchProb;
+    visited := 0 times SearchProblem.value;
+    iterations := 0;
+    solutionFound := FALSE;
+    while not solutionFound and iterations < maxIter do
+      visited &:= currentState;
+      incr(iterations);
+      currentScore := score(currentState);
+      neighbors := getNeighbors(currentState);
+      maxChange := -NO_BOUND;
+      minChange := NO_BOUND;
+      hasNext := FALSE;
+      for index range 1 to length(neighbors) do
+        neighbor := neighbors[index];
+        if not isVisited(visited, neighbor) then
+          if neighbor.x <= maxX and neighbor.x >= minX and
+             neighbor.y <= maxY and neighbor.y >= minY then
+            change := score(neighbor) - currentScore;
+            if findMax then
+              if change > maxChange and change > 0 then
+                maxChange := change;
+                nextState := neighbor;
+                hasNext := TRUE;
+              end if;
+            else
+              if change < minChange and change < 0 then
+                minChange := change;
+                nextState := neighbor;
+                hasNext := TRUE;
+              end if;
+            end if;
+          end if;
+        end if;
+      end for;
+      if hasNext then
+        currentState := nextState;
+      else
+        solutionFound := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var SearchProblem: problem is SearchProblem.value;
+    var SearchProblem: result is SearchProblem.value;
+    var array SearchProblem: neighbors is 0 times SearchProblem.value;
+  begin
+    check(score(makeProblem(5, 7, 1, 1)) = 74,
+          "scores x*x + y*y at (5, 7) as 74");
+    check(score(makeProblem(3, 4, 1, 2)) = 3,
+          "scores 3*x*x - 6*y at (3, 4) as 3");
+    neighbors := getNeighbors(makeProblem(0, 0, 1, 1));
+    check(length(neighbors) = 8 and neighbors[1].x = -1 and neighbors[1].y = -1,
+          "returns the eight surrounding states");
+
+    problem := makeProblem(3, 4, 1, 1);
+    result := hillClimbing(problem, FALSE, NO_BOUND, -NO_BOUND,
+                           NO_BOUND, -NO_BOUND, 10000);
+    check(result.x = 0 and result.y = 0 and score(result) = 0,
+          "descends to the minimum (0, 0)");
+
+    problem := makeProblem(12, 47, 1, 1);
+    result := hillClimbing(problem, FALSE, 100, 5, 50, -5, 10000);
+    check(result.x = 5 and result.y = 0 and score(result) = 25,
+          "minimum honours the lower x bound");
+
+    problem := makeProblem(3, 4, 1, 1);
+    result := hillClimbing(problem, TRUE, 10, 0, 10, 0, 10000);
+    check(result.x = 10 and result.y = 10 and score(result) = 200,
+          "climbs to the bounded maximum (10, 10)");
+    finishTests("hill_climbing");
+  end func;

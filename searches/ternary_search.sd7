@@ -1,0 +1,143 @@
+(********************************************************************)
+(*  Ternary search                                                  *)
+(*  Ported from TheAlgorithms/Python: searches/ternary_search.py    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: precision is 10;
+
+(**
+ *  Linear scan of ``values[left .. right - 1]`` (right is exclusive).
+ *  Returns the 1-based index of ``target`` or -1.
+ *)
+const func integer: linSearch (in integer: left, in integer: right,
+                               in array integer: values, in integer: target) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: index is 1;
+  begin
+    index := left;
+    while index < right and found = -1 do
+      if values[index] = target then
+        found := index;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Iterative ternary search.  ``right`` is an exclusive bound internally;
+ *  the public call uses the whole array.  Time complexity O(log3 n).
+ *)
+const func integer: iteTernarySearch (in array integer: values,
+                                      in integer: target) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: left is 1;
+    var integer: right is 1;
+    var integer: oneThird is 1;
+    var integer: twoThird is 1;
+  begin
+    left := 1;
+    right := length(values) + 1;
+    while left <= right do
+      if right - left < precision then
+        found := linSearch(left, right, values, target);
+        left := right + 1;
+      else
+        oneThird := left + (right - left) div 3;
+        twoThird := right - (right - left) div 3;
+        if values[oneThird] = target then
+          found := oneThird;
+          left := right + 1;
+        elsif values[twoThird] = target then
+          found := twoThird;
+          left := right + 1;
+        elsif target < values[oneThird] then
+          right := oneThird;
+        elsif values[twoThird] < target then
+          left := twoThird + 1;
+        else
+          left := oneThird + 1;
+          right := twoThird;
+        end if;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Recursive ternary search over ``values[left .. right - 1]``.
+ *)
+const func integer: recTernarySearch (in integer: left, in integer: right,
+                                      in array integer: values,
+                                      in integer: target) is func
+  result
+    var integer: found is -1;
+  local
+    var integer: oneThird is 1;
+    var integer: twoThird is 1;
+  begin
+    if left < right then
+      if right - left < precision then
+        found := linSearch(left, right, values, target);
+      else
+        oneThird := left + (right - left) div 3;
+        twoThird := right - (right - left) div 3;
+        if values[oneThird] = target then
+          found := oneThird;
+        elsif values[twoThird] = target then
+          found := twoThird;
+        elsif target < values[oneThird] then
+          found := recTernarySearch(left, oneThird, values, target);
+        elsif values[twoThird] < target then
+          found := recTernarySearch(twoThird + 1, right, values, target);
+        else
+          found := recTernarySearch(oneThird + 1, twoThird, values, target);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: testList is [] (0, 1, 2, 8, 13, 17, 19, 32, 42);
+    var array integer: largeList is 0 times 0;
+    var integer: index is 0;
+  begin
+    for index range 0 to 99 do
+      largeList &:= index;
+    end for;
+    check(iteTernarySearch(testList, 3) = -1,
+          "iterative search returns -1 for a missing element");
+    check(iteTernarySearch(testList, 13) = 5, "iterative search finds a middle element");
+    check(iteTernarySearch([] (4, 5, 6, 7), 4) = 1, "iterative search finds the first");
+    check(iteTernarySearch([] (4, 5, 6, 7), -10) = -1,
+          "iterative search returns -1 below the range");
+    check(iteTernarySearch([] (-18, 2), -18) = 1,
+          "iterative search handles negative values");
+    check(iteTernarySearch([] (5), 5) = 1, "iterative search handles one element");
+    check(iteTernarySearch(0 times 0, 1) = -1, "iterative search handles empty input");
+    check(iteTernarySearch(largeList, 65) = 66,
+          "iterative search finds an element in a large list");
+    check(iteTernarySearch(largeList, 105) = -1,
+          "iterative search returns -1 above a large list");
+    check(recTernarySearch(1, length(testList) + 1, testList, 3) = -1,
+          "recursive search returns -1 for a missing element");
+    check(recTernarySearch(5, length(testList) + 1, testList, 42) = 9,
+          "recursive search finds the last element");
+    check(recTernarySearch(1, 4, [] (4, 5, 6, 7), 4) = 1,
+          "recursive search finds the first element");
+    check(recTernarySearch(1, 4, [] (4, 5, 6, 7), -10) = -1,
+          "recursive search returns -1 below the range");
+    check(recTernarySearch(1, 1, 0 times 0, 1) = -1,
+          "recursive search handles empty input");
+    check(recTernarySearch(21, 81, largeList, 65) = 66,
+          "recursive search finds an element in a range");
+    check(recTernarySearch(21, 81, largeList, 15) = -1,
+          "recursive search returns -1 outside a range");
+    finishTests("ternary_search");
+  end func;

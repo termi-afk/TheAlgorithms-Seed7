@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Strand sort                                                     *)
+(*  Ported from TheAlgorithms/Python: sorts/strand_sort.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return TRUE when ``item`` may extend the current strand.
+ *  Ascending strands grow with greater values, descending strands with
+ *  smaller values.
+ *)
+const func boolean: strandExtends (in integer: item, in integer: lastItem,
+                                   in boolean: reverse) is func
+  result
+    var boolean: extends is FALSE;
+  begin
+    if reverse then
+      extends := item < lastItem;
+    else
+      extends := item > lastItem;
+    end if;
+  end func;
+
+(**
+ *  Return TRUE when ``item`` must be inserted before ``existing`` in the
+ *  solution list for the requested ordering.
+ *)
+const func boolean: strandInsertsBefore (in integer: item, in integer: existing,
+                                         in boolean: reverse) is func
+  result
+    var boolean: before is FALSE;
+  begin
+    if reverse then
+      before := item >= existing;
+    else
+      before := item <= existing;
+    end if;
+  end func;
+
+(**
+ *  Insert ``item`` into ``solution`` at the position required to keep the
+ *  requested ordering, preserving the insertion semantics of the upstream
+ *  algorithm.
+ *)
+const func array integer: strandInsert (in array integer: solution,
+                                        in integer: item,
+                                        in boolean: reverse) is func
+  result
+    var array integer: expanded is 0 times 0;
+  local
+    var integer: insertPos is 1;
+    var integer: index is 1;
+    var boolean: placed is FALSE;
+  begin
+    insertPos := length(solution) + 1;
+    for index range 1 to length(solution) do
+      if not placed and strandInsertsBefore(item, solution[index], reverse) then
+        insertPos := index;
+        placed := TRUE;
+      end if;
+    end for;
+    expanded := solution[1 .. insertPos - 1] & [] (item) &
+                solution[insertPos ..];
+  end func;
+
+(**
+ *  Sort ``values`` with strand sort.
+ *  Each pass extracts an already ordered strand and merges it into the
+ *  accumulated solution.  Time complexity: O(n^2) in the worst case.
+ *)
+const func array integer: strandSort (in array integer: values,
+                                      in boolean: reverse) is func
+  result
+    var array integer: solution is 0 times 0;
+  local
+    var array integer: remaining is 0 times 0;
+    var array integer: nextRemaining is 0 times 0;
+    var array integer: strand is 0 times 0;
+    var integer: index is 1;
+  begin
+    remaining := values;
+    while length(remaining) > 0 do
+      strand := [] (remaining[1]);
+      nextRemaining := 0 times 0;
+      for index range 2 to length(remaining) do
+        if strandExtends(remaining[index], strand[length(strand)], reverse) then
+          strand &:= [] (remaining[index]);
+        else
+          nextRemaining &:= [] (remaining[index]);
+        end if;
+      end for;
+      for index range 1 to length(strand) do
+        solution := strandInsert(solution, strand[index], reverse);
+      end for;
+      remaining := nextRemaining;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: unsorted is [] (4, 2, 5, 3, 0, 1);
+  begin
+    check(strandSort(unsorted, FALSE) = [] (0, 1, 2, 3, 4, 5),
+          "sorts the upstream example ascending");
+    check(strandSort(unsorted, TRUE) = [] (5, 4, 3, 2, 1, 0),
+          "sorts the upstream example descending");
+    check(strandSort([] (4, 3, 5, 1, 2), FALSE) = [] (1, 2, 3, 4, 5),
+          "sorts the __main__ example ascending");
+    check(strandSort([] (4, 3, 5, 1, 2), TRUE) = [] (5, 4, 3, 2, 1),
+          "sorts the __main__ example descending");
+    check(strandSort(0 times 0, FALSE) = (0 times 0), "handles empty input");
+    check(strandSort([] (7), FALSE) = [] (7), "handles a single element");
+    check(strandSort([] (3, 1, 3, 2, 1), FALSE) = [] (1, 1, 2, 3, 3),
+          "keeps duplicate values");
+    finishTests("strand_sort");
+  end func;

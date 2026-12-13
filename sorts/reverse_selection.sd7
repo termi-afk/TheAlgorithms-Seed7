@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Reverse selection sort                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  sorts/reverse_selection.py                                      *)
+(*                                                                  *)
+(*  Indices are 1-based and inclusive.                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Reverse ``arr[start .. finish]`` in place.
+ *)
+const proc: reverseSubarray (inout array integer: arr,
+                             in integer: start, in integer: finish) is func
+  local
+    var integer: first is 0;
+    var integer: last is 0;
+    var integer: temp is 0;
+  begin
+    first := start;
+    last := finish;
+    while first < last do
+      temp := arr[first];
+      arr[first] := arr[last];
+      arr[last] := temp;
+      first +:= 1;
+      last -:= 1;
+    end while;
+  end func;
+
+(**
+ *  Sort a copy of ``collection`` by selecting the minimum of the
+ *  unsorted suffix and reversing the subarray that brings it forward.
+ *)
+const func array integer: reverseSelectionSort (in array integer: collection) is func
+  result
+    var array integer: arr is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: minIdx is 1;
+  begin
+    arr := collection;
+    n := length(arr);
+    for i range 1 to n - 1 do
+      minIdx := i;
+      for j range i + 1 to n do
+        if arr[j] < arr[minIdx] then
+          minIdx := j;
+        end if;
+      end for;
+      if minIdx <> i then
+        reverseSubarray(arr, i, minIdx);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: values is 0 times 0;
+  begin
+    check(reverseSelectionSort([] (1, 9, 5, 21, 17, 6)) =
+          [] (1, 5, 6, 9, 17, 21),
+          "sorts a mixed collection");
+    check(reverseSelectionSort(0 times 0) = (0 times 0),
+          "empty collection stays empty");
+    check(reverseSelectionSort([] (-3, -17, -48)) = [] (-48, -17, -3),
+          "sorts negative values");
+    check(reverseSelectionSort([] (1, 1, 1, 1)) = [] (1, 1, 1, 1),
+          "keeps duplicates");
+    check(reverseSelectionSort([] (5, 4, 3, 2, 1)) = [] (1, 2, 3, 4, 5),
+          "sorts descending input");
+
+    values := [] (1, 2, 3, 4, 5);
+    reverseSubarray(values, 2, 4);
+    check(values = [] (1, 4, 3, 2, 5), "reverses an interior subarray");
+    values := [] (1, 2);
+    reverseSubarray(values, 1, 2);
+    check(values = [] (2, 1), "reverses a two element subarray");
+    values := [] (1);
+    reverseSubarray(values, 1, 1);
+    check(values = [] (1), "reversing a single element is a no-op");
+    finishTests("reverse_selection");
+  end func;

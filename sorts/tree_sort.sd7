@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Tree sort                                                       *)
+(*  Ported from TheAlgorithms/Python: sorts/tree_sort.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Insert ``value`` into the binary search tree stored in the parallel
+ *  arrays ``values``, ``lefts`` and ``rights`` (1-based node indexes,
+ *  0 means absent).  Duplicates are inserted to the right, matching the
+ *  upstream Node.insert method.
+ *)
+const proc: insertTree (inout array integer: values, inout array integer: lefts,
+                        inout array integer: rights, in integer: value) is func
+  local
+    var integer: current is 1;
+    var boolean: inserted is FALSE;
+  begin
+    if length(values) = 0 then
+      values := [] (value);
+      lefts := [] (0);
+      rights := [] (0);
+    else
+      current := 1;
+      while not inserted do
+        if value < values[current] then
+          if lefts[current] = 0 then
+            values &:= [] (value);
+            lefts &:= [] (0);
+            rights &:= [] (0);
+            lefts[current] := length(values);
+            inserted := TRUE;
+          else
+            current := lefts[current];
+          end if;
+        else
+          if rights[current] = 0 then
+            values &:= [] (value);
+            lefts &:= [] (0);
+            rights &:= [] (0);
+            rights[current] := length(values);
+            inserted := TRUE;
+          else
+            current := rights[current];
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Append the in-order traversal of ``node`` to ``output``.
+ *)
+const proc: inOrderTree (in array integer: values, in array integer: lefts,
+                         in array integer: rights, in integer: node,
+                         inout array integer: output) is func
+  begin
+    if node <> 0 then
+      inOrderTree(values, lefts, rights, lefts[node], output);
+      output &:= [] (values[node]);
+      inOrderTree(values, lefts, rights, rights[node], output);
+    end if;
+  end func;
+
+(**
+ *  Sort ``arr`` by inserting every element into a binary search tree and
+ *  reading it back in order.
+ *)
+const func array integer: treeSort (in array integer: arr) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var array integer: values is 0 times 0;
+    var array integer: lefts is 0 times 0;
+    var array integer: rights is 0 times 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(arr) do
+      insertTree(values, lefts, rights, arr[index]);
+    end for;
+    if length(values) <> 0 then
+      inOrderTree(values, lefts, rights, 1, sorted);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(treeSort(0 times 0) = (0 times 0), "sorts the empty doctest");
+    check(treeSort([] (1)) = [] (1), "sorts one element");
+    check(treeSort([] (1, 2)) = [] (1, 2), "sorts two ordered elements");
+    check(treeSort([] (5, 2, 7)) = [] (2, 5, 7), "sorts a small tree");
+    check(treeSort([] (5, -4, 9, 2, 7)) = [] (-4, 2, 5, 7, 9),
+          "sorts mixed positive and negative values");
+    check(treeSort([] (5, 6, 1, -1, 4, 37, 2, 7)) =
+          [] (-1, 1, 2, 4, 5, 6, 7, 37),
+          "sorts the eight element doctest");
+    check(treeSort([] (3, 1, 3, 2, 1)) = [] (1, 1, 2, 3, 3),
+          "keeps duplicates from the doctest");
+    check(treeSort([] (2, 2, 2)) = [] (2, 2, 2), "keeps equal duplicates");
+    finishTests("tree_sort");
+  end func;

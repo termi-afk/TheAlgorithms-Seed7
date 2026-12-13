@@ -1,0 +1,67 @@
+(********************************************************************)
+(*  Counting sort                                                   *)
+(*  Ported from TheAlgorithms/Python: sorts/counting_sort.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort a copy of ``collection`` with counting sort.
+ *  The sort is stable: equal elements keep their original relative order.
+ *  Time complexity: O(n + k) where k is the value range.
+ *)
+const func array integer: countingSort (in array integer: collection) is func
+  result
+    var array integer: ordered is 0 times 0;
+  local
+    var integer: collMin is 0;
+    var integer: collMax is 0;
+    var integer: index is 1;
+    var integer: position is 1;
+    var array integer: counting is 0 times 0;
+  begin
+    if length(collection) = 0 then
+      ordered := 0 times 0;
+    else
+      collMin := collection[1];
+      collMax := collection[1];
+      for index range 2 to length(collection) do
+        if collection[index] < collMin then
+          collMin := collection[index];
+        elsif collection[index] > collMax then
+          collMax := collection[index];
+        end if;
+      end for;
+      counting := (collMax - collMin + 1) times 0;
+      for index range 1 to length(collection) do
+        incr(counting[collection[index] - collMin + 1]);
+      end for;
+      for index range 2 to length(counting) do
+        counting[index] +:= counting[index - 1];
+      end for;
+      ordered := length(collection) times 0;
+      for index range length(collection) downto 1 do
+        position := collection[index] - collMin + 1;
+        ordered[counting[position]] := collection[index];
+        decr(counting[position]);
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countingSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts a mixed collection");
+    check(countingSort(0 times 0) = (0 times 0),
+          "empty collection stays empty");
+    check(countingSort([] (-2, -5, -45)) = [] (-45, -5, -2),
+          "sorts negative values");
+    check(countingSort([] (7)) = [] (7),
+          "single element is already sorted");
+    check(countingSort([] (4, 4, 1, 4, 2)) = [] (1, 2, 4, 4, 4),
+          "handles duplicates");
+    check(countingSort([] (3, 1, 2, 1, 3)) = [] (1, 1, 2, 3, 3),
+          "stable ordering within the value range");
+    finishTests("counting_sort");
+  end func;

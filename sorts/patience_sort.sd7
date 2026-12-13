@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Patience sort                                                   *)
+(*  Ported from TheAlgorithms/Python: sorts/patience_sort.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intArray is array integer;
+
+(**
+ *  Return the index of the first pile whose top card is greater than
+ *  or equal to ``element``. Piles are ordered by their top cards.
+ *)
+const func integer: lowerBound (in array intArray: piles,
+                                in integer: element) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: left is 1;
+    var integer: right is 0;
+    var integer: middle is 0;
+  begin
+    left := 1;
+    right := length(piles);
+    while left <= right do
+      middle := (left + right) div 2;
+      if piles[middle][length(piles[middle])] < element then
+        left := middle + 1;
+      else
+        right := middle - 1;
+      end if;
+    end while;
+    position := left;
+  end func;
+
+(**
+ *  Return a sorted copy of ``collection`` using patience sorting.
+ *
+ *  Cards are dealt onto piles whose top card is not smaller than the
+ *  new card. Afterwards the piles (read from top to bottom) are merged
+ *  by repeatedly taking the smallest available top card.
+ *)
+const func array integer: patienceSort (in array integer: collection) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 0;
+    var integer: pileIndex is 0;
+    var integer: bestPile is 0;
+    var integer: bestValue is 0;
+    var boolean: firstPile is TRUE;
+    var array intArray: piles is 0 times (0 times 0);
+    var array integer: nextCard is 0 times 0;
+    var intArray: newPile is 0 times 0;
+  begin
+    for index range 1 to length(collection) do
+      pileIndex := lowerBound(piles, collection[index]);
+      if pileIndex <= length(piles) then
+        piles[pileIndex] &:= collection[index];
+      else
+        newPile := 0 times 0;
+        newPile &:= collection[index];
+        piles &:= [] (newPile);
+      end if;
+    end for;
+
+    nextCard := length(piles) times 0;
+    for index range 1 to length(piles) do
+      nextCard[index] := length(piles[index]);
+    end for;
+
+    sorted := 0 times 0;
+    for index range 1 to length(collection) do
+      firstPile := TRUE;
+      bestPile := 0;
+      for pileIndex range 1 to length(piles) do
+        if nextCard[pileIndex] > 0 then
+          if firstPile or piles[pileIndex][nextCard[pileIndex]] < bestValue then
+            bestValue := piles[pileIndex][nextCard[pileIndex]];
+            bestPile := pileIndex;
+            firstPile := FALSE;
+          end if;
+        end if;
+      end for;
+      sorted &:= bestValue;
+      decr(nextCard[bestPile]);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(patienceSort([] (1, 9, 5, 21, 17, 6)) = [] (1, 5, 6, 9, 17, 21),
+          "sorts the doctest example");
+    check(patienceSort(0 times 0) = (0 times 0), "handles empty input");
+    check(patienceSort([] (-3, -17, -48)) = [] (-48, -17, -3),
+          "sorts negative input");
+    check(patienceSort([] (3, 3, 1, 2, 2, 1)) = [] (1, 1, 2, 2, 3, 3),
+          "handles duplicates");
+    check(patienceSort([] (5)) = [] (5), "handles single element");
+    check(patienceSort([] (4, 3, 2, 1)) = [] (1, 2, 3, 4),
+          "sorts descending input");
+    check(patienceSort([] (1, 2, 3, 4, 5)) = [] (1, 2, 3, 4, 5),
+          "keeps sorted input");
+    finishTests("patience_sort");
+  end func;

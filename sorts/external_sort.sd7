@@ -1,0 +1,121 @@
+(********************************************************************)
+(*  External sort (in-memory external merge sort)                   *)
+(*  Ported from TheAlgorithms/Python: sorts/external_sort.py        *)
+(*                                                                  *)
+(*  The file-based splitter/merger is modeled with arrays: the input *)
+(*  is split into fixed-size blocks, each block is sorted, and the   *)
+(*  blocks are merged with an n-way merge.                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort ``arr[start .. stop]`` in place with insertion sort.
+ *)
+const proc: sortRange (inout array integer: arr, in integer: start,
+                       in integer: stop) is func
+  local
+    var integer: index is 2;
+    var integer: position is 1;
+    var integer: value is 0;
+  begin
+    for index range start + 1 to stop do
+      value := arr[index];
+      position := index - 1;
+      while position >= start and arr[position] > value do
+        arr[position + 1] := arr[position];
+        decr(position);
+      end while;
+      arr[position + 1] := value;
+    end for;
+  end func;
+
+(**
+ *  Sort a copy of ``values`` using an external merge sort strategy:
+ *  split into blocks of ``blockSize`` elements, sort each block, then
+ *  perform an n-way merge over the sorted blocks.
+ *
+ *  When ``blockSize`` is not positive the whole input is one block.
+ *)
+const func array integer: externalSort (in array integer: values,
+                                        in integer: blockSize) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var array integer: blocks is 0 times 0;
+    var array integer: heads is 0 times 0;
+    var array integer: blockStarts is 0 times 0;
+    var array integer: blockStops is 0 times 0;
+    var integer: effectiveBlockSize is 1;
+    var integer: numBlocks is 0;
+    var integer: start is 1;
+    var integer: stop is 0;
+    var integer: blk is 1;
+    var integer: blk2 is 1;
+    var integer: bestBlock is 0;
+    var integer: bestValue is 0;
+    var integer: index is 1;
+    var boolean: found is FALSE;
+  begin
+    if length(values) = 0 then
+      sorted := 0 times 0;
+    else
+      if blockSize <= 0 then
+        effectiveBlockSize := length(values);
+      else
+        effectiveBlockSize := blockSize;
+      end if;
+      numBlocks := (length(values) + effectiveBlockSize - 1) div
+                   effectiveBlockSize;
+      blocks := values;
+      start := 1;
+      for blk range 1 to numBlocks do
+        stop := start + effectiveBlockSize - 1;
+        if stop > length(blocks) then
+          stop := length(blocks);
+        end if;
+        sortRange(blocks, start, stop);
+        blockStarts &:= [] (start);
+        blockStops &:= [] (stop);
+        start := stop + 1;
+      end for;
+      heads := blockStarts;
+      found := TRUE;
+      while found do
+        bestBlock := 0;
+        found := FALSE;
+        for blk range 1 to numBlocks do
+          if heads[blk] <= blockStops[blk] then
+            if not found or blocks[heads[blk]] < bestValue then
+              bestValue := blocks[heads[blk]];
+              bestBlock := blk;
+              found := TRUE;
+            end if;
+          end if;
+        end for;
+        if found then
+          sorted &:= [] (blocks[heads[bestBlock]]);
+          incr(heads[bestBlock]);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: example is [] (5, 1, 4, 2, 8, 3, 7, 6);
+  begin
+    check(externalSort(example, 3) = [] (1, 2, 3, 4, 5, 6, 7, 8),
+          "sorts with three-element blocks");
+    check(externalSort(example, 1) = [] (1, 2, 3, 4, 5, 6, 7, 8),
+          "sorts with single-element blocks");
+    check(externalSort(example, 100) = [] (1, 2, 3, 4, 5, 6, 7, 8),
+          "sorts when one block covers everything");
+    check(externalSort([] (3, 3, 1, 2, 2), 2) = [] (1, 2, 2, 3, 3),
+          "keeps duplicates across blocks");
+    check(externalSort(0 times 0, 4) = (0 times 0), "handles empty input");
+    check(externalSort([] (4, 3, 2, 1), 1) = [] (1, 2, 3, 4),
+          "handles a descending input");
+    finishTests("external_sort");
+  end func;

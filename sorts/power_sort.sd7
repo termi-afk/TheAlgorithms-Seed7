@@ -1,0 +1,242 @@
+(********************************************************************)
+(*  PowerSort                                                       *)
+(*  Ported from TheAlgorithms/Python: sorts/power_sort.py           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Detect a run (ascending or descending sequence) starting at the
+ *  0-based position ``start``. A descending run is reversed in place so
+ *  that it becomes ascending. Returns the 0-based end (exclusive).
+ *)
+const func integer: findRun (inout array integer: arr, in integer: start,
+                             in integer: endPos) is func
+  result
+    var integer: runEnd is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: temp is 0;
+  begin
+    if start >= endPos - 1 then
+      runEnd := start + 1;
+    else
+      runEnd := start + 1;
+      if arr[runEnd + 1] < arr[start + 1] then
+        # Descending run.
+        while runEnd < endPos and arr[runEnd + 1] < arr[runEnd] do
+          incr(runEnd);
+        end while;
+        low := start + 1;
+        high := runEnd;
+        while low < high do
+          temp := arr[low];
+          arr[low] := arr[high];
+          arr[high] := temp;
+          incr(low);
+          decr(high);
+        end while;
+      else
+        # Ascending run (equal elements are part of an ascending run).
+        while runEnd < endPos and arr[runEnd + 1] >= arr[runEnd] do
+          incr(runEnd);
+        end while;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Calculate the node power for two adjacent runs. The power is the
+ *  smallest integer p such that
+ *  floor(a * 2^p) <> floor(b * 2^p) with
+ *  a = (b1 + n1 / 2) / totalLength and b = (b2 + n2 / 2) / totalLength.
+ *  All start positions are 0-based.
+ *)
+const func integer: nodePower (in integer: totalLength, in integer: b1,
+                               in integer: n1, in integer: b2,
+                               in integer: n2) is func
+  result
+    var integer: power is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: twoN is 0;
+    var integer: factor is 1;
+  begin
+    a := 2 * b1 + n1;
+    b := 2 * b2 + n2;
+    twoN := 2 * totalLength;
+    while (a * factor) div twoN = (b * factor) div twoN do
+      factor *:= 2;
+      incr(power);
+    end while;
+  end func;
+
+(**
+ *  Merge the two adjacent sorted runs arr[start1 .. end1 - 1] and
+ *  arr[end1 .. end2 - 1] in place. All positions are 0-based.
+ *)
+const proc: mergeRuns (inout array integer: arr, in integer: start1,
+                       in integer: end1, in integer: end2) is func
+  local
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 0;
+  begin
+    left := 0 times 0;
+    for k range start1 + 1 to end1 do
+      left &:= arr[k];
+    end for;
+    right := 0 times 0;
+    for k range end1 + 1 to end2 do
+      right &:= arr[k];
+    end for;
+
+    i := 1;
+    j := 1;
+    k := start1 + 1;
+    while i <= length(left) and j <= length(right) do
+      if left[i] <= right[j] then
+        arr[k] := left[i];
+        incr(i);
+      else
+        arr[k] := right[j];
+        incr(j);
+      end if;
+      incr(k);
+    end while;
+    while i <= length(left) do
+      arr[k] := left[i];
+      incr(i);
+      incr(k);
+    end while;
+    while j <= length(right) do
+      arr[k] := right[j];
+      incr(j);
+      incr(k);
+    end while;
+  end func;
+
+(**
+ *  Return a sorted copy of ``collection`` using the adaptive PowerSort
+ *  algorithm: detect natural runs, keep a stack of runs with node powers
+ *  and merge according to the power-based strategy.
+ *)
+const func array integer: powerSort (in array integer: collection) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: totalLength is 0;
+    var integer: start is 0;
+    var integer: runEnd is 0;
+    var integer: runLength is 0;
+    var integer: power is 0;
+    var integer: stackSize is 0;
+    var integer: prevStart is 0;
+    var integer: prevLength is 0;
+    var integer: start2 is 0;
+    var integer: length2 is 0;
+    var array integer: runStarts is 0 times 0;
+    var array integer: runLengths is 0 times 0;
+    var array integer: runPowers is 0 times 0;
+  begin
+    sorted := collection;
+    totalLength := length(sorted);
+    if totalLength > 1 then
+      stackSize := 0;
+      start := 0;
+      while start < totalLength do
+        runEnd := findRun(sorted, start, totalLength);
+        runLength := runEnd - start;
+
+        if stackSize = 0 then
+          power := 0;
+        else
+          power := nodePower(totalLength, runStarts[stackSize],
+                             runLengths[stackSize], start, runLength);
+        end if;
+
+        while stackSize > 0 and runPowers[stackSize] >= power do
+          prevStart := runStarts[stackSize];
+          prevLength := runLengths[stackSize];
+          decr(stackSize);
+          mergeRuns(sorted, prevStart, prevStart + prevLength, runEnd);
+          start := prevStart;
+          runLength := runEnd - start;
+          if stackSize = 0 then
+            power := 0;
+          else
+            power := nodePower(totalLength, runStarts[stackSize],
+                               runLengths[stackSize], start, runLength);
+          end if;
+        end while;
+
+        incr(stackSize);
+        if stackSize > length(runStarts) then
+          runStarts &:= 0;
+          runLengths &:= 0;
+          runPowers &:= 0;
+        end if;
+        runStarts[stackSize] := start;
+        runLengths[stackSize] := runLength;
+        runPowers[stackSize] := power;
+
+        start := runEnd;
+      end while;
+
+      while stackSize > 1 do
+        start2 := runStarts[stackSize];
+        length2 := runLengths[stackSize];
+        decr(stackSize);
+        prevStart := runStarts[stackSize];
+        prevLength := runLengths[stackSize];
+        decr(stackSize);
+        mergeRuns(sorted, prevStart, prevStart + prevLength, start2 + length2);
+
+        if stackSize = 0 then
+          power := 0;
+        else
+          power := nodePower(totalLength, runStarts[stackSize],
+                             runLengths[stackSize], prevStart,
+                             start2 + length2 - prevStart);
+        end if;
+
+        incr(stackSize);
+        runStarts[stackSize] := prevStart;
+        runLengths[stackSize] := start2 + length2 - prevStart;
+        runPowers[stackSize] := power;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: ascending is 0 times 0;
+    var integer: index is 0;
+  begin
+    check(powerSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts the first doctest example");
+    check(powerSort(0 times 0) = (0 times 0), "handles empty input");
+    check(powerSort([] (1)) = [] (1), "handles single element");
+    check(powerSort([] (-2, -5, -45)) = [] (-45, -5, -2),
+          "sorts descending input");
+    check(powerSort([] (1, 2, 3, 4, 5)) = [] (1, 2, 3, 4, 5),
+          "keeps ascending input");
+    check(powerSort([] (5, 4, 3, 2, 1)) = [] (1, 2, 3, 4, 5),
+          "reverses descending input");
+    check(powerSort([] (3, 1, 4, 1, 5, 9, 2, 6, 5)) =
+          [] (1, 1, 2, 3, 4, 5, 5, 6, 9), "sorts mixed input");
+    check(powerSort([] (1, 2, 3, 2, 1, 2, 3, 4)) =
+          [] (1, 1, 2, 2, 2, 3, 3, 4), "sorts partially ordered input");
+
+    for index range 1 to 100 do
+      ascending &:= index;
+    end for;
+    check(powerSort(ascending) = ascending, "sorts 100 already ordered values");
+    finishTests("power_sort");
+  end func;

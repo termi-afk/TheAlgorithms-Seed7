@@ -1,0 +1,195 @@
+(********************************************************************)
+(*  Natural sort                                                    *)
+(*  Ported from TheAlgorithms/Python: sorts/natural_sort.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  True when ``c`` is an ASCII digit.
+ *)
+const func boolean: isDigitChar (in char: c) is func
+  result
+    var boolean: digit is FALSE;
+  begin
+    digit := c >= '0' and c <= '9';
+  end func;
+
+(**
+ *  Three-way comparison of two non-negative integer strings. Leading
+ *  zeroes are ignored, so that numeric values compare correctly.
+ *)
+const func integer: compareDigitRuns (in string: firstRun,
+                                      in string: secondRun) is func
+  result
+    var integer: comparison is 0;
+  local
+    var string: a is "";
+    var string: b is "";
+  begin
+    a := firstRun;
+    b := secondRun;
+    while length(a) > 1 and a[1] = '0' do
+      a := a[2 ..];
+    end while;
+    while length(b) > 1 and b[1] = '0' do
+      b := b[2 ..];
+    end while;
+    if length(a) < length(b) then
+      comparison := -1;
+    elsif length(a) > length(b) then
+      comparison := 1;
+    elsif a < b then
+      comparison := -1;
+    elsif a > b then
+      comparison := 1;
+    end if;
+  end func;
+
+(**
+ *  Three-way comparison of two text runs, ignoring case.
+ *)
+const func integer: compareTextRuns (in string: firstRun,
+                                     in string: secondRun) is func
+  result
+    var integer: comparison is 0;
+  local
+    var string: a is "";
+    var string: b is "";
+  begin
+    a := lower(firstRun);
+    b := lower(secondRun);
+    if a < b then
+      comparison := -1;
+    elsif a > b then
+      comparison := 1;
+    end if;
+  end func;
+
+(**
+ *  Three-way natural comparison of two strings: runs of digits compare
+ *  by their numeric value and all other runs compare case-insensitively.
+ *)
+const func integer: naturalCompare (in string: a, in string: b) is func
+  result
+    var integer: comparison is 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: endA is 1;
+    var integer: endB is 1;
+    var string: runA is "";
+    var string: runB is "";
+    var boolean: aIsDigit is FALSE;
+    var boolean: bIsDigit is FALSE;
+    var boolean: decided is FALSE;
+  begin
+    while i <= length(a) and j <= length(b) and not decided do
+      aIsDigit := isDigitChar(a[i]);
+      endA := i;
+      while endA <= length(a) and isDigitChar(a[endA]) = aIsDigit do
+        incr(endA);
+      end while;
+      runA := a[i .. endA - 1];
+
+      bIsDigit := isDigitChar(b[j]);
+      endB := j;
+      while endB <= length(b) and isDigitChar(b[endB]) = bIsDigit do
+        incr(endB);
+      end while;
+      runB := b[j .. endB - 1];
+
+      if aIsDigit and bIsDigit then
+        comparison := compareDigitRuns(runA, runB);
+      elsif aIsDigit then
+        comparison := -1;
+      elsif bIsDigit then
+        comparison := 1;
+      else
+        comparison := compareTextRuns(runA, runB);
+      end if;
+
+      if comparison <> 0 then
+        decided := TRUE;
+      else
+        i := endA;
+        j := endB;
+      end if;
+    end while;
+
+    if not decided then
+      if i > length(a) and j <= length(b) then
+        comparison := -1;
+      elsif j > length(b) and i <= length(a) then
+        comparison := 1;
+      else
+        comparison := 0;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  True when ``a`` sorts before ``b`` in natural order.
+ *)
+const func boolean: naturalLess (in string: a, in string: b) is func
+  result
+    var boolean: less is FALSE;
+  begin
+    less := naturalCompare(a, b) < 0;
+  end func;
+
+(**
+ *  Return a copy of ``values`` sorted in the way humans expect.
+ *  Time complexity: O(n^2) comparisons with insertion sort.
+ *)
+const func array string: naturalSort (in array string: values) is func
+  result
+    var array string: sorted is 0 times "";
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var string: value is "";
+    var boolean: moving is TRUE;
+  begin
+    sorted := values;
+    for i range 2 to length(sorted) do
+      value := sorted[i];
+      j := i - 1;
+      moving := TRUE;
+      while j >= 1 and moving do
+        if naturalLess(value, sorted[j]) then
+          sorted[j + 1] := sorted[j];
+          decr(j);
+        else
+          moving := FALSE;
+        end if;
+      end while;
+      sorted[j + 1] := value;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: example1 is
+        [] ("2 ft 7 in", "1 ft 5 in", "10 ft 2 in", "2 ft 11 in", "7 ft 6 in");
+    var array string: example2 is
+        [] ("Elm11", "Elm12", "Elm2", "elm0", "elm1", "elm10", "elm13", "elm9");
+  begin
+    check(naturalSort(example1) =
+          [] ("1 ft 5 in", "2 ft 7 in", "2 ft 11 in", "7 ft 6 in", "10 ft 2 in"),
+          "sorts measurement strings");
+    check(naturalSort(example2) =
+          [] ("elm0", "elm1", "Elm2", "elm9", "elm10", "Elm11", "Elm12", "elm13"),
+          "sorts case-insensitive alphanumeric strings");
+    check(naturalSort([] ("banana", "apple", "cherry")) =
+          [] ("apple", "banana", "cherry"), "sorts plain words");
+    check(naturalSort([] ("file10", "file2", "file1")) =
+          [] ("file1", "file2", "file10"), "compares digit runs numerically");
+    check(naturalSort(0 times "") = (0 times ""), "handles empty input");
+    check(naturalSort([] ("only")) = [] ("only"), "handles single element");
+    check(naturalSort([] ("a9", "a10", "a1")) = [] ("a1", "a9", "a10"),
+          "sorts numeric suffixes");
+    finishTests("natural_sort");
+  end func;

@@ -1,0 +1,224 @@
+(********************************************************************)
+(*  Merge-insertion sort                                            *)
+(*  Ported from TheAlgorithms/Python: sorts/merge_insertion_sort.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+
+const type: intArray is array integer;
+  include "test.s7i";
+
+(**
+ *  Insert ``item`` into the sorted list, using binary search to find
+ *  the insertion position. Returns a new array.
+ *)
+const func array integer: binarySearchInsertion (in array integer: sortedList,
+                                                 in integer: item) is func
+  result
+    var array integer: inserted is 0 times 0;
+  local
+    var integer: left is 1;
+    var integer: right is 0;
+    var integer: middle is 0;
+    var boolean: done is FALSE;
+  begin
+    right := length(sortedList);
+    while left <= right and not done do
+      middle := (left + right) div 2;
+      if left = right then
+        if sortedList[middle] < item then
+          left := middle + 1;
+        end if;
+        done := TRUE;
+      elsif sortedList[middle] < item then
+        left := middle + 1;
+      else
+        right := middle - 1;
+      end if;
+    end while;
+    for middle range 1 to left - 1 do
+      inserted &:= sortedList[middle];
+    end for;
+    inserted &:= item;
+    for middle range left to length(sortedList) do
+      inserted &:= sortedList[middle];
+    end for;
+  end func;
+
+(**
+ *  Insert ``item`` into the sorted list, but only consider the part
+ *  from position ``from`` onwards for the binary search.
+ *)
+const func array integer: insertFrom (in array integer: sortedList,
+                                      in integer: item,
+                                      in integer: from) is func
+  result
+    var array integer: inserted is 0 times 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: middle is 0;
+    var boolean: done is FALSE;
+  begin
+    left := from;
+    right := length(sortedList);
+    while left <= right and not done do
+      middle := (left + right) div 2;
+      if left = right then
+        if sortedList[middle] < item then
+          left := middle + 1;
+        end if;
+        done := TRUE;
+      elsif sortedList[middle] < item then
+        left := middle + 1;
+      else
+        right := middle - 1;
+      end if;
+    end while;
+    for middle range 1 to left - 1 do
+      inserted &:= sortedList[middle];
+    end for;
+    inserted &:= item;
+    for middle range left to length(sortedList) do
+      inserted &:= sortedList[middle];
+    end for;
+  end func;
+
+(**
+ *  Merge two sorted lists of two-element pairs.
+ *)
+const func array intArray: mergePairLists (in array intArray: leftList,
+                                                in array intArray: rightList) is func
+  result
+    var array intArray: merged is 0 times (0 times 0);
+  local
+    var integer: leftIndex is 1;
+    var integer: rightIndex is 1;
+  begin
+    while leftIndex <= length(leftList) and rightIndex <= length(rightList) do
+      if leftList[leftIndex][1] < rightList[rightIndex][1] then
+        merged &:= [] (leftList[leftIndex]);
+        incr(leftIndex);
+      else
+        merged &:= [] (rightList[rightIndex]);
+        incr(rightIndex);
+      end if;
+    end while;
+    while leftIndex <= length(leftList) do
+      merged &:= [] (leftList[leftIndex]);
+      incr(leftIndex);
+    end while;
+    while rightIndex <= length(rightList) do
+      merged &:= [] (rightList[rightIndex]);
+      incr(rightIndex);
+    end while;
+  end func;
+
+(**
+ *  Sort a list of pairs recursively with merge sort.
+ *)
+const func array intArray: sortPairList (in array intArray: list) is func
+  result
+    var array intArray: sorted is 0 times (0 times 0);
+  local
+    var integer: middle is 0;
+  begin
+    if length(list) <= 1 then
+      sorted := list;
+    else
+      middle := length(list) div 2;
+      sorted := mergePairLists(sortPairList(list[1 .. middle]),
+                               sortPairList(list[middle + 1 ..]));
+    end if;
+  end func;
+
+(**
+ *  Return a sorted copy of ``collection`` using merge-insertion sort.
+ *)
+const func array integer: mergeInsertionSort (in array integer: collection) is func
+  result
+    var array integer: sortedAll is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: index is 0;
+    var integer: position is 0;
+    var integer: pivot is 0;
+    var integer: lowValue is 0;
+    var integer: highValue is 0;
+    var boolean: hasLastOddItem is FALSE;
+    var boolean: oddItemInserted is FALSE;
+    var array intArray: twoPaired is 0 times (0 times 0);
+    var array intArray: sortedPairs is 0 times (0 times 0);
+    var array integer: merged is 0 times 0;
+    var array integer: pair is 0 times 0;
+  begin
+    n := length(collection);
+    sortedAll := collection;
+    if n > 1 then
+      index := 1;
+      while index <= n do
+        if index = n then
+          hasLastOddItem := TRUE;
+        else
+          if collection[index] < collection[index + 1] then
+            lowValue := collection[index];
+            highValue := collection[index + 1];
+          else
+            lowValue := collection[index + 1];
+            highValue := collection[index];
+          end if;
+          pair := 0 times 0;
+          pair &:= lowValue;
+          pair &:= highValue;
+          twoPaired &:= [] (pair);
+        end if;
+        index +:= 2;
+      end while;
+
+      sortedPairs := sortPairList(twoPaired);
+
+      merged := 0 times 0;
+      for index range 1 to length(sortedPairs) do
+        merged &:= sortedPairs[index][1];
+      end for;
+      merged &:= sortedPairs[length(sortedPairs)][2];
+
+      if hasLastOddItem then
+        merged := binarySearchInsertion(merged, collection[n]);
+      end if;
+
+      for index range 1 to length(sortedPairs) - 1 do
+        if merged[index] = collection[n] and hasLastOddItem then
+          oddItemInserted := TRUE;
+        end if;
+        pivot := sortedPairs[index][2];
+        if oddItemInserted then
+          merged := insertFrom(merged, pivot, index + 2);
+        else
+          merged := insertFrom(merged, pivot, index + 1);
+        end if;
+      end for;
+
+      sortedAll := merged;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(mergeInsertionSort([] (0, 5, 3, 2, 2)) = [] (0, 2, 2, 3, 5),
+          "sorts the doctest example");
+    check(mergeInsertionSort([] (99)) = [] (99), "handles single element");
+    check(mergeInsertionSort([] (-2, -5, -45)) = [] (-45, -5, -2),
+          "sorts negative input");
+    check(mergeInsertionSort(0 times 0) = (0 times 0), "handles empty input");
+    check(mergeInsertionSort([] (4, 1, 3, 2)) = [] (1, 2, 3, 4),
+          "sorts four elements");
+    check(mergeInsertionSort([] (5, 4, 3, 2, 1)) = [] (1, 2, 3, 4, 5),
+          "sorts descending input");
+    check(mergeInsertionSort([] (3, 3, 1, 2, 2, 1)) = [] (1, 1, 2, 2, 3, 3),
+          "handles duplicates");
+    check(mergeInsertionSort([] (1, 2, 3, 4, 5, 6)) = [] (1, 2, 3, 4, 5, 6),
+          "keeps sorted input");
+    finishTests("merge_insertion_sort");
+  end func;
