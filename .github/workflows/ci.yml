@@ -9,10 +9,15 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libssl-dev
+
       - name: Build Seed7
+        timeout-minutes: 10
         run: |
           git clone --depth 1 --branch Seed7_release_2026-07-11 https://github.com/ThomasMertes/seed7.git "$RUNNER_TEMP/seed7"
           cd "$RUNNER_TEMP/seed7/src"
@@ -25,7 +30,13 @@ jobs:
         run: s7c -h | head -1
 
       - name: Run test suite
-        run: JOBS="$(nproc)" S7C=s7c bash tests/run_all.sh
+        timeout-minutes: 25
+        run: JOBS="$(nproc)" S7C=s7c RUN_TIMEOUT=180 COMPILE_TIMEOUT=180 bash tests/run_all.sh
 
       - name: Quine self-reproduction test
-        run: S7C=s7c bash tests/test_quine.sh
+        timeout-minutes: 5
+        run: S7C=s7c RUN_TIMEOUT=60 COMPILE_TIMEOUT=60 bash tests/test_quine.sh
+
+      - name: Network integration test
+        timeout-minutes: 5
+        run: S7C=s7c NET_TIMEOUT=60 bash tests/test_network.sh

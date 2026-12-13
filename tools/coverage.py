@@ -137,9 +137,10 @@ def main() -> None:
         "| `other/cheap_progress.py` | Terminal progress-bar formatting/iterator wrapper |",
         "| `other/pipeline.py` | Python higher-order callable-composition idiom |",
         "",
-        "Everything algorithmic is ported. Network modules are ports of their",
-        "request-building/response-parsing or chunk-protocol cores, with transport",
-        "left to the caller; plotting and browser-launching shells are omitted.",
+        "Everything algorithmic is ported. The network modules implement real",
+        "TCP and HTTP(S) transport and are covered by `tests/test_network.sh`",
+        "against local test servers; plotting and browser-launching shells are",
+        "omitted.",
         "",
     ]
     (ROOT / "PORTING.md").write_text("\n".join(porting), encoding="utf-8", newline="\n")

@@ -1,112 +1,71 @@
 (********************************************************************)
-(*  File receiver (reassembly side)                                 *)
+(*  File receiver (TCP client)                                      *)
 (*  Ported from TheAlgorithms/Python:                               *)
 (*  file_transfer/receive_file.py                                   *)
 (*                                                                  *)
-(*  The upstream module is a TCP client that writes every received *)
-(*  chunk until EOF. The protocol core (receive, concatenate, write) *)
-(*  is ported here; transport is left to the caller.                *)
+(*  Usage: receive_file [host] [port] [output]                      *)
+(*  Connects, sends the upstream greeting, then writes every byte   *)
+(*  until the server closes the connection.                         *)
 (********************************************************************)
 
 $ include "seed7_05.s7i";
   include "osfiles.s7i";
-  include "test.s7i";
+  include "socket.s7i";
 
-const func string: readBytes (in string: fileName) is func
-  result
-    var string: content is "";
+const integer: DEFAULT_PORT is 12312;
+
+const proc: receiveFile (in string: hostName, in integer: port,
+                         in string: fileName) is func
   local
-    var file: inputFile is STD_NULL;
+    var file: connection is STD_NULL;
+    var file: outputFile is STD_NULL;
+    var string: buffer is "";
     var char: ch is EOF;
   begin
-    inputFile := open(fileName, "r");
-    if inputFile = STD_NULL then
-      raise RANGE_ERROR;
+    connection := openInetSocket(hostName, port);
+    if connection = STD_NULL then
+      raise FILE_ERROR;
     end if;
-    ch := getc(inputFile);
-    while ch <> EOF do
-      content &:= str(ch);
-      ch := getc(inputFile);
-    end while;
-    close(inputFile);
-  end func;
-
-const proc: writeBytes (in string: fileName, in string: content) is func
-  local
-    var file: outputFile is STD_NULL;
-  begin
+    write(connection, "Hello server!");
+    flush(connection);
     outputFile := open(fileName, "w");
     if outputFile = STD_NULL then
-      raise RANGE_ERROR;
+      raise FILE_ERROR;
     end if;
-    write(outputFile, content);
+    ch := getc(connection);
+    while ch <> EOF do
+      buffer &:= str(ch);
+      if length(buffer) >= 1024 then
+        write(outputFile, buffer);
+        buffer := "";
+      end if;
+      ch := getc(connection);
+    end while;
+    if buffer <> "" then
+      write(outputFile, buffer);
+    end if;
     close(outputFile);
-  end func;
-
-const func array string: splitChunks (in string: content,
-                                      in integer: chunkSize) is func
-  result
-    var array string: chunks is 0 times "";
-  local
-    var integer: start is 1;
-    var integer: finish is 0;
-  begin
-    if chunkSize <= 0 then
-      raise RANGE_ERROR;
-    end if;
-    while start <= length(content) do
-      finish := start + chunkSize - 1;
-      if finish > length(content) then
-        finish := length(content);
-      end if;
-      chunks &:= content[start .. finish];
-      start := finish + 1;
-    end while;
-  end func;
-
-const func string: receive (in array string: wire) is func
-  result
-    var string: content is "";
-  local
-    var boolean: done is FALSE;
-    var integer: index is 1;
-    var string: chunk is "";
-  begin
-    while not done and index <= length(wire) do
-      chunk := wire[index];
-      if chunk = "" then
-        done := TRUE;
-      else
-        content &:= chunk;
-      end if;
-      incr(index);
-    end while;
+    close(connection);
+    writeln("Successfully received the file");
+    writeln("Connection closed");
   end func;
 
 const proc: main is func
   local
-    var string: fileName is "_receive_file_fixture.txt";
-    var string: content is "";
-    var array string: wire is 0 times "";
-    var integer: index is 1;
-    var string: readBack is "";
-    var string: received is "";
+    var array string: arguments is 0 times "";
+    var string: hostName is "127.0.0.1";
+    var integer: port is DEFAULT_PORT;
+    var string: fileName is "Received_file";
   begin
-    for index range 1 to 1700 do
-      content &:= str(char(97 + (index mod 26)));
-    end for;
-    writeBytes(fileName, content);
-    readBack := readBytes(fileName);
-    check(readBack = content, "fixture round trip");
-    wire := splitChunks(content, 1024);
-    wire &:= "";
-    received := receive(wire);
-    check(received = content, "reassembled bytes equal the source");
-    check(length(wire) = 3, "wire has two data chunks and one EOF marker");
-    writeBytes("_received_file_fixture.txt", received);
-    readBack := readBytes("_received_file_fixture.txt");
-    check(readBack = content, "received file matches the sent file");
-    removeFile(fileName);
-    removeFile("_received_file_fixture.txt");
-    finishTests("receive_file");
+    arguments := argv(PROGRAM);
+    if length(arguments) >= 1 then
+      hostName := arguments[1];
+    end if;
+    if length(arguments) >= 2 then
+      port := integer(arguments[2]);
+    end if;
+    if length(arguments) >= 3 then
+      fileName := arguments[3];
+    end if;
+    receiveFile(hostName, port, fileName);
   end func;

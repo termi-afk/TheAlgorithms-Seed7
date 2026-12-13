@@ -48,6 +48,18 @@ it prints its own source instead of a `PASS` line. It has a dedicated check:
 ./tests/test_quine.sh         # verifies stdout equals the source byte for byte
 ```
 
+The four network programs (TCP file send/receive and the two HTTP clients) are
+excluded from the generic suite because they talk to real sockets. A separate
+integration test starts local test servers and bounds every call with a timeout:
+
+```sh
+./tests/test_network.sh       # real TCP + HTTP against local test servers
+```
+
+CI runs the suite, the quine check and the network integration test as separate
+steps, each with its own timeout. Per-program compilation and execution are
+also bounded by `COMPILE_TIMEOUT` and `RUN_TIMEOUT` (default 300s).
+
 To build and run a single program:
 
 ```sh
@@ -82,7 +94,7 @@ shared assertion module available to the include statement.
 | `boolean_algebra/`, `cellular_automata/`, `data_compression/` | Discrete and encoded computations |
 | `physics/`, `electronics/`, `financial/`, `blockchain/` | Applied formulas and simulations |
 | `machine_learning/`, `neural_network/` | Numerical cores and activation/optimiser functions |
-| `web_programming/`, `file_transfer/` | Request/response parsers and chunked file protocol cores |
+| `web_programming/`, `file_transfer/` | HTTP clients and chunked TCP file transfer, integration-tested |
 | `project_euler/` | Self-contained Project Euler solutions |
 | `other/` | Small classics that fit no other category |
 

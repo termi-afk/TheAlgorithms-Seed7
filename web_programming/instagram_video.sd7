@@ -1,19 +1,39 @@
 (********************************************************************)
-(*  Instagram video URL, filename and save logic                    *)
+(*  Instagram video download                                        *)
 (*  Ported from TheAlgorithms/Python:                               *)
 (*  web_programming/instagram_video.py                              *)
 (*                                                                  *)
-(*  The upstream module performs two HTTP GETs and saves the bytes. *)
-(*  HTTP transport is omitted; URL construction, the timestamped    *)
-(*  filename and the byte-preserving write are ported and tested.   *)
+(*  Usage: instagram_video <url> [api-base] [output]                *)
+(*  Resolves the video URL through the downloadgram API, fetches it *)
+(*  over HTTP(S), and saves the bytes. The API base can point at a  *)
+(*  local test server; the output name defaults to a UTC timestamp. *)
 (********************************************************************)
 
 $ include "seed7_05.s7i";
   include "osfiles.s7i";
-  include "test.s7i";
+  include "time.s7i";
+  include "gethttp.s7i";
+  include "gethttps.s7i";
 
-const func string: videoDownloadUrl (in string: url) is
-  return "https://downloadgram.net/wp-json/wppress/video-downloader/video?url=" & url;
+const string: DEFAULT_API_BASE is
+    "https://downloadgram.net/wp-json/wppress/video-downloader/video?url=";
+
+const func string: fetchUrl (in string: url) is func
+  result
+    var string: body is "";
+  begin
+    if startsWith(url, "https://") then
+      body := getHttps(url[9 .. length(url)]);
+    elsif startsWith(url, "http://") then
+      body := getHttp(url[8 .. length(url)]);
+    else
+      body := getHttp(url);
+    end if;
+  end func;
+
+const func string: videoDownloadUrl (in string: url,
+                                     in string: apiBase) is
+  return apiBase & url;
 
 const func string: pad2 (in integer: number) is func
   result
@@ -24,9 +44,6 @@ const func string: pad2 (in integer: number) is func
     end if;
   end func;
 
-(**
- *  Build the upstream ``YYYY-MM-DD_HH-MM-SS.mp4`` name.
- *)
 const func string: videoFileName (in integer: year, in integer: month,
                                   in integer: day, in integer: hour,
                                   in integer: minute,
@@ -40,48 +57,53 @@ const proc: writeBytes (in string: fileName, in string: content) is func
   begin
     outputFile := open(fileName, "w");
     if outputFile = STD_NULL then
-      raise RANGE_ERROR;
+      raise FILE_ERROR;
     end if;
     write(outputFile, content);
     close(outputFile);
   end func;
 
-const func string: readBytes (in string: fileName) is func
+(**
+ *  The upstream two-step protocol: ask the resolver for a URL, then
+ *  fetch the video bytes from that URL.
+ *)
+const func string: downloadVideo (in string: url, in string: apiBase) is func
   result
-    var string: content is "";
+    var string: video is "";
   local
-    var file: inputFile is STD_NULL;
-    var char: ch is EOF;
+    var string: videoUrl is "";
   begin
-    inputFile := open(fileName, "r");
-    if inputFile = STD_NULL then
-      raise RANGE_ERROR;
-    end if;
-    ch := getc(inputFile);
-    while ch <> EOF do
-      content &:= str(ch);
-      ch := getc(inputFile);
-    end while;
-    close(inputFile);
+    videoUrl := trim(fetchUrl(videoDownloadUrl(url, apiBase)));
+    video := fetchUrl(videoUrl);
   end func;
 
 const proc: main is func
   local
-    var string: url is "https://www.instagram.com/reel/example/";
-    var string: payload is "fake-mp4-bytes" & str(char(0)) & str(char(255));
-    var string: fileName is "";
-    var string: readBack is "";
+    var array string: arguments is 0 times "";
+    var string: url is "";
+    var string: apiBase is DEFAULT_API_BASE;
+    var string: outputName is "";
+    var string: payload is "";
+    var time: currentTime is time.value;
   begin
-    check(videoDownloadUrl(url) =
-          "https://downloadgram.net/wp-json/wppress/video-downloader/video?url=" & url,
-          "download URL prefixes the video URL");
-    fileName := videoFileName(2026, 12, 13, 21, 5, 9);
-    check(fileName = "2026-12-13_21-05-09.mp4", "timestamped mp4 name");
-    check(videoFileName(2026, 1, 2, 3, 4, 5) = "2026-01-02_03-04-05.mp4",
-          "single-digit fields are zero padded");
-    writeBytes(fileName, payload);
-    readBack := readBytes(fileName);
-    check(readBack = payload, "video bytes are saved unchanged");
-    removeFile(fileName);
-    finishTests("instagram_video");
+    arguments := argv(PROGRAM);
+    if length(arguments) < 1 then
+      writeln("usage: instagram_video <url> [api-base] [output]");
+      exit(1);
+    end if;
+    url := arguments[1];
+    if length(arguments) >= 2 then
+      apiBase := arguments[2];
+    end if;
+    if length(arguments) >= 3 then
+      outputName := arguments[3];
+    else
+      currentTime := toUTC(time(NOW));
+      outputName := videoFileName(currentTime.year, currentTime.month,
+                                  currentTime.day, currentTime.hour,
+                                  currentTime.minute, currentTime.second);
+    end if;
+    payload := downloadVideo(url, apiBase);
+    writeBytes(outputName, payload);
+    writeln("Done. Video saved to disk as " & outputName & ".");
   end func;

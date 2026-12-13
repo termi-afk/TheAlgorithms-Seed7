@@ -3,15 +3,32 @@
 (*  Ported from TheAlgorithms/Python:                               *)
 (*  web_programming/crawl_google_results.py                         *)
 (*                                                                  *)
-(*  Fetching and browser launching are transport/UI; URL building   *)
-(*  and link extraction are ported and tested against a fixture.    *)
+(*  Usage: crawl_google_results [query] [base-url]                  *)
+(*  Fetches the search page over HTTP(S), extracts the first five   *)
+(*  eZt8xd links and prints them. The base URL can point at a local *)
+(*  test server; the default is Google.                             *)
 (********************************************************************)
 
 $ include "seed7_05.s7i";
-  include "test.s7i";
+  include "osfiles.s7i";
+  include "gethttp.s7i";
+  include "gethttps.s7i";
 
 const func string: searchUrl (in string: query) is
   return "https://www.google.com/search?q=" & query;
+
+const func string: fetchUrl (in string: url) is func
+  result
+    var string: body is "";
+  begin
+    if startsWith(url, "https://") then
+      body := getHttps(url[9 .. length(url)]);
+    elsif startsWith(url, "http://") then
+      body := getHttp(url[8 .. length(url)]);
+    else
+      body := getHttp(url);
+    end if;
+  end func;
 
 const func string: attributeValue (in string: tag,
                                    in string: attributeName) is func
@@ -76,27 +93,23 @@ const func array string: resultLinks (in string: html,
 
 const proc: main is func
   local
-    var string: html is
-        "<html><body>" &
-        "<a class=\"eZt8xd\" href=\"/url?q=one\">One</a>" &
-        "<a class=\"other\" href=\"/ignored\">Ignore</a>" &
-        "<a class=\"eZt8xd\" href=\"/url?q=two\">Two</a>" &
-        "<a class=\"eZt8xd\" href=\"https://maps.example\">Maps</a>" &
-        "<a class=\"eZt8xd\" href=\"/url?q=four\">Four</a>" &
-        "<a class=\"eZt8xd\" href=\"/url?q=five\">Five</a>" &
-        "<a class=\"eZt8xd\" href=\"/url?q=six\">Six</a>" &
-        "</body></html>";
+    var array string: arguments is 0 times "";
+    var string: query is "seed7";
+    var string: baseUrl is "https://www.google.com/search?q=";
+    var string: html is "";
     var array string: links is 0 times "";
+    var string: link is "";
   begin
-    check(searchUrl("seed7 algorithms") =
-          "https://www.google.com/search?q=seed7 algorithms",
-          "search URL preserves the query");
+    arguments := argv(PROGRAM);
+    if length(arguments) >= 1 then
+      query := arguments[1];
+    end if;
+    if length(arguments) >= 2 then
+      baseUrl := arguments[2];
+    end if;
+    html := fetchUrl(baseUrl & query);
     links := resultLinks(html, 5);
-    check(length(links) = 5, "only the first five results are returned");
-    check(links[1] = "https://google.com/url?q=one", "first link is prefixed");
-    check(links[2] = "https://google.com/url?q=two", "second link is prefixed");
-    check(links[3] = "https://maps.example", "Maps link is not prefixed");
-    check(links[4] = "https://google.com/url?q=four", "fourth link is prefixed");
-    check(links[5] = "https://google.com/url?q=five", "fifth link is prefixed");
-    finishTests("crawl_google_results");
+    for link range links do
+      writeln(link);
+    end for;
   end func;

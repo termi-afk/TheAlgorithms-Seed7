@@ -8,7 +8,11 @@ jobs=${JOBS:-4}
 results=$(mktemp)
 trap 'rm -f "$results"' EXIT
 
-mapfile -d '' sources < <(find "$root" -name '*.sd7' -not -path "$root/lib/*" -not -path "*/other/quine.sd7" -print0 | sort -z)
+mapfile -d '' sources < <(find "$root" -name '*.sd7' -not -path "$root/lib/*" -not -path "*/other/quine.sd7" \
+    -not -path "*/file_transfer/send_file.sd7" \
+    -not -path "*/file_transfer/receive_file.sd7" \
+    -not -path "*/web_programming/crawl_google_results.sd7" \
+    -not -path "*/web_programming/instagram_video.sd7" -print0 | sort -z)
 
 printf 'Building and running %d programs with %d jobs\n' "${#sources[@]}" "$jobs"
 printf '%s\0' "${sources[@]}" |
