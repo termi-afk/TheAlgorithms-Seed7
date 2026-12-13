@@ -57,6 +57,17 @@ build() {
   )
 }
 
+# Run a built program from its directory; Seed7 appends .exe on Windows only.
+run_in() {
+  local dir=$1 base=$2
+  shift 2
+  ( cd "$root/$dir" || exit 1
+    exe="./$base.exe"
+    [ -x "$exe" ] || exe="./$base"
+    timeout "$net_timeout" "$exe" "$@"
+  )
+}
+
 build file_transfer/send_file.sd7
 build file_transfer/receive_file.sd7
 build web_programming/crawl_google_results.sd7
@@ -69,15 +80,13 @@ from pathlib import Path
 Path(sys.argv[1]).write_bytes(bytes(range(256)) * 20)
 PY
 tcp_port=$(free_port | tr -d '\r\n')
-( cd "$root/file_transfer" || exit 1
-  timeout "$net_timeout" ./send_file.exe _net_payload.bin "$tcp_port" 1
-) >"$root/_net_server.log" 2>&1 &
+run_in file_transfer send_file _net_payload.bin "$tcp_port" 1 \
+  >"$root/_net_server.log" 2>&1 &
 server_pid=$!
 sleep 1
 client_status=1
 for _ in 1 2 3 4 5; do
-  if ( cd "$root/file_transfer" &&
-       timeout "$net_timeout" ./receive_file.exe 127.0.0.1 "$tcp_port" _net_received.bin ); then
+  if run_in file_transfer receive_file 127.0.0.1 "$tcp_port" _net_received.bin; then
     client_status=0
     break
   fi
@@ -102,9 +111,8 @@ http_port=$(free_port | tr -d '\r\n')
 http_pid=$!
 sleep 1
 
-if ! ( cd "$root/web_programming" &&
-       timeout "$net_timeout" ./crawl_google_results.exe "seed7" \
-         "http://127.0.0.1:$http_port/search?q=" ) >"$root/_net_links.txt"; then
+if ! run_in web_programming crawl_google_results "seed7" \
+       "http://127.0.0.1:$http_port/search?q=" >"$root/_net_links.txt"; then
   echo "FAIL network: crawl_google_results (request failed)"
   cat "$root/_net_http.log" >&2
   exit 1
@@ -118,10 +126,9 @@ if ! grep -qx 'https://google.com/url?q=one' "$root/_net_links.txt" ||
 fi
 echo "PASS network: crawl_google_results (HTTP fixture)"
 
-if ! ( cd "$root/web_programming" &&
-       timeout "$net_timeout" ./instagram_video.exe \
-         "https://www.instagram.com/reel/example/" \
-         "http://127.0.0.1:$http_port/api?url=" _net_video.mp4 ); then
+if ! run_in web_programming instagram_video \
+       "https://www.instagram.com/reel/example/" \
+       "http://127.0.0.1:$http_port/api?url=" _net_video.mp4; then
   echo "FAIL network: instagram_video (request failed)"
   cat "$root/_net_http.log" >&2
   exit 1
