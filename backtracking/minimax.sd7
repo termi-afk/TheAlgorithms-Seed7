@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Minimax                                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/minimax.py                                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Minimax value of the game tree over ``scores``, whose height is
+ *  ``height``.  Invalid arguments raise RANGE_ERROR.
+ *)
+const func integer: minimax (in integer: depth, in integer: nodeIndex,
+                             in boolean: isMax, in array integer: scores,
+                             in integer: height) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: leftValue is 0;
+    var integer: rightValue is 0;
+    var integer: power is 1;
+  begin
+    if depth < 0 then
+      raise RANGE_ERROR;
+    end if;
+    if length(scores) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    power := 1;
+    while power < length(scores) do
+      power *:= 2;
+    end while;
+    if power <> length(scores) then
+      raise RANGE_ERROR;
+    end if;
+    if depth = height then
+      value := scores[nodeIndex + 1];
+    elsif isMax then
+      leftValue := minimax(depth + 1, nodeIndex * 2, FALSE, scores, height);
+      rightValue := minimax(depth + 1, nodeIndex * 2 + 1, FALSE, scores, height);
+      if leftValue > rightValue then
+        value := leftValue;
+      else
+        value := rightValue;
+      end if;
+    else
+      leftValue := minimax(depth + 1, nodeIndex * 2, TRUE, scores, height);
+      rightValue := minimax(depth + 1, nodeIndex * 2 + 1, TRUE, scores, height);
+      if leftValue < rightValue then
+        value := leftValue;
+      else
+        value := rightValue;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(minimax(0, 0, TRUE, [] (90, 23, 6, 33, 21, 65, 123, 34423), 3) = 65,
+          "first doctest");
+    check(minimax(0, 0, TRUE, [] (3, 5, 2, 9, 12, 5, 23, 23), 3) = 12,
+          "second doctest");
+    check(minimax(0, 0, TRUE, [] (5), 0) = 5, "single score");
+    check(minimax(0, 0, TRUE, [] (1, 2), 1) = 2, "maximizer picks larger");
+    check(minimax(0, 0, FALSE, [] (1, 2), 1) = 1, "minimizer picks smaller");
+    check(minimax(0, 0, TRUE, [] (7, 4, 9, 2), 2) = 4, "two level tree");
+    finishTests("minimax");
+  end func;

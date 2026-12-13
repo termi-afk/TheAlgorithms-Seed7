@@ -62,6 +62,18 @@ def main() -> None:
     upstream_total = 0
     rows = []
     for category in CATEGORIES:
+        if category == "project_euler":
+            problems = sorted(
+                d for d in (UPSTREAM / category).iterdir()
+                if d.is_dir() and any(d.glob("sol*.py"))
+            )
+            local = {p.stem for p in (ROOT / category).glob("*.sd7")} if (ROOT / category).is_dir() else set()
+            ported = [d for d in problems if d.name in local]
+            total = len(problems)
+            rows.append((category, total, len(ported), total - len(ported)))
+            ported_total += len(ported)
+            upstream_total += total
+            continue
         upstream = upstream_files(UPSTREAM / category)
         local = {p.stem for p in (ROOT / category).glob("*.sd7")} if (ROOT / category).is_dir() else set()
         ported = [p for p in upstream if p.stem in local]
@@ -99,9 +111,24 @@ def main() -> None:
         "3. Convert the examples into `check()` assertions in `main`.",
         "4. Compile with `s7c -l lib` and require a `PASS` result before committing.",
         "",
-        "Categories that depend on external services or numeric/plotting stacks are",
-        "ported only where a pure Seed7 implementation is meaningful; the coverage",
-        "table makes the gap explicit instead of hiding it behind stubs.",
+        "## Deliberately not ported",
+        "",
+        "These upstream modules are not algorithms that can be expressed with the",
+        "Seed7 standard library; they are thin wrappers around an external stack.",
+        "",
+        "| Upstream | Reason |",
+        "| --- | --- |",
+        "| `web_programming/` | HTTP/API clients (requests, Selenium, praw, yfinance, ...) |",
+        "| `file_transfer/` | TCP socket file transfer |",
+        "| `machine_learning/*` sklearn wrappers | No portable kernel; the pure algorithms are ported separately |",
+        "| `maths/first_fundamental_form.py`, `matrix/similar_matrices.py` | Require SymPy symbolic algebra |",
+        "| `digital_image_processing/rotation/rotation.py` | Entirely OpenCV affine warp calls |",
+        "| `sorts/odd_even_transposition_parallel.py` | Multiprocessing wrapper; the single-threaded algorithm is ported |",
+        "| plotting/render-only code | No GUI/plotting stack in the test environment |",
+        "",
+        "Remaining gaps in the table are mostly modules ported under a different",
+        "local name (for example `check_anagrams.py` is covered by `anagram.sd7`)",
+        "or variants of an algorithm already present.",
         "",
     ]
     (ROOT / "PORTING.md").write_text("\n".join(porting), encoding="utf-8")

@@ -1,0 +1,168 @@
+(********************************************************************)
+(*  Persistent segment tree (immutable versions)                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/persistent_segment_tree.py          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Nodes are never modified: an update copies the nodes on its path
+ *  and returns the root of the new version.
+ *)
+const type: PersistentTree is new struct
+    var array integer: nodeValue is 4096 times 0;
+    var array integer: left is 4096 times 0;
+    var array integer: right is 4096 times 0;
+    var integer: nodeCount is 0;
+    var array integer: roots is 128 times 0;
+    var integer: versionCount is 0;
+    var integer: length is 0;
+  end struct;
+
+const func integer: newNode (inout PersistentTree: tree,
+                             in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.nodeCount);
+    node := tree.nodeCount;
+    tree.nodeValue[node] := value;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: buildTree (inout PersistentTree: tree,
+                               in array integer: values,
+                               in integer: start, in integer: endPos) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: mid is 0;
+    var integer: leftNode is 0;
+    var integer: rightNode is 0;
+  begin
+    if start = endPos then
+      node := newNode(tree, values[start + 1]);
+    else
+      mid := (start + endPos) div 2;
+      leftNode := buildTree(tree, values, start, mid);
+      rightNode := buildTree(tree, values, mid + 1, endPos);
+      node := newNode(tree, tree.nodeValue[leftNode] + tree.nodeValue[rightNode]);
+      tree.left[node] := leftNode;
+      tree.right[node] := rightNode;
+    end if;
+  end func;
+
+const func PersistentTree: createPersistentTree (in array integer: values) is func
+  result
+    var PersistentTree: tree is PersistentTree.value;
+  begin
+    tree.length := length(values);
+    tree.versionCount := 1;
+    tree.roots[1] := buildTree(tree, values, 0, length(values) - 1);
+  end func;
+
+const func integer: updateNode (inout PersistentTree: tree, in integer: node,
+                                in integer: start, in integer: endPos,
+                                in integer: index, in integer: value) is func
+  result
+    var integer: fresh is 0;
+  local
+    var integer: mid is 0;
+    var integer: leftNode is 0;
+    var integer: rightNode is 0;
+  begin
+    if start = endPos then
+      fresh := newNode(tree, value);
+    else
+      mid := (start + endPos) div 2;
+      fresh := newNode(tree, 0);
+      if index <= mid then
+        leftNode := updateNode(tree, tree.left[node], start, mid, index, value);
+        rightNode := tree.right[node];
+      else
+        leftNode := tree.left[node];
+        rightNode := updateNode(tree, tree.right[node], mid + 1, endPos,
+                                index, value);
+      end if;
+      tree.left[fresh] := leftNode;
+      tree.right[fresh] := rightNode;
+      if leftNode <> 0 then
+        tree.nodeValue[fresh] +:= tree.nodeValue[leftNode];
+      end if;
+      if rightNode <> 0 then
+        tree.nodeValue[fresh] +:= tree.nodeValue[rightNode];
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Create a new version and return its zero based version number.
+ *)
+const func integer: updateVersion (inout PersistentTree: tree,
+                                   in integer: version, in integer: index,
+                                   in integer: value) is func
+  result
+    var integer: newVersion is 0;
+  local
+    var integer: root is 0;
+  begin
+    root := updateNode(tree, tree.roots[version + 1], 0, tree.length - 1,
+                       index, value);
+    incr(tree.versionCount);
+    tree.roots[tree.versionCount] := root;
+    newVersion := tree.versionCount - 1;
+  end func;
+
+const func integer: queryNode (in PersistentTree: tree, in integer: node,
+                               in integer: start, in integer: endPos,
+                               in integer: leftPos,
+                               in integer: rightPos) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: mid is 0;
+  begin
+    if node <> 0 and leftPos <= endPos and rightPos >= start then
+      if leftPos <= start and rightPos >= endPos then
+        total := tree.nodeValue[node];
+      else
+        mid := (start + endPos) div 2;
+        total := queryNode(tree, tree.left[node], start, mid, leftPos, rightPos) +
+                 queryNode(tree, tree.right[node], mid + 1, endPos,
+                           leftPos, rightPos);
+      end if;
+    end if;
+  end func;
+
+const func integer: query (in PersistentTree: tree, in integer: version,
+                           in integer: leftPos, in integer: rightPos) is
+  return queryNode(tree, tree.roots[version + 1], 0, tree.length - 1,
+                   leftPos, rightPos);
+
+const proc: main is func
+  local
+    var PersistentTree: tree is PersistentTree.value;
+    var integer: version1 is 0;
+    var integer: version2 is 0;
+  begin
+    tree := createPersistentTree([] (1, 2, 3, 4));
+    check(tree.nodeValue[tree.roots[1]] = 10, "root stores the total sum");
+    check(query(tree, 0, 0, 3) = 10, "original version total");
+    check(query(tree, 0, 1, 2) = 5, "original version range");
+
+    version1 := updateVersion(tree, 0, 1, 5);
+    check(version1 = 1, "first update creates version one");
+    check(query(tree, version1, 0, 3) = 13, "new version total");
+    check(query(tree, 0, 0, 3) = 10, "original version is unchanged");
+    check(query(tree, version1, 1, 2) = 8, "updated range halves");
+
+    version2 := updateVersion(tree, version1, 3, 6);
+    check(query(tree, version2, 0, 3) = 15, "second update total");
+    check(query(tree, version2, 3, 3) = 6, "second update single slot");
+    check(query(tree, version1, 0, 3) = 13, "version one stays intact");
+    check(query(tree, version2, 0, 0) = 1, "old prefix survives");
+    finishTests("persistent_segment_tree");
+  end func;

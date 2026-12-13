@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Horizontal / vertical flip augmentation with bounding boxes     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  computer_vision/flip_augmentation.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  A bounding box with normalised centre coordinates:
+ *  class label, centre x, centre y, width and height.
+ *)
+const type: box is new struct
+    var integer: label is 0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: width is 0.0;
+    var float: height is 0.0;
+  end struct;
+
+(**
+ *  Flip an image.  ``flipType`` 1 mirrors the columns (horizontal
+ *  flip), 0 mirrors the rows (vertical flip), as ``cv2.flip`` does.
+ *)
+const func intMatrix: flipImage (in intMatrix: image,
+                                 in integer: flipType) is func
+  result
+    var intMatrix: flipped is 0 times (0 times 0);
+  local
+    var integer: height is 0;
+    var integer: width is 0;
+    var integer: row is 1;
+    var integer: col is 1;
+  begin
+    height := length(image);
+    if height > 0 then
+      width := length(image[1]);
+    end if;
+    flipped := height times (width times 0);
+    for row range 1 to height do
+      for col range 1 to width do
+        if flipType = 1 then
+          flipped[row][col] := image[row][width - col + 1];
+        else
+          flipped[row][col] := image[height - row + 1][col];
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Mirror the bounding boxes to match the flipped image.  Only the
+ *  centre coordinate along the flipped axis changes.
+ *)
+const func array box: flipBoxes (in array box: boxes,
+                                 in integer: flipType) is func
+  result
+    var array box: flipped is 0 times box.value;
+  local
+    var integer: index is 1;
+    var box: current is box.value;
+  begin
+    for index range 1 to length(boxes) do
+      current := boxes[index];
+      if flipType = 1 then
+        current.x := 1.0 - current.x;
+      else
+        current.y := 1.0 - current.y;
+      end if;
+      flipped &:= current;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+    var array box: boxes is 0 times box.value;
+    var box: sample is box.value;
+    var array box: centred is 0 times box.value;
+  begin
+    image := [] ([] (1, 2), [] (3, 4));
+    check(flipImage(image, 1) = [] ([] (2, 1), [] (4, 3)),
+          "a horizontal flip mirrors the columns");
+    check(flipImage(image, 0) = [] ([] (3, 4), [] (1, 2)),
+          "a vertical flip mirrors the rows");
+    check(flipImage(flipImage(image, 1), 1) = image,
+          "flipping horizontally twice restores the image");
+    check(flipImage([] ([] (1, 2, 3)), 1) = [] ([] (3, 2, 1)),
+          "an odd width flips around its centre column");
+    sample := box.value;
+    sample.label := 7;
+    sample.x := 0.25;
+    sample.y := 0.75;
+    sample.width := 0.2;
+    sample.height := 0.1;
+    boxes := [] (sample);
+    check(abs(flipBoxes(boxes, 1)[1].x - 0.75) < 1.0E-9 and
+          flipBoxes(boxes, 1)[1].y = 0.75,
+          "a horizontal flip moves the centre x to 1 - x");
+    check(abs(flipBoxes(boxes, 0)[1].y - 0.25) < 1.0E-9 and
+          flipBoxes(boxes, 0)[1].x = 0.25,
+          "a vertical flip moves the centre y to 1 - y");
+    check(flipBoxes(boxes, 1)[1].width = 0.2 and
+          flipBoxes(boxes, 1)[1].height = 0.1 and
+          flipBoxes(boxes, 1)[1].label = 7,
+          "flipping keeps the size and class label");
+    sample.x := 0.5;
+    centred := [] (sample);
+    check(flipBoxes(centred, 1)[1].x = 0.5 and
+          flipBoxes(centred, 1)[1].y = 0.75,
+          "a box whose centre is mirrored onto itself is unchanged");
+    finishTests("flip_augmentation");
+  end func;

@@ -1,0 +1,162 @@
+(********************************************************************)
+(*  Infix to postfix conversion (shunting-yard)                     *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  infix_to_postfix_conversion.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: precedence (in char: ch) is func
+  result
+    var integer: prec is -1;
+  begin
+    if ch = '+' or ch = '-' then
+      prec := 1;
+    elsif ch = '*' or ch = '/' then
+      prec := 2;
+    elsif ch = '^' then
+      prec := 3;
+    end if;
+  end func;
+
+(**
+ *  '^' is right associative, every other supported operator is left
+ *  associative.
+ *)
+const func char: associativity (in char: ch) is func
+  result
+    var char: assoc is 'L';
+  begin
+    if ch = '^' then
+      assoc := 'R';
+    end if;
+  end func;
+
+const proc: dropTop (inout string: stack) is func
+  begin
+    if length(stack) <= 1 then
+      stack := "";
+    else
+      stack := stack[.. length(stack) - 1];
+    end if;
+  end func;
+
+const func boolean: balancedParentheses (in string: parentheses) is func
+  result
+    var boolean: balanced is TRUE;
+  local
+    var string: stack is "";
+    var integer: index is 1;
+    var char: bracket is ' ';
+    var char: expected is ' ';
+  begin
+    while index <= length(parentheses) and balanced do
+      bracket := parentheses[index];
+      if bracket = '(' or bracket = '[' or bracket = '{' then
+        stack &:= bracket;
+      elsif bracket = ')' or bracket = ']' or bracket = '}' then
+        if length(stack) = 0 then
+          balanced := FALSE;
+        else
+          if bracket = ')' then
+            expected := '(';
+          elsif bracket = ']' then
+            expected := '[';
+          else
+            expected := '{';
+          end if;
+          if stack[length(stack)] <> expected then
+            balanced := FALSE;
+          end if;
+          dropTop(stack);
+        end if;
+      end if;
+      incr(index);
+    end while;
+    if length(stack) <> 0 then
+      balanced := FALSE;
+    end if;
+  end func;
+
+(**
+ *  Convert an infix expression to postfix.  Mismatched parentheses
+ *  produce an empty string instead of an exception.
+ *)
+const func string: infixToPostfix (in string: expressionStr) is func
+  result
+    var string: postfix is "";
+  local
+    var string: operatorStack is "";
+    var array string: tokens is 0 times "";
+    var integer: index is 1;
+    var char: ch is ' ';
+    var integer: charPrecedence is 0;
+    var integer: topPrecedence is 0;
+    var boolean: placed is FALSE;
+  begin
+    if balancedParentheses(expressionStr) then
+      for index range 1 to length(expressionStr) do
+        ch := expressionStr[index];
+        if pos("()+-*/^", str(ch)) = 0 then
+          tokens &:= str(ch);
+        elsif ch = '(' then
+          operatorStack &:= ch;
+        elsif ch = ')' then
+          while length(operatorStack) > 0
+              and operatorStack[length(operatorStack)] <> '(' do
+            tokens &:= str(operatorStack[length(operatorStack)]);
+            dropTop(operatorStack);
+          end while;
+          dropTop(operatorStack);
+        else
+          placed := FALSE;
+          while not placed do
+            charPrecedence := precedence(ch);
+            if length(operatorStack) = 0 then
+              operatorStack &:= ch;
+              placed := TRUE;
+            else
+              topPrecedence := precedence(operatorStack[length(operatorStack)]);
+              if charPrecedence > topPrecedence then
+                operatorStack &:= ch;
+                placed := TRUE;
+              elsif charPrecedence < topPrecedence then
+                tokens &:= str(operatorStack[length(operatorStack)]);
+                dropTop(operatorStack);
+              elsif associativity(ch) = 'R' then
+                operatorStack &:= ch;
+                placed := TRUE;
+              else
+                tokens &:= str(operatorStack[length(operatorStack)]);
+                dropTop(operatorStack);
+              end if;
+            end if;
+          end while;
+        end if;
+      end for;
+      while length(operatorStack) > 0 do
+        tokens &:= str(operatorStack[length(operatorStack)]);
+        dropTop(operatorStack);
+      end while;
+      if length(tokens) <> 0 then
+        postfix := join(tokens, " ");
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(not balancedParentheses("(1*(2+3)+4))"), "mismatched parentheses detected");
+    check(infixToPostfix("(1*(2+3)+4))") = "", "mismatched input yields empty");
+    check(infixToPostfix("") = "", "empty expression");
+    check(infixToPostfix("3+2") = "3 2 +", "simple addition");
+    check(infixToPostfix("(3+4)*5-6") = "3 4 + 5 * 6 -", "parentheses and precedence");
+    check(infixToPostfix("(1+2)*3/4-5") = "1 2 + 3 * 4 / 5 -", "division chain");
+    check(infixToPostfix("a+b*c+(d*e+f)*g") = "a b c * + d e * f + g * +",
+          "letters and nested parentheses");
+    check(infixToPostfix("x^y/(5*z)+2") = "x y ^ 5 z * / 2 +", "power operator");
+    check(infixToPostfix("2^3^2") = "2 3 2 ^ ^", "power is right associative");
+    finishTests("infix_to_postfix_conversion");
+  end func;

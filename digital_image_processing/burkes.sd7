@@ -1,0 +1,119 @@
+(********************************************************************)
+(*  Burkes error-diffusion dithering                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/dithering/burkes.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+(**
+ *  Luminance of a blue, green, red triple (ITU-R BT.601 weights,
+ *  matching the Python implementation).
+ *)
+const func float: getGreyscale (in integer: blue, in integer: green,
+                                in integer: red) is
+  return 0.114 * float(blue) + 0.587 * float(green) + 0.299 * float(red);
+
+(**
+ *  Convert a grayscale image to black and white with Burkes error
+ *  diffusion.  The error of the current pixel is spread over the
+ *  following two pixels of the row and five pixels of the next row:
+ *
+ *               *      8/32   4/32
+ *      2/32  4/32  8/32  4/32  2/32
+ *)
+const func intMatrix: burkesDither (in intMatrix: image,
+                                    in integer: threshold) is func
+  result
+    var intMatrix: output is 0 times (0 times 0);
+  local
+    var integer: height is 0;
+    var integer: width is 0;
+    var array array integer: errorTable is 0 times (0 times 0);
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: value is 0;
+    var integer: currentError is 0;
+  begin
+    height := length(image);
+    if height > 0 then
+      width := length(image[1]);
+    end if;
+    output := height times (width times 0);
+    errorTable := (height + 3) times ((width + 6) times 0);
+    for row range 1 to height do
+      for col range 1 to width do
+        value := image[row][col] + errorTable[row][col + 2];
+        if threshold > value then
+          output[row][col] := 0;
+          currentError := value;
+        else
+          output[row][col] := 255;
+          currentError := value - 255;
+        end if;
+        errorTable[row][col + 3] +:= trunc(8.0 / 32.0 * float(currentError));
+        errorTable[row][col + 4] +:= trunc(4.0 / 32.0 * float(currentError));
+        errorTable[row + 1][col + 2] +:= trunc(8.0 / 32.0 * float(currentError));
+        errorTable[row + 1][col + 3] +:= trunc(4.0 / 32.0 * float(currentError));
+        errorTable[row + 1][col + 4] +:= trunc(2.0 / 32.0 * float(currentError));
+        if col >= 2 then
+          errorTable[row + 1][col + 1] +:=
+            trunc(4.0 / 32.0 * float(currentError));
+        end if;
+        if col >= 3 then
+          errorTable[row + 1][col] +:= trunc(2.0 / 32.0 * float(currentError));
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: image is 0 times (0 times 0);
+  begin
+    check(abs(getGreyscale(3, 4, 5) - 4.185) < 1.0E-9,
+          "luminance of (3, 4, 5) is 4.185");
+    check(getGreyscale(0, 0, 0) = 0.0 and
+          getGreyscale(255, 255, 255) = 255.0,
+          "black and white luminance endpoints");
+    image := [] ([] (0, 0, 0), [] (0, 0, 0));
+    check(burkesDither(image, 128) = image,
+          "an all-black image stays black");
+    image := [] ([] (255, 255, 255), [] (255, 255, 255));
+    check(burkesDither(image, 128) = image,
+          "an all-white image stays white");
+    check(burkesDither([] ([] (128)), 128) = [] ([] (255)),
+          "a pixel equal to the threshold becomes white");
+    check(burkesDither([] ([] (127)), 128) = [] ([] (0)),
+          "a pixel below the threshold becomes black");
+    image := [] ([] (0, 255, 0, 255), [] (255, 0, 255, 0),
+                 [] (0, 255, 0, 255), [] (255, 0, 255, 0));
+    check(burkesDither(image, 128) = image,
+          "a checkerboard dithered at the mid threshold is unchanged");
+    image := [] ([] (0, 40, 80, 120), [] (10, 50, 90, 130),
+                 [] (20, 60, 100, 140), [] (30, 70, 110, 150));
+    check(burkesDither(image, 128) = [] ([] (0, 0, 0, 255),
+                                         [] (0, 0, 0, 255),
+                                         [] (0, 0, 255, 0),
+                                         [] (0, 0, 255, 255)),
+          "a gradient diffuses the error to the lower right");
+    check(burkesDither([] ([] (100, 100, 100, 100, 100, 100),
+                           [] (100, 100, 100, 100, 100, 100),
+                           [] (100, 100, 100, 100, 100, 100),
+                           [] (100, 100, 100, 100, 100, 100),
+                           [] (100, 100, 100, 100, 100, 100),
+                           [] (100, 100, 100, 100, 100, 100)), 128) =
+          [] ([] (0, 0, 255, 0, 0, 255),
+              [] (255, 0, 0, 255, 0, 0),
+              [] (0, 255, 0, 255, 0, 255),
+              [] (0, 0, 255, 0, 0, 0),
+              [] (255, 0, 0, 255, 255, 0),
+              [] (0, 255, 0, 0, 0, 255)),
+          "a uniform grey is dithered into a stable pattern");
+    finishTests("burkes");
+  end func;

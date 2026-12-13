@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  Dynamic array                                                   *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  dynamic_array.py                                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(*  The capacity of the array is the length of its storage array;   *)
+(*  ``size`` counts the filled slots.                               *)
+const type: DynamicArray is new struct
+    var array integer: storage is 0 times 0;
+    var integer: size is 0;
+  end struct;
+
+const func DynamicArray: newDynamicArray is func
+  result
+    var DynamicArray: dynArray is DynamicArray.value;
+  begin
+    dynArray.storage := 1 times 0;
+    dynArray.size := 0;
+  end func;
+
+const func integer: capacity (in DynamicArray: dynArray) is
+  return length(dynArray.storage);
+
+(**
+ *  Grow or shrink the backing storage to ``newCapacity`` slots.
+ *)
+const proc: resizeArray (inout DynamicArray: dynArray, in integer: newCapacity) is func
+  begin
+    if newCapacity > length(dynArray.storage) then
+      dynArray.storage &:= (newCapacity - length(dynArray.storage)) times 0;
+    elsif newCapacity < length(dynArray.storage) then
+      dynArray.storage := dynArray.storage[1 .. newCapacity];
+    end if;
+  end func;
+
+(**
+ *  Append one item, doubling the capacity when the storage is full.
+ *)
+const proc: appendItem (inout DynamicArray: dynArray, in integer: item) is func
+  begin
+    if dynArray.size >= capacity(dynArray) then
+      resizeArray(dynArray, 2 * capacity(dynArray));
+    end if;
+    dynArray.storage[dynArray.size + 1] := item;
+    incr(dynArray.size);
+  end func;
+
+(**
+ *  0-based access, mirroring the Python implementation.
+ *)
+const func boolean: validIndex (in DynamicArray: dynArray, in integer: index) is
+  return index >= 0 and index < dynArray.size;
+
+const func integer: getItem (in DynamicArray: dynArray, in integer: index) is
+  return dynArray.storage[index + 1];
+
+const proc: setItem (inout DynamicArray: dynArray, in integer: index, in integer: value) is func
+  begin
+    dynArray.storage[index + 1] := value;
+  end func;
+
+const func string: dynamicArrayString (in DynamicArray: dynArray) is func
+  result
+    var string: rendered is "[]";
+  local
+    var integer: index is 1;
+  begin
+    if dynArray.size <> 0 then
+      rendered := "[" & str(dynArray.storage[1]);
+      for index range 2 to dynArray.size do
+        rendered &:= ", " & str(dynArray.storage[index]);
+      end for;
+      rendered &:= "]";
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var DynamicArray: arr is DynamicArray.value;
+    var DynamicArray: resized is DynamicArray.value;
+  begin
+    arr := newDynamicArray;
+    appendItem(arr, 1);
+    appendItem(arr, 2);
+    appendItem(arr, 3);
+    check(arr.storage[1 .. arr.size] = [] (1, 2, 3), "append grows the array");
+    appendItem(arr, 4);
+    appendItem(arr, 5);
+    check(arr.storage[1 .. arr.size] = [] (1, 2, 3, 4, 5), "append keeps order");
+    check(arr.size = 5, "size counts the elements");
+
+    resized := newDynamicArray;
+    appendItem(resized, 1);
+    appendItem(resized, 2);
+    resizeArray(resized, 10);
+    check(capacity(resized) = 10, "resize sets the capacity");
+    check(resized.storage[1 .. resized.size] = [] (1, 2), "resize keeps the elements");
+
+    check(getItem(arr, 0) = 1, "get returns element at index 0");
+    check(getItem(arr, 1) = 2, "get returns element at index 1");
+    check(validIndex(arr, 2), "get index 2 is in range");
+    check(not validIndex(arr, 5), "get index 5 is out of range");
+    check(not validIndex(arr, -1), "negative index is out of range");
+
+    setItem(arr, 0, 666);
+    check(getItem(arr, 0) = 666, "setitem updates the element");
+    check(dynamicArrayString(arr) = "[666, 2, 3, 4, 5]", "string representation");
+    finishTests("dynamic_array");
+  end func;

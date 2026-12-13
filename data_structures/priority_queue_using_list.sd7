@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Priority queue using lists                                      *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  priority_queue_using_list.py                                    *)
+(**
+ *  Fixed priority queue: three FIFO lists, priority 0 most urgent.
+ *  Element priority queue: the value itself is the priority.
+ *  Empty dequeue returns an empty array instead of raising.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const proc: fpqEnqueue (inout array integer: q0, inout array integer: q1,
+                        inout array integer: q2, in integer: priority,
+                        in integer: data) is func
+  begin
+    if priority = 0 then
+      q0 &:= data;
+    elsif priority = 1 then
+      q1 &:= data;
+    elsif priority = 2 then
+      q2 &:= data;
+    end if;
+  end func;
+
+const func array integer: fpqDequeue (inout array integer: q0,
+                                      inout array integer: q1,
+                                      inout array integer: q2) is func
+  result
+    var array integer: value is 0 times 0;
+  begin
+    if length(q0) <> 0 then
+      value &:= remove(q0, 1);
+    elsif length(q1) <> 0 then
+      value &:= remove(q1, 1);
+    elsif length(q2) <> 0 then
+      value &:= remove(q2, 1);
+    end if;
+  end func;
+
+const proc: epqEnqueue (inout array integer: queue, in integer: data) is func
+  begin
+    queue &:= data;
+  end func;
+
+(**
+ *  Remove and return the smallest value, the first occurrence on ties.
+ *)
+const func array integer: epqDequeue (inout array integer: queue) is func
+  result
+    var array integer: value is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: minIndex is 1;
+    var integer: minValue is 0;
+  begin
+    if length(queue) <> 0 then
+      minValue := queue[1];
+      minIndex := 1;
+      for index range 2 to length(queue) do
+        if queue[index] < minValue then
+          minValue := queue[index];
+          minIndex := index;
+        end if;
+      end for;
+      value &:= remove(queue, minIndex);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: q0 is 0 times 0;
+    var array integer: q1 is 0 times 0;
+    var array integer: q2 is 0 times 0;
+    var array integer: elementQueue is 0 times 0;
+  begin
+    fpqEnqueue(q0, q1, q2, 0, 10);
+    fpqEnqueue(q0, q1, q2, 1, 70);
+    fpqEnqueue(q0, q1, q2, 0, 100);
+    fpqEnqueue(q0, q1, q2, 2, 1);
+    fpqEnqueue(q0, q1, q2, 2, 5);
+    fpqEnqueue(q0, q1, q2, 1, 7);
+    fpqEnqueue(q0, q1, q2, 2, 4);
+    fpqEnqueue(q0, q1, q2, 1, 64);
+    fpqEnqueue(q0, q1, q2, 0, 128);
+    check(showInts(q0) = "[10, 100, 128]", "priority 0 keeps FIFO order");
+    check(showInts(q1) = "[70, 7, 64]", "priority 1 keeps FIFO order");
+    check(showInts(q2) = "[1, 5, 4]", "priority 2 keeps FIFO order");
+
+    check(fpqDequeue(q0, q1, q2) = [] (10), "dequeue highest priority first");
+    check(fpqDequeue(q0, q1, q2) = [] (100), "second priority 0 item");
+    check(fpqDequeue(q0, q1, q2) = [] (128), "third priority 0 item");
+    check(fpqDequeue(q0, q1, q2) = [] (70), "then priority 1 item");
+    check(fpqDequeue(q0, q1, q2) = [] (7), "second priority 1 item");
+    check(showInts(q0) = "[]" and showInts(q1) = "[64]", "queues after dequeues");
+    check(showInts(q2) = "[1, 5, 4]", "priority 2 untouched");
+    check(fpqDequeue(q0, q1, q2) = [] (64), "remaining priority 1 item");
+    check(fpqDequeue(q0, q1, q2) = [] (1), "priority 2 FIFO order first");
+    check(fpqDequeue(q0, q1, q2) = [] (5), "priority 2 FIFO order second");
+    check(fpqDequeue(q0, q1, q2) = [] (4), "priority 2 FIFO order third");
+    check(fpqDequeue(q0, q1, q2) = (0 times 0), "dequeue on empty queues");
+
+    epqEnqueue(elementQueue, 10);
+    epqEnqueue(elementQueue, 70);
+    epqEnqueue(elementQueue, 4);
+    epqEnqueue(elementQueue, 1);
+    epqEnqueue(elementQueue, 5);
+    epqEnqueue(elementQueue, 7);
+    epqEnqueue(elementQueue, 4);
+    epqEnqueue(elementQueue, 64);
+    epqEnqueue(elementQueue, 128);
+    check(showInts(elementQueue) = "[10, 70, 4, 1, 5, 7, 4, 64, 128]",
+          "element queue stores insertion order");
+    check(epqDequeue(elementQueue) = [] (1), "element queue minimum first");
+    check(epqDequeue(elementQueue) = [] (4), "duplicate minimum first occurrence");
+    check(epqDequeue(elementQueue) = [] (4), "second duplicate minimum");
+    check(epqDequeue(elementQueue) = [] (5), "next minimum");
+    check(epqDequeue(elementQueue) = [] (7), "next minimum after five");
+    check(epqDequeue(elementQueue) = [] (10), "next minimum after seven");
+    check(showInts(elementQueue) = "[70, 64, 128]", "remaining element queue");
+    check(epqDequeue(elementQueue) = [] (64), "minimum of the remainder");
+    check(epqDequeue(elementQueue) = [] (70), "second last element");
+    check(epqDequeue(elementQueue) = [] (128), "last element");
+    check(epqDequeue(elementQueue) = (0 times 0), "dequeue from empty element queue");
+    finishTests("priority_queue_using_list");
+  end func;

@@ -1,0 +1,184 @@
+(********************************************************************)
+(*  Mean shift clustering                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/mean_shift.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const func float: euclideanDistance (in array float: a,
+                                     in array float: b) is func
+  result
+    var float: distance is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      distance +:= (a[index] - b[index]) ** 2;
+    end for;
+    distance := sqrt(distance);
+  end func;
+
+const func array float: computeMean (in array array float: points) is func
+  result
+    var array float: centre is 0 times 0.0;
+  local
+    var integer: point is 1;
+    var integer: dimension is 1;
+  begin
+    centre := length(points[1]) times 0.0;
+    for point range 1 to length(points) do
+      for dimension range 1 to length(points[point]) do
+        centre[dimension] +:= points[point][dimension];
+      end for;
+    end for;
+    for dimension range 1 to length(centre) do
+      centre[dimension] /:= flt(length(points));
+    end for;
+  end func;
+
+const func matrix: pointsWithinBandwidth (in matrix: data,
+                                                     in array float: centre,
+                                                     in float: bandwidth) is func
+  result
+    var matrix: neighbors is 0 times 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(data) do
+      if euclideanDistance(data[index], centre) <= bandwidth then
+        neighbors &:= [] (data[index]);
+      end if;
+    end for;
+  end func;
+
+const func array float: shiftPoint (in array float: point,
+                                    in array array float: data,
+                                    in float: bandwidth) is func
+  result
+    var array float: shifted is 0 times 0.0;
+  local
+    var matrix: neighbors is 0 times 0 times 0.0;
+  begin
+    neighbors := pointsWithinBandwidth(data, point, bandwidth);
+    if length(neighbors) = 0 then
+      shifted := point;
+    else
+      shifted := computeMean(neighbors);
+    end if;
+  end func;
+
+const func matrix: mergeCentroids (in matrix: centroids,
+                                              in float: bandwidth) is func
+  result
+    var matrix: merged is 0 times 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: existing is 1;
+    var boolean: close is TRUE;
+  begin
+    for index range 1 to length(centroids) do
+      close := TRUE;
+      for existing range 1 to length(merged) do
+        if euclideanDistance(centroids[index], merged[existing]) < bandwidth then
+          close := FALSE;
+        end if;
+      end for;
+      if close then
+        merged &:= [] (centroids[index]);
+      end if;
+    end for;
+  end func;
+
+const func array integer: meanShift (in array array float: data,
+                                     in float: bandwidth,
+                                     in integer: maxIterations,
+                                     in float: tolerance) is func
+  result
+    var array integer: labels is 0 times 0;
+  local
+    var array array float: candidates is 0 times 0 times 0.0;
+    var array array float: nextCandidates is 0 times 0 times 0.0;
+    var array array float: centroids is 0 times 0 times 0.0;
+    var integer: index is 1;
+    var integer: iteration is 1;
+    var integer: centroid is 1;
+    var float: bestDistance is 0.0;
+    var float: distance is 0.0;
+    var integer: bestCentroid is 1;
+    var boolean: converged is FALSE;
+  begin
+    candidates := data;
+    iteration := 1;
+    while iteration <= maxIterations and not converged do
+      nextCandidates := 0 times 0 times 0.0;
+      converged := TRUE;
+      for index range 1 to length(candidates) do
+        nextCandidates &:= [] (shiftPoint(candidates[index], data, bandwidth));
+        if euclideanDistance(candidates[index], nextCandidates[index]) >= tolerance
+        then
+          converged := FALSE;
+        end if;
+      end for;
+      candidates := nextCandidates;
+      incr(iteration);
+    end while;
+    centroids := mergeCentroids(candidates, bandwidth);
+    labels := length(data) times 0;
+    for index range 1 to length(data) do
+      bestDistance := euclideanDistance(data[index], centroids[1]);
+      bestCentroid := 1;
+      for centroid range 2 to length(centroids) do
+        distance := euclideanDistance(data[index], centroids[centroid]);
+        if distance < bestDistance then
+          bestDistance := distance;
+          bestCentroid := centroid;
+        end if;
+      end for;
+      labels[index] := bestCentroid - 1;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    var array array float: data is 0 times 0 times 0.0;
+    var array integer: labels is 0 times 0;
+    var array float: shifted is 0 times 0.0;
+    var matrix: merged is 0 times 0 times 0.0;
+  begin
+    check(computeMean([] ([] (1.0, 2.0), [] (3.0, 4.0))) = [] (2.0, 3.0),
+          "compute mean");
+    check(computeMean([] ([] (0.0, 0.0, 0.0))) = [] (0.0, 0.0, 0.0),
+          "mean of one point");
+    data := [] ([] (1.0, 1.0), [] (1.5, 1.5), [] (10.0, 10.0));
+    shifted := shiftPoint([] (1.0, 1.0), data, 2.0);
+    check(shifted = [] (1.25, 1.25), "shift to local mean");
+    shifted := shiftPoint([] (10.0, 10.0), data, 1.0);
+    check(shifted = [] (10.0, 10.0), "isolated point does not move");
+    merged := mergeCentroids([] ([] (1.0, 1.0), [] (1.1, 1.1),
+                                 [] (10.0, 10.0)), 1.0);
+    check(length(merged) = 2, "merge close centroids");
+    check(pointsWithinBandwidth(data, [] (0.0, 0.0), 3.0) =
+          [] ([] (1.0, 1.0), [] (1.5, 1.5)), "points within bandwidth");
+    data := [] ([] (1.0, 1.0), [] (1.2, 1.0), [] (1.0, 1.2),
+                [] (9.0, 9.0), [] (9.2, 9.0), [] (9.0, 9.2));
+    labels := meanShift(data, 2.0, 300, 0.0001);
+    check(labels[1] = labels[2] and labels[2] = labels[3], "first group together");
+    check(labels[4] = labels[5] and labels[5] = labels[6], "second group together");
+    check(labels[1] <> labels[4], "well separated groups differ");
+    data := [] ([] (0.0, 0.0), [] (0.1, 0.0), [] (0.0, 0.1), [] (0.1, 0.1));
+    labels := meanShift(data, 2.0, 300, 0.0001);
+    check(labels[1] = labels[2] and labels[2] = labels[3] and labels[3] = labels[4],
+          "single cluster");
+    check(near(1.0, 1.0), "sanity");
+    finishTests("mean_shift");
+  end func;

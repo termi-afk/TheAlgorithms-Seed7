@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Gamma function                                                  *)
+(*  Ported from TheAlgorithms/Python: maths/gamma.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: integrationIntervals is 20000;
+
+(**
+ *  Integrand of the Gamma integral: x^(z-1) * exp(-x).
+ *  The power is evaluated in log space so that large z cannot
+ *  overflow an intermediate result.
+ *)
+const func float: gammaIntegrand (in float: x, in float: z) is func
+  result
+    var float: value is 0.0;
+  begin
+    if x > 0.0 then
+      value := exp((z - 1.0) * log(x) - x);
+    end if;
+  end func;
+
+(**
+ *  Composite Simpson integration of the Gamma integrand on
+ *  [0, upper], where upper is chosen far enough behind the peak.
+ *)
+const func float: integrateGamma (in float: z) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: upper is 0.0;
+    var float: h is 0.0;
+    var integer: index is 0;
+  begin
+    upper := z + 8.0 * sqrt(z) + 20.0;
+    h := upper / flt(integrationIntervals);
+    total := gammaIntegrand(0.0, z) + gammaIntegrand(upper, z);
+    for index range 1 to integrationIntervals - 1 do
+      if index mod 2 = 0 then
+        total +:= 2.0 * gammaIntegrand(flt(index) * h, z);
+      else
+        total +:= 4.0 * gammaIntegrand(flt(index) * h, z);
+      end if;
+    end for;
+    total := total * h / 3.0;
+  end func;
+
+(**
+ *  Calculate Gamma(num) by numerical integration. Values below 2.5
+ *  are shifted up with the recurrence Gamma(z+1) = z * Gamma(z) to
+ *  keep the integrand smooth at the origin.
+ *)
+const func float: gammaIterative (in float: num) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: shifted is 0.0;
+    var float: divisor is 1.0;
+  begin
+    if num > 0.0 then
+      shifted := num;
+      while shifted < 2.5 do
+        divisor := divisor * shifted;
+        shifted +:= 1.0;
+      end while;
+      value := integrateGamma(shifted) / divisor;
+    end if;
+  end func;
+
+(**
+ *  Calculate Gamma(num) recursively for integers and half-integers.
+ *  Returns 0.0 for values outside the supported domain.
+ *)
+const func float: gammaRecursive (in float: num) is func
+  result
+    var float: value is 0.0;
+  begin
+    if num > 0.0 and num <= 171.5 then
+      if abs(num - 0.5) < 1.0E-12 then
+        value := sqrt(PI);
+      elsif abs(num - 1.0) < 1.0E-12 then
+        value := 1.0;
+      else
+        value := (num - 1.0) * gammaRecursive(num - 1.0);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(gammaRecursive(0.5) - 1.7724538509055159) < 1.0E-12,
+        "Gamma(1/2) is sqrt(pi)");
+    check(abs(gammaRecursive(1.0) - 1.0) < 1.0E-12,
+        "Gamma(1) is 1");
+    check(abs(gammaRecursive(2.0) - 1.0) < 1.0E-12,
+        "Gamma(2) is 1");
+    check(abs(gammaRecursive(9.0) - 40320.0) < 1.0E-9,
+        "Gamma(9) is 8!");
+    check(abs(gammaRecursive(3.5) - 3.3233509704478426) < 1.0E-12,
+        "Gamma(7/2)");
+    check(gammaRecursive(171.5) > 9.0E307,
+        "Gamma(171.5) is representable and huge");
+    check(abs(gammaIterative(9.0) - 40320.0) < 1.0E-3,
+        "iterative Gamma(9)");
+    check(abs(gammaIterative(3.3) - 2.6834373819557675) < 1.0E-6,
+        "iterative Gamma(3.3)");
+    check(abs(gammaIterative(0.5) - 1.7724538509055159) < 1.0E-6,
+        "iterative Gamma(1/2)");
+    check(abs(gammaIterative(1.0) - 1.0) < 1.0E-9,
+        "iterative Gamma(1)");
+    finishTests("gamma");
+  end func;

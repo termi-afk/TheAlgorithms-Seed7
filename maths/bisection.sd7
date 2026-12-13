@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Bisection method                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/numerical_analysis/bisection.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Select one of the test functions.
+ *  1: x^3 - 1
+ *  2: x^2 - 4x + 3
+ *)
+const func float: bisectionFunction (in integer: which, in float: x) is func
+  result
+    var float: y is 0.0;
+  begin
+    if which = 1 then
+      y := x ** 3.0 - 1.0;
+    elsif which = 2 then
+      y := x * x - 4.0 * x + 3.0;
+    end if;
+  end func;
+
+(**
+ *  Find a root of the selected function in [a, b] using bisection.
+ *  found is FALSE when no sign change brackets a root.
+ *)
+const proc: bisection (in integer: which, in float: a, in float: b,
+    inout float: root, inout boolean: found) is func
+  local
+    var float: leftEnd is 0.0;
+    var float: rightEnd is 0.0;
+    var float: mid is 0.0;
+  begin
+    leftEnd := a;
+    rightEnd := b;
+    root := 0.0;
+    found := FALSE;
+    if bisectionFunction(which, a) = 0.0 then
+      root := a;
+      found := TRUE;
+    elsif bisectionFunction(which, b) = 0.0 then
+      root := b;
+      found := TRUE;
+    elsif bisectionFunction(which, a) * bisectionFunction(which, b) > 0.0 then
+      found := FALSE;
+    else
+      mid := leftEnd + (rightEnd - leftEnd) / 2.0;
+      while abs(leftEnd - mid) > 1.0e-7 do
+        if bisectionFunction(which, mid) = 0.0 then
+          leftEnd := mid;
+          rightEnd := mid;
+        elsif bisectionFunction(which, mid) *
+            bisectionFunction(which, leftEnd) < 0.0 then
+          rightEnd := mid;
+        else
+          leftEnd := mid;
+        end if;
+        mid := leftEnd + (rightEnd - leftEnd) / 2.0;
+      end while;
+      root := mid;
+      found := TRUE;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var float: root is 0.0;
+    var boolean: found is FALSE;
+  begin
+    bisection(1, -5.0, 5.0, root, found);
+    check(found, "cubic root is bracketed");
+    check(abs(root - 1.0000000149011612) < 1.0e-6, "cubic root is 1");
+    check(abs(bisectionFunction(1, root) - 0.0) < 1.0e-6, "f(root) vanishes");
+    bisection(2, 0.0, 2.0, root, found);
+    check(found and abs(root - 1.0) < 1.0e-6, "first quadratic root is 1");
+    bisection(2, 2.0, 4.0, root, found);
+    check(found and abs(root - 3.0) < 1.0e-6, "second quadratic root is 3");
+    bisection(2, 4.0, 1000.0, root, found);
+    check(not found, "interval without sign change is rejected");
+    finishTests("bisection");
+  end func;

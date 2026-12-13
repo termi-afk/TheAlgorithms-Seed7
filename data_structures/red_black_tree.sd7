@@ -1,0 +1,549 @@
+(********************************************************************)
+(*  Red-black tree                                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/red_black_tree.py                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: RBTree is new struct
+    var array integer: label is 512 times 0;
+    var array integer: color is 512 times 0;
+    var array integer: parent is 512 times 0;
+    var array integer: left is 512 times 0;
+    var array integer: right is 512 times 0;
+    var integer: nodeCount is 0;
+    var integer: root is 0;
+  end struct;
+
+const func integer: newNode (inout RBTree: tree, in integer: label,
+                             in integer: color, in integer: parent) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.nodeCount);
+    node := tree.nodeCount;
+    tree.label[node] := label;
+    tree.color[node] := color;
+    tree.parent[node] := parent;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: colorOf (in RBTree: tree, in integer: node) is func
+  result
+    var integer: color is 0;
+  begin
+    if node <> 0 then
+      color := tree.color[node];
+    end if;
+  end func;
+
+const func boolean: isLeft (in RBTree: tree, in integer: node) is
+  return tree.parent[node] <> 0 and tree.left[tree.parent[node]] = node;
+
+const func boolean: isRight (in RBTree: tree, in integer: node) is
+  return tree.parent[node] <> 0 and tree.right[tree.parent[node]] = node;
+
+const func integer: siblingOf (in RBTree: tree, in integer: node) is func
+  result
+    var integer: sibling is 0;
+  local
+    var integer: parentNode is 0;
+  begin
+    parentNode := tree.parent[node];
+    if parentNode <> 0 then
+      if tree.left[parentNode] = node then
+        sibling := tree.right[parentNode];
+      else
+        sibling := tree.left[parentNode];
+      end if;
+    end if;
+  end func;
+
+const func integer: grandparentOf (in RBTree: tree, in integer: node) is func
+  result
+    var integer: grandparent is 0;
+  begin
+    if tree.parent[node] <> 0 then
+      grandparent := tree.parent[tree.parent[node]];
+    end if;
+  end func;
+
+const func integer: rotateLeft (inout RBTree: tree, in integer: node) is func
+  result
+    var integer: newRoot is 0;
+  local
+    var integer: parentNode is 0;
+    var integer: rightNode is 0;
+  begin
+    parentNode := tree.parent[node];
+    rightNode := tree.right[node];
+    if rightNode = 0 then
+      newRoot := node;
+    else
+      tree.right[node] := tree.left[rightNode];
+      if tree.right[node] <> 0 then
+        tree.parent[tree.right[node]] := node;
+      end if;
+      tree.parent[node] := rightNode;
+      tree.left[rightNode] := node;
+      if parentNode <> 0 then
+        if tree.left[parentNode] = node then
+          tree.left[parentNode] := rightNode;
+        else
+          tree.right[parentNode] := rightNode;
+        end if;
+      else
+        tree.root := rightNode;
+      end if;
+      tree.parent[rightNode] := parentNode;
+      newRoot := rightNode;
+    end if;
+  end func;
+
+const func integer: rotateRight (inout RBTree: tree, in integer: node) is func
+  result
+    var integer: newRoot is 0;
+  local
+    var integer: parentNode is 0;
+    var integer: leftNode is 0;
+  begin
+    parentNode := tree.parent[node];
+    leftNode := tree.left[node];
+    if leftNode = 0 then
+      newRoot := node;
+    else
+      tree.left[node] := tree.right[leftNode];
+      if tree.left[node] <> 0 then
+        tree.parent[tree.left[node]] := node;
+      end if;
+      tree.parent[node] := leftNode;
+      tree.right[leftNode] := node;
+      if parentNode <> 0 then
+        if tree.right[parentNode] = node then
+          tree.right[parentNode] := leftNode;
+        else
+          tree.left[parentNode] := leftNode;
+        end if;
+      else
+        tree.root := leftNode;
+      end if;
+      tree.parent[leftNode] := parentNode;
+      newRoot := leftNode;
+    end if;
+  end func;
+
+const proc: insertRepair (inout RBTree: tree, in integer: node) is func
+  local
+    var integer: parentNode is 0;
+    var integer: uncle is 0;
+    var integer: grandparent is 0;
+  begin
+    parentNode := tree.parent[node];
+    if parentNode = 0 then
+      tree.color[node] := 0;
+    elsif tree.color[parentNode] = 0 then
+      tree.color[node] := 1;
+    else
+      uncle := siblingOf(tree, parentNode);
+      if colorOf(tree, uncle) = 0 then
+        if isLeft(tree, node) and isRight(tree, parentNode) then
+          ignore(rotateRight(tree, parentNode));
+          if tree.right[node] <> 0 then
+            insertRepair(tree, tree.right[node]);
+          end if;
+        elsif isRight(tree, node) and isLeft(tree, parentNode) then
+          ignore(rotateLeft(tree, parentNode));
+          if tree.left[node] <> 0 then
+            insertRepair(tree, tree.left[node]);
+          end if;
+        elsif isLeft(tree, node) then
+          grandparent := grandparentOf(tree, node);
+          if grandparent <> 0 then
+            ignore(rotateRight(tree, grandparent));
+            tree.color[parentNode] := 0;
+          end if;
+          if tree.right[parentNode] <> 0 then
+            tree.color[tree.right[parentNode]] := 1;
+          end if;
+        else
+          grandparent := grandparentOf(tree, node);
+          if grandparent <> 0 then
+            ignore(rotateLeft(tree, grandparent));
+            tree.color[parentNode] := 0;
+          end if;
+          if tree.left[parentNode] <> 0 then
+            tree.color[tree.left[parentNode]] := 1;
+          end if;
+        end if;
+      else
+        tree.color[parentNode] := 0;
+        grandparent := grandparentOf(tree, node);
+        if uncle <> 0 and grandparent <> 0 then
+          tree.color[uncle] := 0;
+          tree.color[grandparent] := 1;
+          insertRepair(tree, grandparent);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: insertNode (inout RBTree: tree, in integer: node,
+                        in integer: label) is func
+  begin
+    if label < tree.label[node] then
+      if tree.left[node] = 0 then
+        tree.left[node] := newNode(tree, label, 1, node);
+        insertRepair(tree, tree.left[node]);
+      else
+        insertNode(tree, tree.left[node], label);
+      end if;
+    elsif label > tree.label[node] then
+      if tree.right[node] = 0 then
+        tree.right[node] := newNode(tree, label, 1, node);
+        insertRepair(tree, tree.right[node]);
+      else
+        insertNode(tree, tree.right[node], label);
+      end if;
+    end if;
+  end func;
+
+const proc: insertLabel (inout RBTree: tree, in integer: label) is func
+  begin
+    if tree.root = 0 then
+      tree.root := newNode(tree, label, 0, 0);
+    else
+      insertNode(tree, tree.root, label);
+    end if;
+  end func;
+
+const proc: removeRepair (inout RBTree: tree, in integer: node) is func
+  local
+    var integer: parentNode is 0;
+    var integer: sibling is 0;
+    var integer: grandparent is 0;
+    var integer: rotated is 0;
+    var integer: siblingSibling is 0;
+  begin
+    parentNode := tree.parent[node];
+    if parentNode <> 0 then
+      sibling := siblingOf(tree, node);
+      grandparent := tree.parent[parentNode];
+      if sibling <> 0 and grandparent <> 0 then
+        if colorOf(tree, sibling) = 1 then
+          tree.color[sibling] := 0;
+          tree.color[parentNode] := 1;
+          if isLeft(tree, node) then
+            ignore(rotateLeft(tree, parentNode));
+          else
+            ignore(rotateRight(tree, parentNode));
+          end if;
+          sibling := siblingOf(tree, node);
+        end if;
+        if colorOf(tree, parentNode) = 0 and colorOf(tree, sibling) = 0 and
+           colorOf(tree, tree.left[sibling]) = 0 and
+           colorOf(tree, tree.right[sibling]) = 0 then
+          tree.color[sibling] := 1;
+          removeRepair(tree, parentNode);
+        elsif colorOf(tree, parentNode) = 1 and
+              colorOf(tree, sibling) = 0 and
+              colorOf(tree, tree.left[sibling]) = 0 and
+              colorOf(tree, tree.right[sibling]) = 0 then
+          tree.color[sibling] := 1;
+          tree.color[parentNode] := 0;
+        else
+          if isLeft(tree, node) and colorOf(tree, sibling) = 0 and
+             colorOf(tree, tree.right[sibling]) = 0 and
+             colorOf(tree, tree.left[sibling]) = 1 then
+            rotated := rotateRight(tree, sibling);
+            tree.color[rotated] := 0;
+            if tree.right[rotated] <> 0 then
+              tree.color[tree.right[rotated]] := 1;
+            end if;
+            sibling := siblingOf(tree, node);
+          end if;
+          if isRight(tree, node) and colorOf(tree, sibling) = 0 and
+             colorOf(tree, tree.right[sibling]) = 1 and
+             colorOf(tree, tree.left[sibling]) = 0 then
+            rotated := rotateLeft(tree, sibling);
+            tree.color[rotated] := 0;
+            if tree.left[rotated] <> 0 then
+              tree.color[tree.left[rotated]] := 1;
+            end if;
+            sibling := siblingOf(tree, node);
+          end if;
+          if isLeft(tree, node) and colorOf(tree, sibling) = 0 and
+             colorOf(tree, tree.right[sibling]) = 1 then
+            ignore(rotateLeft(tree, parentNode));
+            grandparent := tree.parent[parentNode];
+            if grandparent <> 0 then
+              tree.color[grandparent] := tree.color[parentNode];
+            end if;
+            tree.color[parentNode] := 0;
+            siblingSibling := siblingOf(tree, parentNode);
+            if siblingSibling <> 0 then
+              tree.color[siblingSibling] := 0;
+            end if;
+          end if;
+          if isRight(tree, node) and colorOf(tree, sibling) = 0 and
+             colorOf(tree, tree.left[sibling]) = 1 then
+            ignore(rotateRight(tree, parentNode));
+            grandparent := tree.parent[parentNode];
+            if grandparent <> 0 then
+              tree.color[grandparent] := tree.color[parentNode];
+            end if;
+            tree.color[parentNode] := 0;
+            siblingSibling := siblingOf(tree, parentNode);
+            if siblingSibling <> 0 then
+              tree.color[siblingSibling] := 0;
+            end if;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: getMax (in RBTree: tree, in integer: node) is func
+  result
+    var integer: value is 0;
+  begin
+    if tree.right[node] <> 0 then
+      value := getMax(tree, tree.right[node]);
+    else
+      value := tree.label[node];
+    end if;
+  end func;
+
+const func integer: getMin (in RBTree: tree, in integer: node) is func
+  result
+    var integer: value is 0;
+  begin
+    if tree.left[node] <> 0 then
+      value := getMin(tree, tree.left[node]);
+    else
+      value := tree.label[node];
+    end if;
+  end func;
+
+const func integer: findNode (in RBTree: tree, in integer: node,
+                              in integer: label) is func
+  result
+    var integer: found is 0;
+  begin
+    if node <> 0 then
+      if tree.label[node] = label then
+        found := node;
+      elsif label > tree.label[node] then
+        found := findNode(tree, tree.right[node], label);
+      else
+        found := findNode(tree, tree.left[node], label);
+      end if;
+    end if;
+  end func;
+
+const proc: deleteNode (inout RBTree: tree, in integer: node) is func
+  local
+    var integer: value is 0;
+    var integer: child is 0;
+    var integer: parentNode is 0;
+  begin
+    if tree.left[node] <> 0 and tree.right[node] <> 0 then
+      value := getMax(tree, tree.left[node]);
+      tree.label[node] := value;
+      deleteNode(tree, findNode(tree, tree.left[node], value));
+    else
+      if tree.left[node] <> 0 then
+        child := tree.left[node];
+      else
+        child := tree.right[node];
+      end if;
+      if tree.color[node] = 1 then
+        parentNode := tree.parent[node];
+        if parentNode <> 0 then
+          if isLeft(tree, node) then
+            tree.left[parentNode] := 0;
+          else
+            tree.right[parentNode] := 0;
+          end if;
+        end if;
+      elsif child = 0 then
+        if tree.parent[node] = 0 then
+          tree.root := 0;
+        else
+          removeRepair(tree, node);
+          parentNode := tree.parent[node];
+          if isLeft(tree, node) then
+            tree.left[parentNode] := 0;
+          else
+            tree.right[parentNode] := 0;
+          end if;
+          tree.parent[node] := 0;
+        end if;
+      else
+        tree.label[node] := tree.label[child];
+        tree.left[node] := tree.left[child];
+        tree.right[node] := tree.right[child];
+        if tree.left[node] <> 0 then
+          tree.parent[tree.left[node]] := node;
+        end if;
+        if tree.right[node] <> 0 then
+          tree.parent[tree.right[node]] := node;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: removeLabel (inout RBTree: tree, in integer: label) is func
+  local
+    var integer: node is 0;
+  begin
+    node := findNode(tree, tree.root, label);
+    if node <> 0 then
+      deleteNode(tree, node);
+    end if;
+  end func;
+
+const func boolean: checkColoring (in RBTree: tree, in integer: node) is func
+  result
+    var boolean: valid is TRUE;
+  begin
+    if tree.color[node] = 1 and
+       (colorOf(tree, tree.left[node]) = 1 or
+        colorOf(tree, tree.right[node]) = 1) then
+      valid := FALSE;
+    elsif tree.left[node] <> 0 and not checkColoring(tree, tree.left[node]) then
+      valid := FALSE;
+    elsif tree.right[node] <> 0 and not checkColoring(tree, tree.right[node]) then
+      valid := FALSE;
+    end if;
+  end func;
+
+const func integer: blackHeight (in RBTree: tree, in integer: node) is func
+  result
+    var integer: height is 0;
+  local
+    var integer: leftHeight is 0;
+    var integer: rightHeight is 0;
+  begin
+    if node = 0 or tree.left[node] = 0 or tree.right[node] = 0 then
+      height := 1;
+    else
+      leftHeight := blackHeight(tree, tree.left[node]);
+      rightHeight := blackHeight(tree, tree.right[node]);
+      if leftHeight = -1000000 or rightHeight = -1000000 or
+         leftHeight <> rightHeight then
+        height := -1000000;
+      else
+        height := leftHeight + 1 - tree.color[node];
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Upstream colour validation; note that its black-height helper
+ *  counts a node with a single missing child as a leaf.
+ *)
+const func boolean: checkColorProperties (in RBTree: tree) is func
+  result
+    var boolean: valid is TRUE;
+  begin
+    if tree.root = 0 then
+      valid := TRUE;
+    elsif tree.color[tree.root] <> 0 then
+      valid := FALSE;
+    elsif not checkColoring(tree, tree.root) then
+      valid := FALSE;
+    elsif blackHeight(tree, tree.root) = -1000000 then
+      valid := FALSE;
+    end if;
+  end func;
+
+const proc: inorder (in RBTree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.label[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: preorder (in RBTree: tree, in integer: node,
+                      inout array integer: values) is func
+  begin
+    if node <> 0 then
+      values &:= [] (tree.label[node]);
+      preorder(tree, tree.left[node], values);
+      preorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: postorder (in RBTree: tree, in integer: node,
+                       inout array integer: values) is func
+  begin
+    if node <> 0 then
+      postorder(tree, tree.left[node], values);
+      postorder(tree, tree.right[node], values);
+      values &:= [] (tree.label[node]);
+    end if;
+  end func;
+
+const proc: insertMany (inout RBTree: tree, in array integer: labels) is func
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(labels) do
+      insertLabel(tree, labels[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var RBTree: tree is RBTree.value;
+    var array integer: values is 0 times 0;
+    var integer: node is 0;
+  begin
+    insertMany(tree, [] (0, 8, -8, 4, 12, 10, 11));
+    check(tree.label[tree.root] = 0 and tree.color[tree.root] = 0,
+          "root is black zero");
+    check(tree.color[tree.left[tree.root]] = 0 and
+          tree.color[tree.right[tree.root]] = 1,
+          "insert repair colors the children");
+    check(tree.label[tree.right[tree.root]] = 8 and
+          tree.label[tree.left[tree.right[tree.root]]] = 4,
+          "tree shape after insertions");
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (-8, 0, 4, 8, 10, 11, 12),
+          "inorder traversal after insertions");
+
+    tree := RBTree.value;
+    insertMany(tree, [] (0, -12, 8, -8, 15, 4, 12, 10, 9, 11));
+    removeLabel(tree, 15);
+    removeLabel(tree, -12);
+    removeLabel(tree, 9);
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (-8, 0, 4, 8, 10, 11, 12), "inorder after deletions");
+    check(tree.color[tree.root] = 0, "root stays black after deletions");
+
+    tree := RBTree.value;
+    insertMany(tree, [] (0, -16, 16, 8, 24, 20, 22));
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (-16, 0, 8, 16, 20, 22, 24), "inorder traversal");
+    values := 0 times 0;
+    preorder(tree, tree.root, values);
+    check(values = [] (0, -16, 16, 8, 22, 20, 24), "preorder traversal");
+    values := 0 times 0;
+    postorder(tree, tree.root, values);
+    check(values = [] (-16, 8, 20, 24, 22, 16, 0), "postorder traversal");
+    check(getMax(tree, tree.root) = 24 and getMin(tree, tree.root) = -16,
+          "maximum and minimum");
+    node := findNode(tree, tree.root, 20);
+    check(node <> 0 and tree.label[node] = 20, "search finds a value");
+    check(findNode(tree, tree.root, 99) = 0, "search misses an absent value");
+    finishTests("red_black_tree");
+  end func;

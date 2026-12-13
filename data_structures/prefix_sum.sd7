@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  Prefix sum                                                      *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  prefix_sum.py                                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: PrefixSum is new struct
+    var array integer: prefix is 0 times 0;
+  end struct;
+
+const type: IntHash is hash [integer] boolean;
+
+const func PrefixSum: newPrefixSum (in array integer: values) is func
+  result
+    var PrefixSum: ps is PrefixSum.value;
+  local
+    var integer: index is 1;
+  begin
+    if length(values) > 0 then
+      ps.prefix := length(values) times 0;
+      ps.prefix[1] := values[1];
+      for index range 2 to length(values) do
+        ps.prefix[index] := ps.prefix[index - 1] + values[index];
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Inclusive range check using the 0-based indices of the original.
+ *)
+const func boolean: validRange (in PrefixSum: ps, in integer: start,
+                                in integer: endIndex) is
+  return length(ps.prefix) <> 0 and start >= 0
+         and endIndex < length(ps.prefix) and start <= endIndex;
+
+(**
+ *  Sum of ``values[start .. endIndex]`` with 0-based inclusive indices.
+ *)
+const func integer: getSum (in PrefixSum: ps, in integer: start,
+                            in integer: endIndex) is func
+  result
+    var integer: sum is 0;
+  begin
+    if validRange(ps, start, endIndex) then
+      if start = 0 then
+        sum := ps.prefix[endIndex + 1];
+      else
+        sum := ps.prefix[endIndex + 1] - ps.prefix[start];
+      end if;
+    end if;
+  end func;
+
+(**
+ *  True when some contiguous sub-array sums to ``targetSum``.
+ *)
+const func boolean: containsSum (in PrefixSum: ps, in integer: targetSum) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var IntHash: sums is IntHash.value;
+    var integer: prefixValue is 0;
+  begin
+    sums @:= [0] TRUE;
+    for prefixValue range ps.prefix do
+      if prefixValue - targetSum in sums then
+        found := TRUE;
+      end if;
+      sums @:= [prefixValue] TRUE;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var PrefixSum: ps is PrefixSum.value;
+  begin
+    ps := newPrefixSum([] (1, 2, 3));
+    check(ps.prefix = [] (1, 3, 6), "prefix sums are built");
+    check(getSum(ps, 0, 2) = 6, "sum of the whole array");
+    check(getSum(ps, 1, 2) = 5, "sum from index 1");
+    check(getSum(ps, 2, 2) = 3, "sum of a single last element");
+
+    check(not validRange(newPrefixSum(0 times 0), 0, 0), "empty array has no range");
+    check(not validRange(ps, -1, 2), "negative start is invalid");
+    check(not validRange(ps, 2, 3), "end past length is invalid");
+    check(not validRange(ps, 2, 1), "start after end is invalid");
+
+    check(containsSum(ps, 6), "contains sum 6");
+    check(containsSum(ps, 5), "contains sum 5");
+    check(containsSum(ps, 3), "contains sum 3");
+    check(not containsSum(ps, 4), "does not contain sum 4");
+    check(not containsSum(ps, 7), "does not contain sum 7");
+    check(containsSum(newPrefixSum([] (1, -2, 3)), 2), "contains sum with negatives");
+    finishTests("prefix_sum");
+  end func;

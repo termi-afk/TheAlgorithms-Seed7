@@ -1,0 +1,85 @@
+(********************************************************************)
+(*  Merge two sorted arrays                                         *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  merge_sorted.py                                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func boolean: isSorted (in array integer: values) is func
+  result
+    var boolean: sorted is TRUE;
+  local
+    var integer: index is 2;
+  begin
+    while index <= length(values) and sorted do
+      if values[index - 1] > values[index] then
+        sorted := FALSE;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Two-pointer merge of two sorted arrays.  When an input is not
+ *  sorted the result is empty, mirroring the ValueError of the
+ *  Python implementation through ``isSorted`` checks.
+ *)
+const func array integer: mergeSortedArrays (in array integer: nums1,
+                                              in array integer: nums2) is func
+  result
+    var array integer: merged is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    if not isSorted(nums1) or not isSorted(nums2) then
+      merged := 0 times 0;
+    elsif length(nums1) = 0 then
+      merged := nums2;
+    elsif length(nums2) = 0 then
+      merged := nums1;
+    else
+      while i <= length(nums1) and j <= length(nums2) do
+        if nums1[i] <= nums2[j] then
+          merged &:= nums1[i];
+          incr(i);
+        else
+          merged &:= nums2[j];
+          incr(j);
+        end if;
+      end while;
+      if i <= length(nums1) then
+        merged &:= nums1[i ..];
+      end if;
+      if j <= length(nums2) then
+        merged &:= nums2[j ..];
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: nums1 is 0 times 0;
+  begin
+    check(mergeSortedArrays([] (1, 3, 5), [] (2, 4, 6)) = [] (1, 2, 3, 4, 5, 6),
+          "merges two sorted arrays");
+    check(mergeSortedArrays([] (1, 2), 0 times 0) = [] (1, 2),
+          "second array empty");
+    check(mergeSortedArrays(0 times 0, [] (3, 4)) = [] (3, 4),
+          "first array empty");
+    check(mergeSortedArrays(0 times 0, 0 times 0) = (0 times 0),
+          "both arrays empty");
+    check(mergeSortedArrays([] (0, 0), [] (0, 0)) = [] (0, 0, 0, 0),
+          "duplicate zeroes");
+    check(mergeSortedArrays([] (-5, -3, -1), [] (-2, -2)) = [] (-5, -3, -2, -2, -1),
+          "negative numbers");
+    nums1 := [] (1, -1);
+    check(not isSorted(nums1), "unsorted first array is rejected");
+    check(not isSorted([] (1, -1)), "unsorted second array is rejected");
+    check(mergeSortedArrays([] (1, -1), 0 times 0) = (0 times 0),
+          "unsorted input gives empty result");
+    finishTests("merge_sorted");
+  end func;

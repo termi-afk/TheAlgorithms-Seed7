@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Floor and ceiling in a binary search tree                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/floor_and_ceiling.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: Tree is new struct
+    var array integer: searchKey is 128 times 0;
+    var array integer: left is 128 times 0;
+    var array integer: right is 128 times 0;
+    var integer: count is 0;
+  end struct;
+
+const type: FloorCeiling is new struct
+    var integer: floorValue is 0;
+    var integer: ceilingValue is 0;
+    var boolean: hasFloor is FALSE;
+    var boolean: hasCeiling is FALSE;
+  end struct;
+
+const func integer: addNode (inout Tree: tree, in integer: searchKey) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.count);
+    node := tree.count;
+    tree.searchKey[node] := searchKey;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Walk down the tree recording the best floor/ceiling candidates.
+ *)
+const func FloorCeiling: floorCeiling (in Tree: tree, in integer: root,
+                                       in integer: searchKey) is func
+  result
+    var FloorCeiling: outcome is FloorCeiling.value;
+  local
+    var integer: node is 0;
+  begin
+    node := root;
+    while node <> 0 do
+      if tree.searchKey[node] = searchKey then
+        outcome.floorValue := tree.searchKey[node];
+        outcome.ceilingValue := tree.searchKey[node];
+        outcome.hasFloor := TRUE;
+        outcome.hasCeiling := TRUE;
+        node := 0;
+      elsif searchKey < tree.searchKey[node] then
+        outcome.ceilingValue := tree.searchKey[node];
+        outcome.hasCeiling := TRUE;
+        node := tree.left[node];
+      else
+        outcome.floorValue := tree.searchKey[node];
+        outcome.hasFloor := TRUE;
+        node := tree.right[node];
+      end if;
+    end while;
+  end func;
+
+const proc: inorder (in Tree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.searchKey[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var Tree: tree is Tree.value;
+    var integer: root is 0;
+    var FloorCeiling: answer is FloorCeiling.value;
+    var array integer: values is 0 times 0;
+  begin
+    root := addNode(tree, 10);
+    tree.left[root] := addNode(tree, 5);
+    tree.right[root] := addNode(tree, 20);
+    tree.left[tree.left[root]] := addNode(tree, 3);
+    tree.right[tree.left[root]] := addNode(tree, 7);
+    tree.left[tree.right[root]] := addNode(tree, 15);
+    tree.right[tree.right[root]] := addNode(tree, 25);
+
+    inorder(tree, root, values);
+    check(values = [] (3, 5, 7, 10, 15, 20, 25), "inorder traversal of the BST");
+
+    answer := floorCeiling(tree, root, 8);
+    check(answer.hasFloor and answer.hasCeiling and
+          answer.floorValue = 7 and answer.ceilingValue = 10,
+          "floor and ceiling of 8");
+    answer := floorCeiling(tree, root, 14);
+    check(answer.floorValue = 10 and answer.ceilingValue = 15,
+          "floor and ceiling of 14");
+    answer := floorCeiling(tree, root, 20);
+    check(answer.floorValue = 20 and answer.ceilingValue = 20,
+          "an exact searchKey is both floor and ceiling");
+    answer := floorCeiling(tree, root, -1);
+    check(not answer.hasFloor and answer.hasCeiling and
+          answer.ceilingValue = 3, "no floor below the minimum");
+    answer := floorCeiling(tree, root, 30);
+    check(answer.hasFloor and not answer.hasCeiling and
+          answer.floorValue = 25, "no ceiling above the maximum");
+    finishTests("floor_and_ceiling");
+  end func;

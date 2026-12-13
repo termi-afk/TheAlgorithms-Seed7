@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  3SUM                                                            *)
+(*  Ported from TheAlgorithms/Python: maths/three_sum.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort an integer array with insertion sort.
+ *)
+const func array integer: sortedInts (in array integer: values) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: index is 1;
+    var integer: position is 1;
+    var integer: value is 0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      value := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position] > value do
+        sorted[position + 1] := sorted[position];
+        position -:= 1;
+      end while;
+      sorted[position + 1] := value;
+    end for;
+  end func;
+
+(**
+ *  Find all unique triplets that sum to zero.
+ *)
+const proc: threeSum (in array integer: values,
+                      inout array array integer: answer) is func
+  local
+    var array integer: nums is 0 times 0;
+    var integer: i is 1;
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: complement is 0;
+  begin
+    answer := 0 times [] (0);
+    nums := sortedInts(values);
+    for i range 1 to length(nums) - 2 do
+      if i = 1 or nums[i] <> nums[i - 1] then
+        low := i + 1;
+        high := length(nums);
+        complement := -nums[i];
+        while low < high do
+          if nums[low] + nums[high] = complement then
+            answer &:= [] (nums[i], nums[low], nums[high]);
+            while low < high and nums[low] = nums[low + 1] do
+              low +:= 1;
+            end while;
+            while low < high and nums[high] = nums[high - 1] do
+              high -:= 1;
+            end while;
+            low +:= 1;
+            high -:= 1;
+          elsif nums[low] + nums[high] < complement then
+            low +:= 1;
+          else
+            high -:= 1;
+          end if;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: answer is 0 times [] (0);
+  begin
+    threeSum([] (-1, 0, 1, 2, -1, -4), answer);
+    check(answer = [] ([] (-1, -1, 2), [] (-1, 0, 1)),
+          "two triplets sum to zero");
+
+    threeSum([] (1, 2, 3, 4), answer);
+    check(answer = (0 times [] (0)), "no triplet sums to zero");
+
+    threeSum([] (0, 0, 0), answer);
+    check(answer = [] ([] (0, 0, 0)), "three zeroes");
+
+    threeSum(0 times 0, answer);
+    check(answer = (0 times [] (0)), "empty input");
+
+    threeSum([] (-2, 0, 1, 1, 2), answer);
+    check(length(answer) = 2, "two triplets");
+
+    threeSum([] (0, 0, 0, 0), answer);
+    check(answer = [] ([] (0, 0, 0)), "duplicates are removed");
+    finishTests("three_sum");
+  end func;

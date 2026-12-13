@@ -1,0 +1,223 @@
+(********************************************************************)
+(*  Splay tree                                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/splay_tree.py                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: SplayTree is new struct
+    var array integer: nodeKey is 256 times 0;
+    var array integer: left is 256 times 0;
+    var array integer: right is 256 times 0;
+    var integer: nodeCount is 0;
+    var integer: root is 0;
+  end struct;
+
+const func integer: newNode (inout SplayTree: tree, in integer: nodeKey) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.nodeCount);
+    node := tree.nodeCount;
+    tree.nodeKey[node] := nodeKey;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: rotateRight (inout SplayTree: tree,
+                                 in integer: node) is func
+  result
+    var integer: newRoot is 0;
+  local
+    var integer: leftNode is 0;
+  begin
+    leftNode := tree.left[node];
+    tree.left[node] := tree.right[leftNode];
+    tree.right[leftNode] := node;
+    newRoot := leftNode;
+  end func;
+
+const func integer: rotateLeft (inout SplayTree: tree,
+                                in integer: node) is func
+  result
+    var integer: newRoot is 0;
+  local
+    var integer: rightNode is 0;
+  begin
+    rightNode := tree.right[node];
+    tree.right[node] := tree.left[rightNode];
+    tree.left[rightNode] := node;
+    newRoot := rightNode;
+  end func;
+
+const func integer: splay (inout SplayTree: tree, in integer: root,
+                           in integer: nodeKey) is func
+  result
+    var integer: newRoot is 0;
+  local
+    var integer: current is 0;
+  begin
+    current := root;
+    if current = 0 or tree.nodeKey[current] = nodeKey then
+      newRoot := current;
+    elsif nodeKey < tree.nodeKey[current] then
+      if tree.left[current] = 0 then
+        newRoot := current;
+      else
+        if nodeKey < tree.nodeKey[tree.left[current]] then
+          tree.left[tree.left[current]] := splay(tree,
+                                              tree.left[tree.left[current]], nodeKey);
+          current := rotateRight(tree, current);
+        elsif nodeKey > tree.nodeKey[tree.left[current]] then
+          tree.right[tree.left[current]] := splay(tree,
+                                               tree.right[tree.left[current]], nodeKey);
+          if tree.right[tree.left[current]] <> 0 then
+            tree.left[current] := rotateLeft(tree, tree.left[current]);
+          end if;
+        end if;
+        if tree.left[current] = 0 then
+          newRoot := current;
+        else
+          newRoot := rotateRight(tree, current);
+        end if;
+      end if;
+    else
+      if tree.right[current] = 0 then
+        newRoot := current;
+      else
+        if nodeKey > tree.nodeKey[tree.right[current]] then
+          tree.right[tree.right[current]] := splay(tree,
+                                                tree.right[tree.right[current]],
+                                                nodeKey);
+          current := rotateLeft(tree, current);
+        elsif nodeKey < tree.nodeKey[tree.right[current]] then
+          tree.left[tree.right[current]] := splay(tree,
+                                               tree.left[tree.right[current]],
+                                               nodeKey);
+          if tree.left[tree.right[current]] <> 0 then
+            tree.right[current] := rotateRight(tree, tree.right[current]);
+          end if;
+        end if;
+        if tree.right[current] = 0 then
+          newRoot := current;
+        else
+          newRoot := rotateLeft(tree, current);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: insertKey (inout SplayTree: tree, in integer: nodeKey) is func
+  local
+    var integer: node is 0;
+  begin
+    if tree.root = 0 then
+      tree.root := newNode(tree, nodeKey);
+    else
+      tree.root := splay(tree, tree.root, nodeKey);
+      if tree.nodeKey[tree.root] <> nodeKey then
+        node := newNode(tree, nodeKey);
+        if nodeKey < tree.nodeKey[tree.root] then
+          tree.right[node] := tree.root;
+          tree.left[node] := tree.left[tree.root];
+          tree.left[tree.root] := 0;
+        else
+          tree.left[node] := tree.root;
+          tree.right[node] := tree.right[tree.root];
+          tree.right[tree.root] := 0;
+        end if;
+        tree.root := node;
+      end if;
+    end if;
+  end func;
+
+const func boolean: searchKey (inout SplayTree: tree, in integer: nodeKey) is func
+  result
+    var boolean: found is FALSE;
+  begin
+    tree.root := splay(tree, tree.root, nodeKey);
+    found := tree.root <> 0 and tree.nodeKey[tree.root] = nodeKey;
+  end func;
+
+const proc: deleteKey (inout SplayTree: tree, in integer: nodeKey) is func
+  local
+    var integer: leftSubtree is 0;
+    var integer: rightSubtree is 0;
+  begin
+    if tree.root <> 0 then
+      tree.root := splay(tree, tree.root, nodeKey);
+      if tree.nodeKey[tree.root] = nodeKey then
+        leftSubtree := tree.left[tree.root];
+        rightSubtree := tree.right[tree.root];
+        if leftSubtree = 0 then
+          tree.root := rightSubtree;
+        else
+          leftSubtree := splay(tree, leftSubtree, nodeKey);
+          tree.right[leftSubtree] := rightSubtree;
+          tree.root := leftSubtree;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: inorder (in SplayTree: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.nodeKey[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var SplayTree: tree is SplayTree.value;
+    var array integer: nodeKeys is [] (10, 20, 30);
+    var array integer: values is 0 times 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(nodeKeys) do
+      insertKey(tree, nodeKeys[index]);
+    end for;
+    check(tree.nodeKey[tree.root] = 30, "last inserted nodeKey is splayed to the root");
+    check(searchKey(tree, 10), "a present nodeKey is found");
+    check(tree.nodeKey[tree.root] = 10, "searched nodeKey is now the root");
+    check(not searchKey(tree, 99), "an absent nodeKey is not found");
+    check(tree.nodeKey[tree.root] = 30, "absent search splays the last visited node");
+    inorder(tree, tree.root, values);
+    check(values = [] (10, 20, 30), "inorder traversal is sorted");
+
+    tree := SplayTree.value;
+    nodeKeys := [] (5, 3, 8, 3);
+    for index range 1 to length(nodeKeys) do
+      insertKey(tree, nodeKeys[index]);
+    end for;
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (3, 5, 8) and tree.nodeKey[tree.root] = 3,
+          "duplicate insert is ignored but splayed");
+
+    tree := SplayTree.value;
+    nodeKeys := [] (10, 20, 30, 40);
+    for index range 1 to length(nodeKeys) do
+      insertKey(tree, nodeKeys[index]);
+    end for;
+    deleteKey(tree, 20);
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (10, 30, 40), "middle value deleted");
+
+    deleteKey(tree, 99);
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (10, 30, 40), "deleting an absent nodeKey is a no-op");
+
+    deleteKey(tree, 10);
+    deleteKey(tree, 30);
+    deleteKey(tree, 40);
+    check(tree.root = 0, "deleting every nodeKey empties the tree");
+    finishTests("splay_tree");
+  end func;

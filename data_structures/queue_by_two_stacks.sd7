@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Queue implemented with two stacks                               *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  queue_by_two_stacks.py                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: QueueByTwoStacks is new struct
+    var array integer: stack1 is 0 times 0;
+    var array integer: stack2 is 0 times 0;
+  end struct;
+
+const func integer: queueLength (in QueueByTwoStacks: queue) is
+  return length(queue.stack1) + length(queue.stack2);
+
+const func array integer: queueValues (in QueueByTwoStacks: queue) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var array integer: temp is 0 times 0;
+  begin
+    temp := queue.stack2;
+    while length(temp) <> 0 do
+      values &:= temp[length(temp)];
+      temp := temp[.. length(temp) - 1];
+    end while;
+    values &:= queue.stack1;
+  end func;
+
+const func string: queueString (in QueueByTwoStacks: queue) is func
+  result
+    var string: rendered is "Queue((";
+  local
+    var array integer: values is 0 times 0;
+    var integer: index is 1;
+  begin
+    values := queueValues(queue);
+    if length(values) <> 0 then
+      rendered &:= str(values[1]);
+      for index range 2 to length(values) do
+        rendered &:= ", " & str(values[index]);
+      end for;
+    end if;
+    rendered &:= "))";
+  end func;
+
+const proc: put (inout QueueByTwoStacks: queue, in integer: item) is func
+  begin
+    queue.stack1 &:= item;
+  end func;
+
+const func array integer: get (inout QueueByTwoStacks: queue) is func
+  result
+    var array integer: item is 0 times 0;
+  begin
+    if length(queue.stack2) = 0 then
+      while length(queue.stack1) <> 0 do
+        queue.stack2 &:= queue.stack1[length(queue.stack1)];
+        queue.stack1 := queue.stack1[.. length(queue.stack1) - 1];
+      end while;
+    end if;
+    if length(queue.stack2) <> 0 then
+      item &:= queue.stack2[length(queue.stack2)];
+      queue.stack2 := queue.stack2[.. length(queue.stack2) - 1];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var QueueByTwoStacks: queue is QueueByTwoStacks.value;
+    var integer: i is 0;
+  begin
+    check(queueLength(queue) = 0, "new queue is empty");
+    check(queueString(queue) = "Queue(())", "empty queue representation");
+
+    put(queue, 10);
+    put(queue, 20);
+    put(queue, 30);
+    check(queueString(queue) = "Queue((10, 20, 30))", "puts preserve queue order");
+    check(queueLength(queue) = 3, "length after puts");
+    check(get(queue) = [] (10), "get returns the first item");
+    put(queue, 40);
+    check(get(queue) = [] (20), "get returns the second item");
+    check(get(queue) = [] (30), "get returns the third item");
+    check(queueLength(queue) = 1, "one item remains");
+    check(get(queue) = [] (40), "get returns the remaining item");
+    check(get(queue) = (0 times 0), "get on empty queue yields nothing");
+    check(queueLength(queue) = 0, "queue is empty after draining");
+
+    for i range 1 to 10 do
+      put(queue, i);
+    end for;
+    check(queueLength(queue) = 10, "ten puts");
+    for i range 1 to 3 do
+      check(get(queue) = [] (i), "FIFO order for item " & str(i));
+    end for;
+    check(queueLength(queue) = 7, "length after three gets");
+    finishTests("queue_by_two_stacks");
+  end func;

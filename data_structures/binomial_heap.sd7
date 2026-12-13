@@ -1,0 +1,317 @@
+(********************************************************************)
+(*  Binomial heap                                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/binomial_heap.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  All heaps share one node pool.  Nodes are linked through left,
+ *  right and parent indices; index 0 represents an absent node.
+ *)
+var array integer: heapValue is 2048 times 0;
+var array integer: leftTreeSize is 2048 times 0;
+var array integer: leftLink is 2048 times 0;
+var array integer: rightLink is 2048 times 0;
+var array integer: parentLink is 2048 times 0;
+var integer: nodeCount is 0;
+
+const type: BinomialHeap is new struct
+    var integer: heapSize is 0;
+    var integer: bottomRoot is 0;
+    var integer: minNode is 0;
+  end struct;
+
+const func integer: makeNode (in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(nodeCount);
+    node := nodeCount;
+    heapValue[node] := value;
+    leftTreeSize[node] := 0;
+    leftLink[node] := 0;
+    rightLink[node] := 0;
+    parentLink[node] := 0;
+  end func;
+
+(**
+ *  Merge two binomial trees of equal size; the smaller root wins.
+ *)
+const func integer: mergeTrees (in integer: first, in integer: second) is func
+  result
+    var integer: root is 0;
+  begin
+    if heapValue[first] < heapValue[second] then
+      leftLink[second] := rightLink[first];
+      parentLink[second] := 0;
+      if rightLink[first] <> 0 then
+        parentLink[rightLink[first]] := second;
+      end if;
+      rightLink[first] := second;
+      leftTreeSize[first] := leftTreeSize[first] * 2 + 1;
+      root := first;
+    else
+      leftLink[first] := rightLink[second];
+      parentLink[first] := 0;
+      if rightLink[second] <> 0 then
+        parentLink[rightLink[second]] := first;
+      end if;
+      rightLink[second] := first;
+      leftTreeSize[second] := leftTreeSize[second] * 2 + 1;
+      root := second;
+    end if;
+  end func;
+
+const proc: insertValue (inout BinomialHeap: heap, in integer: value) is func
+  local
+    var integer: fresh is 0;
+    var integer: nextNode is 0;
+  begin
+    if heap.heapSize = 0 then
+      heap.bottomRoot := makeNode(value);
+      heap.heapSize := 1;
+      heap.minNode := heap.bottomRoot;
+    else
+      fresh := makeNode(value);
+      incr(heap.heapSize);
+      if value < heapValue[heap.minNode] then
+        heap.minNode := fresh;
+      end if;
+      leftLink[heap.bottomRoot] := fresh;
+      parentLink[fresh] := heap.bottomRoot;
+      heap.bottomRoot := fresh;
+      while parentLink[heap.bottomRoot] <> 0 and
+            leftTreeSize[heap.bottomRoot] =
+            leftTreeSize[parentLink[heap.bottomRoot]] do
+        nextNode := parentLink[parentLink[heap.bottomRoot]];
+        heap.bottomRoot := mergeTrees(heap.bottomRoot,
+                                      parentLink[heap.bottomRoot]);
+        parentLink[heap.bottomRoot] := nextNode;
+        leftLink[heap.bottomRoot] := 0;
+        if nextNode <> 0 then
+          leftLink[nextNode] := heap.bottomRoot;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: minimumValue (in BinomialHeap: heap) is func
+  result
+    var integer: value is 0;
+  begin
+    value := heapValue[heap.minNode];
+  end func;
+
+const func boolean: isEmpty (in BinomialHeap: heap) is
+  return heap.heapSize = 0;
+
+(**
+ *  Merge ``second`` into ``first``; both heaps end up describing the
+ *  same merged heap, as in the upstream implementation.
+ *)
+const proc: mergeHeaps (inout BinomialHeap: first,
+                        inout BinomialHeap: second) is func
+  local
+    var array integer: combined is 0 times 0;
+    var array boolean: fromFirst is 0 times FALSE;
+    var integer: firstRoot is 0;
+    var integer: secondRoot is 0;
+    var integer: index is 1;
+    var integer: node is 0;
+    var integer: previousNode is 0;
+    var integer: nextNode is 0;
+  begin
+    if second.heapSize = 0 then
+      noop;
+    elsif first.heapSize = 0 then
+      first.heapSize := second.heapSize;
+      first.bottomRoot := second.bottomRoot;
+      first.minNode := second.minNode;
+    else
+      first.heapSize := first.heapSize + second.heapSize;
+      if heapValue[first.minNode] > heapValue[second.minNode] then
+        first.minNode := second.minNode;
+      end if;
+      firstRoot := first.bottomRoot;
+      secondRoot := second.bottomRoot;
+      while firstRoot <> 0 or secondRoot <> 0 do
+        if firstRoot <> 0 and
+           (secondRoot = 0 or leftTreeSize[firstRoot] < leftTreeSize[secondRoot]) then
+          combined &:= [] (firstRoot);
+          fromFirst &:= [] (TRUE);
+          firstRoot := parentLink[firstRoot];
+        else
+          combined &:= [] (secondRoot);
+          fromFirst &:= [] (FALSE);
+          secondRoot := parentLink[secondRoot];
+        end if;
+      end while;
+      for index range 1 to length(combined) - 1 do
+        if fromFirst[index] <> fromFirst[index + 1] then
+          parentLink[combined[index]] := combined[index + 1];
+          leftLink[combined[index + 1]] := combined[index];
+        end if;
+      end for;
+      node := combined[1];
+      while parentLink[node] <> 0 do
+        if leftTreeSize[node] = leftTreeSize[parentLink[node]] and
+           (parentLink[parentLink[node]] = 0 or
+            leftTreeSize[node] <>
+            leftTreeSize[parentLink[parentLink[node]]]) then
+          previousNode := leftLink[node];
+          nextNode := parentLink[parentLink[node]];
+          node := mergeTrees(node, parentLink[node]);
+          leftLink[node] := previousNode;
+          parentLink[node] := nextNode;
+          if previousNode <> 0 then
+            parentLink[previousNode] := node;
+          end if;
+          if nextNode <> 0 then
+            leftLink[nextNode] := node;
+          end if;
+        else
+          node := parentLink[node];
+        end if;
+      end while;
+      while leftLink[node] <> 0 do
+        node := leftLink[node];
+      end while;
+      first.bottomRoot := node;
+      second.heapSize := first.heapSize;
+      second.bottomRoot := first.bottomRoot;
+      second.minNode := first.minNode;
+    end if;
+  end func;
+
+const func integer: deleteMin (inout BinomialHeap: heap) is func
+  result
+    var integer: minValue is 0;
+  local
+    var integer: bottomOfNew is 0;
+    var integer: minOfNew is 0;
+    var integer: sizeOfNew is 0;
+    var integer: previousNode is 0;
+    var integer: nextNode is 0;
+    var integer: node is 0;
+    var BinomialHeap: newHeap is BinomialHeap.value;
+  begin
+    minValue := heapValue[heap.minNode];
+    if heap.heapSize = 1 then
+      heap.heapSize := 0;
+      heap.bottomRoot := 0;
+      heap.minNode := 0;
+    elsif rightLink[heap.minNode] = 0 then
+      decr(heap.heapSize);
+      heap.bottomRoot := parentLink[heap.bottomRoot];
+      leftLink[heap.bottomRoot] := 0;
+      heap.minNode := heap.bottomRoot;
+      node := parentLink[heap.bottomRoot];
+      while node <> 0 do
+        if heapValue[node] < heapValue[heap.minNode] then
+          heap.minNode := node;
+        end if;
+        node := parentLink[node];
+      end while;
+    else
+      bottomOfNew := rightLink[heap.minNode];
+      parentLink[bottomOfNew] := 0;
+      minOfNew := bottomOfNew;
+      sizeOfNew := 1;
+      while leftLink[bottomOfNew] <> 0 do
+        sizeOfNew := sizeOfNew * 2 + 1;
+        bottomOfNew := leftLink[bottomOfNew];
+        if heapValue[bottomOfNew] < heapValue[minOfNew] then
+          minOfNew := bottomOfNew;
+        end if;
+      end while;
+      if leftLink[heap.minNode] = 0 and parentLink[heap.minNode] = 0 then
+        heap.heapSize := sizeOfNew;
+        heap.bottomRoot := bottomOfNew;
+        heap.minNode := minOfNew;
+      else
+        newHeap.heapSize := sizeOfNew;
+        newHeap.bottomRoot := bottomOfNew;
+        newHeap.minNode := minOfNew;
+        heap.heapSize := heap.heapSize - 1 - sizeOfNew;
+        previousNode := leftLink[heap.minNode];
+        nextNode := parentLink[heap.minNode];
+        heap.minNode := previousNode;
+        if heap.minNode = 0 then
+          heap.minNode := nextNode;
+        end if;
+        heap.bottomRoot := nextNode;
+        if previousNode <> 0 then
+          parentLink[previousNode] := nextNode;
+          heap.bottomRoot := previousNode;
+          heap.minNode := previousNode;
+          while leftLink[heap.bottomRoot] <> 0 do
+            heap.bottomRoot := leftLink[heap.bottomRoot];
+            if heapValue[heap.bottomRoot] < heapValue[heap.minNode] then
+              heap.minNode := heap.bottomRoot;
+            end if;
+          end while;
+        end if;
+        if nextNode <> 0 then
+          leftLink[nextNode] := previousNode;
+          node := nextNode;
+          while node <> 0 do
+            if heapValue[node] < heapValue[heap.minNode] then
+              heap.minNode := node;
+            end if;
+            node := parentLink[node];
+          end while;
+        end if;
+        mergeHeaps(heap, newHeap);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var BinomialHeap: heap is BinomialHeap.value;
+    var BinomialHeap: other is BinomialHeap.value;
+    var array integer: insertionOrder is [] (19, 4, 27, 11, 0, 8, 23,
+                                              15, 2, 29, 6, 17, 1, 25,
+                                              13, 9, 21, 3, 28, 10, 5,
+                                              26, 16, 7, 24, 12, 20, 14,
+                                              22, 18);
+    var array integer: drained is 0 times 0;
+    var integer: index is 1;
+    var integer: expected is 0;
+  begin
+    for index range 1 to length(insertionOrder) do
+      insertValue(heap, insertionOrder[index]);
+    end for;
+    check(heap.heapSize = 30, "thirty values inserted");
+    check(minimumValue(heap) = 0, "minimum is zero");
+    check(not isEmpty(heap), "heap is not empty");
+
+    for expected range 0 to 19 do
+      drained &:= [] (deleteMin(heap));
+    end for;
+    check(drained = [] (0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+                        10, 11, 12, 13, 14, 15, 16, 17, 18, 19),
+          "twenty smallest values leave in order");
+    check(heap.heapSize = 10, "ten values remain");
+
+    insertValue(other, 17);
+    insertValue(other, 20);
+    insertValue(other, 31);
+    insertValue(other, 34);
+    check(minimumValue(other) = 17 and other.heapSize = 4, "second heap contents");
+
+    mergeHeaps(other, heap);
+    check(other.heapSize = 14 and minimumValue(other) = 17,
+          "merged heap size and minimum");
+    drained := 0 times 0;
+    while not isEmpty(other) do
+      drained &:= [] (deleteMin(other));
+    end while;
+    check(drained = [] (17, 20, 20, 21, 22, 23, 24, 25, 26, 27,
+                        28, 29, 31, 34),
+          "merged heap drains in sorted order");
+    finishTests("binomial_heap");
+  end func;

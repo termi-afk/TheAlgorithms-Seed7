@@ -11,7 +11,7 @@ rel=${source_file#"$root"/}
 
 cd "$dir" || { echo "FAIL $rel (cd)"; exit 1; }
 
-if ! "$s7c" -O2 -l "$root/lib" "$base.sd7" >"$base.build.log" 2>&1; then
+if ! "$s7c" -l "$root/lib" "$base.sd7" >"$base.build.log" 2>&1; then
   echo "FAIL $rel (compile)"
   grep -m 3 '\*\*\*' "$base.build.log" >&2 || tail -3 "$base.build.log" >&2
   exit 1

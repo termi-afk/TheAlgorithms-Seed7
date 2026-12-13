@@ -1,0 +1,82 @@
+(********************************************************************)
+(*  Floyd's cycle detection                                         *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  floyds_cycle_detection.py                                       *)
+(**
+ *  The linked list is modelled with a ``data`` array and a
+ *  ``nextIndex`` array (0 means nil).  ``head`` is a 1-based index.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  True when a cycle exists, using tortoise and hare pointers.
+ *)
+const func boolean: detectCycle (in array integer: data,
+                                 in array integer: nextIndex,
+                                 in integer: head) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: slow is 0;
+    var integer: fast is 0;
+  begin
+    if head <> 0 then
+      slow := head;
+      fast := head;
+      while fast <> 0 and nextIndex[fast] <> 0 do
+        slow := nextIndex[slow];
+        fast := nextIndex[nextIndex[fast]];
+        if slow = fast then
+          found := TRUE;
+          fast := 0;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Collect the values reachable from ``head``; stops at a repeat so
+ *  that a cyclic list cannot loop forever.
+ *)
+const func array integer: listValues (in array integer: data,
+                                      in array integer: nextIndex,
+                                      in integer: head) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var array boolean: visited is 0 times boolean.value;
+    var integer: node is 0;
+  begin
+    visited := length(data) times boolean.value;
+    node := head;
+    while node <> 0 and not visited[node] do
+      values &:= data[node];
+      visited[node] := TRUE;
+      node := nextIndex[node];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: data is [] (1, 2, 3, 4);
+    var array integer: nextIndex is [] (2, 3, 4, 0);
+  begin
+    check(not detectCycle(data, nextIndex, 1), "acyclic list has no cycle");
+    check(listValues(data, nextIndex, 1) = [] (1, 2, 3, 4), "values of acyclic list");
+
+    nextIndex[4] := 2;  # tail points back to the second node
+    check(detectCycle(data, nextIndex, 1), "cycle is detected");
+    check(listValues(data, nextIndex, 1) = [] (1, 2, 3, 4),
+          "iteration stops at a repeated node");
+
+    check(not detectCycle(0 times 0, 0 times 0, 0), "empty list has no cycle");
+    check(listValues(0 times 0, 0 times 0, 0) = (0 times 0), "empty list has no values");
+
+    check(detectCycle([] (7), [] (1), 1), "single node pointing to itself is a cycle");
+    check(not detectCycle([] (7), [] (0), 1), "single node pointing to nil has no cycle");
+    finishTests("floyds_cycle_detection");
+  end func;

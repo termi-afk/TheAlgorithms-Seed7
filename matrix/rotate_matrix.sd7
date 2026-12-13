@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  Rotate a matrix                                                 *)
+(*  Ported from TheAlgorithms/Python: matrix/rotate_matrix.py        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+
+const func integer: absInt (in integer: value) is
+  return abs(value);
+
+const func IntMatrix: makeMatrix (in integer: rowSize) is func
+  result
+    var IntMatrix: matrix is 0 times 0 times 0;
+  local
+    var integer: size is 0;
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    size := absInt(rowSize);
+    if size = 0 then
+      size := 4;
+    end if;
+    matrix := size times (size times 0);
+    for row range 1 to size do
+      for column range 1 to size do
+        matrix[row][column] := 1 + (column - 1) + (row - 1) * size;
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: transpose (in IntMatrix: matrix) is func
+  result
+    var IntMatrix: transposed is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+  begin
+    transposed := length(matrix[1]) times (length(matrix) times 0);
+    for row range 1 to length(matrix) do
+      for column range 1 to length(matrix[1]) do
+        transposed[column][row] := matrix[row][column];
+      end for;
+    end for;
+  end func;
+
+const func IntMatrix: reverseRow (in IntMatrix: matrix) is func
+  result
+    var IntMatrix: reversed is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+  begin
+    reversed := 0 times 0 times 0;
+    for row range length(matrix) downto 1 do
+      reversed &:= matrix[row];
+    end for;
+  end func;
+
+const func IntMatrix: reverseColumn (in IntMatrix: matrix) is func
+  result
+    var IntMatrix: reversed is 0 times 0 times 0;
+  local
+    var integer: row is 1;
+    var integer: column is 1;
+    var array integer: rowValues is 0 times 0;
+  begin
+    reversed := 0 times 0 times 0;
+    for row range 1 to length(matrix) do
+      rowValues := 0 times 0;
+      for column range length(matrix[row]) downto 1 do
+        rowValues &:= matrix[row][column];
+      end for;
+      reversed &:= rowValues;
+    end for;
+  end func;
+
+const func IntMatrix: rotate90 (in IntMatrix: matrix) is
+  return reverseRow(transpose(matrix));
+
+const func IntMatrix: rotate180 (in IntMatrix: matrix) is
+  return reverseRow(reverseColumn(matrix));
+
+const func IntMatrix: rotate270 (in IntMatrix: matrix) is
+  return reverseColumn(transpose(matrix));
+
+const proc: main is func
+  local
+    var IntMatrix: matrix is 0 times 0 times 0;
+  begin
+    check(makeMatrix(1) = [] ([] (1)), "1x1 matrix");
+    check(makeMatrix(3) = [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9)),
+          "3x3 matrix");
+    check(makeMatrix(-2) = [] ([] (1, 2), [] (3, 4)), "negative size uses absolute value");
+    matrix := makeMatrix(4);
+    check(rotate90(matrix) = [] ([] (4, 8, 12, 16), [] (3, 7, 11, 15),
+                                 [] (2, 6, 10, 14), [] (1, 5, 9, 13)),
+          "rotate 90 degrees");
+    check(rotate180(matrix) = [] ([] (16, 15, 14, 13), [] (12, 11, 10, 9),
+                                  [] (8, 7, 6, 5), [] (4, 3, 2, 1)),
+          "rotate 180 degrees");
+    check(rotate270(matrix) = [] ([] (13, 9, 5, 1), [] (14, 10, 6, 2),
+                                  [] (15, 11, 7, 3), [] (16, 12, 8, 4)),
+          "rotate 270 degrees");
+    check(transpose(makeMatrix(3)) = [] ([] (1, 4, 7), [] (2, 5, 8), [] (3, 6, 9)),
+          "transpose");
+    check(reverseColumn(makeMatrix(2)) = [] ([] (2, 1), [] (4, 3)),
+          "reverse columns");
+    finishTests("rotate_matrix");
+  end func;

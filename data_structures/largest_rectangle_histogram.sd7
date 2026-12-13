@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  Largest rectangle in a histogram                                *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  largest_rectangle_histogram.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const proc: popIndex (inout array integer: stack) is func
+  begin
+    if length(stack) <= 1 then
+      stack := 0 times 0;
+    else
+      stack := stack[.. length(stack) - 1];
+    end if;
+  end func;
+
+(**
+ *  Largest rectangular area, using a sentinel zero bar and a stack of
+ *  increasing bar indices.
+ *)
+const func integer: largestRectangleArea (in array integer: heights) is func
+  result
+    var integer: maxArea is 0;
+  local
+    var array integer: extended is 0 times 0;
+    var array integer: stack is 0 times 0;
+    var integer: i is 0;
+    var integer: h is 0;
+    var integer: w is 0;
+    var integer: area is 0;
+  begin
+    extended := heights & [] (0);
+    for i range 1 to length(extended) do
+      while length(stack) > 0 and extended[i] < extended[stack[length(stack)]] do
+        h := extended[stack[length(stack)]];
+        popIndex(stack);
+        if length(stack) = 0 then
+          w := i - 1;
+        else
+          w := i - stack[length(stack)] - 1;
+        end if;
+        area := h * w;
+        if area > maxArea then
+          maxArea := area;
+        end if;
+      end while;
+      stack &:= i;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(largestRectangleArea([] (2, 1, 5, 6, 2, 3)) = 10, "six bar histogram");
+    check(largestRectangleArea([] (2, 4)) = 4, "two increasing bars");
+    check(largestRectangleArea([] (6, 2, 5, 4, 5, 1, 6)) = 12, "seven bar histogram");
+    check(largestRectangleArea([] (1)) = 1, "single bar");
+    check(largestRectangleArea(0 times 0) = 0, "empty histogram");
+    check(largestRectangleArea([] (5, 5, 5)) = 15, "equal bars form one rectangle");
+    check(largestRectangleArea([] (1, 2, 3, 4, 5)) = 9, "increasing bars");
+    finishTests("largest_rectangle_histogram");
+  end func;

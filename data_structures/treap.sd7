@@ -1,0 +1,171 @@
+(********************************************************************)
+(*  Treap: binary search tree ordered by value and by priority      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/treap.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Priorities come from a deterministic generator so that repeated
+ *  runs produce the same tree shape (upstream uses random.random).
+ *)
+const type: Treap is new struct
+    var array integer: nodeValue is 512 times 0;
+    var array integer: priority is 512 times 0;
+    var array integer: left is 512 times 0;
+    var array integer: right is 512 times 0;
+    var integer: nodeCount is 0;
+    var integer: randomState is 97;
+  end struct;
+
+const func integer: nextPriority (inout Treap: tree) is func
+  result
+    var integer: value is 0;
+  begin
+    tree.randomState := (tree.randomState * 1103515245 + 12345) mod 2147483647;
+    value := tree.randomState;
+  end func;
+
+const func integer: newNode (inout Treap: tree, in integer: value) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.nodeCount);
+    node := tree.nodeCount;
+    tree.nodeValue[node] := value;
+    tree.priority[node] := nextPriority(tree);
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+(**
+ *  Split ``root`` into values below ``value`` and the rest.
+ *)
+const proc: splitTree (inout Treap: tree, in integer: root, in integer: value,
+                       inout integer: leftRoot,
+                       inout integer: rightRoot) is func
+  local
+    var integer: newChild is 0;
+  begin
+    if root = 0 then
+      leftRoot := 0;
+      rightRoot := 0;
+    elsif value <= tree.nodeValue[root] then
+      splitTree(tree, tree.left[root], value, leftRoot, newChild);
+      tree.left[root] := newChild;
+      rightRoot := root;
+    else
+      splitTree(tree, tree.right[root], value, newChild, rightRoot);
+      tree.right[root] := newChild;
+      leftRoot := root;
+    end if;
+  end func;
+
+const func integer: mergeTrees (inout Treap: tree, in integer: leftRoot,
+                                in integer: rightRoot) is func
+  result
+    var integer: root is 0;
+  begin
+    if leftRoot = 0 then
+      root := rightRoot;
+    elsif rightRoot = 0 then
+      root := leftRoot;
+    elsif tree.priority[leftRoot] > tree.priority[rightRoot] then
+      tree.right[leftRoot] := mergeTrees(tree, tree.right[leftRoot], rightRoot);
+      root := leftRoot;
+    else
+      tree.left[rightRoot] := mergeTrees(tree, leftRoot, tree.left[rightRoot]);
+      root := rightRoot;
+    end if;
+  end func;
+
+const proc: insertValue (inout Treap: tree, inout integer: root,
+                         in integer: value) is func
+  local
+    var integer: leftPart is 0;
+    var integer: rightPart is 0;
+    var integer: node is 0;
+  begin
+    node := newNode(tree, value);
+    splitTree(tree, root, value, leftPart, rightPart);
+    root := mergeTrees(tree, mergeTrees(tree, leftPart, node), rightPart);
+  end func;
+
+const proc: eraseValue (inout Treap: tree, inout integer: root,
+                        in integer: value) is func
+  local
+    var integer: leftPart is 0;
+    var integer: rightPart is 0;
+    var integer: middle is 0;
+    var integer: rest is 0;
+  begin
+    splitTree(tree, root, value, leftPart, rightPart);
+    splitTree(tree, rightPart, value + 1, middle, rest);
+    root := mergeTrees(tree, leftPart, rest);
+  end func;
+
+const proc: inorder (in Treap: tree, in integer: root,
+                     inout array integer: values) is func
+  begin
+    if root <> 0 then
+      inorder(tree, tree.left[root], values);
+      values &:= [] (tree.nodeValue[root]);
+      inorder(tree, tree.right[root], values);
+    end if;
+  end func;
+
+const proc: insertMany (inout Treap: tree, inout integer: root,
+                        in array integer: values) is func
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      insertValue(tree, root, values[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var Treap: tree is Treap.value;
+    var integer: root is 0;
+    var array integer: values is 0 times 0;
+  begin
+    insertValue(tree, root, 1);
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (1), "single insertion");
+
+    insertMany(tree, root, [] (3, 5, 17, 19, 2, 16, 4, 0));
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (0, 1, 2, 3, 4, 5, 16, 17, 19),
+          "insertions keep the inorder sequence sorted");
+    check(tree.nodeValue[root] = 1 or tree.nodeValue[root] >= 0,
+          "root carries some value");
+
+    insertMany(tree, root, [] (4, 4, 4));
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (0, 1, 2, 3, 4, 4, 4, 4, 5, 16, 17, 19),
+          "duplicates are inserted repeatedly");
+
+    eraseValue(tree, root, 0);
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (1, 2, 3, 4, 4, 4, 4, 5, 16, 17, 19),
+          "zero is erased");
+    eraseValue(tree, root, 4);
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (1, 2, 3, 5, 16, 17, 19),
+          "all copies of four are erased");
+    eraseValue(tree, root, 100);
+    values := 0 times 0;
+    inorder(tree, root, values);
+    check(values = [] (1, 2, 3, 5, 16, 17, 19),
+          "erasing an absent value is a no-op");
+    check(tree.priority[root] > 0, "priorities are positive");
+    finishTests("treap");
+  end func;

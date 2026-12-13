@@ -1,0 +1,174 @@
+(********************************************************************)
+(*  Cholesky decomposition                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/cholesky_decomposition.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(* Matrices are stored row by row in a flat array of n * n floats. *)
+
+const func float: matGet (in array float: matrix, in integer: n,
+    in integer: i, in integer: j) is
+  return matrix[(i - 1) * n + j];
+
+const proc: matSet (inout array float: matrix, in integer: n,
+    in integer: i, in integer: j, in float: value) is func
+  begin
+    matrix[(i - 1) * n + j] := value;
+  end func;
+
+const func array float: choleskyDecomposition (in array float: matrix,
+    in integer: n) is func
+  result
+    var array float: lowerTriangle is 0 times 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+    var float: total is 0.0;
+  begin
+    lowerTriangle := matrix;
+    for i range 1 to n do
+      for j range i + 1 to n do
+        matSet(lowerTriangle, n, i, j, 0.0);
+      end for;
+    end for;
+    for i range 1 to n do
+      for j range 1 to i do
+        total := 0.0;
+        for k range 1 to j - 1 do
+          total +:= matGet(lowerTriangle, n, i, k) *
+              matGet(lowerTriangle, n, j, k);
+        end for;
+        matSet(lowerTriangle, n, i, j,
+            matGet(lowerTriangle, n, i, j) - total);
+        if i = j then
+          matSet(lowerTriangle, n, i, j,
+              sqrt(matGet(lowerTriangle, n, i, j)));
+        else
+          matSet(lowerTriangle, n, i, j,
+              matGet(lowerTriangle, n, i, j) /
+              matGet(lowerTriangle, n, j, j));
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array float: transpose (in array float: matrix,
+    in integer: n) is func
+  result
+    var array float: transposed is 0 times 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    transposed := n * n times 0.0;
+    for i range 1 to n do
+      for j range 1 to n do
+        transposed[(i - 1) * n + j] := matrix[(j - 1) * n + i];
+      end for;
+    end for;
+  end func;
+
+const func array float: multiply (in array float: a, in array float: b,
+    in integer: n) is func
+  result
+    var array float: product is 0 times 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+  begin
+    product := n * n times 0.0;
+    for i range 1 to n do
+      for j range 1 to n do
+        for k range 1 to n do
+          product[(i - 1) * n + j] +:=
+              matGet(a, n, i, k) * matGet(b, n, k, j);
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func boolean: closeMatrix (in array float: a, in array float: b,
+    in integer: n) is func
+  result
+    var boolean: same is TRUE;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    for i range 1 to n do
+      for j range 1 to n do
+        if abs(matGet(a, n, i, j) - matGet(b, n, i, j)) > 0.000001 then
+          same := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array float: solveCholesky (in array float: lowerTriangle,
+    in integer: n, in array float: rightHandSide, in integer: columns) is func
+  result
+    var array float: x is 0 times 0.0;
+  local
+    var array float: w is 0 times 0.0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: column is 1;
+    var integer: row is 1;
+    var integer: index is 0;
+  begin
+    w := rightHandSide;
+    for row range 1 to n do
+      for column range 1 to columns do
+        for j range 1 to row - 1 do
+          index := (row - 1) * columns + column;
+          w[index] -:= matGet(lowerTriangle, n, row, j) *
+              w[(j - 1) * columns + column];
+        end for;
+        index := (row - 1) * columns + column;
+        w[index] := w[index] / matGet(lowerTriangle, n, row, row);
+      end for;
+    end for;
+    x := w;
+    for i range n downto 1 do
+      for column range 1 to columns do
+        for j range i + 1 to n do
+          index := (i - 1) * columns + column;
+          x[index] -:= matGet(lowerTriangle, n, j, i) *
+              x[(j - 1) * columns + column];
+        end for;
+        index := (i - 1) * columns + column;
+        x[index] := x[index] / matGet(lowerTriangle, n, i, i);
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const array float: a is [] (4.0, 12.0, -16.0, 12.0, 37.0, -43.0,
+        -16.0, -43.0, 98.0);
+    const array float: expected is [] (2.0, 0.0, 0.0, 6.0, 1.0, 0.0,
+        -8.0, 5.0, 3.0);
+    const array float: l2 is [] (2.0, 0.0, 3.0, 4.0);
+    const array float: y is [] (22.0, 54.0, 81.0, 193.0);
+    var array float: l is 0 times 0.0;
+  begin
+    l := choleskyDecomposition(a, 3);
+    check(closeMatrix(l, expected, 3), "lower triangular factor of A");
+    check(closeMatrix(multiply(l, transpose(l, 3), 3), a, 3),
+        "L L^T equals A");
+    check(closeMatrix(solveCholesky(l, 3, [] (-20.0, -43.0, 192.0), 1),
+        [] (1.0, 2.0, 3.0), 1), "solve A x = y");
+    check(closeMatrix(solveCholesky(l2, 2, y, 2),
+        [] (1.0, 3.0, 3.0, 7.0), 2), "solve multiple right hand sides");
+    check(closeMatrix(solveCholesky([] (2.0, 0.0, 3.0, 4.0), 2,
+        [] (8.0, 46.0), 1), [] (-1.1875, 2.125), 1),
+        "solve a single right hand side");
+    finishTests("cholesky_decomposition");
+  end func;

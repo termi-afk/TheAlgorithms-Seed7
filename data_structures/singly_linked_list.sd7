@@ -1,0 +1,97 @@
+(********************************************************************)
+(*  Singly linked list                                              *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  singly_linked_list.py                                           *)
+(**
+ *  The list is modelled as an array of values; this keeps the same
+ *  observable behaviour without pointers.  All external positions
+ *  are converted to 1-based indices.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const proc: insertNth (inout array integer: list, in integer: index,
+                      in integer: value) is func
+  begin
+    insert(list, index, value);
+  end func;
+
+const func integer: deleteNth (inout array integer: list, in integer: index) is
+  return remove(list, index);
+
+const func integer: deleteHead (inout array integer: list) is
+  return remove(list, 1);
+
+const func integer: deleteTail (inout array integer: list) is
+  return remove(list, length(list));
+
+const func string: listString (in array integer: list) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: index is 1;
+  begin
+    if length(list) <> 0 then
+      rendered := str(list[1]);
+      for index range 2 to length(list) do
+        rendered &:= " -> " & str(list[index]);
+      end for;
+    end if;
+  end func;
+
+const proc: reverseList (inout array integer: list) is func
+  local
+    var integer: left is 1;
+    var integer: right is 0;
+    var integer: temp is 0;
+  begin
+    right := length(list);
+    while left < right do
+      temp := list[left];
+      list[left] := list[right];
+      list[right] := temp;
+      incr(left);
+      decr(right);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: linkedList is 0 times 0;
+    var integer: i is 0;
+  begin
+    check(length(linkedList) = 0, "new list is empty");
+    check(listString(linkedList) = "", "empty list renders as empty string");
+
+    for i range 0 to 9 do
+      check(length(linkedList) = i, "length before insert " & str(i));
+      insertNth(linkedList, i + 1, i + 1);
+    end for;
+    check(listString(linkedList) = "1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10",
+          "ten inserts build the list");
+
+    insertNth(linkedList, 1, 0);                 # insert_head
+    insertNth(linkedList, length(linkedList) + 1, 11);  # insert_tail
+    check(listString(linkedList) =
+          "0 -> 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10 -> 11",
+          "insert head and tail");
+
+    check(deleteHead(linkedList) = 0, "delete head returns first value");
+    check(deleteNth(linkedList, 10) = 10, "delete nth middle value");
+    check(deleteTail(linkedList) = 11, "delete tail returns last value");
+    check(length(linkedList) = 9, "length after deletes");
+    check(listString(linkedList) = "1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9",
+          "list after deletes");
+
+    check(linkedList[2] = 2, "indexing supports reading");
+    linkedList[2] := -1;
+    check(linkedList[2] = -1, "indexing supports writing");
+
+    reverseList(linkedList);
+    check(listString(linkedList) = "9 -> 8 -> 7 -> 6 -> 5 -> 4 -> 3 -> -1 -> 1",
+          "reverse changes the order");
+    finishTests("singly_linked_list");
+  end func;

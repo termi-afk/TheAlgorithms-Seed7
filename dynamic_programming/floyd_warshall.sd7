@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Floyd-Warshall all pairs shortest paths                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/floyd_warshall.py                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: Matrix is array array integer;
+
+const integer: INF is 1000000000;
+
+(**
+ *  A directed graph of ``nodes`` nodes with an adjacency matrix.
+ *)
+const func Matrix: newGraph (in integer: nodes) is func
+  result
+    var Matrix: matrix is Matrix.value;
+  begin
+    matrix := nodes times (nodes times INF);
+  end func;
+
+(**
+ *  Add a directed edge from ``from`` to ``to`` (0-based) with weight.
+ *)
+const proc: addEdge (inout Matrix: matrix, in integer: sourceNode,
+                     in integer: targetNode, in integer: weight) is func
+  begin
+    matrix[sourceNode + 1][targetNode + 1] := weight;
+  end func;
+
+(**
+ *  Compute all pairs shortest paths in place.
+ *)
+const proc: floydWarshall (inout Matrix: matrix) is func
+  local
+    var integer: nodes is 0;
+    var integer: k is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: candidate is 0;
+  begin
+    nodes := length(matrix);
+    for k range 1 to nodes do
+      for i range 1 to nodes do
+        for j range 1 to nodes do
+          candidate := matrix[i][k] + matrix[k][j];
+          if candidate < matrix[i][j] then
+            matrix[i][j] := candidate;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Minimum distance from ``from`` to ``to`` (0-based).
+ *)
+const func integer: showMin (in Matrix: matrix,
+                             in integer: sourceNode, in integer: targetNode) is func
+  result
+    var integer: distance is 0;
+  begin
+    distance := matrix[sourceNode + 1][targetNode + 1];
+  end func;
+
+const proc: main is func
+  local
+    var Matrix: matrix is Matrix.value;
+  begin
+    matrix := newGraph(3);
+    addEdge(matrix, 0, 1, 5);
+    check(showMin(matrix, 0, 1) = 5, "edge weight is stored");
+
+    matrix := newGraph(3);
+    addEdge(matrix, 0, 1, 1);
+    addEdge(matrix, 1, 2, 2);
+    floydWarshall(matrix);
+    check(showMin(matrix, 0, 2) = 3, "path through the middle node");
+    check(showMin(matrix, 2, 0) = INF, "unreachable reverse path");
+
+    matrix := newGraph(3);
+    addEdge(matrix, 0, 1, 3);
+    addEdge(matrix, 1, 2, 4);
+    floydWarshall(matrix);
+    check(showMin(matrix, 0, 2) = 7, "sum along two edges");
+    check(showMin(matrix, 1, 0) = INF, "no reverse edges");
+
+    matrix := newGraph(5);
+    addEdge(matrix, 0, 2, 9);
+    addEdge(matrix, 0, 4, 10);
+    addEdge(matrix, 1, 3, 5);
+    addEdge(matrix, 2, 3, 7);
+    addEdge(matrix, 3, 0, 10);
+    addEdge(matrix, 3, 1, 2);
+    addEdge(matrix, 3, 2, 1);
+    addEdge(matrix, 3, 4, 6);
+    addEdge(matrix, 4, 1, 3);
+    addEdge(matrix, 4, 2, 4);
+    addEdge(matrix, 4, 3, 9);
+    floydWarshall(matrix);
+    check(showMin(matrix, 1, 4) = 11, "one to four in five node graph");
+    check(showMin(matrix, 0, 3) = 16, "zero to three in five node graph");
+    finishTests("floyd_warshall");
+  end func;

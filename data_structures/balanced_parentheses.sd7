@@ -1,0 +1,70 @@
+(********************************************************************)
+(*  Balanced parentheses                                            *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  balanced_parentheses.py                                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const proc: dropTop (inout string: stack) is func
+  begin
+    if length(stack) <= 1 then
+      stack := "";
+    else
+      stack := stack[.. length(stack) - 1];
+    end if;
+  end func;
+
+(**
+ *  Check for balanced (), [] and {} using a stack of opening brackets.
+ *)
+const func boolean: balancedParentheses (in string: parentheses) is func
+  result
+    var boolean: balanced is TRUE;
+  local
+    var string: stack is "";
+    var integer: index is 1;
+    var char: bracket is ' ';
+    var char: expected is ' ';
+  begin
+    while index <= length(parentheses) and balanced do
+      bracket := parentheses[index];
+      if bracket = '(' or bracket = '[' or bracket = '{' then
+        stack &:= bracket;
+      elsif bracket = ')' or bracket = ']' or bracket = '}' then
+        if length(stack) = 0 then
+          balanced := FALSE;
+        else
+          if bracket = ')' then
+            expected := '(';
+          elsif bracket = ']' then
+            expected := '[';
+          else
+            expected := '{';
+          end if;
+          if stack[length(stack)] <> expected then
+            balanced := FALSE;
+          end if;
+          dropTop(stack);
+        end if;
+      end if;
+      incr(index);
+    end while;
+    if length(stack) <> 0 then
+      balanced := FALSE;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(balancedParentheses("([]{})"), "mixed balanced brackets");
+    check(balancedParentheses("[()]{}{[()()]()}"), "long balanced expression");
+    check(not balancedParentheses("[(])"), "wrongly nested brackets");
+    check(balancedParentheses("1+2*3-4"), "expression without brackets");
+    check(balancedParentheses("{}"), "single pair");
+    check(not balancedParentheses("))(("), "reversed brackets");
+    check(not balancedParentheses("(("), "unclosed brackets");
+    check(balancedParentheses(""), "empty string is balanced");
+    finishTests("balanced_parentheses");
+  end func;

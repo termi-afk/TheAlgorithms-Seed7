@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Rail fence cipher                                               *)
+(*  Ported from TheAlgorithms/Python: ciphers/rail_fence_cipher.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Write the characters of ``inputString`` in a zigzag grid with
+ *  ``key`` rows and read the grid row by row.
+ *)
+const func string: encrypt (in string: inputString, in integer: height) is func
+  result
+    var string: outputString is "";
+  local
+    var array string: tempGrid is 0 times "";
+    var integer: lowest is 0;
+    var integer: position is 1;
+    var integer: num is 0;
+    var integer: row is 1;
+  begin
+    if height <= 0 then
+      raise RANGE_ERROR;
+    elsif height = 1 or length(inputString) <= height then
+      outputString := inputString;
+    else
+      lowest := height - 1;
+      tempGrid := [1 .. height] times "";
+      for position range 1 to length(inputString) do
+        num := (position - 1) mod (lowest * 2);
+        if num > lowest * 2 - num then
+          num := lowest * 2 - num;
+        end if;
+        tempGrid[num + 1] &:= inputString[position];
+      end for;
+      for row range 1 to height do
+        outputString &:= tempGrid[row];
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Reconstruct the zigzag grid from the cipher text and read it in
+ *  zigzag order.
+ *)
+const func string: decrypt (in string: inputString, in integer: height) is func
+  result
+    var string: outputString is "";
+  local
+    var array string: tempGrid is 0 times "";
+    var array string: grid is 0 times "";
+    var integer: lowest is 0;
+    var integer: position is 1;
+    var integer: num is 0;
+    var integer: row is 1;
+    var integer: counter is 1;
+    var integer: rowLength is 0;
+  begin
+    if height <= 0 then
+      raise RANGE_ERROR;
+    elsif height = 1 or length(inputString) <= height then
+      outputString := inputString;
+    else
+      lowest := height - 1;
+      tempGrid := [1 .. height] times "";
+      for position range 1 to length(inputString) do
+        num := (position - 1) mod (lowest * 2);
+        if num > lowest * 2 - num then
+          num := lowest * 2 - num;
+        end if;
+        tempGrid[num + 1] &:= "*";
+      end for;
+      grid := [1 .. height] times "";
+      for row range 1 to height do
+        rowLength := length(tempGrid[row]);
+        grid[row] := inputString[counter .. counter + rowLength - 1];
+        counter +:= rowLength;
+      end for;
+      for position range 1 to length(inputString) do
+        num := (position - 1) mod (lowest * 2);
+        if num > lowest * 2 - num then
+          num := lowest * 2 - num;
+        end if;
+        outputString &:= grid[num + 1][1];
+        if length(grid[num + 1]) > 1 then
+          grid[num + 1] := grid[num + 1][2 .. length(grid[num + 1])];
+        else
+          grid[num + 1] := "";
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+    var string: ignored is "";
+  begin
+    check(encrypt("Hello World", 4) = "HWe olordll", "encrypt Hello World");
+    check(decrypt("HWe olordll", 4) = "Hello World", "decrypt Hello World");
+    check(encrypt("This is a message", 1) = "This is a message",
+          "key 1 leaves the message unchanged");
+    check(decrypt("My key is very big", 100) = "My key is very big",
+          "key larger than message");
+    check(encrypt(decrypt("HWe olordll", 4), 4) = "HWe olordll",
+          "round trip preserves the cipher text");
+    block
+      ignored := encrypt("This is a message", 0);
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "key 0 raises an exception");
+    finishTests("rail_fence_cipher");
+  end func;

@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Circular queue                                                  *)
+(*  Ported from TheAlgorithms/Python: data_structures/queues/       *)
+(*  circular_queue.py                                               *)
+(**
+ *  Fixed capacity FIFO queue.  Empty slots hold the empty string.
+ *  Exceptions of the original are replaced by boolean/empty results.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: CircularQueue is new struct
+    var array string: items is 0 times "";
+    var integer: front is 0;
+    var integer: rear is 0;
+    var integer: size is 0;
+  end struct;
+
+const func CircularQueue: newCircularQueue (in integer: n) is func
+  result
+    var CircularQueue: cq is CircularQueue.value;
+  begin
+    cq.items := n times "";
+    cq.front := 0;
+    cq.rear := 0;
+    cq.size := 0;
+  end func;
+
+const func boolean: isEmpty (in CircularQueue: cq) is
+  return cq.size = 0;
+
+const func array string: first (in CircularQueue: cq) is func
+  result
+    var array string: value is 0 times "";
+  begin
+    if cq.size <> 0 then
+      value &:= cq.items[cq.front + 1];
+    end if;
+  end func;
+
+const func boolean: enqueue (inout CircularQueue: cq, in string: data) is func
+  result
+    var boolean: added is TRUE;
+  begin
+    if cq.size >= length(cq.items) then
+      added := FALSE;
+    else
+      cq.items[cq.rear + 1] := data;
+      cq.rear := (cq.rear + 1) mod length(cq.items);
+      incr(cq.size);
+    end if;
+  end func;
+
+const func array string: dequeue (inout CircularQueue: cq) is func
+  result
+    var array string: value is 0 times "";
+  begin
+    if cq.size <> 0 then
+      value &:= cq.items[cq.front + 1];
+      cq.items[cq.front + 1] := "";
+      cq.front := (cq.front + 1) mod length(cq.items);
+      decr(cq.size);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var CircularQueue: cq is CircularQueue.value;
+    var array string: removed is 0 times "";
+  begin
+    cq := newCircularQueue(5);
+    check(length(cq.items) = 5, "capacity is five");
+    check(cq.size = 0, "new queue is empty");
+    check(isEmpty(cq), "isEmpty is true");
+    check(first(cq) = (0 times ""), "first of empty queue is empty");
+    check(enqueue(cq, "A"), "enqueue A");
+    check(cq.size = 1, "size after one enqueue");
+    check(first(cq) = [] ("A"), "first is A");
+    check(cq.items[1] = "A", "A stored at the rear slot");
+
+    check(enqueue(cq, "B"), "enqueue B");
+    check(cq.items[1] = "A" and cq.items[2] = "B", "A and B stored in order");
+    check(enqueue(cq, "C") and enqueue(cq, "D") and enqueue(cq, "E"),
+          "fill the queue");
+    check(not enqueue(cq, "F"), "enqueue on a full queue fails");
+
+    removed := dequeue(cq);
+    check(removed = [] ("A"), "dequeue returns A");
+    check(cq.size = 1 + 3, "size after dequeue");
+    check(first(cq) = [] ("B"), "first is now B");
+
+    check(enqueue(cq, "F"), "enqueue wraps to the freed slot");
+    check(first(cq) = [] ("B"), "front unchanged after wrap");
+
+    removed := dequeue(cq);
+    check(removed = [] ("B"), "dequeue returns B");
+    check(dequeue(cq) = [] ("C"), "dequeue returns C");
+    check(dequeue(cq) = [] ("D"), "dequeue returns D");
+    check(dequeue(cq) = [] ("E"), "dequeue returns E");
+    check(dequeue(cq) = [] ("F"), "dequeue returns F");
+    check(isEmpty(cq), "queue is empty after draining");
+    check(dequeue(cq) = (0 times ""), "dequeue on empty queue yields nothing");
+    finishTests("circular_queue");
+  end func;

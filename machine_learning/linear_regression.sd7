@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Linear regression with steepest gradient descent                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/linear_regression.py                       *)
+(*                                                                  *)
+(*  The dataset download (httpx2) and plotting are not ported; the  *)
+(*  numerical kernel is complete.                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const func vector: runSteepGradientDescent (in matrix: dataX,
+                                            in vector: dataY,
+                                            in integer: lenData,
+                                            in float: alpha,
+                                            in vector: theta) is func
+  result
+    var vector: updated is 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: predicted is 0.0;
+    var vector: gradient is 0 times 0.0;
+  begin
+    gradient := length(theta) times 0.0;
+    for row range 1 to length(dataX) do
+      predicted := 0.0;
+      for col range 1 to length(theta) do
+        predicted +:= theta[col] * dataX[row][col];
+      end for;
+      predicted -:= dataY[row];
+      for col range 1 to length(theta) do
+        gradient[col] +:= predicted * dataX[row][col];
+      end for;
+    end for;
+    updated := length(theta) times 0.0;
+    for col range 1 to length(theta) do
+      updated[col] := theta[col] - alpha / flt(lenData) * gradient[col];
+    end for;
+  end func;
+
+const func float: sumOfSquareError (in matrix: dataX, in vector: dataY,
+                                    in vector: theta) is func
+  result
+    var float: error is 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var float: predicted is 0.0;
+  begin
+    for row range 1 to length(dataX) do
+      predicted := 0.0;
+      for col range 1 to length(theta) do
+        predicted +:= theta[col] * dataX[row][col];
+      end for;
+      error +:= (predicted - dataY[row]) ** 2;
+    end for;
+  end func;
+
+const func vector: runLinearRegression (in matrix: dataX, in vector: dataY,
+                                        in integer: iterations,
+                                        in float: alpha) is func
+  result
+    var vector: theta is 0 times 0.0;
+  local
+    var integer: iteration is 1;
+  begin
+    theta := length(dataX[1]) times 0.0;
+    for iteration range 1 to iterations do
+      theta := runSteepGradientDescent(dataX, dataY, length(dataX), alpha, theta);
+    end for;
+  end func;
+
+const func float: meanAbsoluteError (in vector: predicted,
+                                     in vector: original) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(predicted) do
+      total +:= abs(original[index] - predicted[index]);
+    end for;
+    total /:= flt(length(original));
+  end func;
+
+const func boolean: near (in float: a, in float: b) is
+  return abs(a - b) < 0.0001;
+
+const proc: main is func
+  local
+    var matrix: dataX is [] ([] (1.0, 2.0), [] (3.0, 4.0));
+    var vector: dataY is [] (5.0, 6.0);
+    var vector: theta is [] (0.1, 0.2);
+    var matrix: lineX is 0 times 0 times 0.0;
+    var vector: lineY is 0 times 0.0;
+    var integer: index is 1;
+  begin
+    theta := runSteepGradientDescent(dataX, dataY, 2, 0.01, theta);
+    check(near(theta[1], 0.196), "documented first weight");
+    check(near(theta[2], 0.343), "documented second weight");
+    check(near(sumOfSquareError([] ([] (1.1), [] (2.1), [] (3.1)),
+                                [] (1.2, 2.2, 3.2), [] (1.0)), 0.03),
+          "sum of square error");
+    check(near(meanAbsoluteError([] (3.0, -0.5, 2.0, 7.0),
+                                 [] (2.5, 0.0, 2.0, 8.0)), 0.5),
+          "mean absolute error");
+    lineX := 10 times (2 times 0.0);
+    lineY := 10 times 0.0;
+    for index range 1 to 10 do
+      lineX[index][1] := 1.0;
+      lineX[index][2] := flt(index);
+      lineY[index] := 3.0 + 2.0 * flt(index);
+    end for;
+    theta := runLinearRegression(lineX, lineY, 120000, 0.0005);
+    check(near(theta[1], 3.0), "recovers intercept");
+    check(near(theta[2], 2.0), "recovers slope");
+    check(sumOfSquareError(lineX, lineY, theta) < 0.0001, "fits line closely");
+    finishTests("linear_regression");
+  end func;

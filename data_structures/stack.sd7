@@ -1,0 +1,110 @@
+(********************************************************************)
+(*  Stack                                                           *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  stack.py                                                        *)
+(**
+ *  A LIFO stack with a fixed limit.  Instead of exceptions the
+ *  operations report failure through a boolean or an empty result
+ *  array, which keeps the same observable behaviour for valid use.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func boolean: isStackEmpty (in array integer: stack) is
+  return length(stack) = 0;
+
+const func boolean: isStackFull (in array integer: stack, in integer: limit) is
+  return length(stack) = limit;
+
+const func integer: stackSize (in array integer: stack) is
+  return length(stack);
+
+const func boolean: stackContains (in array integer: stack, in integer: item) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: value is 0;
+  begin
+    for value range stack do
+      if value = item then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Push ``data``; returns FALSE when the stack is full.
+ *)
+const func boolean: push (inout array integer: stack, in integer: limit,
+                          in integer: data) is func
+  result
+    var boolean: pushed is TRUE;
+  begin
+    if length(stack) >= limit then
+      pushed := FALSE;
+    else
+      stack &:= data;
+    end if;
+  end func;
+
+(**
+ *  Pop the top element into a one-element array, or return an empty
+ *  array when the stack is empty.
+ *)
+const func array integer: pop (inout array integer: stack) is func
+  result
+    var array integer: top is 0 times 0;
+  begin
+    if length(stack) <> 0 then
+      top &:= stack[length(stack)];
+      stack := stack[.. length(stack) - 1];
+    end if;
+  end func;
+
+(**
+ *  Read the top element without removing it.
+ *)
+const func array integer: peek (in array integer: stack) is func
+  result
+    var array integer: top is 0 times 0;
+  begin
+    if length(stack) <> 0 then
+      top &:= stack[length(stack)];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: stack is 0 times 0;
+    var integer: i is 0;
+    var array integer: popped is 0 times 0;
+  begin
+    check(isStackEmpty(stack), "new stack is empty");
+    check(not isStackFull(stack, 10), "new stack is not full");
+    check(showInts(stack) = "[]", "empty stack renders as []");
+    check(pop(stack) = (0 times 0), "pop on empty stack yields nothing");
+    check(peek(stack) = (0 times 0), "peek on empty stack yields nothing");
+
+    for i range 0 to 9 do
+      check(stackSize(stack) = i, "size before push " & str(i));
+      check(push(stack, 10, i), "push within the limit");
+    end for;
+    check(isStackFull(stack, 10), "stack is full after ten pushes");
+    check(showInts(stack) = "[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]", "stack contents");
+
+    popped := pop(stack);
+    check(popped = [] (9), "pop returns the last pushed value");
+    check(peek(stack) = [] (8), "peek returns the new top");
+
+    check(push(stack, 10, 100), "push after a pop succeeds");
+    check(showInts(stack) = "[0, 1, 2, 3, 4, 5, 6, 7, 8, 100]", "contents after push");
+    check(not push(stack, 10, 200), "push beyond the limit fails");
+    check(not isStackEmpty(stack), "stack is not empty");
+    check(stackSize(stack) = 10, "size stays at the limit");
+    check(stackContains(stack, 5), "stack contains 5");
+    check(not stackContains(stack, 55), "stack does not contain 55");
+    finishTests("stack");
+  end func;

@@ -1,0 +1,149 @@
+(********************************************************************)
+(*  Merge two sorted linked lists                                   *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  merge_two_lists.py                                              *)
+(**
+ *  A list is a ``data`` array plus a ``nextIndex`` array (0 is nil)
+ *  and a 1-based ``head`` index.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: IntList is new struct
+    var array integer: data is 0 times 0;
+    var array integer: nextIndex is 0 times 0;
+    var integer: head is 0;
+  end struct;
+
+const proc: appendValue (inout IntList: list, in integer: value) is func
+  local
+    var integer: newIndex is 0;
+  begin
+    list.data &:= value;
+    list.nextIndex &:= 0;
+    newIndex := length(list.data);
+    if list.head = 0 then
+      list.head := newIndex;
+    else
+      list.nextIndex[newIndex - 1] := newIndex;
+    end if;
+  end func;
+
+(**
+ *  Build a linked list from ``values`` in ascending order.
+ *)
+const func IntList: buildSortedList (in array integer: values) is func
+  result
+    var IntList: list is IntList.value;
+  local
+    var integer: value is 0;
+  begin
+    for value range sort(values) do
+      appendValue(list, value);
+    end for;
+  end func;
+
+const func integer: listLength (in IntList: list) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := list.head;
+    while node <> 0 do
+      incr(count);
+      node := list.nextIndex[node];
+    end while;
+  end func;
+
+const func array integer: listToArray (in IntList: list) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: node is 0;
+  begin
+    node := list.head;
+    while node <> 0 do
+      values &:= list.data[node];
+      node := list.nextIndex[node];
+    end while;
+  end func;
+
+const func string: listString (in IntList: list) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+    var boolean: first is TRUE;
+  begin
+    node := list.head;
+    while node <> 0 do
+      if first then
+        first := FALSE;
+      else
+        rendered &:= " -> ";
+      end if;
+      rendered &:= str(list.data[node]);
+      node := list.nextIndex[node];
+    end while;
+  end func;
+
+(**
+ *  Merge two sorted lists while walking both next-pointer chains.
+ *)
+const func IntList: mergeLists (in IntList: sllOne, in IntList: sllTwo) is func
+  result
+    var IntList: merged is IntList.value;
+  local
+    var integer: one is 0;
+    var integer: two is 0;
+  begin
+    one := sllOne.head;
+    two := sllTwo.head;
+    while one <> 0 and two <> 0 do
+      if sllOne.data[one] <= sllTwo.data[two] then
+        appendValue(merged, sllOne.data[one]);
+        one := sllOne.nextIndex[one];
+      else
+        appendValue(merged, sllTwo.data[two]);
+        two := sllTwo.nextIndex[two];
+      end if;
+    end while;
+    while one <> 0 do
+      appendValue(merged, sllOne.data[one]);
+      one := sllOne.nextIndex[one];
+    end while;
+    while two <> 0 do
+      appendValue(merged, sllTwo.data[two]);
+      two := sllTwo.nextIndex[two];
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    const array integer: testDataOdd is [] (3, 9, -11, 0, 7, 5, 1, -1);
+    const array integer: testDataEven is [] (4, 6, 2, 0, 8, 10, 3, -2);
+    var IntList: odd is IntList.value;
+    var IntList: even is IntList.value;
+    var IntList: merged is IntList.value;
+  begin
+    odd := buildSortedList(testDataOdd);
+    even := buildSortedList(testDataEven);
+    check(listToArray(odd) = sort(testDataOdd), "odd list is sorted");
+    check(listToArray(even) = sort(testDataEven), "even list is sorted");
+    check(listLength(odd) = 8, "odd list has eight nodes");
+    check(listString(odd) = "-11 -> -1 -> 0 -> 1 -> 3 -> 5 -> 7 -> 9", "odd list string");
+    check(listString(even) = "-2 -> 0 -> 2 -> 3 -> 4 -> 6 -> 8 -> 10", "even list string");
+
+    merged := mergeLists(odd, even);
+    check(listLength(merged) = 16, "merged list has sixteen nodes");
+    check(listString(merged) =
+          "-11 -> -2 -> -1 -> 0 -> 0 -> 1 -> 2 -> 3 -> 3 -> 4 -> 5 -> 6 -> 7 -> 8 -> 9 -> 10",
+          "merged list is sorted");
+    check(listToArray(merged) = sort(testDataOdd & testDataEven),
+          "merged values equal sorted concatenation");
+    finishTests("merge_two_lists");
+  end func;

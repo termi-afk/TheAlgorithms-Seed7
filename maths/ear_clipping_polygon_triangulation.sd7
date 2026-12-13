@@ -1,0 +1,211 @@
+(********************************************************************)
+(*  Ear clipping polygon triangulation                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/ear_clipping_polygon_triangulation.py                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: crossProduct (in array float: xs, in array float: ys,
+    in integer: p1, in integer: p2, in integer: p3) is
+  return (xs[p2] - xs[p1]) * (ys[p3] - ys[p1]) -
+      (ys[p2] - ys[p1]) * (xs[p3] - xs[p1]);
+
+const func boolean: isConvex (in array float: xs, in array float: ys,
+    in integer: point, in integer: prevP, in integer: nextP,
+    in string: direction) is func
+  result
+    var boolean: convex is FALSE;
+  local
+    var float: cross is 0.0;
+  begin
+    if direction = "counter-clockwise" then
+      cross := (xs[nextP] - xs[point]) * (ys[prevP] - ys[point]) -
+          (xs[prevP] - xs[point]) * (ys[nextP] - ys[point]);
+    else
+      cross := (xs[prevP] - xs[point]) * (ys[nextP] - ys[point]) -
+          (xs[nextP] - xs[point]) * (ys[prevP] - ys[point]);
+    end if;
+    convex := cross >= 0.0;
+  end func;
+
+const func boolean: isPointInsideTriangle (in array float: xs,
+    in array float: ys, in integer: p1, in integer: p2, in integer: p3,
+    in integer: testPoint) is func
+  result
+    var boolean: inside is FALSE;
+  local
+    var float: areaTriangle is 0.0;
+    var float: area1 is 0.0;
+    var float: area2 is 0.0;
+    var float: area3 is 0.0;
+  begin
+    areaTriangle := abs(0.5 * (xs[p1] * (ys[p2] - ys[p3]) +
+        xs[p2] * (ys[p3] - ys[p1]) + xs[p3] * (ys[p1] - ys[p2])));
+    area1 := abs(0.5 * (xs[testPoint] * (ys[p2] - ys[p3]) +
+        xs[p2] * (ys[p3] - ys[testPoint]) +
+        xs[p3] * (ys[testPoint] - ys[p2])));
+    area2 := abs(0.5 * (xs[p1] * (ys[testPoint] - ys[p3]) +
+        xs[testPoint] * (ys[p3] - ys[p1]) +
+        xs[p3] * (ys[p1] - ys[testPoint])));
+    area3 := abs(0.5 * (xs[p1] * (ys[p2] - ys[testPoint]) +
+        xs[p2] * (ys[testPoint] - ys[p1]) +
+        xs[testPoint] * (ys[p1] - ys[p2])));
+    inside := areaTriangle = area1 + area2 + area3;
+  end func;
+
+const func boolean: isEar (in array float: xs, in array float: ys,
+    in array integer: polygon, in integer: pointIdx,
+    in string: direction) is func
+  result
+    var boolean: ear is FALSE;
+  local
+    var integer: n is 0;
+    var integer: prevIdx is 1;
+    var integer: nextIdx is 1;
+    var integer: j is 1;
+    var integer: point is 1;
+    var integer: prevPoint is 1;
+    var integer: nextPoint is 1;
+    var boolean: hasInside is FALSE;
+  begin
+    n := length(polygon);
+    prevIdx := ((pointIdx - 2) mod n + n) mod n + 1;
+    nextIdx := (pointIdx mod n) + 1;
+    point := polygon[pointIdx];
+    prevPoint := polygon[prevIdx];
+    nextPoint := polygon[nextIdx];
+    if isConvex(xs, ys, prevPoint, point, nextPoint, direction) then
+      for j range 1 to n do
+        if j <> prevIdx and j <> pointIdx and j <> nextIdx then
+          if isPointInsideTriangle(xs, ys, prevPoint, point, nextPoint,
+              polygon[j]) then
+            hasInside := TRUE;
+          end if;
+        end if;
+      end for;
+      ear := not hasInside;
+    end if;
+  end func;
+
+const func string: direction (in array float: xs, in array float: ys,
+    in array integer: polygon) is func
+  result
+    var string: orientation is "counter-clockwise";
+  local
+    var integer: point0 is 1;
+    var integer: index is 2;
+    var integer: idxP0 is 1;
+    var integer: prevIdx is 1;
+    var integer: nextIdx is 1;
+    var float: cross is 0.0;
+  begin
+    point0 := polygon[1];
+    for index range 2 to length(polygon) do
+      if ys[polygon[index]] < ys[point0] or
+          (ys[polygon[index]] = ys[point0] and xs[polygon[index]] < xs[point0]) then
+        point0 := polygon[index];
+      end if;
+    end for;
+    for index range 1 to length(polygon) do
+      if polygon[index] = point0 then
+        idxP0 := index;
+      end if;
+    end for;
+    prevIdx := ((idxP0 - 2) mod length(polygon) + length(polygon)) mod
+        length(polygon) + 1;
+    nextIdx := (idxP0 mod length(polygon)) + 1;
+    while crossProduct(xs, ys, point0, polygon[nextIdx],
+        polygon[prevIdx]) = 0.0 do
+      nextIdx := nextIdx + 1;
+    end while;
+    cross := crossProduct(xs, ys, point0, polygon[nextIdx], polygon[prevIdx]);
+    if cross > 0.0 then
+      orientation := "clockwise";
+    else
+      orientation := "counter-clockwise";
+    end if;
+  end func;
+
+const func array integer: triangulatePolygon (in array float: xs,
+    in array float: ys, in integer: pointCount) is func
+  result
+    var array integer: triangles is 0 times 0;
+  local
+    var array integer: polygon is 0 times 0;
+    var string: orientation is "";
+    var boolean: earFound is FALSE;
+    var integer: i is 1;
+    var integer: n is 0;
+    var integer: prevIdx is 1;
+    var integer: nextIdx is 1;
+    var boolean: done is FALSE;
+  begin
+    for i range 1 to pointCount do
+      polygon &:= i;
+    end for;
+    orientation := direction(xs, ys, polygon);
+    while length(polygon) >= 3 and not done do
+      earFound := FALSE;
+      i := 1;
+      while i <= length(polygon) and not earFound do
+        if isEar(xs, ys, polygon, i, orientation) then
+          earFound := TRUE;
+          n := length(polygon);
+          prevIdx := ((i - 2) mod n + n) mod n + 1;
+          nextIdx := (i mod n) + 1;
+          triangles &:= polygon[prevIdx];
+          triangles &:= polygon[i];
+          triangles &:= polygon[nextIdx];
+          if i = 1 then
+            polygon := polygon[2 ..];
+          elsif i = length(polygon) then
+            polygon := polygon[1 .. i - 1];
+          else
+            polygon := polygon[1 .. i - 1] & polygon[i + 1 ..];
+          end if;
+        else
+          incr(i);
+        end if;
+      end while;
+      if not earFound then
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const func boolean: close (in float: a, in float: b) is
+  return abs(a - b) < 0.000001;
+
+const proc: main is func
+  local
+    const array float: xs is [] (0.0, 2.0, 2.0, 1.0, 1.0, 0.0);
+    const array float: ys is [] (2.0, 2.0, 0.0, 0.0, 1.0, 1.0);
+    const array float: xs2 is [] (0.0, 2.0, 3.0, 3.0);
+    const array float: ys2 is [] (3.0, 2.0, 0.0, 3.0);
+    const array float: xs3 is [] (0.0, 1.0, 1.0, 0.0);
+    const array float: ys3 is [] (0.0, 0.0, 1.0, 1.0);
+    var array integer: result is 0 times 0;
+  begin
+    check(close(crossProduct([] (0.0, 1.0, 2.0), [] (0.0, 1.0, 2.0), 1, 2, 3), 0.0),
+        "collinear cross product");
+    check(abs(crossProduct([] (0.0, 1.0, 1.5), [] (0.0, 0.0, 0.5), 1, 2, 3) - 0.5) < 0.000001,
+        "counter-clockwise cross product is positive");
+    check(isConvex([] (1.0, 2.0, 1.0), [] (1.0, 2.0, 2.0), 1, 2, 3,
+        "clockwise"), "clockwise convex vertex");
+    check(not isConvex([] (1.0, 2.0, 1.0), [] (1.0, 2.0, 2.0), 1, 2, 3,
+        "counter-clockwise"), "counter-clockwise concave vertex");
+    check(isPointInsideTriangle([] (0.0, 0.0, 2.0, 1.0), [] (0.0, 2.0, 0.0, 1.0),
+        1, 2, 3, 4),
+        "point (1,1) inside triangle");
+    check(not isPointInsideTriangle([] (0.0, 2.0, 2.0, 1.0), [] (0.0, 1.0, 0.0, 1.0),
+        1, 2, 3, 4), "point outside the triangle");
+    check(isEar(xs3, ys3, [] (1, 2, 3, 4), 1, "clockwise"),
+        "vertex 1 of a square is an ear");
+    result := triangulatePolygon(xs, ys, 6);
+    check(result = [] (6, 1, 2, 2, 3, 4, 2, 4, 5, 6, 2, 5),
+        "triangulates the six-sided polygon");
+    finishTests("ear_clipping_polygon_triangulation");
+  end func;

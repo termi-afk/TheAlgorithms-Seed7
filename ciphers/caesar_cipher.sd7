@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Caesar cipher                                                   *)
+(*  Ported from TheAlgorithms/Python: ciphers/caesar_cipher.py      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: ASCII_LETTERS is
+  "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+const func integer: positiveMod (in integer: value, in integer: modulus) is func
+  result
+    var integer: remainder is 0;
+  begin
+    remainder := value mod modulus;
+    if remainder < 0 then
+      remainder +:= modulus;
+    end if;
+  end func;
+
+(**
+ *  Encode a string by shifting every alphabet character by ``key``.
+ *  Characters outside ``alphabet`` are copied unchanged.
+ *)
+const func string: encrypt (in string: inputString, in integer: shiftKey,
+                            in string: alphabet) is func
+  result
+    var string: result_ is "";
+  local
+    var integer: i is 1;
+    var integer: index is 0;
+    var integer: newKey is 1;
+  begin
+    for i range 1 to length(inputString) do
+      index := pos(alphabet, str(inputString[i]));
+      if index = 0 then
+        result_ &:= inputString[i];
+      else
+        newKey := positiveMod(index - 1 + shiftKey, length(alphabet)) + 1;
+        result_ &:= alphabet[newKey];
+      end if;
+    end for;
+  end func;
+
+const func string: encrypt (in string: inputString, in integer: shiftKey) is
+  return encrypt(inputString, shiftKey, ASCII_LETTERS);
+
+const func string: decrypt (in string: inputString, in integer: shiftKey,
+                            in string: alphabet) is
+  return encrypt(inputString, -shiftKey, alphabet);
+
+const func string: decrypt (in string: inputString, in integer: shiftKey) is
+  return encrypt(inputString, -shiftKey, ASCII_LETTERS);
+
+const proc: main is func
+  begin
+    check(encrypt("The quick brown fox jumps over the lazy dog", 8) =
+          "bpm yCqks jzwEv nwF rCuxA wDmz Bpm tiHG lwo",
+          "encrypt with shift 8");
+    check(encrypt("A very large key", 8000) = "s nWjq dSjYW cWq",
+          "encrypt with shift 8000");
+    check(encrypt("a lowercase alphabet", 5, "abcdefghijklmnopqrstuvwxyz") =
+          "f qtbjwhfxj fqumfgjy", "encrypt with custom alphabet");
+    check(decrypt("bpm yCqks jzwEv nwF rCuxA wDmz Bpm tiHG lwo", 8) =
+          "The quick brown fox jumps over the lazy dog",
+          "decrypt with shift 8");
+    check(decrypt("s nWjq dSjYW cWq", 8000) = "A very large key",
+          "decrypt with shift 8000");
+    check(decrypt("f qtbjwhfxj fqumfgjy", 5, "abcdefghijklmnopqrstuvwxyz") =
+          "a lowercase alphabet", "decrypt with custom alphabet");
+    check(encrypt("123 !?", 5) = "123 !?",
+          "characters outside the alphabet are unchanged");
+    finishTests("caesar_cipher");
+  end func;

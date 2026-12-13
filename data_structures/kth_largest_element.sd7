@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  K-th largest element (quickselect)                              *)
+(*  Ported from TheAlgorithms/Python: data_structures/arrays/       *)
+(*  kth_largest_element.py                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Partition ``arr[low .. high]`` around the pivot at ``high`` so that
+ *  elements greater than or equal to the pivot are on the left.
+ *  Returns the final 1-based index of the pivot.
+ *)
+const func integer: partition (inout array integer: arr, in integer: low,
+                               in integer: high) is func
+  result
+    var integer: pivotIndex is low;
+  local
+    var integer: pivot is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: temp is 0;
+  begin
+    pivot := arr[high];
+    i := low - 1;
+    for j range low to high - 1 do
+      if arr[j] >= pivot then
+        incr(i);
+        temp := arr[i];
+        arr[i] := arr[j];
+        arr[j] := temp;
+      end if;
+    end for;
+    temp := arr[i + 1];
+    arr[i + 1] := arr[high];
+    arr[high] := temp;
+    pivotIndex := i + 1;
+  end func;
+
+(**
+ *  Return the ``position``-th largest element, or -1 when the
+ *  array is empty or the position is outside ``1 .. length(arr)``.
+ *)
+const func integer: kthLargestElement (in array integer: values,
+                                        in integer: position) is func
+  result
+    var integer: found is -1;
+  local
+    var array integer: arr is 0 times 0;
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: pivotIndex is 0;
+  begin
+    if length(values) = 0 then
+      found := -1;
+    elsif position < 1 or position > length(values) then
+      found := -1;
+    else
+      arr := values;
+      low := 1;
+      high := length(arr);
+      while low <= high do
+        pivotIndex := partition(arr, low, high);
+        if pivotIndex = position then
+          found := arr[pivotIndex];
+          low := high + 1;
+        elsif pivotIndex > position then
+          high := pivotIndex - 1;
+        else
+          low := pivotIndex + 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: values is 0 times 0;
+  begin
+    values := [] (3, 1, 4, 5, 9, 2, 6, 5, 3, 5);
+    check(partition(values, 1, 10) = 5, "partition places the pivot");
+    check(values = [] (5, 9, 6, 5, 5, 2, 4, 3, 3, 1), "partition rearranges");
+
+    values := [] (7, 1, 4, 5, 9, 2, 6, 5, 8);
+    check(partition(values, 1, 9) = 2, "partition of second array");
+
+    check(kthLargestElement([] (3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5), 3) = 5,
+          "third largest element");
+    check(kthLargestElement([] (2, 5, 6, 1, 9, 3, 8, 4, 7, 3, 5), 1) = 9,
+          "largest element");
+    check(kthLargestElement([] (1, 2, 4, 3, 5, 9, 7, 6, 5, 9, 3), 0) = -1,
+          "position zero is invalid");
+    check(kthLargestElement([] (9, 1, 3, 6, 7, 9, 8, 4, 2, 4, 9), 110) = -1,
+          "position beyond length is invalid");
+    check(kthLargestElement([] (-2, -5, -4, -1), 2) = -2, "second largest of negatives");
+    check(kthLargestElement(0 times 0, 1) = -1, "empty array returns -1");
+    finishTests("kth_largest_element");
+  end func;

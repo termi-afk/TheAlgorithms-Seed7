@@ -1,0 +1,142 @@
+(********************************************************************)
+(*  Reverse nodes in groups of k                                    *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  reverse_k_group.py                                              *)
+(**
+ *  Nodes are stored in a ``data`` array and a ``nextIndex`` array
+ *  (0 is nil).  One extra slot holds a dummy head, so the index range
+ *  is ``1 .. length(data) + 1``.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: IntList is new struct
+    var array integer: data is 0 times 0;
+    var array integer: nextIndex is 0 times 0;
+    var integer: head is 0;
+  end struct;
+
+const func IntList: buildList (in array integer: values) is func
+  result
+    var IntList: list is IntList.value;
+  local
+    var integer: index is 0;
+    var integer: n is 0;
+  begin
+    n := length(values);
+    list.data := values;
+    list.nextIndex := (n + 1) times 0;
+    for index range 1 to n do
+      if index < n then
+        list.nextIndex[index] := index + 1;
+      else
+        list.nextIndex[index] := 0;
+      end if;
+    end for;
+    if n = 0 then
+      list.head := 0;
+    else
+      list.head := 1;
+    end if;
+  end func;
+
+const func array integer: listToArray (in IntList: list) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: node is 0;
+  begin
+    node := list.head;
+    while node <> 0 do
+      values &:= list.data[node];
+      node := list.nextIndex[node];
+    end while;
+  end func;
+
+const func string: listString (in IntList: list) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: node is 0;
+    var boolean: first is TRUE;
+  begin
+    node := list.head;
+    while node <> 0 do
+      if first then
+        first := FALSE;
+      else
+        rendered &:= " -> ";
+      end if;
+      rendered &:= str(list.data[node]);
+      node := list.nextIndex[node];
+    end while;
+  end func;
+
+(**
+ *  Reverse every complete group of ``groupSize`` nodes in place,
+ *  following the pointer dance of the original implementation.
+ *)
+const proc: reverseKNodes (inout IntList: list, in integer: groupSize) is func
+  local
+    var integer: dummy is 0;
+    var integer: previousNode is 0;
+    var integer: currentNode is 0;
+    var integer: nextNode is 0;
+    var integer: remaining is 0;
+    var integer: stepIndex is 0;
+  begin
+    if list.head <> 0 and list.nextIndex[list.head] <> 0 then
+      dummy := length(list.data) + 1;
+      list.nextIndex[dummy] := list.head;
+      previousNode := dummy;
+      remaining := length(list.data);
+      while remaining >= groupSize do
+        currentNode := list.nextIndex[previousNode];
+        nextNode := list.nextIndex[currentNode];
+        for stepIndex range 1 to groupSize - 1 do
+          list.nextIndex[currentNode] := list.nextIndex[nextNode];
+          list.nextIndex[nextNode] := list.nextIndex[previousNode];
+          list.nextIndex[previousNode] := nextNode;
+          nextNode := list.nextIndex[currentNode];
+        end for;
+        previousNode := currentNode;
+        remaining -:= groupSize;
+      end while;
+      list.head := list.nextIndex[dummy];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var IntList: ll is IntList.value;
+  begin
+    ll := buildList([] (1, 2, 3, 4, 5));
+    check(listString(ll) = "1 -> 2 -> 3 -> 4 -> 5", "list is built in order");
+    reverseKNodes(ll, 2);
+    check(listToArray(ll) = [] (2, 1, 4, 3, 5), "reverse groups of two");
+    check(listString(ll) = "2 -> 1 -> 4 -> 3 -> 5", "string after groups of two");
+
+    ll := buildList([] (1, 2, 3, 4, 5));
+    reverseKNodes(ll, 3);
+    check(listToArray(ll) = [] (3, 2, 1, 4, 5), "reverse groups of three");
+
+    ll := buildList([] (1, 2, 3, 4, 5));
+    reverseKNodes(ll, 5);
+    check(listToArray(ll) = [] (5, 4, 3, 2, 1), "reverse the whole list");
+
+    ll := buildList([] (1, 2, 3, 4, 5));
+    reverseKNodes(ll, 1);
+    check(listToArray(ll) = [] (1, 2, 3, 4, 5), "groups of one leave the list");
+
+    ll := buildList([] (1, 2, 3, 4, 5));
+    reverseKNodes(ll, 7);
+    check(listToArray(ll) = [] (1, 2, 3, 4, 5), "group larger than the list");
+
+    ll := buildList(0 times 0);
+    reverseKNodes(ll, 2);
+    check(listToArray(ll) = (0 times 0), "empty list stays empty");
+    finishTests("reverse_k_group");
+  end func;

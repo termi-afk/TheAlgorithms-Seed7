@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Next greater element                                            *)
+(*  Ported from TheAlgorithms/Python: data_structures/stacks/       *)
+(*  next_greater_element.py                                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func array float: nextGreatestElementSlow (in array float: arr) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: nextElement is -1.0;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to length(arr) do
+      nextElement := -1.0;
+      found := FALSE;
+      for j range i + 1 to length(arr) do
+        if not found and arr[i] < arr[j] then
+          nextElement := arr[j];
+          found := TRUE;
+        end if;
+      end for;
+      values &:= nextElement;
+    end for;
+  end func;
+
+const func array float: nextGreatestElementFast (in array float: arr) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var float: nextElement is -1.0;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to length(arr) do
+      nextElement := -1.0;
+      found := FALSE;
+      for j range i + 1 to length(arr) do
+        if not found and arr[i] < arr[j] then
+          nextElement := arr[j];
+          found := TRUE;
+        end if;
+      end for;
+      values &:= nextElement;
+    end for;
+  end func;
+
+(**
+ *  O(n) version: scan from the right and keep a decreasing stack.
+ *)
+const func array float: nextGreatestElement (in array float: arr) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var array float: stack is 0 times 0.0;
+    var integer: index is 0;
+  begin
+    values := length(arr) times -1.0;
+    for index range length(arr) downto 1 do
+      while length(stack) > 0 and stack[length(stack)] <= arr[index] do
+        if length(stack) <= 1 then
+          stack := 0 times 0.0;
+        else
+          stack := stack[.. length(stack) - 1];
+        end if;
+      end while;
+      if length(stack) > 0 then
+        values[index] := stack[length(stack)];
+      end if;
+      stack &:= arr[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const array float: arr is [] (-10.0, -5.0, 0.0, 5.0, 5.1, 11.0, 13.0,
+                                   21.0, 3.0, 4.0, -21.0, -10.0, -5.0, -1.0, 0.0);
+    const array float: expect is [] (-5.0, 0.0, 5.0, 5.1, 11.0, 13.0, 21.0,
+                                     -1.0, 4.0, -1.0, -10.0, -5.0, -1.0, 0.0, -1.0);
+  begin
+    check(nextGreatestElementSlow(arr) = expect, "brute force next greater elements");
+    check(nextGreatestElementFast(arr) = expect, "readable next greater elements");
+    check(nextGreatestElement(arr) = expect, "stack based next greater elements");
+    check(length(nextGreatestElement(0 times 0.0)) = 0, "empty array yields empty result");
+    check(nextGreatestElement([] (5.0)) = [] (-1.0), "single element has no greater value");
+    check(nextGreatestElement([] (1.0, 2.0, 3.0)) = [] (2.0, 3.0, -1.0),
+          "strictly increasing array");
+    check(nextGreatestElement([] (3.0, 2.0, 1.0)) = [] (-1.0, -1.0, -1.0),
+          "strictly decreasing array");
+    finishTests("next_greater_element");
+  end func;

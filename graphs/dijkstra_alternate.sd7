@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Dijkstra with an adjacency matrix (zero means no edge)          *)
+(*  Ported from TheAlgorithms/Python: graphs/dijkstra_alternate.py  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+const integer: INFINITY is 10000000;
+
+const func integer: minimumDistance (in array integer: distances,
+                                     in array boolean: visited) is func
+  result
+    var integer: minIndex is -1;
+  local
+    var integer: vertex is 1;
+    var integer: minimum is 0;
+  begin
+    minimum := INFINITY;
+    for vertex range 1 to length(distances) do
+      if vertex <= length(visited) and not visited[vertex] and
+         distances[vertex] < minimum then
+        minimum := distances[vertex];
+        minIndex := vertex - 1;
+      end if;
+    end for;
+    if minIndex = -1 then
+      minIndex := 0;
+    end if;
+  end func;
+
+(**
+ *  Distances from ``source``; a zero matrix entry means "no edge".
+ *)
+const func array integer: dijkstraAlternate (in intMatrix: graph,
+                                             in integer: source) is func
+  result
+    var array integer: distances is 0 times 0;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: iteration is 0;
+    var integer: u is 0;
+    var integer: vertex is 1;
+    var integer: best is 0;
+    var integer: bestDistance is 0;
+    var integer: column is 1;
+  begin
+    distances := length(graph) times INFINITY;
+    visited := length(graph) times FALSE;
+    distances[source + 1] := 0;
+    for iteration range 0 to length(graph) - 1 do
+      best := 0;
+      bestDistance := INFINITY;
+      for vertex range 1 to length(graph) do
+        if not visited[vertex] and distances[vertex] < bestDistance then
+          bestDistance := distances[vertex];
+          best := vertex - 1;
+        end if;
+      end for;
+      u := best;
+      visited[u + 1] := TRUE;
+      for column range 1 to length(graph[u + 1]) do
+        if graph[u + 1][column] > 0 and not visited[column] and
+           distances[column] > distances[u + 1] + graph[u + 1][column] then
+          distances[column] := distances[u + 1] + graph[u + 1][column];
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times 0 times 0;
+  begin
+    graph := [] ([] (0, 4, 0, 0, 0, 0, 0, 8, 0),
+                 [] (4, 0, 8, 0, 0, 0, 0, 11, 0),
+                 [] (0, 8, 0, 7, 0, 4, 0, 0, 2),
+                 [] (0, 0, 7, 0, 9, 14, 0, 0, 0),
+                 [] (0, 0, 0, 9, 0, 10, 0, 0, 0),
+                 [] (0, 0, 4, 14, 10, 0, 2, 0, 0),
+                 [] (0, 0, 0, 0, 0, 2, 0, 1, 6),
+                 [] (8, 11, 0, 0, 0, 0, 1, 0, 7),
+                 [] (0, 0, 2, 0, 0, 0, 6, 7, 0));
+    check(dijkstraAlternate(graph, 0) =
+          [] (0, 4, 12, 19, 21, 11, 9, 8, 14),
+          "nine vertex graph matches the reference distances");
+
+    graph := [] ([] (0, 2, 0), [] (0, 0, 3), [] (0, 0, 0));
+    check(dijkstraAlternate(graph, 0) = [] (0, 2, 5),
+          "directed path accumulates distances");
+
+    graph := [] ([] (0), [] (0));
+    check(dijkstraAlternate(graph, 0) = [] (0, INFINITY),
+          "unreachable vertex is infinite");
+    check(minimumDistance([] (1, 2, 3), [] (FALSE, FALSE, TRUE)) = 0,
+          "minimum unvisited index is zero");
+    check(dijkstraAlternate([] ([] (0)), 0) = [] (0),
+          "single vertex distance is zero");
+    finishTests("dijkstra_alternate");
+  end func;

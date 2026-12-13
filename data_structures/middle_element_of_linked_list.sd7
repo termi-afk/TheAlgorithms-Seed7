@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Middle element of a linked list                                 *)
+(*  Ported from TheAlgorithms/Python: data_structures/linked_list/  *)
+(*  middle_element_of_linked_list.py                                *)
+(**
+ *  Nodes are stored in a ``data`` array with a ``nextIndex`` array
+ *  (0 is nil).  ``push`` prepends a node, as in the original.
+ *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: LinkedList is new struct
+    var array integer: data is 0 times 0;
+    var array integer: nextIndex is 0 times 0;
+    var integer: head is 0;
+  end struct;
+
+(**
+ *  Prepend ``value`` and return the new head data.
+ *)
+const func integer: push (inout LinkedList: list, in integer: value) is func
+  result
+    var integer: headValue is 0;
+  local
+    var integer: newIndex is 0;
+  begin
+    list.data &:= value;
+    list.nextIndex &:= list.head;
+    newIndex := length(list.data);
+    list.nextIndex[newIndex] := list.head;
+    list.head := newIndex;
+    headValue := value;
+  end func;
+
+(**
+ *  Return a one-element array with the middle value, or an empty
+ *  array when the list is empty.
+ *)
+const func array integer: middleElement (in LinkedList: list) is func
+  result
+    var array integer: middle is 0 times 0;
+  local
+    var integer: slow is 0;
+    var integer: fast is 0;
+  begin
+    if list.head <> 0 then
+      slow := list.head;
+      fast := list.head;
+      while fast <> 0 and list.nextIndex[fast] <> 0 do
+        fast := list.nextIndex[list.nextIndex[fast]];
+        slow := list.nextIndex[slow];
+      end while;
+      middle &:= list.data[slow];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var LinkedList: list is LinkedList.value;
+    var array integer: pushed is [] (5, 6, 8, 8, 10, 12, 17, 7, 3, 20, -20);
+    var integer: value is 0;
+  begin
+    check(middleElement(list) = (0 times 0), "empty list has no middle element");
+
+    for value range pushed do
+      check(push(list, value) = value, "push returns the new head");
+    end for;
+    check(list.data = [] (5, 6, 8, 8, 10, 12, 17, 7, 3, 20, -20),
+          "push appends nodes in insertion order");
+    check(middleElement(list) = [] (12), "middle of eleven elements is 12");
+
+    list := LinkedList.value;
+    check(push(list, 42) = 42, "push onto an empty list");
+    check(middleElement(list) = [] (42), "single element is the middle");
+    finishTests("middle_element_of_linked_list");
+  end func;

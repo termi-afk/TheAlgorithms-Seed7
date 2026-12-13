@@ -1,0 +1,241 @@
+(********************************************************************)
+(*  Recursive binary search tree with parent links                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/binary_tree/binary_search_tree_recursive.py     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: BST is new struct
+    var array integer: label is 256 times 0;
+    var array integer: parent is 256 times 0;
+    var array integer: left is 256 times 0;
+    var array integer: right is 256 times 0;
+    var integer: nodeCount is 0;
+    var integer: root is 0;
+  end struct;
+
+const func integer: newNode (inout BST: tree, in integer: label,
+                             in integer: parent) is func
+  result
+    var integer: node is 0;
+  begin
+    incr(tree.nodeCount);
+    node := tree.nodeCount;
+    tree.label[node] := label;
+    tree.parent[node] := parent;
+    tree.left[node] := 0;
+    tree.right[node] := 0;
+  end func;
+
+const func integer: putNode (inout BST: tree, in integer: node,
+                             in integer: label, in integer: parent,
+                             inout boolean: duplicate) is func
+  result
+    var integer: root is 0;
+  begin
+    if node = 0 then
+      root := newNode(tree, label, parent);
+    elsif label < tree.label[node] then
+      root := node;
+      tree.left[node] := putNode(tree, tree.left[node], label, node, duplicate);
+    elsif label > tree.label[node] then
+      root := node;
+      tree.right[node] := putNode(tree, tree.right[node], label, node, duplicate);
+    else
+      duplicate := TRUE;
+      root := node;
+    end if;
+  end func;
+
+const proc: put (inout BST: tree, in integer: label) is func
+  local
+    var boolean: duplicate is FALSE;
+  begin
+    tree.root := putNode(tree, tree.root, label, 0, duplicate);
+  end func;
+
+const func integer: searchNode (in BST: tree, in integer: node,
+                                in integer: label) is func
+  result
+    var integer: found is 0;
+  begin
+    if node <> 0 then
+      if label < tree.label[node] then
+        found := searchNode(tree, tree.left[node], label);
+      elsif label > tree.label[node] then
+        found := searchNode(tree, tree.right[node], label);
+      else
+        found := node;
+      end if;
+    end if;
+  end func;
+
+const func integer: search (in BST: tree, in integer: label) is
+  return searchNode(tree, tree.root, label);
+
+(**
+ *  Replace ``node`` by ``newChild`` in its parent (or as the root).
+ *)
+const proc: reassignNodes (inout BST: tree, in integer: node,
+                           in integer: newChild) is func
+  local
+    var integer: parentNode is 0;
+  begin
+    if newChild <> 0 then
+      tree.parent[newChild] := tree.parent[node];
+    end if;
+    parentNode := tree.parent[node];
+    if parentNode <> 0 then
+      if tree.right[parentNode] = node then
+        tree.right[parentNode] := newChild;
+      else
+        tree.left[parentNode] := newChild;
+      end if;
+    else
+      tree.root := newChild;
+    end if;
+  end func;
+
+(**
+ *  Return the left-most node of the subtree, unlinking it from its
+ *  parent as the upstream helper does.
+ *)
+const func integer: lowestNode (inout BST: tree, in integer: node) is func
+  result
+    var integer: lowest is 0;
+  begin
+    if tree.left[node] <> 0 then
+      lowest := lowestNode(tree, tree.left[node]);
+    else
+      lowest := node;
+      reassignNodes(tree, node, tree.right[node]);
+    end if;
+  end func;
+
+const func boolean: removeLabel (inout BST: tree, in integer: label) is func
+  result
+    var boolean: removed is FALSE;
+  local
+    var integer: node is 0;
+    var integer: low is 0;
+  begin
+    node := search(tree, label);
+    if node <> 0 then
+      if tree.right[node] <> 0 and tree.left[node] <> 0 then
+        low := lowestNode(tree, tree.right[node]);
+        tree.left[low] := tree.left[node];
+        tree.right[low] := tree.right[node];
+        tree.parent[tree.left[node]] := low;
+        if tree.right[node] <> 0 then
+          tree.parent[tree.right[node]] := low;
+        end if;
+        reassignNodes(tree, node, low);
+      elsif tree.right[node] = 0 and tree.left[node] <> 0 then
+        reassignNodes(tree, node, tree.left[node]);
+      elsif tree.right[node] <> 0 and tree.left[node] = 0 then
+        reassignNodes(tree, node, tree.right[node]);
+      else
+        reassignNodes(tree, node, 0);
+      end if;
+      removed := TRUE;
+    end if;
+  end func;
+
+const func boolean: exists (in BST: tree, in integer: label) is
+  return search(tree, label) <> 0;
+
+const func integer: maxLabel (in BST: tree) is func
+  result
+    var integer: label is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := tree.root;
+    while tree.right[node] <> 0 do
+      node := tree.right[node];
+    end while;
+    label := tree.label[node];
+  end func;
+
+const func integer: minLabel (in BST: tree) is func
+  result
+    var integer: label is 0;
+  local
+    var integer: node is 0;
+  begin
+    node := tree.root;
+    while tree.left[node] <> 0 do
+      node := tree.left[node];
+    end while;
+    label := tree.label[node];
+  end func;
+
+const proc: inorder (in BST: tree, in integer: node,
+                     inout array integer: values) is func
+  begin
+    if node <> 0 then
+      inorder(tree, tree.left[node], values);
+      values &:= [] (tree.label[node]);
+      inorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: preorder (in BST: tree, in integer: node,
+                      inout array integer: values) is func
+  begin
+    if node <> 0 then
+      values &:= [] (tree.label[node]);
+      preorder(tree, tree.left[node], values);
+      preorder(tree, tree.right[node], values);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var BST: tree is BST.value;
+    var array integer: inputs is [] (8, 3, 6, 1, 10, 14, 13, 4, 7, 5);
+    var array integer: values is 0 times 0;
+    var integer: index is 1;
+  begin
+    check(tree.root = 0, "a new tree is empty");
+    for index range 1 to length(inputs) do
+      put(tree, inputs[index]);
+    end for;
+    check(tree.root = 1 and tree.label[tree.root] = 8 and tree.parent[1] = 0,
+          "first value becomes the root without a parent");
+    check(tree.label[tree.left[tree.root]] = 3 and
+          tree.parent[tree.left[tree.root]] = tree.root,
+          "left child points back at the root");
+    check(tree.nodeCount = 10, "ten distinct values inserted");
+
+    put(tree, 6);
+    check(tree.nodeCount = 10, "duplicate insertion is ignored");
+    check(exists(tree, 6) and exists(tree, 13) and not exists(tree, -1),
+          "membership checks");
+
+    inorder(tree, tree.root, values);
+    check(values = [] (1, 3, 4, 5, 6, 7, 8, 10, 13, 14),
+          "inorder traversal is sorted");
+    values := 0 times 0;
+    preorder(tree, tree.root, values);
+    check(values = [] (8, 3, 1, 6, 4, 5, 7, 10, 14, 13),
+          "preorder traversal matches the tree shape");
+    check(maxLabel(tree) = 14 and minLabel(tree) = 1, "maximum and minimum");
+
+    check(search(tree, 6) <> 0 and tree.label[search(tree, 6)] = 6,
+          "search returns the matching node");
+
+    check(removeLabel(tree, 13), "delete the leaf 13");
+    check(tree.label[tree.right[tree.right[tree.root]]] = 14 and
+          tree.left[tree.right[tree.right[tree.root]]] = 0,
+          "thirteen is gone and fourteen has no children");
+    check(removeLabel(tree, 7) and removeLabel(tree, 6) and
+          removeLabel(tree, 3), "remove an inner chain");
+    values := 0 times 0;
+    inorder(tree, tree.root, values);
+    check(values = [] (1, 4, 5, 8, 10, 14), "inorder after removals");
+    check(not removeLabel(tree, 99), "removing an absent value reports false");
+    finishTests("binary_search_tree_recursive");
+  end func;
