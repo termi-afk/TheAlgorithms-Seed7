@@ -157,7 +157,7 @@ def main() -> None:
         "",
     ]
     for category in CATEGORIES:
-        programs = sorted((ROOT / category).glob("*.sd7")) if (ROOT / category).is_dir() else []
+        programs = sorted((ROOT / category).rglob("*.sd7")) if (ROOT / category).is_dir() else []
         if not programs:
             continue
         directory.append(f"## {category} ({len(programs)})")

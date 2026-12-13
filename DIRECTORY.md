@@ -1400,7 +1400,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `computer_vision/pooling_functions.sd7`
 * `computer_vision/vision_transformer.sd7`
 
-## digital_image_processing (19)
+## digital_image_processing (20)
 
 * `digital_image_processing/bilateral_filter.sd7`
 * `digital_image_processing/burkes.sd7`
@@ -1419,6 +1419,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `digital_image_processing/local_binary_pattern.sd7`
 * `digital_image_processing/median_filter.sd7`
 * `digital_image_processing/resize.sd7`
+* `digital_image_processing/rotation/rotation.sd7`
 * `digital_image_processing/sepia.sd7`
 * `digital_image_processing/sobel_filter.sd7`
 
