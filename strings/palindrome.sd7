@@ -1,0 +1,174 @@
+(********************************************************************)
+(*  Palindrome checks                                               *)
+(*  Ported from TheAlgorithms/Python: strings/palindrome.py         *)
+(*                                                                  *)
+(*  Five implementations: two-pointer, half traversal, recursion,    *)
+(*  slicing with reverse, and the relaxed case/space/punctuation     *)
+(*  variant.  The upstream timing benchmark is not part of the port. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array string: testKeys is [] ("MALAYALAM", "String", "rotor", "level",
+                                   "A", "BB", "ABC", "amanaplanacanalpanama",
+                                   "abcdba", "AB", "");
+const array boolean: testValues is [] (TRUE, FALSE, TRUE, TRUE,
+                                       TRUE, TRUE, FALSE, TRUE,
+                                       FALSE, FALSE, TRUE);
+
+const func boolean: isAlphaChar (in char: ch) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := (ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z');
+  end func;
+
+const func boolean: isDigitChar (in char: ch) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := ch >= '0' and ch <= '9';
+  end func;
+
+(**
+ *  Two-pointer palindrome check.
+ *)
+const func boolean: isPalindrome (in string: text) is func
+  result
+    var boolean: palindrome is TRUE;
+  local
+    var integer: start is 1;
+    var integer: finish is 0;
+  begin
+    start := 1;
+    finish := length(text);
+    while start < finish do
+      if text[start] = text[finish] then
+        incr(start);
+        decr(finish);
+      else
+        palindrome := FALSE;
+        start := finish;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Compare the first half with the mirrored second half.
+ *)
+const func boolean: isPalindromeTraversal (in string: text) is func
+  result
+    var boolean: palindrome is TRUE;
+  local
+    var integer: index is 1;
+    var integer: half is 0;
+  begin
+    half := length(text) div 2;
+    for index range 1 to half do
+      if text[index] <> text[length(text) - index + 1] then
+        palindrome := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Recursively strip matching first and last characters.
+ *)
+const func boolean: isPalindromeRecursive (in string: text) is func
+  result
+    var boolean: palindrome is TRUE;
+  local
+    var string: inner is "";
+  begin
+    if length(text) > 1 then
+      if text[1] = text[length(text)] then
+        if length(text) > 2 then
+          inner := text[2 .. length(text) - 1];
+        end if;
+        palindrome := isPalindromeRecursive(inner);
+      else
+        palindrome := FALSE;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Compare the string with its reverse.
+ *)
+const func boolean: isPalindromeSlice (in string: text) is func
+  result
+    var boolean: palindrome is FALSE;
+  begin
+    palindrome := text = reverse(text);
+  end func;
+
+(**
+ *  Ignore case, spaces and punctuation before checking.
+ *)
+const func boolean: isPalindromeIgnoreCaseAndSpaces (in string: text) is func
+  result
+    var boolean: palindrome is FALSE;
+  local
+    var string: filtered is "";
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(text) do
+      ch := text[index];
+      if isAlphaChar(ch) or isDigitChar(ch) then
+        filtered &:= lower(ch);
+      end if;
+    end for;
+    palindrome := filtered = reverse(filtered);
+  end func;
+
+const func boolean: allBasicMatch (in integer: which) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: index is 1;
+    var boolean: actual is FALSE;
+  begin
+    for index range 1 to length(testKeys) do
+      case which of
+        when {1}: actual := isPalindrome(testKeys[index]);
+        when {2}: actual := isPalindromeTraversal(testKeys[index]);
+        when {3}: actual := isPalindromeRecursive(testKeys[index]);
+        when {4}: actual := isPalindromeSlice(testKeys[index]);
+        otherwise: actual := FALSE;
+      end case;
+      if actual <> testValues[index] then
+        ok := FALSE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array string: relaxedKeys is [] ("A man a plan a canal Panama",
+                                         "Was it a car or a cat I saw?",
+                                         "Hello World", "Never Odd or Even",
+                                         "", " !?. ", "1a2");
+    var array boolean: relaxedValues is [] (TRUE, TRUE, FALSE, TRUE,
+                                            TRUE, TRUE, FALSE);
+    var boolean: ok is TRUE;
+    var integer: index is 1;
+  begin
+    check(allBasicMatch(1), "two-pointer implementation matches test data");
+    check(allBasicMatch(2), "half-traversal implementation matches test data");
+    check(allBasicMatch(3), "recursive implementation matches test data");
+    check(allBasicMatch(4), "slice/reverse implementation matches test data");
+
+    for index range 1 to length(relaxedKeys) do
+      if isPalindromeIgnoreCaseAndSpaces(relaxedKeys[index]) <>
+         relaxedValues[index] then
+        ok := FALSE;
+      end if;
+    end for;
+    check(ok, "case/space/punctuation-insensitive implementation");
+
+    check(isPalindrome(""), "empty string is a palindrome");
+    check(not isPalindrome("ab"), "ab is not a palindrome");
+    finishTests("palindrome");
+  end func;

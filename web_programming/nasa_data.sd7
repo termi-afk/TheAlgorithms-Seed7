@@ -1,0 +1,279 @@
+(********************************************************************)
+(*  NASA data                                                       *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/nasa_data.py                                    *)
+(*                                                                  *)
+(*  APOD request URLs, the archive search URL, image filename        *)
+(*  extraction and the archive description lookup are ported.       *)
+(*  Fixture JSON replaces the network requests; writing the image  *)
+(*  file to disk is transport and is not performed.                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: APOD_URL is "https://api.nasa.gov/planetary/apod";
+const string: ARCHIVE_URL is "https://images-api.nasa.gov/search";
+const string: HEX_DIGITS is "0123456789ABCDEF";
+
+(**
+ *  Percent-encode a query parameter value (RFC 3986 unreserved set).
+ *)
+const func string: urlEncode (in string: value) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(value) do
+      ch := value[index];
+      if ch in {'A' .. 'Z'} or ch in {'a' .. 'z'} or
+          ch in {'0' .. '9'} or ch = '-' or ch = '_' or
+          ch = '.' or ch = '~' then
+        encoded &:= str(ch);
+      else
+        encoded &:= "%" & str(HEX_DIGITS[ord(ch) div 16 + 1]) &
+                    str(HEX_DIGITS[ord(ch) mod 16 + 1]);
+      end if;
+    end for;
+  end func;
+
+const func string: apodUrl (in string: apiKey) is
+  return APOD_URL & "?api_key=" & urlEncode(apiKey);
+
+const func string: archiveUrl (in string: query) is
+  return ARCHIVE_URL & "?q=" & urlEncode(query);
+
+(**
+ *  ``img_url.split("/")[-1]``: the file name at the end of the URL.
+ *)
+const func string: imageName (in string: url) is func
+  result
+    var string: name is "";
+  local
+    var integer: index is 0;
+    var integer: lastSlash is 0;
+  begin
+    for index range 1 to length(url) do
+      if url[index] = '/' then
+        lastSlash := index;
+      end if;
+    end for;
+    if lastSlash = 0 then
+      name := url;
+    else
+      name := url[lastSlash + 1 ..];
+    end if;
+  end func;
+
+(**
+ *  ``f"{path}/{img_name}"`` used as the download destination.
+ *)
+const func string: imagePath (in string: path, in string: imageUrl) is
+  return path & "/" & imageName(imageUrl);
+
+(**
+ *  Position of the closing delimiter matching ``openPos``.
+ *  ``openChar``/``closeChar`` are ``{``/``}`` or ``[``/``]``.
+ *)
+const func integer: matchingDelimiter (in string: json, in integer: openPos,
+                                       in char: openChar,
+                                       in char: closeChar) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = openChar then
+          incr(depth);
+        elsif json[index] = closeChar then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  The object stored under ``field`` or "" when absent.
+ *)
+const func string: objectAfter (in string: json, in string: field) is func
+  result
+    var string: obj is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: open is 0;
+    var integer: close is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      open := pos(json, "{", fieldPos);
+      if open <> 0 then
+        close := matchingDelimiter(json, open, '{', '}');
+        if close <> 0 then
+          obj := json[open .. close];
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  The array stored under ``field`` or "" when absent.
+ *)
+const func string: arrayAfter (in string: json, in string: field) is func
+  result
+    var string: arr is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: open is 0;
+    var integer: close is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      open := pos(json, "[", fieldPos);
+      if open <> 0 then
+        close := matchingDelimiter(json, open, '[', ']');
+        if close <> 0 then
+          arr := json[open .. close];
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Read the string stored under ``field`` from a flat object.
+ *)
+const func string: stringField (in string: json, in string: field) is func
+  result
+    var string: value is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: index is 1;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      index := pos(json, ":", fieldPos) + 1;
+      while index <= length(json) and
+          (json[index] = ' ' or json[index] = '\t' or
+           json[index] = '\n' or json[index] = '\r') do
+        incr(index);
+      end while;
+      if index <= length(json) and json[index] = '"' then
+        incr(index);
+        while index <= length(json) and json[index] <> '"' do
+          value &:= str(json[index]);
+          incr(index);
+        end while;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Top-level objects of a JSON array.
+ *)
+const func array string: jsonObjects (in string: json) is func
+  result
+    var array string: objects is 0 times "";
+  local
+    var integer: index is 1;
+    var integer: closePos is 0;
+  begin
+    while index <= length(json) do
+      if json[index] = '{' then
+        closePos := matchingDelimiter(json, index, '{', '}');
+        if closePos = 0 then
+          index := length(json) + 1;
+        else
+          objects &:= json[index .. closePos];
+          index := closePos + 1;
+        end if;
+      else
+        incr(index);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  ``get_apod_data(...)["url"]``.
+ *)
+const func string: apodImageUrl (in string: json) is
+  return stringField(json, "url");
+
+(**
+ *  ``archive["collection"]["items"][0]["data"][0]["description"]``.
+ *)
+const func string: firstArchiveDescription (in string: json) is func
+  result
+    var string: description is "";
+  local
+    var string: collection is "";
+    var string: items is "";
+    var array string: itemObjects is 0 times "";
+    var string: data is "";
+    var array string: dataObjects is 0 times "";
+  begin
+    collection := objectAfter(json, "collection");
+    items := arrayAfter(collection, "items");
+    itemObjects := jsonObjects(items);
+    if length(itemObjects) >= 1 then
+      data := arrayAfter(itemObjects[1], "data");
+      dataObjects := jsonObjects(data);
+      if length(dataObjects) >= 1 then
+        description := stringField(dataObjects[1], "description");
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: apodJson is
+      "{\"date\":\"2024-01-01\",\"title\":\"A New Year\"," &
+      "\"url\":\"https://apod.nasa.gov/apod/image/2401/new_year.jpg\"," &
+      "\"media_type\":\"image\"}";
+    var string: archiveJson is
+      "{\"collection\":{\"items\":[{\"href\":\"https://images-assets.nasa.gov/x\"," &
+      "\"data\":[{\"nasa_id\":\"x\",\"description\":\"Apollo 2011 mission " &
+      "photographs.\"}]},{\"data\":[{\"description\":\"second\"}]}]}}";
+  begin
+    check(apodUrl("DEMO_KEY") =
+          "https://api.nasa.gov/planetary/apod?api_key=DEMO_KEY",
+          "builds the APOD url");
+    check(archiveUrl("apollo 2011") =
+          "https://images-api.nasa.gov/search?q=apollo%202011",
+          "builds and encodes the archive search url");
+    check(imageName("https://apod.nasa.gov/apod/image/2401/new_year.jpg") =
+          "new_year.jpg", "extracts the image file name");
+    check(imageName("photo.png") = "photo.png",
+          "keeps a bare file name unchanged");
+    check(apodImageUrl(apodJson) =
+          "https://apod.nasa.gov/apod/image/2401/new_year.jpg",
+          "reads the APOD image url");
+    check(imagePath(".", apodImageUrl(apodJson)) = "./new_year.jpg",
+          "builds the download path");
+    check(firstArchiveDescription(archiveJson) =
+          "Apollo 2011 mission photographs.",
+          "reads the first archive description");
+    check(firstArchiveDescription("{\"collection\":{\"items\":[]}}") = "",
+          "returns an empty description for no items");
+    finishTests("nasa_data");
+  end func;

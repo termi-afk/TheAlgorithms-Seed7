@@ -1,0 +1,112 @@
+(********************************************************************)
+(*  m-coloring problem                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/m_coloring_problem.py                              *)
+(*                                                                  *)
+(*  Upstream vertices are numbered from 0; this port uses Seed7      *)
+(*  arrays and therefore numbers them from 1.  Colors are 1-based.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Check whether ``color`` may be assigned to ``node`` without
+ *  colliding with a colored neighbour.
+ *)
+const func boolean: isSafe (in integer: node, in integer: color,
+                            in array array integer: graph,
+                            in integer: numVertices,
+                            in array integer: col) is func
+  result
+    var boolean: safe is TRUE;
+  local
+    var integer: neighbour is 1;
+  begin
+    for neighbour range 1 to numVertices do
+      if graph[node][neighbour] = 1 and col[neighbour] = color then
+        safe := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Recursively try to color ``node`` and the remaining vertices.
+ *)
+const func boolean: solve (in integer: node, inout array integer: col,
+                           in integer: maxColors, in integer: numVertices,
+                           in array array integer: graph) is func
+  result
+    var boolean: possible is FALSE;
+  local
+    var integer: color is 1;
+  begin
+    if node > numVertices then
+      possible := TRUE;
+    else
+      color := 1;
+      while color <= maxColors and not possible do
+        if isSafe(node, color, graph, numVertices, col) then
+          col[node] := color;
+          if solve(node + 1, col, maxColors, numVertices, graph) then
+            possible := TRUE;
+          else
+            col[node] := 0;
+          end if;
+        end if;
+        incr(color);
+      end while;
+    end if;
+  end func;
+
+(**
+ *  TRUE when the graph can be colored with at most ``maxColors``.
+ *)
+const func boolean: graphColoring (in array array integer: graph,
+                                   in integer: maxColors,
+                                   in integer: numVertices) is func
+  result
+    var boolean: possible is FALSE;
+  local
+    var array integer: col is 0 times 0;
+  begin
+    col := numVertices times 0;
+    possible := solve(1, col, maxColors, numVertices, graph);
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: graph is 0 times (0 times 0);
+    var array integer: colors is 0 times 0;
+  begin
+    graph := [] ([] (0, 1), [] (1, 0));
+    check(not isSafe(1, 1, graph, 2, [] (0, 1)),
+          "neighbour already uses the color");
+    check(isSafe(1, 2, graph, 2, [] (0, 1)),
+          "a different color is safe");
+    colors := [] (0, 0);
+    check(solve(1, colors, 2, 2, graph), "two node graph is 2-colorable");
+
+    graph := [] ([] (0, 1, 0), [] (1, 0, 1), [] (0, 1, 0));
+    colors := [] (0, 0, 0);
+    check(solve(1, colors, 3, 3, graph), "path is 3-colorable");
+    colors := [] (0, 0, 0);
+    check(solve(1, colors, 2, 3, graph), "path is 2-colorable");
+    check(graphColoring(graph, 2, 3), "path coloring wrapper");
+
+    graph := [] ([] (0, 1, 1), [] (1, 0, 1), [] (1, 1, 0));
+    check(graphColoring(graph, 3, 3), "triangle needs three colors");
+    check(not graphColoring(graph, 2, 3), "triangle is not 2-colorable");
+
+    graph := [] ([] (0, 1, 1, 1), [] (1, 0, 1, 1),
+                 [] (1, 1, 0, 1), [] (1, 1, 1, 0));
+    check(not graphColoring(graph, 3, 4), "K4 is not 3-colorable");
+    check(graphColoring(graph, 4, 4), "K4 is 4-colorable");
+
+    graph := [] ([] (0));
+    check(graphColoring(graph, 1, 1), "single vertex");
+    graph := 0 times (0 times 0);
+    check(graphColoring(graph, 2, 0), "empty graph");
+    finishTests("m_coloring_problem");
+  end func;

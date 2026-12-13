@@ -1,0 +1,194 @@
+(********************************************************************)
+(*  Crypto price                                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/crypto_price.py                                 *)
+(*                                                                  *)
+(*  The HTTP call is not part of the port; the response parsing and *)
+(*  conversion logic are exercised with embedded JSON fixtures.     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const string: COINGECKO_URL is
+  "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd";
+
+(**
+ *  Position of the closing brace matching the ``{`` at ``openPos``.
+ *  Braces inside JSON strings are ignored.
+ *)
+const func integer: matchingBrace (in string: json, in integer: openPos) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = '{' then
+          incr(depth);
+        elsif json[index] = '}' then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Return the JSON object stored under ``key`` or "" when it is absent.
+ *)
+const func string: objectAfter (in string: json, in string: field) is func
+  result
+    var string: obj is "";
+  local
+    var integer: keyPos is 0;
+    var integer: colon is 0;
+    var integer: open is 0;
+    var integer: close is 0;
+  begin
+    keyPos := pos(json, "\"" & field & "\"");
+    if keyPos <> 0 then
+      colon := pos(json, ":", keyPos);
+      if colon <> 0 then
+        open := pos(json, "{", colon);
+        if open <> 0 then
+          close := matchingBrace(json, open);
+          if close <> 0 then
+            obj := json[open .. close];
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Read the number stored under ``key``; 0.0 when absent or malformed.
+ *)
+const func float: numberAfter (in string: json, in string: field) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: keyPos is 0;
+    var integer: colon is 0;
+    var integer: start is 0;
+    var integer: stop is 0;
+  begin
+    keyPos := pos(json, "\"" & field & "\"");
+    if keyPos <> 0 then
+      colon := pos(json, ":", keyPos);
+      if colon <> 0 then
+        start := colon + 1;
+        while start <= length(json) and
+            (json[start] = ' ' or json[start] = '\t' or
+             json[start] = '\n' or json[start] = '\r') do
+          incr(start);
+        end while;
+        stop := start;
+        while stop <= length(json) and
+            (json[stop] in {'0' .. '9'} or json[stop] = '-' or
+             json[stop] = '+' or json[stop] = '.' or
+             json[stop] = 'e' or json[stop] = 'E') do
+          incr(stop);
+        end while;
+        if stop > start then
+          value := float(json[start .. stop - 1]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Extract ``["ethereum"]["usd"]`` from a CoinGecko response.
+ *)
+const func float: ethPriceFromJson (in string: json) is func
+  result
+    var float: price is 0.0;
+  local
+    var string: ethereum is "";
+  begin
+    ethereum := objectAfter(json, "ethereum");
+    price := numberAfter(ethereum, "usd");
+  end func;
+
+(**
+ *  Convert an ETH amount using a known USD price.
+ *)
+const func float: ethToUsd (in float: ethAmount, in float: price) is
+  return ethAmount * price;
+
+(**
+ *  Render a dollar amount with exactly two decimals.
+ *)
+const func string: formatUsd (in float: value) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: cents is 0;
+    var integer: whole is 0;
+    var integer: fraction is 0;
+    var string: fractionText is "";
+  begin
+    cents := round(round10(value * 100.0, 0));
+    whole := cents div 100;
+    fraction := cents mod 100;
+    fractionText := str(fraction);
+    if length(fractionText) < 2 then
+      fractionText := "0" & fractionText;
+    end if;
+    rendered := str(whole) & "." & fractionText;
+  end func;
+
+(**
+ *  The line printed by the upstream ``__main__`` block.
+ *)
+const func string: conversionReport (in float: ethAmount,
+                                     in float: price) is
+  return str(ethAmount) & " ETH = $" &
+         formatUsd(ethToUsd(ethAmount, price)) & " USD";
+
+const proc: main is func
+  local
+    var string: simpleJson is
+      "{\"ethereum\":{\"usd\":3123.45}}";
+    var string: spacedJson is
+      "{\"ethereum\": {\"usd\": 2500.0}}";
+  begin
+    check(COINGECKO_URL =
+          "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
+          "uses the CoinGecko simple price url");
+    check(ethPriceFromJson(simpleJson) = 3123.45,
+          "reads the ethereum usd price");
+    check(ethPriceFromJson(spacedJson) = 2500.0,
+          "tolerates whitespace in the response");
+    check(ethPriceFromJson("{\"bitcoin\":{\"usd\":10.0}," &
+          "\"ethereum\":{\"usd\":20.0}}") = 20.0,
+          "selects the ethereum object");
+    check(ethPriceFromJson("{\"ethereum\":{}}") = 0.0,
+          "returns zero when usd is missing");
+    check(ethToUsd(2.0, 3123.45) = 6246.9,
+          "multiplies the amount by the price");
+    check(formatUsd(6246.9) = "6246.90",
+          "formats dollars with two decimals");
+    check(conversionReport(2.0, 3123.45) = "2.0 ETH = $6246.90 USD",
+          "renders the conversion report");
+    finishTests("crypto_price");
+  end func;

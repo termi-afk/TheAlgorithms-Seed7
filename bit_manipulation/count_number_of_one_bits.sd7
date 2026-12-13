@@ -1,0 +1,139 @@
+(********************************************************************)
+(*  Count the number of one bits                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  bit_manipulation/count_number_of_one_bits.py                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+(**
+ *  Count set bits with Brian Kernighan's algorithm.
+ *)
+const func integer: get_set_bits_count_using_brian_kernighans_algorithm
+    (in integer: number) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: n is 0;
+  begin
+    if number < 0 then
+      raise RANGE_ERROR;
+    end if;
+    n := number;
+    while n <> 0 do
+      n := integer(bin64(n) & bin64(n - 1));
+      incr(result);
+    end while;
+  end func;
+
+(**
+ *  Count set bits by testing the least significant bit and shifting.
+ *)
+const func integer: get_set_bits_count_using_modulo_operator
+    (in integer: number) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: n is 0;
+  begin
+    if number < 0 then
+      raise RANGE_ERROR;
+    end if;
+    n := number;
+    while n <> 0 do
+      if n mod 2 = 1 then
+        incr(result);
+      end if;
+      n := n >> 1;
+    end while;
+  end func;
+
+(**
+ *  Return the number of set bits in ``value`` as a lookup table entry.
+ *)
+const func integer: lookup_popcount (in integer: value) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: n is 0;
+  begin
+    n := value;
+    while n <> 0 do
+      if (bin64(n) & bin64(1)) <> bin64(0) then
+        incr(count);
+      end if;
+      n := n >> 1;
+    end while;
+  end func;
+
+(**
+ *  Count set bits of a 32-bit number by splitting it into four
+ *  bytes and looking each byte up in a precomputed table.
+ *)
+const func integer: get_set_bits_count_using_lookup_table
+    (in integer: number) is func
+  result
+    var integer: result is 0;
+  local
+    var array integer: lookupTable is 256 times 0;
+    var integer: index is 0;
+    var integer: n is 0;
+  begin
+    if number < 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 0 to 255 do
+      lookupTable[index + 1] := lookup_popcount(index);
+    end for;
+    n := number;
+    for index range 1 to 4 do
+      result +:= lookupTable[(n mod 256) + 1];
+      n := n >> 8;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+    var array integer: numbers is [] (25, 37, 21, 58, 0, 256, 1023, 1024);
+    var integer: index is 0;
+    var integer: number is 0;
+    var boolean: allAgree is TRUE;
+  begin
+    check(get_set_bits_count_using_brian_kernighans_algorithm(25) = 3,
+          "Brian Kernighan: 25 has three set bits");
+    check(get_set_bits_count_using_brian_kernighans_algorithm(58) = 4,
+          "Brian Kernighan: 58 has four set bits");
+    check(get_set_bits_count_using_brian_kernighans_algorithm(1023) = 10,
+          "Brian Kernighan: 1023 has ten set bits");
+    check(get_set_bits_count_using_modulo_operator(37) = 3,
+          "modulo: 37 has three set bits");
+    check(get_set_bits_count_using_modulo_operator(1024) = 1,
+          "modulo: 1024 is a single bit");
+    check(get_set_bits_count_using_lookup_table(21) = 3,
+          "lookup table: 21 has three set bits");
+    check(get_set_bits_count_using_lookup_table(256) = 1,
+          "lookup table: 256 is a single bit");
+
+    for index range 1 to length(numbers) do
+      number := numbers[index];
+      if get_set_bits_count_using_brian_kernighans_algorithm(number) <>
+         get_set_bits_count_using_modulo_operator(number) or
+         get_set_bits_count_using_brian_kernighans_algorithm(number) <>
+         get_set_bits_count_using_lookup_table(number) then
+        allAgree := FALSE;
+      end if;
+    end for;
+    check(allAgree, "all three methods agree");
+
+    block
+      ignore(get_set_bits_count_using_brian_kernighans_algorithm(-1));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "negative input is rejected");
+    finishTests("count_number_of_one_bits");
+  end func;

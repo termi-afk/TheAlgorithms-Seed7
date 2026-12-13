@@ -2,7 +2,7 @@
 
 Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 
-## sorts (57)
+## sorts (58)
 
 * `sorts/adaptive_merge_sort.sd7`
 * `sorts/bead_sort.sd7`
@@ -34,6 +34,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `sorts/msd_radix_sort.sd7`
 * `sorts/natural_sort.sd7`
 * `sorts/odd_even_sort.sd7`
+* `sorts/odd_even_transposition_parallel.sd7`
 * `sorts/odd_even_transposition_single_threaded.sd7`
 * `sorts/pancake_sort.sd7`
 * `sorts/patience_sort.sd7`
@@ -82,7 +83,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `searches/tabu_search.sd7`
 * `searches/ternary_search.sd7`
 
-## data_structures (124)
+## data_structures (130)
 
 * `data_structures/alternate_disjoint_set.sd7`
 * `data_structures/avl_tree.sd7`
@@ -91,6 +92,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `data_structures/binary_search_tree.sd7`
 * `data_structures/binary_search_tree_recursive.sd7`
 * `data_structures/binary_tree_maximum_path_sum.sd7`
+* `data_structures/binary_tree_mirror.sd7`
 * `data_structures/binary_tree_node_sum.sd7`
 * `data_structures/binary_tree_path_sum.sd7`
 * `data_structures/binary_tree_traversals.sd7`
@@ -124,6 +126,8 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `data_structures/hash_table.sd7`
 * `data_structures/hash_table_with_linked_list.sd7`
 * `data_structures/heap.sd7`
+* `data_structures/heap_generic.sd7`
+* `data_structures/hypercube_points.sd7`
 * `data_structures/index_2d_array_in_1d.sd7`
 * `data_structures/infix_to_postfix_conversion.sd7`
 * `data_structures/infix_to_prefix_conversion.sd7`
@@ -132,6 +136,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `data_structures/is_sorted.sd7`
 * `data_structures/is_sum_tree.sd7`
 * `data_structures/kd_node.sd7`
+* `data_structures/kd_tree_example_usage.sd7`
 * `data_structures/kth_element_from_end.sd7`
 * `data_structures/kth_largest_element.sd7`
 * `data_structures/kth_next_greater_element.sd7`
@@ -167,6 +172,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `data_structures/postfix_to_infix_conversion.sd7`
 * `data_structures/prefix_evaluation.sd7`
 * `data_structures/prefix_sum.sd7`
+* `data_structures/prime_numbers.sd7`
 * `data_structures/print_reverse.sd7`
 * `data_structures/priority_queue.sd7`
 * `data_structures/priority_queue_using_list.sd7`
@@ -201,6 +207,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `data_structures/stock_span_problem.sd7`
 * `data_structures/sudoku_solver.sd7`
 * `data_structures/suffix_tree.sd7`
+* `data_structures/suffix_tree_example_usage.sd7`
 * `data_structures/suffix_tree_node.sd7`
 * `data_structures/swap_nodes.sd7`
 * `data_structures/symmetric_tree.sd7`
@@ -209,7 +216,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `data_structures/wavelet_tree.sd7`
 * `data_structures/xor_linked_list.sd7`
 
-## graphs (60)
+## graphs (71)
 
 * `graphs/a_star.sd7`
 * `graphs/ant_colony_optimization_algorithms.sd7`
@@ -222,6 +229,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `graphs/bidirectional_search.sd7`
 * `graphs/boruvka.sd7`
 * `graphs/breadth_first_search.sd7`
+* `graphs/breadth_first_search_2.sd7`
 * `graphs/breadth_first_search_shortest_path.sd7`
 * `graphs/breadth_first_search_shortest_path_2.sd7`
 * `graphs/breadth_first_search_zero_one_shortest_path.sd7`
@@ -231,6 +239,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `graphs/connected_components.sd7`
 * `graphs/deep_clone_graph.sd7`
 * `graphs/depth_first_search.sd7`
+* `graphs/depth_first_search_2.sd7`
 * `graphs/dijkstra.sd7`
 * `graphs/dijkstra_2.sd7`
 * `graphs/dijkstra_algorithm.sd7`
@@ -242,19 +251,23 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `graphs/edmonds_karp_multiple_source_and_sink.sd7`
 * `graphs/eulerian_path_and_circuit_for_undirected_graph.sd7`
 * `graphs/even_tree.sd7`
+* `graphs/finding_bridges.sd7`
 * `graphs/floyd_warshall.sd7`
 * `graphs/frequent_pattern_graph_miner.sd7`
+* `graphs/g_topological_sort.sd7`
 * `graphs/gale_shapley_bigraph.sd7`
 * `graphs/graph_adjacency_list.sd7`
 * `graphs/graph_adjacency_matrix.sd7`
 * `graphs/graph_centrality.sd7`
 * `graphs/graph_list.sd7`
 * `graphs/graph_peripherality.sd7`
+* `graphs/graphs_floyd_warshall.sd7`
 * `graphs/greedy_best_first.sd7`
 * `graphs/greedy_min_vertex_cover.sd7`
 * `graphs/hopcroft_karp.sd7`
 * `graphs/johnson.sd7`
 * `graphs/kahns_algorithm_long.sd7`
+* `graphs/kahns_algorithm_topo.sd7`
 * `graphs/kahns_topological_sort.sd7`
 * `graphs/karger.sd7`
 * `graphs/kruskal.sd7`
@@ -262,6 +275,11 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `graphs/markov_chain.sd7`
 * `graphs/matching_min_vertex_cover.sd7`
 * `graphs/minimum_path_sum.sd7`
+* `graphs/minimum_spanning_tree_boruvka.sd7`
+* `graphs/minimum_spanning_tree_kruskal.sd7`
+* `graphs/minimum_spanning_tree_kruskal2.sd7`
+* `graphs/minimum_spanning_tree_prims.sd7`
+* `graphs/minimum_spanning_tree_prims2.sd7`
 * `graphs/multi_heuristic_astar.sd7`
 * `graphs/page_rank.sd7`
 * `graphs/prim.sd7`
@@ -272,7 +290,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `graphs/topological_sort.sd7`
 * `graphs/travelling_salesman_problem.sd7`
 
-## maths (214)
+## maths (216)
 
 * `maths/abs.sd7`
 * `maths/abundant_numbers.sd7`
@@ -307,6 +325,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `maths/bisection_2.sd7`
 * `maths/brent_method.sd7`
 * `maths/carmichael_number.sd7`
+* `maths/catalan_number.sd7`
 * `maths/catalan_numbers.sd7`
 * `maths/ceil.sd7`
 * `maths/chebyshev_distance.sd7`
@@ -343,6 +362,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `maths/fibonacci.sd7`
 * `maths/find_max.sd7`
 * `maths/find_min.sd7`
+* `maths/first_fundamental_form.sd7`
 * `maths/floor.sd7`
 * `maths/gamma.sd7`
 * `maths/gauss_seidel_method.sd7`
@@ -489,7 +509,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `maths/weird_number.sd7`
 * `maths/zellers_congruence.sd7`
 
-## strings (67)
+## strings (72)
 
 * `strings/aho_corasick.sd7`
 * `strings/alternative_string_arrange.sd7`
@@ -502,8 +522,10 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `strings/boyer_moore_horspool.sd7`
 * `strings/boyer_moore_search.sd7`
 * `strings/bpe_tokenizer.sd7`
+* `strings/camel_case_to_snake_case.sd7`
 * `strings/can_string_be_rearranged_as_palindrome.sd7`
 * `strings/capitalize.sd7`
+* `strings/check_anagrams.sd7`
 * `strings/check_pangram.sd7`
 * `strings/count_vowels.sd7`
 * `strings/count_vowels_consonants.sd7`
@@ -511,10 +533,12 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `strings/damerau_levenshtein_distance.sd7`
 * `strings/detecting_english_programmatically.sd7`
 * `strings/dna.sd7`
+* `strings/edit_distance.sd7`
 * `strings/frequency_finder.sd7`
 * `strings/hamming_distance.sd7`
 * `strings/indian_phone_validator.sd7`
 * `strings/is_contains_unique_chars.sd7`
+* `strings/is_isogram.sd7`
 * `strings/is_isomorphic.sd7`
 * `strings/is_pangram.sd7`
 * `strings/is_polish_national_id.sd7`
@@ -535,6 +559,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `strings/min_window_substring.sd7`
 * `strings/naive_string_search.sd7`
 * `strings/ngram.sd7`
+* `strings/palindrome.sd7`
 * `strings/palindrome_check.sd7`
 * `strings/pig_latin.sd7`
 * `strings/prefix_function.sd7`
@@ -559,7 +584,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `strings/word_patterns.sd7`
 * `strings/z_function.sd7`
 
-## dynamic_programming (49)
+## dynamic_programming (54)
 
 * `dynamic_programming/abbreviation.sd7`
 * `dynamic_programming/all_construct.sd7`
@@ -582,13 +607,17 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `dynamic_programming/longest_common_subsequence.sd7`
 * `dynamic_programming/longest_common_substring.sd7`
 * `dynamic_programming/longest_increasing_subsequence.sd7`
+* `dynamic_programming/longest_increasing_subsequence_iterative.sd7`
+* `dynamic_programming/longest_increasing_subsequence_o_nlogn.sd7`
 * `dynamic_programming/longest_palindromic_subsequence.sd7`
 * `dynamic_programming/longest_repeating_subsequence.sd7`
 * `dynamic_programming/matrix_chain_multiplication.sd7`
+* `dynamic_programming/matrix_chain_order.sd7`
 * `dynamic_programming/max_non_adjacent_sum.sd7`
 * `dynamic_programming/max_product_subarray.sd7`
 * `dynamic_programming/max_subarray_sum.sd7`
 * `dynamic_programming/min_distance_up_bottom.sd7`
+* `dynamic_programming/minimum_coin_change.sd7`
 * `dynamic_programming/minimum_cost_path.sd7`
 * `dynamic_programming/minimum_partition.sd7`
 * `dynamic_programming/minimum_size_subarray_sum.sd7`
@@ -605,6 +634,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `dynamic_programming/smith_waterman.sd7`
 * `dynamic_programming/subset_generation.sd7`
 * `dynamic_programming/subset_sum.sd7`
+* `dynamic_programming/sum_of_subset.sd7`
 * `dynamic_programming/trapped_water.sd7`
 * `dynamic_programming/tribonacci.sd7`
 * `dynamic_programming/viterbi.sd7`
@@ -626,19 +656,23 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `greedy_methods/sliding_window.sd7`
 * `greedy_methods/smallest_range.sd7`
 
-## backtracking (20)
+## backtracking (24)
 
 * `backtracking/all_combinations.sd7`
+* `backtracking/all_permutations.sd7`
 * `backtracking/all_subsequences.sd7`
 * `backtracking/coloring.sd7`
 * `backtracking/combination_sum.sd7`
 * `backtracking/crossword_puzzle_solver.sd7`
 * `backtracking/generate_parentheses.sd7`
+* `backtracking/generate_parentheses_iterative.sd7`
 * `backtracking/hamiltonian_cycle.sd7`
 * `backtracking/knight_tour.sd7`
+* `backtracking/m_coloring_problem.sd7`
 * `backtracking/match_word_pattern.sd7`
 * `backtracking/minimax.sd7`
 * `backtracking/n_queens.sd7`
+* `backtracking/n_queens_math.sd7`
 * `backtracking/permutations.sd7`
 * `backtracking/power_sum.sd7`
 * `backtracking/rat_in_maze.sd7`
@@ -649,24 +683,30 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `backtracking/word_ladder.sd7`
 * `backtracking/word_search.sd7`
 
-## bit_manipulation (29)
+## bit_manipulation (36)
 
 * `bit_manipulation/binary_and_operator.sd7`
 * `bit_manipulation/binary_coded_decimal.sd7`
+* `bit_manipulation/binary_count_setbits.sd7`
 * `bit_manipulation/binary_count_trailing_zeros.sd7`
 * `bit_manipulation/binary_or_operator.sd7`
 * `bit_manipulation/binary_shifts.sd7`
 * `bit_manipulation/binary_twos_complement.sd7`
 * `bit_manipulation/binary_xor_operator.sd7`
 * `bit_manipulation/bitwise_addition_recursive.sd7`
+* `bit_manipulation/count_1s_brian_kernighan_method.sd7`
+* `bit_manipulation/count_number_of_one_bits.sd7`
 * `bit_manipulation/count_set_bits.sd7`
 * `bit_manipulation/excess_3_code.sd7`
 * `bit_manipulation/fast_walsh_hadamard_transform.sd7`
 * `bit_manipulation/find_previous_power_of_two.sd7`
+* `bit_manipulation/find_unique_number.sd7`
 * `bit_manipulation/gray_code.sd7`
+* `bit_manipulation/gray_code_sequence.sd7`
 * `bit_manipulation/highest_set_bit.sd7`
 * `bit_manipulation/index_of_rightmost_set_bit.sd7`
 * `bit_manipulation/is_even.sd7`
+* `bit_manipulation/is_power_of_two.sd7`
 * `bit_manipulation/largest_pow_of_two_le_num.sd7`
 * `bit_manipulation/missing_number.sd7`
 * `bit_manipulation/next_power_of_two.sd7`
@@ -680,8 +720,9 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `bit_manipulation/single_number.sd7`
 * `bit_manipulation/swap_all_odd_and_even_bits.sd7`
 * `bit_manipulation/xor_swap.sd7`
+* `bit_manipulation/xor_swap_two_integers.sd7`
 
-## ciphers (52)
+## ciphers (54)
 
 * `ciphers/a1z26.sd7`
 * `ciphers/affine_cipher.sd7`
@@ -690,6 +731,8 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `ciphers/baconian_cipher.sd7`
 * `ciphers/base16.sd7`
 * `ciphers/base32.sd7`
+* `ciphers/base58.sd7`
+* `ciphers/base64_cipher.sd7`
 * `ciphers/base64_encoding.sd7`
 * `ciphers/base85.sd7`
 * `ciphers/beaufort_cipher.sd7`
@@ -736,7 +779,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `ciphers/xor_cipher.sd7`
 * `ciphers/xtea.sd7`
 
-## conversions (40)
+## conversions (42)
 
 * `conversions/astronomical_length_scale_conversion.sd7`
 * `conversions/base64_to_binary.sd7`
@@ -751,6 +794,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `conversions/decimal_to_any.sd7`
 * `conversions/decimal_to_binary.sd7`
 * `conversions/decimal_to_hex.sd7`
+* `conversions/decimal_to_hexadecimal.sd7`
 * `conversions/decimal_to_octal.sd7`
 * `conversions/endianness.sd7`
 * `conversions/energy_conversions.sd7`
@@ -758,6 +802,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `conversions/hex_to_bin.sd7`
 * `conversions/hex_to_decimal.sd7`
 * `conversions/hex_to_rgb.sd7`
+* `conversions/hexadecimal_to_decimal.sd7`
 * `conversions/int_to_negative_binary_base.sd7`
 * `conversions/ipv4_conversion.sd7`
 * `conversions/length_conversion.sd7`
@@ -779,8 +824,9 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `conversions/volume_conversions.sd7`
 * `conversions/weight_conversion.sd7`
 
-## other (27)
+## other (30)
 
+* `other/activity_selection.sd7`
 * `other/alternative_list_arrange.sd7`
 * `other/bankers_algorithm.sd7`
 * `other/dancing_links.sd7`
@@ -802,12 +848,14 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `other/maximum_subsequence.sd7`
 * `other/nested_brackets.sd7`
 * `other/number_container_system.sd7`
+* `other/password.sd7`
 * `other/password_generator.sd7`
 * `other/scoring_algorithm.sd7`
 * `other/sdes.sd7`
 * `other/sliding_window_maximum.sd7`
 * `other/token_bucket.sd7`
 * `other/tower_of_hanoi.sd7`
+* `other/word_search.sd7`
 
 ## hashes (14)
 
@@ -826,7 +874,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `hashes/sha1.sd7`
 * `hashes/sha256.sd7`
 
-## matrix (23)
+## matrix (24)
 
 * `matrix/binary_search_matrix.sd7`
 * `matrix/count_islands_in_matrix.sd7`
@@ -848,6 +896,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `matrix/rotate_matrix.sd7`
 * `matrix/searching_in_sorted_matrix.sd7`
 * `matrix/sherman_morrison.sd7`
+* `matrix/similar_matrices.sd7`
 * `matrix/spiral_print.sd7`
 * `matrix/transitive_closure.sd7`
 * `matrix/validate_sudoku_board.sd7`
@@ -1262,7 +1311,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 
 * `quantum/shor_algorithm.sd7`
 
-## machine_learning (38)
+## machine_learning (45)
 
 * `machine_learning/apriori_algorithm.sd7`
 * `machine_learning/astar.sd7`
@@ -1272,8 +1321,12 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `machine_learning/decision_tree.sd7`
 * `machine_learning/dimensionality_reduction.sd7`
 * `machine_learning/federated_averaging.sd7`
+* `machine_learning/forecasting_run.sd7`
 * `machine_learning/frequent_pattern_growth.sd7`
 * `machine_learning/gaussian_mixture_model.sd7`
+* `machine_learning/gaussian_naive_bayes.sd7`
+* `machine_learning/gradient_boosting_classifier.sd7`
+* `machine_learning/gradient_boosting_regressor.sd7`
 * `machine_learning/gradient_descent.sd7`
 * `machine_learning/k_means_clust.sd7`
 * `machine_learning/k_medoids.sd7`
@@ -1292,7 +1345,10 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `machine_learning/naive_bayes_text_classification.sd7`
 * `machine_learning/ordinary_least_squares_regression.sd7`
 * `machine_learning/polynomial_regression.sd7`
+* `machine_learning/principle_component_analysis.sd7`
 * `machine_learning/q_learning.sd7`
+* `machine_learning/random_forest_classifier.sd7`
+* `machine_learning/random_forest_regressor.sd7`
 * `machine_learning/ridge_regression.sd7`
 * `machine_learning/rmsprop.sd7`
 * `machine_learning/scoring_functions.sd7`
@@ -1365,3 +1421,39 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `digital_image_processing/resize.sd7`
 * `digital_image_processing/sepia.sd7`
 * `digital_image_processing/sobel_filter.sd7`
+
+## web_programming (33)
+
+* `web_programming/co2_emission.sd7`
+* `web_programming/covid_stats_via_xpath.sd7`
+* `web_programming/crawl_google_scholar_citation.sd7`
+* `web_programming/crypto_price.sd7`
+* `web_programming/crypto_price_tracker.sd7`
+* `web_programming/currency_converter.sd7`
+* `web_programming/current_stock_price.sd7`
+* `web_programming/current_weather.sd7`
+* `web_programming/daily_horoscope.sd7`
+* `web_programming/download_images_from_google_query.sd7`
+* `web_programming/emails_from_url.sd7`
+* `web_programming/fetch_anime_and_play.sd7`
+* `web_programming/fetch_bbc_news.sd7`
+* `web_programming/fetch_github_info.sd7`
+* `web_programming/fetch_jobs.sd7`
+* `web_programming/fetch_quotes.sd7`
+* `web_programming/fetch_well_rx_price.sd7`
+* `web_programming/get_amazon_product_data.sd7`
+* `web_programming/get_imdb_top_250_movies_csv.sd7`
+* `web_programming/get_ip_geolocation.sd7`
+* `web_programming/get_top_billionaires.sd7`
+* `web_programming/get_top_hn_posts.sd7`
+* `web_programming/giphy.sd7`
+* `web_programming/instagram_crawler.sd7`
+* `web_programming/instagram_pic.sd7`
+* `web_programming/nasa_data.sd7`
+* `web_programming/open_google_results.sd7`
+* `web_programming/random_anime_character.sd7`
+* `web_programming/recaptcha_verification.sd7`
+* `web_programming/reddit.sd7`
+* `web_programming/search_books_by_isbn.sd7`
+* `web_programming/slack_message.sd7`
+* `web_programming/world_covid19_stats.sd7`

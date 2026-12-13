@@ -1,0 +1,67 @@
+(********************************************************************)
+(*  Fetch anime and play                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/fetch_anime_and_play.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const string: BASE_URL is "https://ww7.gogoanime2.org";
+
+(**
+ *  Search URL built from an anime name.
+ *)
+const func string: searchUrl (in string: animeName) is
+  return BASE_URL & "/search?keyword=" & animeName;
+
+(**
+ *  Absolute URL for an episode endpoint.
+ *)
+const func string: episodePageUrl (in string: episodeEndpoint) is
+  return BASE_URL & episodeEndpoint;
+
+(**
+ *  The upstream module turns a player iframe source into a watch URL and
+ *  a download URL: ``/embed/`` becomes ``/playlist/`` and ``.m3u8`` is
+ *  appended.
+ *)
+const func array string: episodeUrls (in string: episodeEndpoint,
+                                      in string: playerSource) is func
+  result
+    var array string: urls is 0 times "";
+  local
+    var string: downloadUrl is "";
+  begin
+    downloadUrl := replace(playerSource, "/embed/", "/playlist/") & ".m3u8";
+    urls &:= episodePageUrl(episodeEndpoint);
+    urls &:= BASE_URL & playerSource;
+    urls &:= BASE_URL & downloadUrl;
+  end func;
+
+const proc: main is func
+  local
+    var array string: urls is 0 times "";
+  begin
+    check(searchUrl("demon_slayer") =
+          "https://ww7.gogoanime2.org/search?keyword=demon_slayer",
+          "builds the search url");
+    check(episodePageUrl("/anime/kimetsu-no-yaiba") =
+          "https://ww7.gogoanime2.org/anime/kimetsu-no-yaiba",
+          "builds an anime page url");
+    urls := episodeUrls("/watch/kimetsu-no-yaiba/1",
+                        "/embed/kimetsu-no-yaiba/1");
+    check(urls[1] = "https://ww7.gogoanime2.org/watch/kimetsu-no-yaiba/1",
+          "keeps the watch endpoint");
+    check(urls[2] = "https://ww7.gogoanime2.org/embed/kimetsu-no-yaiba/1",
+          "builds the absolute embed url");
+    check(urls[3] = "https://ww7.gogoanime2.org/playlist/kimetsu-no-yaiba/1.m3u8",
+          "builds the download url");
+    urls := episodeUrls("/watch/show/12", "/player/show/12");
+    check(urls[3] = "https://ww7.gogoanime2.org/player/show/12.m3u8",
+          "leaves non-embed sources otherwise untouched");
+    check(length(episodeUrls("/watch/x/2", "/embed/x/2")) = 3,
+          "returns watch and download locations");
+    finishTests("fetch_anime_and_play");
+  end func;

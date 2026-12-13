@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Hexadecimal to decimal                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  conversions/hexadecimal_to_decimal.py                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: hex_table is "0123456789abcdef";
+
+(**
+ *  Convert a hexadecimal string to its decimal value. Surrounding
+ *  whitespace is stripped, a leading minus sign is accepted, and both
+ *  lower and upper case digits are allowed. Empty input or a non-hex
+ *  character raises RANGE_ERROR.
+ *)
+const func integer: hex_to_decimal (in string: hex_string) is func
+  result
+    var integer: decimal_number is 0;
+  local
+    var string: stripped is "";
+    var boolean: is_negative is FALSE;
+    var integer: index is 1;
+    var integer: digit is 0;
+  begin
+    stripped := lower(trim(hex_string));
+    if length(stripped) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    if stripped[1] = '-' then
+      is_negative := TRUE;
+      if length(stripped) > 1 then
+        stripped := stripped[2 .. length(stripped)];
+      else
+        stripped := "";
+      end if;
+    end if;
+    if length(stripped) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(stripped) do
+      digit := pos(hex_table, stripped[index]) - 1;
+      if digit < 0 then
+        raise RANGE_ERROR;
+      end if;
+      decimal_number := 16 * decimal_number + digit;
+    end for;
+    if is_negative then
+      decimal_number := -decimal_number;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(hex_to_decimal("a") = 10, "a is 10");
+    check(hex_to_decimal("12f") = 303, "12f is 303");
+    check(hex_to_decimal("   12f   ") = 303, "surrounding whitespace is ignored");
+    check(hex_to_decimal("FfFf") = 65535, "FfFf is 65535");
+    check(hex_to_decimal("-Ff") = -255, "negative hexadecimal value");
+    check(hex_to_decimal("0") = 0, "zero is 0");
+    check(hex_to_decimal("ff") = 255, "ff is 255");
+
+    block
+      ignore(hex_to_decimal(""));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "empty string is rejected");
+
+    raised := FALSE;
+    block
+      ignore(hex_to_decimal("F-f"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "embedded minus is rejected");
+
+    raised := FALSE;
+    block
+      ignore(hex_to_decimal("12m"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "non-hexadecimal character is rejected");
+    finishTests("hexadecimal_to_decimal");
+  end func;

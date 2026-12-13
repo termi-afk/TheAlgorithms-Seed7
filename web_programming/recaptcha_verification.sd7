@@ -1,0 +1,115 @@
+(********************************************************************)
+(*  Recaptcha verification                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/recaptcha_verification.py                       *)
+(*                                                                  *)
+(*  The siteverify request body, success parsing and the view logic *)
+(*  (non-POST renders the login page, a verified user is redirected)*)
+(*  are ported.  Django's request/response objects are represented  *)
+(*  by a method string, the verification JSON and a user flag.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: SITEVERIFY_URL is
+  "https://www.google.com/recaptcha/api/siteverify";
+const string: LOGIN_PAGE is "login.html";
+const string: REDIRECT_URL is "/your-webpage";
+const string: HEX_DIGITS is "0123456789ABCDEF";
+
+(**
+ *  Percent-encode a form value (RFC 3986 unreserved set).
+ *)
+const func string: urlEncode (in string: value) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(value) do
+      ch := value[index];
+      if ch in {'A' .. 'Z'} or ch in {'a' .. 'z'} or
+          ch in {'0' .. '9'} or ch = '-' or ch = '_' or
+          ch = '.' or ch = '~' then
+        encoded &:= str(ch);
+      else
+        encoded &:= "%" & str(HEX_DIGITS[ord(ch) div 16 + 1]) &
+                    str(HEX_DIGITS[ord(ch) mod 16 + 1]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  ``data={"secret": secret_key, "response": client_key}`` encoded.
+ *)
+const func string: recaptchaFormBody (in string: secretKey,
+                                      in string: clientKey) is
+  return "secret=" & urlEncode(secretKey) & "&response=" &
+         urlEncode(clientKey);
+
+(**
+ *  ``response.json().get("success", False)``.
+ *)
+const func boolean: recaptchaSucceeded (in string: json) is func
+  result
+    var boolean: succeeded is FALSE;
+  local
+    var integer: fieldPos is 0;
+    var integer: start is 0;
+  begin
+    fieldPos := pos(json, "\"success\"");
+    if fieldPos <> 0 then
+      start := pos(json, ":", fieldPos) + 1;
+      while start <= length(json) and
+          (json[start] = ' ' or json[start] = '\t' or
+           json[start] = '\n' or json[start] = '\r') do
+        incr(start);
+      end while;
+      succeeded := start <= length(json) - 3 and
+                   json[start .. start + 3] = "true";
+    end if;
+  end func;
+
+(**
+ *  The body of ``login_using_recaptcha`` without Django: the return
+ *  value is the rendered page or redirect target.
+ *)
+const func string: loginUsingRecaptcha (in string: requestMethod,
+                                        in string: verificationJson,
+                                        in boolean: userInDatabase) is func
+  result
+    var string: response is LOGIN_PAGE;
+  begin
+    if requestMethod = "POST" and
+        recaptchaSucceeded(verificationJson) and userInDatabase then
+      response := REDIRECT_URL;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: successJson is "{\"success\":true,\"challenge_ts\":\"now\"}";
+    var string: failureJson is "{\"success\":false,\"error-codes\":[\"invalid\"]}";
+  begin
+    check(SITEVERIFY_URL =
+          "https://www.google.com/recaptcha/api/siteverify",
+          "uses the siteverify endpoint");
+    check(recaptchaFormBody("secretKey", "token123") =
+          "secret=secretKey&response=token123",
+          "builds the verification form body");
+    check(loginUsingRecaptcha("GET", "", FALSE) = LOGIN_PAGE,
+          "renders the login page for a non-POST request");
+    check(loginUsingRecaptcha("POST", successJson, TRUE) = REDIRECT_URL,
+          "redirects a verified user");
+    check(loginUsingRecaptcha("POST", successJson, FALSE) = LOGIN_PAGE,
+          "keeps the login page when authentication fails");
+    check(loginUsingRecaptcha("POST", failureJson, TRUE) = LOGIN_PAGE,
+          "keeps the login page for an unverified captcha");
+    check(loginUsingRecaptcha("POST", "{}", TRUE) = LOGIN_PAGE,
+          "defaults to failure when success is missing");
+    check(recaptchaSucceeded("{\"success\" : true}"),
+          "parses success with surrounding whitespace");
+    finishTests("recaptcha_verification");
+  end func;

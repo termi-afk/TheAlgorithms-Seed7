@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  Edit distance                                                   *)
+(*  Ported from TheAlgorithms/Python: strings/edit_distance.py      *)
+(*                                                                  *)
+(*  Recursive Levenshtein distance with unit insertion, deletion     *)
+(*  and substitution costs, exactly like the upstream version.       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  ``text`` without its last character (empty for an empty string).
+ *)
+const func string: dropLast (in string: text) is func
+  result
+    var string: shortened is "";
+  begin
+    if length(text) > 1 then
+      shortened := text[1 .. length(text) - 1];
+    end if;
+  end func;
+
+const func integer: minOfThree (in integer: first, in integer: second,
+                                in integer: third) is func
+  result
+    var integer: smallest is 0;
+  begin
+    smallest := min(min(first, second), third);
+  end func;
+
+(**
+ *  Minimum number of single-character edits transforming ``source``
+ *  into ``target``.  Time complexity: O(3^n) in the worst case,
+ *  matching the upstream recursive implementation.
+ *)
+const func integer: editDistance (in string: source,
+                                  in string: target) is func
+  result
+    var integer: distance is 0;
+  local
+    var integer: delta is 0;
+  begin
+    if length(source) = 0 then
+      distance := length(target);
+    elsif length(target) = 0 then
+      distance := length(source);
+    else
+      if source[length(source)] <> target[length(target)] then
+        delta := 1;
+      end if;
+      distance := minOfThree(
+          editDistance(dropLast(source), dropLast(target)) + delta,
+          editDistance(source, dropLast(target)) + 1,
+          editDistance(dropLast(source), target) + 1);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(editDistance("GATTIC", "GALTIC") = 1, "GATTIC/GALTIC doctest");
+    check(editDistance("NUM3", "HUM2") = 2, "NUM3/HUM2 doctest");
+    check(editDistance("cap", "CAP") = 3, "cap/CAP doctest");
+    check(editDistance("Cat", "") = 3, "deleting every character");
+    check(editDistance("cat", "cat") = 0, "identical strings");
+    check(editDistance("", "123456789") = 9, "inserting every character");
+    check(editDistance("Be@uty", "Beautyyyy!") = 5,
+          "Be@uty/Beautyyyy! doctest");
+    check(editDistance("lstring", "lsstring") = 1, "single insertion");
+    check(editDistance("ATCGCTG", "TAGCTAA") = 4, "main example");
+    finishTests("edit_distance");
+  end func;

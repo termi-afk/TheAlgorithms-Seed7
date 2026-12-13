@@ -1,0 +1,124 @@
+(********************************************************************)
+(*  Breadth first search (two implementations)                      *)
+(*  Ported from TheAlgorithms/Python: graphs/breadth_first_search_2.py *)
+(*                                                                  *)
+(*  The upstream benchmark is replaced by checks that both the      *)
+(*  Queue based and the deque based traversal return the same order.*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: stringGraph is hash [string] array string;
+
+const func stringGraph: demoGraph is func
+  result
+    var stringGraph: graph is stringGraph.value;
+  begin
+    graph @:= ["A"] [] ("B", "C");
+    graph @:= ["B"] [] ("A", "D", "E");
+    graph @:= ["C"] [] ("A", "F");
+    graph @:= ["D"] [] ("B");
+    graph @:= ["E"] [] ("B", "F");
+    graph @:= ["F"] [] ("C", "E");
+  end func;
+
+(**
+ *  BFS using a plain queue: the vertex is marked when it is enqueued.
+ *)
+const func array string: breadthFirstSearch (in stringGraph: graph,
+                                             in string: start) is func
+  result
+    var array string: order is 0 times "";
+  local
+    var hash [string] boolean: explored is (hash [string] boolean).value;
+    var array string: queue is 0 times "";
+    var integer: head is 1;
+    var string: vertex is "";
+    var integer: index is 1;
+  begin
+    order := [] (start);
+    explored @:= [start] TRUE;
+    queue := [] (start);
+    while head <= length(queue) do
+      vertex := queue[head];
+      incr(head);
+      for index range 1 to length(graph[vertex]) do
+        if not (graph[vertex][index] in explored) then
+          explored @:= [graph[vertex][index]] TRUE;
+          order &:= [] (graph[vertex][index]);
+          queue &:= [] (graph[vertex][index]);
+        end if;
+      end for;
+    end while;
+  end func;
+
+(**
+ *  The same traversal with an explicit head index as the deque.
+ *)
+const func array string: breadthFirstSearchWithDeque (in stringGraph: graph,
+                                                      in string: start) is func
+  result
+    var array string: order is 0 times "";
+  local
+    var hash [string] boolean: visited is (hash [string] boolean).value;
+    var array string: queue is 0 times "";
+    var integer: head is 1;
+    var string: vertex is "";
+    var integer: index is 1;
+  begin
+    order := [] (start);
+    visited @:= [start] TRUE;
+    queue := [] (start);
+    while head <= length(queue) do
+      vertex := queue[head];
+      incr(head);
+      for index range 1 to length(graph[vertex]) do
+        if not (graph[vertex][index] in visited) then
+          visited @:= [graph[vertex][index]] TRUE;
+          order &:= [] (graph[vertex][index]);
+          queue &:= [] (graph[vertex][index]);
+        end if;
+      end for;
+    end while;
+  end func;
+
+const func string: joined (in array string: values) is func
+  result
+    var string: text is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      text &:= values[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var stringGraph: graph is stringGraph.value;
+    var stringGraph: disconnected is stringGraph.value;
+    var array string: order is 0 times "";
+    var array string: secondOrder is 0 times "";
+  begin
+    graph := demoGraph;
+    order := breadthFirstSearch(graph, "A");
+    secondOrder := breadthFirstSearchWithDeque(graph, "A");
+    check(joined(order) = "ABCDEF", "queue BFS visits ABCDEF");
+    check(joined(secondOrder) = "ABCDEF", "deque BFS visits ABCDEF");
+    check(order = secondOrder, "both BFS implementations agree in order");
+    check(order[1] = "A", "the start vertex comes first");
+    check(length(order) = 6, "all six vertices are visited once");
+
+    order := breadthFirstSearch(graph, "D");
+    check(joined(order) = "DBAECF", "BFS from D visits the component");
+
+    disconnected @:= ["A"] [] ("B");
+    disconnected @:= ["B"] [] ("A");
+    disconnected @:= ["C"] [] ("D");
+    disconnected @:= ["D"] [] ("C");
+    order := breadthFirstSearch(disconnected, "A");
+    check(joined(order) = "AB", "only the reachable component is visited");
+    finishTests("breadth_first_search_2");
+  end func;

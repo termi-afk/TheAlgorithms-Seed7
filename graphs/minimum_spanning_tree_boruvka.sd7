@@ -1,0 +1,261 @@
+(********************************************************************)
+(*  Boruvka minimum spanning tree                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/minimum_spanning_tree_boruvka.py                         *)
+(*                                                                  *)
+(*  Boruvka requires distinct weights, so equal weights are raised  *)
+(*  one by one exactly like the upstream ``distinct_weight``.       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: edge is new struct
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: weight is 0;
+  end struct;
+
+const type: boruvkaGraph is new struct
+    var array array integer: weights is 0 times (0 times 0);
+    var integer: nodes is 0;
+  end struct;
+
+const func boruvkaGraph: newGraph (in integer: nodeCount) is func
+  result
+    var boruvkaGraph: graph is boruvkaGraph.value;
+  local
+    var integer: index is 1;
+  begin
+    graph.nodes := nodeCount;
+    graph.weights := nodeCount times (0 times 0);
+    for index range 1 to nodeCount do
+      graph.weights[index] := nodeCount times 0;
+    end for;
+  end func;
+
+const proc: addEdge (inout boruvkaGraph: graph, in integer: first,
+                     in integer: second, in integer: weight) is func
+  begin
+    graph.weights[first][second] := weight;
+    graph.weights[second][first] := weight;
+  end func;
+
+const func array edge: getEdges (in boruvkaGraph: graph) is func
+  result
+    var array edge: edges is 0 times edge.value;
+  local
+    var integer: u is 1;
+    var integer: v is 1;
+  begin
+    for u range 1 to graph.nodes do
+      for v range u + 1 to graph.nodes do
+        if graph.weights[u][v] > 0 then
+          edges &:= edge.value;
+          edges[length(edges)].u := u;
+          edges[length(edges)].v := v;
+          edges[length(edges)].weight := graph.weights[u][v];
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array edge: sortByWeight (in array edge: edges) is func
+  result
+    var array edge: sorted is 0 times edge.value;
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var edge: current is edge.value;
+  begin
+    sorted := edges;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      position := index - 1;
+      while position >= 1 and sorted[position].weight > current.weight do
+        sorted[position + 1] := sorted[position];
+        decr(position);
+      end while;
+      sorted[position + 1] := current;
+    end for;
+  end func;
+
+(**
+ *  Make all edge weights distinct by increasing equal ones.  The
+ *  graph is updated in place, as upstream.
+ *)
+const proc: distinctWeight (inout boruvkaGraph: graph) is func
+  local
+    var array edge: edges is 0 times edge.value;
+    var integer: index is 1;
+  begin
+    edges := sortByWeight(getEdges(graph));
+    for index range 1 to length(edges) - 1 do
+      if edges[index].weight >= edges[index + 1].weight then
+        edges[index + 1].weight := edges[index].weight + 1;
+      end if;
+    end for;
+    for index range 1 to length(edges) do
+      graph.weights[edges[index].u][edges[index].v] := edges[index].weight;
+      graph.weights[edges[index].v][edges[index].u] := edges[index].weight;
+    end for;
+  end func;
+
+const func integer: findSet (inout array integer: parent,
+                             in integer: node) is func
+  result
+    var integer: root is 0;
+  begin
+    if parent[node] <> node then
+      parent[node] := findSet(parent, parent[node]);
+    end if;
+    root := parent[node];
+  end func;
+
+(**
+ *  Boruvka's algorithm: every component contributes its cheapest
+ *  outgoing edge in each round.  Only connected graphs are supported,
+ *  like upstream.
+ *)
+const func array edge: boruvkaMst (in boruvkaGraph: graph) is func
+  result
+    var array edge: mst is 0 times edge.value;
+  local
+    var array integer: parent is 0 times 0;
+    var array integer: rank is 0 times 0;
+    var array edge: cheapest is 0 times edge.value;
+    var array edge: edges is 0 times edge.value;
+    var integer: components is 0;
+    var integer: index is 1;
+    var integer: node is 1;
+    var integer: rootU is 0;
+    var integer: rootV is 0;
+    var boolean: merged is FALSE;
+    var boolean: progress is TRUE;
+  begin
+    parent := graph.nodes times 0;
+    rank := graph.nodes times 0;
+    for node range 1 to graph.nodes do
+      parent[node] := node;
+    end for;
+    components := graph.nodes;
+    while components > 1 and progress do
+      cheapest := graph.nodes times edge.value;
+      edges := getEdges(graph);
+      for index range 1 to length(edges) do
+        rootU := findSet(parent, edges[index].u);
+        rootV := findSet(parent, edges[index].v);
+        if rootU <> rootV then
+          if cheapest[rootU].weight = 0 or
+             edges[index].weight < cheapest[rootU].weight then
+            cheapest[rootU] := edges[index];
+          end if;
+          if cheapest[rootV].weight = 0 or
+             edges[index].weight < cheapest[rootV].weight then
+            cheapest[rootV] := edges[index];
+          end if;
+        end if;
+      end for;
+      merged := FALSE;
+      for node range 1 to graph.nodes do
+        if cheapest[node].weight > 0 then
+          rootU := findSet(parent, cheapest[node].u);
+          rootV := findSet(parent, cheapest[node].v);
+          if rootU <> rootV then
+            if rank[rootU] < rank[rootV] then
+              parent[rootU] := rootV;
+            elsif rank[rootU] > rank[rootV] then
+              parent[rootV] := rootU;
+            else
+              parent[rootV] := rootU;
+              incr(rank[rootU]);
+            end if;
+            mst &:= cheapest[node];
+            decr(components);
+            merged := TRUE;
+          end if;
+        end if;
+      end for;
+      progress := merged;
+    end while;
+  end func;
+
+const func integer: totalWeight (in array edge: edges) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(edges) do
+      total +:= edges[index].weight;
+    end for;
+  end func;
+
+const func boolean: containsEdge (in array edge: edges, in integer: u,
+                                  in integer: v, in integer: weight) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(edges) do
+      if edges[index].weight = weight and
+         ((edges[index].u = u and edges[index].v = v) or
+          (edges[index].u = v and edges[index].v = u)) then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func integer: weightOf (in boruvkaGraph: graph, in integer: u,
+                              in integer: v) is
+  return graph.weights[u][v];
+
+const proc: main is func
+  local
+    var boruvkaGraph: graph is boruvkaGraph.value;
+    var array edge: mst is 0 times edge.value;
+  begin
+    graph := newGraph(4);
+    addEdge(graph, 1, 2, 1);
+    addEdge(graph, 1, 3, 1);
+    addEdge(graph, 3, 4, 1);
+    distinctWeight(graph);
+    check(weightOf(graph, 1, 2) = 1 and weightOf(graph, 1, 3) = 2 and
+          weightOf(graph, 3, 4) = 3,
+          "equal weights are made distinct");
+    mst := boruvkaMst(graph);
+    check(length(mst) = 3, "three vertices are joined by three edges");
+    check(totalWeight(mst) = 6, "the minimum spanning tree weighs 6");
+    check(containsEdge(mst, 1, 2, 1), "the cheapest edge is selected");
+    check(containsEdge(mst, 3, 4, 3), "the last edge connects the fourth node");
+
+    graph := newGraph(4);
+    addEdge(graph, 1, 2, 1);
+    addEdge(graph, 2, 3, 1);
+    addEdge(graph, 3, 4, 1);
+    addEdge(graph, 4, 1, 1);
+    distinctWeight(graph);
+    check(weightOf(graph, 1, 2) = 1 and weightOf(graph, 1, 4) = 2 and
+          weightOf(graph, 2, 3) = 3 and weightOf(graph, 3, 4) = 4,
+          "cycle weights become 1, 2, 3, 4");
+    mst := boruvkaMst(graph);
+    check(length(mst) = 3 and totalWeight(mst) = 6,
+          "a four-cycle keeps the three cheapest edges");
+
+    graph := newGraph(1);
+    check(length(boruvkaMst(graph)) = 0, "a single vertex has no edges");
+
+    graph := newGraph(5);
+    addEdge(graph, 1, 2, 1);
+    addEdge(graph, 2, 3, 2);
+    addEdge(graph, 3, 4, 3);
+    addEdge(graph, 4, 5, 4);
+    addEdge(graph, 1, 5, 10);
+    addEdge(graph, 2, 5, 20);
+    mst := boruvkaMst(graph);
+    check(length(mst) = 4 and totalWeight(mst) = 10,
+          "a five-vertex chain is spanned with weight 10");
+    finishTests("minimum_spanning_tree_boruvka");
+  end func;

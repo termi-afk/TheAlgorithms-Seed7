@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Slack message                                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/slack_message.py                                *)
+(*                                                                  *)
+(*  The JSON payload, request headers and the error raised for a    *)
+(*  non-200 response are ported.  Delivery is transport and is not  *)
+(*  performed; a status code plus response body stand in for it.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: HEX_DIGITS is "0123456789ABCDEF";
+
+(**
+ *  Escape a string for embedding in a JSON string literal.
+ *)
+const func string: jsonEscape (in string: text) is func
+  result
+    var string: escaped is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+    var integer: code is 0;
+  begin
+    for index range 1 to length(text) do
+      ch := text[index];
+      code := ord(ch);
+      case ch of
+        when {'"'} : escaped &:= "\\\"";
+        when {'\\'} : escaped &:= "\\\\";
+        when {'\n'} : escaped &:= "\\n";
+        when {'\r'} : escaped &:= "\\r";
+        when {'\t'} : escaped &:= "\\t";
+        when {'\b'} : escaped &:= "\\b";
+        when {'\f'} : escaped &:= "\\f";
+        otherwise :
+          if code < 32 then
+            escaped &:= "\\u" & str(HEX_DIGITS[code div 16 + 1]) &
+                        str(HEX_DIGITS[code mod 16 + 1]);
+          else
+            escaped &:= str(ch);
+          end if;
+      end case;
+    end for;
+  end func;
+
+(**
+ *  ``json={"text": message_body}`` as sent in the request body.
+ *)
+const func string: slackPayload (in string: messageBody) is
+  return "{\"text\":\"" & jsonEscape(messageBody) & "\"}";
+
+const func array string: slackHeaders is
+  return [] ("Content-Type: application/json");
+
+const func boolean: isSuccessStatus (in integer: statusCode) is
+  return statusCode = 200;
+
+(**
+ *  Text of the ValueError raised by upstream for a non-200 response.
+ *)
+const func string: slackErrorMessage (in integer: statusCode,
+                                      in string: responseText) is
+  return "Request to slack returned an error " & str(statusCode) &
+         ", the response is:\n" & responseText;
+
+const proc: main is func
+  local
+    var string: errorText is "";
+  begin
+    check(slackPayload("Hello team") = "{\"text\":\"Hello team\"}",
+          "builds a simple message payload");
+    check(slackPayload("Say \"hi\"") = "{\"text\":\"Say \\\"hi\\\"\"}",
+          "escapes double quotes");
+    check(slackPayload("line one\nline two") =
+          "{\"text\":\"line one\\nline two\"}",
+          "escapes newlines");
+    check(slackHeaders[1] = "Content-Type: application/json",
+          "sets the JSON content type");
+    check(isSuccessStatus(200), "accepts a 200 response");
+    check(not isSuccessStatus(500), "rejects a 500 response");
+
+    errorText := slackErrorMessage(500, "channel_not_found");
+    check(errorText =
+          "Request to slack returned an error 500, the response is:\n" &
+          "channel_not_found",
+          "formats the upstream error message");
+    check(pos(errorText, "channel_not_found") <> 0,
+          "includes the response body in the error");
+    finishTests("slack_message");
+  end func;

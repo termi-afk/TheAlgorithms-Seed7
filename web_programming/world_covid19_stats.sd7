@@ -1,0 +1,113 @@
+(********************************************************************)
+(*  World COVID-19 stats                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/world_covid19_stats.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Collect the text between every occurrence of ``openTag`` and the
+ *  following ``closeTag``.
+ *)
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+const func array string: trimmedTexts (in array string: fragments) is func
+  result
+    var array string: texts is 0 times "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(fragments) do
+      texts &:= trim(stripTags(fragments[index]));
+    end for;
+  end func;
+
+(**
+ *  Return ``key=value`` pairs in document order: all ``h1`` headers and
+ *  ``span.panel-title`` labels are zipped with the ``div`` counters and
+ *  ``div.number-table-main`` values.
+ *)
+const func array string: worldCovid19Stats (in string: html) is func
+  result
+    var array string: stats is 0 times "";
+  local
+    var array string: keys is 0 times "";
+    var array string: values is 0 times "";
+    var integer: index is 1;
+  begin
+    keys := trimmedTexts(findAllBetween(html, "<h1", "</h1>"));
+    keys &:= trimmedTexts(findAllBetween(html, "class=\"panel-title\">", "</span>"));
+    values := trimmedTexts(findAllBetween(html, "class=\"maincounter-number\">", "</div>"));
+    values &:= trimmedTexts(findAllBetween(html, "class=\"number-table-main\">", "</div>"));
+    for index range 1 to min(length(keys), length(values)) do
+      stats &:= keys[index] & "=" & values[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<h1>Coronavirus Cases:</h1>" &
+      "<div class=\"maincounter-number\"><span> 6,900,000 </span></div>" &
+      "<h1>Deaths:</h1>" &
+      "<div class=\"maincounter-number\"><span>1,200,000</span></div>" &
+      "<span class=\"panel-title\">Recovered:</span>" &
+      "<div class=\"number-table-main\">6,000,000</div>";
+  begin
+    check(worldCovid19Stats(page) =
+          [] ("Coronavirus Cases:=6,900,000", "Deaths:=1,200,000",
+              "Recovered:=6,000,000"),
+          "pairs headers with counter values");
+    check(length(worldCovid19Stats(page)) = 3, "returns three statistics");
+    check(worldCovid19Stats("<h1>Only:</h1>") = (0 times ""),
+          "returns nothing when no value is present");
+    check(worldCovid19Stats("") = (0 times ""),
+          "returns nothing for an empty page");
+    check(trimmedTexts([] (" <b>value</b> ")) = [] ("value"),
+          "strips nested markup");
+    finishTests("world_covid19_stats");
+  end func;

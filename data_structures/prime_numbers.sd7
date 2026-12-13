@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Prime number helpers                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/hashing/number_theory/prime_numbers.py         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Check whether ``number`` is prime in O(sqrt(n)).
+ *)
+const func boolean: isPrime (in integer: number) is func
+  result
+    var boolean: prime is FALSE;
+  local
+    var integer: divisor is 3;
+    var boolean: hasFactor is FALSE;
+  begin
+    if number > 1 and number < 4 then
+      prime := TRUE;
+    elsif number < 2 or number mod 2 = 0 then
+      prime := FALSE;
+    else
+      while divisor * divisor <= number and not hasFactor do
+        if number mod divisor = 0 then
+          hasFactor := TRUE;
+        else
+          divisor +:= 2;
+        end if;
+      end while;
+      prime := not hasFactor;
+    end if;
+  end func;
+
+(**
+ *  Return the next prime at or above ``value * factor``.  As in the
+ *  Python helper, an input which already is prime is skipped and the
+ *  search continues above it.
+ *)
+const func integer: nextPrime (in integer: value, in integer: factor,
+                               in boolean: descending) is func
+  result
+    var integer: prime is 0;
+  local
+    var integer: current is 0;
+    var integer: firstValue is 0;
+  begin
+    current := factor * value;
+    firstValue := current;
+    while not isPrime(current) do
+      if descending then
+        decr(current);
+      else
+        incr(current);
+      end if;
+    end while;
+    if current = firstValue then
+      prime := nextPrime(current + 1, 1, descending);
+    else
+      prime := current;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(not isPrime(0), "0 is not prime");
+    check(not isPrime(1), "1 is not prime");
+    check(isPrime(2) and isPrime(3), "2 and 3 are prime");
+    check(not isPrime(27) and not isPrime(87), "27 and 87 are composite");
+    check(isPrime(563) and isPrime(2999), "563 and 2999 are prime");
+    check(not isPrime(67483), "67483 is composite");
+
+    check(nextPrime(4, 1, FALSE) = 5, "next prime after 4 is 5");
+    check(nextPrime(5, 1, FALSE) = 7, "a prime input is skipped");
+    check(nextPrime(10, 1, FALSE) = 11, "next prime after 10 is 11");
+    check(nextPrime(563, 1, FALSE) = 569, "next prime after 563 is 569");
+    check(nextPrime(5, 2, FALSE) = 11, "the factor is applied first");
+    check(nextPrime(5, 1, TRUE) = 5, "descending mode finds 5");
+    finishTests("prime_numbers");
+  end func;

@@ -1,0 +1,211 @@
+(********************************************************************)
+(*  Get Amazon product data                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/get_amazon_product_data.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func boolean: isDigit (in char: character) is
+  return character >= '0' and character <= '9';
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Visible text of a fragment that includes the remainder of its
+ *  opening tag.
+ *)
+const func string: visibleText (in string: fragment) is func
+  result
+    var string: text is "";
+  local
+    var integer: openEnd is 0;
+  begin
+    openEnd := pos(fragment, ">");
+    if openEnd > 0 then
+      text := trim(stripTags(fragment[openEnd + 1 ..]));
+    else
+      text := trim(stripTags(fragment));
+    end if;
+  end func;
+
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Parse a rendered price such as ``₹1,299.00`` into a float.
+ *)
+const func float: parsePrice (in string: text) is func
+  result
+    var float: price is 0.0;
+  local
+    var string: numeric is "";
+    var integer: index is 1;
+  begin
+    for index range 1 to length(text) do
+      if isDigit(text[index]) or text[index] = '.' then
+        numeric &:= str(text[index]);
+      end if;
+    end for;
+    if numeric <> "" and numeric <> "." then
+      price := float parse(numeric);
+    end if;
+  end func;
+
+(**
+ *  Percentage discount of the current price relative to the MRP.
+ *)
+const func float: discountPercent (in string: priceText,
+                                   in string: mrpText) is func
+  result
+    var float: discount is 0.0;
+  local
+    var float: price is 0.0;
+    var float: mrp is 0.0;
+  begin
+    price := parsePrice(priceText);
+    mrp := parsePrice(mrpText);
+    if mrp > 0.0 then
+      discount := ((mrp - price) / mrp) * 100.0;
+    end if;
+  end func;
+
+(**
+ *  The discount column: a blank when the price exceeds the MRP,
+ *  otherwise the percentage with two decimals.
+ *)
+const func string: discountDisplay (in string: priceText,
+                                    in string: mrpText) is func
+  result
+    var string: display is "";
+  local
+    var float: price is 0.0;
+    var float: mrp is 0.0;
+  begin
+    price := parsePrice(priceText);
+    mrp := parsePrice(mrpText);
+    if mrp > 0.0 and price > mrp then
+      display := " ";
+    elsif mrp > 0.0 then
+      display := discountPercent(priceText, mrpText) digits 2;
+    else
+      display := " ";
+    end if;
+  end func;
+
+(**
+ *  Product URLs are built by prefixing the Amazon India base URL.
+ *)
+const func string: productLink (in string: href) is
+  return "https://www.amazon.in/" & href;
+
+const func array string: extractProductTitles (in string: html) is func
+  result
+    var array string: titles is 0 times "";
+  local
+    var array string: raw is 0 times "";
+    var integer: index is 1;
+  begin
+    raw := findAllBetween(html, "<h2", "</h2>");
+    for index range 1 to length(raw) do
+      titles &:= visibleText(raw[index]);
+    end for;
+  end func;
+
+const func array string: extractPrices (in string: html) is func
+  result
+    var array string: prices is 0 times "";
+  local
+    var array string: raw is 0 times "";
+    var integer: index is 1;
+  begin
+    raw := findAllBetween(html, "class=\"a-offscreen\">", "</span>");
+    for index range 1 to length(raw) do
+      prices &:= visibleText(raw[index]);
+    end for;
+  end func;
+
+const func array string: extractMrpPrices (in string: html) is func
+  result
+    var array string: prices is 0 times "";
+  local
+    var array string: raw is 0 times "";
+    var integer: index is 1;
+  begin
+    raw := findAllBetween(html, "class=\"a-price a-text-price\">", "</span>");
+    for index range 1 to length(raw) do
+      prices &:= visibleText(raw[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: item is
+      "<div class=\"s-result-item\"><h2 class=\"a-size-base\">" &
+      "Sample Laptop</h2><span class=\"a-offscreen\">₹1,299.00</span>" &
+      "<span class=\"a-icon-alt\">4.5 out of 5 stars</span>" &
+      "<span class=\"a-price a-text-price\">₹1,999.00</span></div>";
+  begin
+    check(parsePrice("₹1,299.00") = 1299.0,
+          "parses a price with currency and comma");
+    check(parsePrice("$25.50") = 25.5, "parses a dollar price");
+    check(parsePrice("not a price") = 0.0, "returns zero for invalid text");
+    check((discountPercent("₹1,299.00", "₹1,999.00") digits 2) = "35.02",
+          "computes a discount percentage");
+    check((discountPercent("500", "1000") digits 2) = "50.00",
+          "computes a fifty percent discount");
+    check(discountDisplay("₹500", "₹1,000") = "50.00",
+          "renders the discount column");
+    check(discountDisplay("₹1,200", "₹1,000") = " ",
+          "blanks the discount when price exceeds MRP");
+    check(productLink("dp/B08N5WRWNW") =
+          "https://www.amazon.in/dp/B08N5WRWNW", "builds a product link");
+    check(extractProductTitles(item) = [] ("Sample Laptop"),
+          "extracts a product title");
+    check(extractPrices(item) = [] ("₹1,299.00"),
+          "extracts the current product price");
+    check(extractMrpPrices(item) = [] ("₹1,999.00"),
+          "extracts the product MRP");
+    finishTests("get_amazon_product_data");
+  end func;

@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  Isogram check                                                   *)
+(*  Ported from TheAlgorithms/Python: strings/is_isogram.py         *)
+(*                                                                  *)
+(*  Non-alphabetic input raises RANGE_ERROR, standing in for the     *)
+(*  upstream ValueError.                                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isAlphaString (in string: text) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(text) do
+      ch := text[index];
+      if not ((ch >= 'a' and ch <= 'z') or (ch >= 'A' and ch <= 'Z')) then
+        ok := FALSE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  An isogram is a word in which no letter is repeated.  Matching is
+ *  case-insensitive, so "Aa" is not an isogram.
+ *)
+const func boolean: isIsogram (in string: text) is func
+  result
+    var boolean: isogram is TRUE;
+  local
+    var array boolean: seen is [0 .. 25] times FALSE;
+    var integer: index is 1;
+    var integer: letter is 0;
+  begin
+    if not isAlphaString(text) then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(text) do
+      letter := ord(lower(text[index])) - ord('a');
+      if seen[letter] then
+        isogram := FALSE;
+      else
+        seen[letter] := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(isIsogram("Uncopyrightable"), "Uncopyrightable is an isogram");
+    check(not isIsogram("allowance"), "allowance is not an isogram");
+    check(isIsogram("ambidextrously"), "ambidextrously is an isogram");
+    check(isIsogram(""), "the empty string is an isogram");
+    check(not isIsogram("Aa"), "matching is case-insensitive");
+    check(isIsogram("abcdefghijklmnopqrstuvwxyz"),
+          "an alphabet pangram is an isogram");
+
+    block
+      ignore(isIsogram("copy1"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "non-alphabetic input raises RANGE_ERROR");
+    finishTests("is_isogram");
+  end func;

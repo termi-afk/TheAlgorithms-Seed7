@@ -1,0 +1,54 @@
+(********************************************************************)
+(*  Get top HN posts                                                *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/get_top_hn_posts.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Item URL for a Hacker News story id.
+ *)
+const func string: storyUrl (in string: storyId) is
+  return "https://hacker-news.firebaseio.com/v0/item/" & storyId &
+         ".json?print=pretty";
+
+(**
+ *  Render stories as the upstream markdown list:
+ *  ``* [title](url)`` joined by newlines.
+ *)
+const func string: storiesAsMarkdown (in array string: titles,
+                                      in array string: urls) is func
+  result
+    var string: markdown is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to min(length(titles), length(urls)) do
+      if index > 1 then
+        markdown &:= "\n";
+      end if;
+      markdown &:= "* [" & titles[index] & "](" & urls[index] & ")";
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(storyUrl("8863") =
+          "https://hacker-news.firebaseio.com/v0/item/8863.json?print=pretty",
+          "builds a story url");
+    check(storiesAsMarkdown([] ("A", "B"), [] ("http://a", "http://b")) =
+          "* [A](http://a)\n* [B](http://b)",
+          "renders a markdown list");
+    check(storiesAsMarkdown([] ("Only"), [] ("http://x")) =
+          "* [Only](http://x)",
+          "renders one story");
+    check(storiesAsMarkdown(0 times "", 0 times "") = "",
+          "renders no stories as an empty string");
+    check(storiesAsMarkdown([] ("A", "B"), [] ("http://a")) =
+          "* [A](http://a)",
+          "stops at the shortest list");
+    finishTests("get_top_hn_posts");
+  end func;

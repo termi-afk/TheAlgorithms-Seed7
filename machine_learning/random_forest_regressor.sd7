@@ -1,0 +1,401 @@
+(********************************************************************)
+(*  Random forest regressor                                         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/random_forest_regressor.py                 *)
+(*                                                                  *)
+(*  sklearn RandomForestRegressor is replaced by an explicit        *)
+(*  forest of CART regression trees with variance-reduction         *)
+(*  splits, bootstrap resampling and random feature subsets.        *)
+(*  A deterministic linear congruential generator makes the         *)
+(*  bootstrap and feature choices reproducible.  The diabetes       *)
+(*  dataset and sklearn metrics are out of scope; the checks use    *)
+(*  small regression problems.                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const type: regTree is new struct
+    var array integer: splitFeature is 0 times 0;
+    var array float: splitValue is 0 times 0.0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var array float: meanValue is 0 times 0.0;
+    var array boolean: isLeaf is 0 times FALSE;
+  end struct;
+
+const type: randomForestRegressor is new struct
+    var array regTree: trees is 0 times regTree.value;
+    var integer: featureSubset is 1;
+  end struct;
+
+const func integer: nextRandom (inout integer: state) is func
+  result
+    var integer: value is 0;
+  begin
+    state := (state * 1103515245 + 12345) mod 2147483648;
+    value := state;
+  end func;
+
+const func integer: newNode (inout regTree: t) is func
+  result
+    var integer: index is 1;
+  begin
+    t.splitFeature &:= [] (0);
+    t.splitValue &:= [] (0.0);
+    t.left &:= [] (0);
+    t.right &:= [] (0);
+    t.meanValue &:= [] (0.0);
+    t.isLeaf &:= [] (FALSE);
+    index := length(t.splitFeature);
+  end func;
+
+const func float: meanOf (in array float: target,
+                          in array integer: indices) is func
+  result
+    var float: average is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if length(indices) > 0 then
+      for index range 1 to length(indices) do
+        average +:= target[indices[index]];
+      end for;
+      average /:= flt(length(indices));
+    end if;
+  end func;
+
+const func float: sumOfSquares (in array float: target,
+                                in array integer: indices) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(indices) do
+      total +:= target[indices[index]] * target[indices[index]];
+    end for;
+  end func;
+
+const func array float: sortedFeatureValues (in matrix: features,
+                                             in array integer: indices,
+                                             in integer: feature) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: scan is 1;
+    var float: current is 0.0;
+  begin
+    values := length(indices) times 0.0;
+    for index range 1 to length(indices) do
+      values[index] := features[indices[index]][feature];
+    end for;
+    for index range 2 to length(values) do
+      current := values[index];
+      scan := index - 1;
+      while scan >= 1 and values[scan] > current do
+        values[scan + 1] := values[scan];
+        decr(scan);
+      end while;
+      values[scan + 1] := current;
+    end for;
+  end func;
+
+const proc: buildNode (inout regTree: t, in integer: node,
+                       in matrix: features, in array float: target,
+                       in array integer: indices, in integer: depth,
+                       in integer: minLeaf, in integer: featureSubset,
+                       inout integer: state) is func
+  local
+    var integer: feature is 1;
+    var integer: thresholdIndex is 1;
+    var integer: index is 1;
+    var integer: draw is 1;
+    var integer: position is 1;
+    var integer: bestFeature is 0;
+    var float: threshold is 0.0;
+    var float: bestThreshold is 0.0;
+    var float: leftSum is 0.0;
+    var float: leftSquares is 0.0;
+    var float: rightSum is 0.0;
+    var float: rightSquares is 0.0;
+    var integer: leftCount is 0;
+    var integer: rightCount is 0;
+    var float: error is 0.0;
+    var float: bestError is 0.0;
+    var float: parentSum is 0.0;
+    var float: parentError is 0.0;
+    var array integer: chosen is 0 times 0;
+    var array boolean: taken is 0 times FALSE;
+    var array float: values is 0 times 0.0;
+    var array integer: leftIndices is 0 times 0;
+    var array integer: rightIndices is 0 times 0;
+    var array integer: bestLeft is 0 times 0;
+    var array integer: bestRight is 0 times 0;
+    var integer: subsetSize is 1;
+    var integer: leftNode is 1;
+    var integer: rightNode is 1;
+    var boolean: found is FALSE;
+  begin
+    if length(indices) < 2 * minLeaf or depth <= 0 then
+      t.meanValue[node] := meanOf(target, indices);
+      t.isLeaf[node] := TRUE;
+    else
+      parentSum := 0.0;
+      parentError := sumOfSquares(target, indices);
+      for index range 1 to length(indices) do
+        parentSum +:= target[indices[index]];
+      end for;
+      parentError := parentError -
+                     parentSum * parentSum / flt(length(indices));
+      subsetSize := featureSubset;
+      if subsetSize > length(features[1]) then
+        subsetSize := length(features[1]);
+      end if;
+      if subsetSize < 1 then
+        subsetSize := 1;
+      end if;
+      taken := length(features[1]) times FALSE;
+      chosen := 0 times 0;
+      for draw range 1 to subsetSize do
+        position := nextRandom(state) mod length(features[1]) + 1;
+        while taken[position] do
+          position := nextRandom(state) mod length(features[1]) + 1;
+        end while;
+        taken[position] := TRUE;
+        chosen &:= [] (position);
+      end for;
+      bestFeature := 0;
+      for draw range 1 to length(chosen) do
+        feature := chosen[draw];
+        values := sortedFeatureValues(features, indices, feature);
+        for thresholdIndex range 1 to length(values) - 1 do
+          if values[thresholdIndex] <> values[thresholdIndex + 1] then
+            threshold := (values[thresholdIndex] +
+                          values[thresholdIndex + 1]) / 2.0;
+            leftSum := 0.0;
+            leftSquares := 0.0;
+            rightSum := 0.0;
+            rightSquares := 0.0;
+            leftCount := 0;
+            rightCount := 0;
+            for index range 1 to length(indices) do
+              if features[indices[index]][feature] < threshold then
+                leftSum +:= target[indices[index]];
+                leftSquares +:= target[indices[index]] *
+                                target[indices[index]];
+                incr(leftCount);
+              else
+                rightSum +:= target[indices[index]];
+                rightSquares +:= target[indices[index]] *
+                                 target[indices[index]];
+                incr(rightCount);
+              end if;
+            end for;
+            if leftCount >= minLeaf and rightCount >= minLeaf then
+              error := leftSquares - leftSum * leftSum / flt(leftCount)
+                       + rightSquares - rightSum * rightSum / flt(rightCount);
+              if (not found or error < bestError - 0.000000000001) and
+                 error < parentError - 0.000000000001 then
+                found := TRUE;
+                bestError := error;
+                bestFeature := feature;
+                bestThreshold := threshold;
+                leftIndices := 0 times 0;
+                rightIndices := 0 times 0;
+                for index range 1 to length(indices) do
+                  if features[indices[index]][feature] < threshold then
+                    leftIndices &:= [] (indices[index]);
+                  else
+                    rightIndices &:= [] (indices[index]);
+                  end if;
+                end for;
+                bestLeft := leftIndices;
+                bestRight := rightIndices;
+              end if;
+            end if;
+          end if;
+        end for;
+      end for;
+      if not found or bestFeature = 0 then
+        t.meanValue[node] := meanOf(target, indices);
+        t.isLeaf[node] := TRUE;
+      else
+        t.splitFeature[node] := bestFeature;
+        t.splitValue[node] := bestThreshold;
+        leftNode := newNode(t);
+        t.left[node] := leftNode;
+        buildNode(t, leftNode, features, target, bestLeft, depth - 1,
+                  minLeaf, featureSubset, state);
+        rightNode := newNode(t);
+        t.right[node] := rightNode;
+        buildNode(t, rightNode, features, target, bestRight, depth - 1,
+                  minLeaf, featureSubset, state);
+      end if;
+    end if;
+  end func;
+
+const func regTree: trainRegressionTree (in matrix: features,
+                                         in array float: target,
+                                         in array integer: indices,
+                                         in integer: depth,
+                                         in integer: minLeaf,
+                                         in integer: featureSubset,
+                                         inout integer: state) is func
+  result
+    var regTree: t is regTree.value;
+  local
+    var integer: root is 1;
+  begin
+    root := newNode(t);
+    buildNode(t, root, features, target, indices, depth, minLeaf,
+              featureSubset, state);
+  end func;
+
+const func float: predictTree (in regTree: t,
+                               in array float: sample) is func
+  result
+    var float: prediction is 0.0;
+  local
+    var integer: node is 1;
+  begin
+    while not t.isLeaf[node] do
+      if sample[t.splitFeature[node]] < t.splitValue[node] then
+        node := t.left[node];
+      else
+        node := t.right[node];
+      end if;
+    end while;
+    prediction := t.meanValue[node];
+  end func;
+
+const func randomForestRegressor: fitRandomForest (in matrix: features,
+                                                   in array float: target,
+                                                   in integer: nTrees,
+                                                   in integer: depth,
+                                                   in integer: minLeaf,
+                                                   in integer: featureSubset,
+                                                   in integer: seed) is func
+  result
+    var randomForestRegressor: forest is randomForestRegressor.value;
+  local
+    var array integer: bootstrap is 0 times 0;
+    var integer: tree is 1;
+    var integer: index is 1;
+    var integer: state is 1;
+  begin
+    forest.featureSubset := featureSubset;
+    state := seed mod 2147483648;
+    if state < 0 then
+      state := -state;
+    end if;
+    if state = 0 then
+      state := 1;
+    end if;
+    for tree range 1 to nTrees do
+      bootstrap := length(target) times 0;
+      for index range 1 to length(target) do
+        bootstrap[index] := nextRandom(state) mod length(target) + 1;
+      end for;
+      forest.trees &:= [] (trainRegressionTree(features, target, bootstrap,
+                                               depth, minLeaf,
+                                               featureSubset, state));
+    end for;
+  end func;
+
+const func array float: predictForest (in randomForestRegressor: forest,
+                                       in matrix: features) is func
+  result
+    var array float: predictions is 0 times 0.0;
+  local
+    var integer: sample is 1;
+    var integer: tree is 1;
+  begin
+    predictions := length(features) times 0.0;
+    for sample range 1 to length(features) do
+      for tree range 1 to length(forest.trees) do
+        predictions[sample] +:=
+            predictTree(forest.trees[tree], features[sample]);
+      end for;
+      predictions[sample] /:= flt(length(forest.trees));
+    end for;
+  end func;
+
+const func float: meanSquaredError (in array float: actual,
+                                    in array float: predicted) is func
+  result
+    var float: error is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(actual) do
+      error +:= (actual[index] - predicted[index]) ** 2;
+    end for;
+    if length(actual) > 0 then
+      error /:= flt(length(actual));
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var matrix: features is 0 times 0 times 0.0;
+    var array float: target is 0 times 0.0;
+    var randomForestRegressor: forest is randomForestRegressor.value;
+    var randomForestRegressor: again is randomForestRegressor.value;
+    var array float: predictions is 0 times 0.0;
+    var array float: repeated is 0 times 0.0;
+    var matrix: constantFeatures is [] ([] (0.0), [] (1.0), [] (2.0));
+    var array float: constantTarget is [] (7.0, 7.0, 7.0);
+    var randomForestRegressor: flat is randomForestRegressor.value;
+    var array float: flatPredictions is 0 times 0.0;
+    var matrix: planeFeatures is [] ([] (0.0, 0.0), [] (1.0, 0.0),
+                                    [] (0.0, 1.0), [] (1.0, 1.0),
+                                    [] (2.0, 2.0), [] (3.0, 1.0));
+    var array float: planeTarget is [] (0.0, 1.0, 2.0, 3.0, 6.0, 5.0);
+    var randomForestRegressor: plane is randomForestRegressor.value;
+    var array float: planePredictions is 0 times 0.0;
+    var integer: index is 1;
+  begin
+    features := 10 times (1 times 0.0);
+    target := 10 times 0.0;
+    for index range 1 to 10 do
+      features[index][1] := flt(index - 1);
+      target[index] := 3.0 * flt(index - 1) + 2.0;
+    end for;
+    forest := fitRandomForest(features, target, 40, 5, 1, 1, 42);
+    check(length(forest.trees) = 40, "forty trees fitted");
+    check(forest.featureSubset = 1, "one feature tried per split");
+    predictions := predictForest(forest, features);
+    check(length(predictions) = 10, "prediction shape");
+    check(meanSquaredError(target, predictions) < 1.0,
+          "forest fits the linear target");
+    check(near(predictions[1], 2.0, 2.5) and near(predictions[10], 29.0, 2.0),
+          "endpoint predictions near the line");
+    check(predictForest(forest, features) = predictions,
+          "predictions are deterministic");
+    again := fitRandomForest(features, target, 40, 5, 1, 1, 42);
+    repeated := predictForest(again, features);
+    check(repeated = predictions, "seeded forest is repeatable");
+    flat := fitRandomForest(constantFeatures, constantTarget, 20, 4, 1, 1, 3);
+    flatPredictions := predictForest(flat, constantFeatures);
+    check(near(flatPredictions[1], 7.0, 1.0E-9) and
+          near(flatPredictions[3], 7.0, 1.0E-9),
+          "constant target is reproduced exactly");
+    plane := fitRandomForest(planeFeatures, planeTarget, 30, 6, 1, 1, 11);
+    planePredictions := predictForest(plane, planeFeatures);
+    check(meanSquaredError(planeTarget, planePredictions) < 0.5,
+          "two-feature plane is fitted");
+    check(near(planePredictions[1], 0.0, 1.0) and
+          near(planePredictions[5], 6.0, 1.0),
+          "plane endpoint predictions");
+    finishTests("random_forest_regressor");
+  end func;

@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  COVID stats via XPath                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/covid_stats_via_xpath.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Collect the text between every occurrence of ``openTag`` and the
+ *  following ``closeTag``.
+ *)
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Extract the three ``div.maincounter-number > span`` values.  The
+ *  upstream XPath call yields the text nodes in document order.
+ *)
+const func array string: extractCounterValues (in string: html) is func
+  result
+    var array string: values is 0 times "";
+  local
+    var array string: raw is 0 times "";
+    var integer: index is 1;
+  begin
+    raw := findAllBetween(html, "class=\"maincounter-number\"", "</div>");
+    for index range 1 to length(raw) do
+      values &:= trim(stripTags(raw[index]));
+    end for;
+  end func;
+
+(**
+ *  Return cases, deaths and recovered, or three ``N/A`` values when the
+ *  page does not have exactly three counters.
+ *)
+const func array string: covidStats (in string: html) is func
+  result
+    var array string: stats is 0 times "";
+  local
+    var array string: values is 0 times "";
+  begin
+    values := extractCounterValues(html);
+    if length(values) = 3 then
+      stats := values;
+    else
+      stats := [] ("N/A", "N/A", "N/A");
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<div class=\"maincounter-number\"><span> 6,900,000 </span></div>" &
+      "<div class=\"maincounter-number\"><span>1,200,000</span></div>" &
+      "<div class=\"maincounter-number\"><span>6,000,000</span></div>";
+  begin
+    check(extractCounterValues(page) =
+          [] ("6,900,000", "1,200,000", "6,000,000"),
+          "extracts and trims counter values");
+    check(covidStats(page) = [] ("6,900,000", "1,200,000", "6,000,000"),
+          "returns the three statistics");
+    check(covidStats("<div class=\"maincounter-number\"><span>1</span></div>" &
+                     "<div class=\"maincounter-number\"><span>2</span></div>") =
+          [] ("N/A", "N/A", "N/A"),
+          "reports N/A for an unexpected format");
+    check(covidStats("") = [] ("N/A", "N/A", "N/A"),
+          "reports N/A for an empty page");
+    check(extractCounterValues("<span>1</span>") = (0 times ""),
+          "ignores unrelated markup");
+    finishTests("covid_stats_via_xpath");
+  end func;

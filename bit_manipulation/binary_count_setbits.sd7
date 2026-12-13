@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Binary count set bits                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  bit_manipulation/binary_count_setbits.py                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the number of 1 bits in the binary representation of
+ *  ``a``. The upstream implementation uses ``bin(a).count("1")``;
+ *  the bit test below is equivalent for the non-negative values it
+ *  accepts. Negative input raises RANGE_ERROR.
+ *)
+const func integer: binary_count_setbits (in integer: a) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: n is 0;
+  begin
+    if a < 0 then
+      raise RANGE_ERROR;
+    end if;
+    n := a;
+    while n > 0 do
+      if (bin64(n) & bin64(1)) <> bin64(0) then
+        incr(count);
+      end if;
+      n := n >> 1;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+  begin
+    check(binary_count_setbits(25) = 3, "25 = 11001 has three set bits");
+    check(binary_count_setbits(36) = 2, "36 = 100100 has two set bits");
+    check(binary_count_setbits(16) = 1, "16 is a single bit");
+    check(binary_count_setbits(58) = 4, "58 = 111010 has four set bits");
+    check(binary_count_setbits(4294967295) = 32, "32-bit all ones");
+    check(binary_count_setbits(0) = 0, "zero has no set bits");
+
+    block
+      ignore(binary_count_setbits(-10));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "negative input is rejected");
+
+    raised := FALSE;
+    block
+      ignore(binary_count_setbits(-1));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "minus one is rejected");
+    finishTests("binary_count_setbits");
+  end func;

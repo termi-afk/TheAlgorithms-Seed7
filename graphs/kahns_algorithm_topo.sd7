@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Kahn's topological sort (BFS based)                             *)
+(*  Ported from TheAlgorithms/Python: graphs/kahns_algorithm_topo.py *)
+(*                                                                  *)
+(*  The Python graph is a dictionary, so vertex ids need not be     *)
+(*  contiguous.  The Seed7 port keeps an explicit vertex list and   *)
+(*  a hash table from vertex id to its index.                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intGraph is hash [integer] array integer;
+
+(**
+ *  Topological order of the directed graph ``graph`` whose vertices
+ *  are listed in ``vertices``.  ``isDag`` becomes FALSE when a cycle
+ *  prevents processing every vertex.
+ *)
+const func array integer: topologicalSort (in array integer: vertices,
+                                           in intGraph: graph,
+                                           inout boolean: isDag) is func
+  result
+    var array integer: order is 0 times 0;
+  local
+    var hash [integer] integer: indexOf is (hash [integer] integer).value;
+    var array integer: indegree is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: position is 1;
+    var integer: vertex is 0;
+    var integer: index is 1;
+    var integer: neighbourIndex is 0;
+    var integer: processed is 0;
+    var integer: head is 1;
+  begin
+    for position range 1 to length(vertices) do
+      indexOf @:= [vertices[position]] position;
+    end for;
+    indegree := length(vertices) times 0;
+    for position range 1 to length(vertices) do
+      for index range 1 to length(graph[vertices[position]]) do
+        neighbourIndex := indexOf[graph[vertices[position]][index]];
+        indegree[neighbourIndex] +:= 1;
+      end for;
+    end for;
+    queue := 0 times 0;
+    for position range 1 to length(vertices) do
+      if indegree[position] = 0 then
+        queue &:= [] (position);
+      end if;
+    end for;
+    order := 0 times 0;
+    processed := 0;
+    head := 1;
+    while head <= length(queue) do
+      position := queue[head];
+      incr(head);
+      incr(processed);
+      order &:= [] (vertices[position]);
+      for index range 1 to length(graph[vertices[position]]) do
+        neighbourIndex := indexOf[graph[vertices[position]][index]];
+        decr(indegree[neighbourIndex]);
+        if indegree[neighbourIndex] = 0 then
+          queue &:= [] (neighbourIndex);
+        end if;
+      end for;
+    end while;
+    isDag := processed = length(vertices);
+    if not isDag then
+      order := 0 times 0;
+    end if;
+  end func;
+
+const func intGraph: demoGraph is func
+  result
+    var intGraph: graph is intGraph.value;
+  begin
+    graph @:= [0] [] (1, 2);
+    graph @:= [1] [] (3);
+    graph @:= [2] [] (3);
+    graph @:= [3] [] (4, 5);
+    graph @:= [4] (0 times 0);
+    graph @:= [5] (0 times 0);
+  end func;
+
+const proc: main is func
+  local
+    var intGraph: graph is intGraph.value;
+    var array integer: vertices is 0 times 0;
+    var array integer: order is 0 times 0;
+    var boolean: isDag is FALSE;
+  begin
+    vertices := [] (0, 1, 2, 3, 4, 5);
+    graph := demoGraph;
+    order := topologicalSort(vertices, graph, isDag);
+    check(isDag, "the doctest graph is a DAG");
+    check(order = [] (0, 1, 2, 3, 4, 5), "order is 0 1 2 3 4 5");
+
+    vertices := [] (0, 1, 2);
+    graph := intGraph.value;
+    graph @:= [0] [] (1);
+    graph @:= [1] [] (2);
+    graph @:= [2] [] (0);
+    order := topologicalSort(vertices, graph, isDag);
+    check(not isDag and length(order) = 0, "a cycle has no topological order");
+
+    vertices := [] (10, 20);
+    graph := intGraph.value;
+    graph @:= [10] [] (20);
+    graph @:= [20] (0 times 0);
+    order := topologicalSort(vertices, graph, isDag);
+    check(isDag and order = [] (10, 20), "sparse vertex ids are preserved");
+
+    graph := intGraph.value;
+    graph @:= [10] [] (20);
+    graph @:= [20] [] (10);
+    order := topologicalSort(vertices, graph, isDag);
+    check(not isDag and length(order) = 0,
+          "a sparse two-cycle is detected");
+    check(length(graph) = 2, "the hash contains both sparse vertices");
+
+    vertices := [] (0, 1);
+    graph := intGraph.value;
+    graph @:= [0] (0 times 0);
+    graph @:= [1] (0 times 0);
+    order := topologicalSort(vertices, graph, isDag);
+    check(isDag and order = [] (0, 1), "independent vertices are all queued");
+
+    vertices := [] (0, 1, 2);
+    graph := intGraph.value;
+    graph @:= [0] [] (1);
+    graph @:= [1] [] (2);
+    graph @:= [2] (0 times 0);
+    order := topologicalSort(vertices, graph, isDag);
+    check(isDag and order = [] (0, 1, 2), "a chain is ordered from its source");
+    finishTests("kahns_algorithm_topo");
+  end func;

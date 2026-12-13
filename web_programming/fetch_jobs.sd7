@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Fetch jobs                                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/fetch_jobs.py                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Pair job titles with company names in document order.
+ *)
+const func array string: parseJobs (in string: html) is func
+  result
+    var array string: jobs is 0 times "";
+  local
+    var array string: titles is 0 times "";
+    var array string: companies is 0 times "";
+    var integer: index is 1;
+  begin
+    titles := findAllBetween(html, "data-tn-element=\"jobTitle\">", "</a>");
+    companies := findAllBetween(html, "class=\"company\">", "</span>");
+    for index range 1 to min(length(titles), length(companies)) do
+      jobs &:= trim(stripTags(titles[index])) & " at " &
+               trim(stripTags(companies[index]));
+    end for;
+  end func;
+
+(**
+ *  Indeed search URL for a location.
+ *)
+const func string: jobsUrl (in string: location) is
+  return "https://www.indeed.co.in/jobs?q=mobile+app+development&l=" & location;
+
+const proc: main is func
+  local
+    var string: page is
+      "<div data-tn-component=\"organicJob\">" &
+      "<a data-tn-element=\"jobTitle\">Android Developer</a>" &
+      "<span class=\"company\">Acme</span></div>" &
+      "<div data-tn-component=\"organicJob\">" &
+      "<a data-tn-element=\"jobTitle\">Mobile Engineer</a>" &
+      "<span class=\"company\">Globex</span></div>";
+  begin
+    check(parseJobs(page) =
+          [] ("Android Developer at Acme", "Mobile Engineer at Globex"),
+          "pairs job titles and companies");
+    check(length(parseJobs(page)) = 2, "returns every job");
+    check(parseJobs("<div>no jobs</div>") = (0 times ""),
+          "returns no jobs for unrelated markup");
+    check(parseJobs("") = (0 times ""), "returns no jobs for an empty page");
+    check(parseJobs("<a data-tn-element=\"jobTitle\">Solo</a>") = (0 times ""),
+          "needs both a title and a company");
+    check(jobsUrl("Bangalore") =
+          "https://www.indeed.co.in/jobs?q=mobile+app+development&l=Bangalore",
+          "builds the jobs url");
+    finishTests("fetch_jobs");
+  end func;

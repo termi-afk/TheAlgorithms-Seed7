@@ -1,0 +1,125 @@
+(********************************************************************)
+(*  Points inside an n-dimensional hypercube                        *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/kd_tree/example/hypercube_points.py             *)
+(*                                                                  *)
+(*  numpy's ``default_rng().random(shape)`` is replaced by a small  *)
+(*  deterministic linear congruential generator, so the program is  *)
+(*  reproducible.  The returned values are in [0, hypercube_size).  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: modulus is 2147483648;
+
+const type: floatMatrix is array array float;
+
+(**
+ *  Advance the pseudo random state.
+ *)
+const func integer: nextRandom (inout integer: state) is func
+  result
+    var integer: value is 0;
+  begin
+    state := (state * 1103515245 + 12345) mod modulus;
+    value := state;
+  end func;
+
+(**
+ *  Generate ``numPoints`` points with ``numDimensions`` coordinates,
+ *  uniformly distributed in the hypercube ``[0, hypercubeSize)``.
+ *)
+const func floatMatrix: hypercubePoints (in integer: numPoints,
+                                               in float: hypercubeSize,
+                                               in integer: numDimensions,
+                                               in integer: seed) is func
+  result
+    var floatMatrix: points is 0 times (0 times 0.0);
+  local
+    var integer: state is 0;
+    var integer: point is 1;
+    var integer: dimension is 1;
+  begin
+    state := seed;
+    points := numPoints times (0 times 0.0);
+    for point range 1 to numPoints do
+      points[point] := numDimensions times 0.0;
+      for dimension range 1 to numDimensions do
+        points[point][dimension] :=
+            hypercubeSize * (float(nextRandom(state)) / float(modulus));
+      end for;
+    end for;
+  end func;
+
+const func boolean: allInCube (in floatMatrix: points,
+                               in float: size) is func
+  result
+    var boolean: inside is TRUE;
+  local
+    var integer: point is 1;
+    var integer: dimension is 1;
+  begin
+    for point range 1 to length(points) do
+      for dimension range 1 to length(points[point]) do
+        if points[point][dimension] < 0.0 or
+           points[point][dimension] >= size then
+          inside := FALSE;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func string: pointText (in array float: point) is func
+  result
+    var string: text is "";
+  local
+    var integer: dimension is 1;
+  begin
+    for dimension range 1 to length(point) do
+      text &:= str(point[dimension]) & " ";
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var floatMatrix: points is 0 times (0 times 0.0);
+    var floatMatrix: repeated is 0 times (0 times 0.0);
+    var floatMatrix: otherSeed is 0 times (0 times 0.0);
+    var floatMatrix: smallCube is 0 times (0 times 0.0);
+    var integer: dimensionCount is 0;
+    var integer: distinctCount is 0;
+    var hash [string] boolean: seen is (hash [string] boolean).value;
+  begin
+    points := hypercubePoints(50, 10.0, 3, 12345);
+    check(length(points) = 50, "requested number of points is generated");
+    dimensionCount := 0;
+    if length(points) > 0 then
+      dimensionCount := length(points[1]);
+    end if;
+    check(dimensionCount = 3, "every point has the requested dimension");
+    check(allInCube(points, 10.0), "all coordinates are inside the cube");
+
+    repeated := hypercubePoints(50, 10.0, 3, 12345);
+    check(points = repeated, "the same seed reproduces the same points");
+    otherSeed := hypercubePoints(50, 10.0, 3, 999);
+    check(points <> otherSeed, "another seed produces different points");
+
+    for dimensionCount range 1 to length(points) do
+      if not (pointText(points[dimensionCount]) in seen) then
+        seen @:= [pointText(points[dimensionCount])] TRUE;
+        incr(distinctCount);
+      end if;
+    end for;
+    check(distinctCount > 25, "the generated points are mostly distinct");
+
+    smallCube := hypercubePoints(20, 1.0, 5, 7);
+    check(length(smallCube) = 20 and allInCube(smallCube, 1.0),
+          "a unit hypercube of five dimensions is supported");
+
+    smallCube := hypercubePoints(0, 10.0, 3, 1);
+    check(length(smallCube) = 0, "zero points yield an empty array");
+    finishTests("hypercube_points");
+  end func;

@@ -1,0 +1,62 @@
+(********************************************************************)
+(*  Current stock price                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/current_stock_price.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: NOT_FOUND is
+  "No <fin-streamer> tag with the specified data-testid attribute found.";
+
+(**
+ *  Quote page URL for a ticker symbol.
+ *)
+const func string: quoteUrl (in string: symbol) is
+  return "https://finance.yahoo.com/quote/" & symbol & "?p=" & symbol;
+
+(**
+ *  Read the price from the ``data-testid="qsp-price"`` span.
+ *)
+const func string: stockPrice (in string: html) is func
+  result
+    var string: price is "";
+  local
+    var integer: marker is 0;
+    var integer: openEnd is 0;
+    var integer: closePos is 0;
+  begin
+    marker := pos(html, "data-testid=\"qsp-price\"");
+    if marker = 0 then
+      price := NOT_FOUND;
+    else
+      openEnd := pos(html, ">", marker);
+      closePos := pos(html, "</span>", openEnd);
+      if openEnd = 0 or closePos = 0 then
+        price := NOT_FOUND;
+      else
+        price := trim(html[openEnd + 1 .. closePos - 1]);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: quotePage is
+      "<span class=\"qsp-price\" data-testid=\"qsp-price\" " &
+      "data-field=\"regularMarketPrice\">228.43</span>";
+  begin
+    check(stockPrice(quotePage) = "228.43", "extracts the stock price");
+    check(stockPrice("<span data-testid=\"qsp-price\"> 201.85 </span>") =
+          "201.85", "trims surrounding whitespace");
+    check(stockPrice("<span data-testid=\"qsp-price\">1,234.56</span>") =
+          "1,234.56", "keeps thousands separators");
+    check(stockPrice("<span>no price</span>") = NOT_FOUND,
+          "reports a missing price tag");
+    check(stockPrice("") = NOT_FOUND, "reports an empty page");
+    check(quoteUrl("GOOG") =
+          "https://finance.yahoo.com/quote/GOOG?p=GOOG",
+          "builds the quote url");
+    finishTests("current_stock_price");
+  end func;

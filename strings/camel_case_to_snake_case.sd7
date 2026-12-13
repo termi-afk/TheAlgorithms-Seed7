@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  camelCase to snake_case                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  strings/camel_case_to_snake_case.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isLowerAlpha (in char: ch) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := ch >= 'a' and ch <= 'z';
+  end func;
+
+const func boolean: isUpperAlpha (in char: ch) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := ch >= 'A' and ch <= 'Z';
+  end func;
+
+const func boolean: isAlpha (in char: ch) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := isLowerAlpha(ch) or isUpperAlpha(ch);
+  end func;
+
+const func boolean: isDigit (in char: ch) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := ch >= '0' and ch <= '9';
+  end func;
+
+(**
+ *  Transform a camelCase or PascalCase string to snake_case.
+ *  camel_to_snake_case("someRandomString") = "some_random_string".
+ *)
+const func string: camelToSnakeCase (in string: inputStr) is func
+  result
+    var string: snakeStr is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(inputStr) do
+      ch := inputStr[index];
+      if isUpperAlpha(ch) then
+        snakeStr &:= "_";
+        snakeStr &:= lower(ch);
+      elsif index > 1 and isDigit(inputStr[index - 1]) and isLowerAlpha(ch) then
+        snakeStr &:= "_";
+        snakeStr &:= ch;
+      elsif index > 1 and isAlpha(inputStr[index - 1]) and isDigit(ch) then
+        snakeStr &:= "_";
+        snakeStr &:= ch;
+      elsif not isAlpha(ch) and not isDigit(ch) then
+        snakeStr &:= "_";
+      else
+        snakeStr &:= ch;
+      end if;
+    end for;
+
+    # Remove the leading underscore.
+    if length(snakeStr) > 0 and snakeStr[1] = '_' then
+      if length(snakeStr) = 1 then
+        snakeStr := "";
+      else
+        snakeStr := snakeStr[2 ..];
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(camelToSnakeCase("someRandomString") = "some_random_string",
+          "camelCase doctest");
+    check(camelToSnakeCase("SomeRandomStr#ng") = "some_random_str_ng",
+          "punctuation becomes an underscore");
+    check(camelToSnakeCase("123someRandom123String123") =
+          "123_some_random_123_string_123", "digits are separated from letters");
+    check(camelToSnakeCase("123SomeRandom123String123") =
+          "123_some_random_123_string_123", "leading digits stay in place");
+    check(camelToSnakeCase("ABC") = "a_b_c", "consecutive capitals are split");
+    check(camelToSnakeCase("already_snake_case") = "already_snake_case",
+          "snake_case input is unchanged");
+    check(camelToSnakeCase("a") = "a", "single lowercase letter");
+    finishTests("camel_case_to_snake_case");
+  end func;

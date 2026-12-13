@@ -1,0 +1,208 @@
+(********************************************************************)
+(*  Bridges of an undirected graph                                  *)
+(*  Ported from TheAlgorithms/Python: graphs/finding_bridges.py     *)
+(*                                                                  *)
+(*  Depth first search records discovery times in ``low``; an edge  *)
+(*  is a bridge when the subtree below it cannot reach an ancestor. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const type: bridgePair is new struct
+    var integer: a is 0;
+    var integer: b is 0;
+  end struct;
+
+const proc: addBridge (inout array bridgePair: bridges,
+                       in integer: first, in integer: second) is func
+  begin
+    bridges &:= bridgePair.value;
+    if first < second then
+      bridges[length(bridges)].a := first;
+      bridges[length(bridges)].b := second;
+    else
+      bridges[length(bridges)].a := second;
+      bridges[length(bridges)].b := first;
+    end if;
+  end func;
+
+const proc: findBridgesDfs (in intMatrix: graph, in integer: at,
+                            in integer: parent, in integer: id,
+                            inout array bridgePair: bridges,
+                            inout array integer: low,
+                            inout array boolean: visited) is func
+  local
+    var integer: index is 1;
+    var integer: target is 0;
+  begin
+    visited[at + 1] := TRUE;
+    low[at + 1] := id;
+    for index range 1 to length(graph[at + 1]) do
+      target := graph[at + 1][index];
+      if target <> parent then
+        if not visited[target + 1] then
+          findBridgesDfs(graph, target, at, id + 1, bridges, low, visited);
+          low[at + 1] := min(low[at + 1], low[target + 1]);
+          if id + 1 <= low[target + 1] then
+            addBridge(bridges, at, target);
+          end if;
+        else
+          low[at + 1] := min(low[at + 1], low[target + 1]);
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func array bridgePair: computeBridges (in intMatrix: graph) is func
+  result
+    var array bridgePair: bridges is 0 times bridgePair.value;
+  local
+    var array integer: low is 0 times 0;
+    var array boolean: visited is 0 times FALSE;
+    var integer: vertex is 0;
+  begin
+    low := length(graph) times 0;
+    visited := length(graph) times FALSE;
+    for vertex range 0 to length(graph) - 1 do
+      if not visited[vertex + 1] then
+        findBridgesDfs(graph, vertex, -1, 0, bridges, low, visited);
+      end if;
+    end for;
+  end func;
+
+const func boolean: pairsEqual (in array bridgePair: left,
+                                in array bridgePair: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index].a <> right[index].a or
+           left[index].b <> right[index].b then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func intMatrix: demoGraph0 is func
+  result
+    var intMatrix: graph is 0 times (0 times 0);
+  begin
+    graph := 9 times (0 times 0);
+    graph[1] := [] (1, 2);
+    graph[2] := [] (0, 2);
+    graph[3] := [] (0, 1, 3, 5);
+    graph[4] := [] (2, 4);
+    graph[5] := [] (3);
+    graph[6] := [] (2, 6, 8);
+    graph[7] := [] (5, 7);
+    graph[8] := [] (6, 8);
+    graph[9] := [] (5, 7);
+  end func;
+
+const func intMatrix: demoGraph1 is func
+  result
+    var intMatrix: graph is 0 times (0 times 0);
+  begin
+    graph := 10 times (0 times 0);
+    graph[1] := [] (6);
+    graph[2] := [] (9);
+    graph[3] := [] (4, 5);
+    graph[4] := [] (4);
+    graph[5] := [] (2, 3);
+    graph[6] := [] (2);
+    graph[7] := [] (0, 7);
+    graph[8] := [] (6);
+    graph[10] := [] (1);
+  end func;
+
+const func intMatrix: demoGraph2 is func
+  result
+    var intMatrix: graph is 0 times (0 times 0);
+  begin
+    graph := 10 times (0 times 0);
+    graph[1] := [] (4);
+    graph[2] := [] (6);
+    graph[4] := [] (5, 6, 7);
+    graph[5] := [] (0, 6);
+    graph[6] := [] (3, 8, 9);
+    graph[7] := [] (1, 3, 4, 7);
+    graph[8] := [] (3, 6, 8, 9);
+    graph[9] := [] (5, 7);
+    graph[10] := [] (5, 7);
+  end func;
+
+const func intMatrix: demoGraph3 is func
+  result
+    var intMatrix: graph is 0 times (0 times 0);
+  begin
+    graph := 5 times (0 times 0);
+    graph[1] := [] (1, 3);
+    graph[2] := [] (0, 2, 4);
+    graph[3] := [] (1, 3, 4);
+    graph[4] := [] (0, 2, 4);
+    graph[5] := [] (1, 2, 3);
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times (0 times 0);
+    var array bridgePair: bridges is 0 times bridgePair.value;
+    var array bridgePair: expected is 0 times bridgePair.value;
+    var integer: index is 1;
+  begin
+    graph := demoGraph0;
+    bridges := computeBridges(graph);
+    expected := 0 times bridgePair.value;
+    addBridge(expected, 3, 4);
+    addBridge(expected, 2, 3);
+    addBridge(expected, 2, 5);
+    check(pairsEqual(bridges, expected), "demo graph 0 bridges are exact");
+
+    graph := demoGraph1;
+    bridges := computeBridges(graph);
+    expected := 0 times bridgePair.value;
+    addBridge(expected, 6, 7);
+    addBridge(expected, 0, 6);
+    addBridge(expected, 1, 9);
+    addBridge(expected, 3, 4);
+    addBridge(expected, 2, 4);
+    addBridge(expected, 2, 5);
+    check(pairsEqual(bridges, expected), "demo graph 1 bridges are exact");
+
+    graph := demoGraph2;
+    bridges := computeBridges(graph);
+    expected := 0 times bridgePair.value;
+    addBridge(expected, 1, 6);
+    addBridge(expected, 4, 6);
+    addBridge(expected, 0, 4);
+    check(pairsEqual(bridges, expected), "demo graph 2 bridges are exact");
+
+    graph := demoGraph3;
+    check(length(computeBridges(graph)) = 0,
+          "demo graph 3 is bridgeless");
+
+    graph := 0 times (0 times 0);
+    check(length(computeBridges(graph)) = 0, "an empty graph has no bridges");
+
+    graph := 4 times (0 times 0);
+    graph[1] := [] (1);
+    graph[2] := [] (0);
+    graph[3] := [] (3);
+    graph[4] := [] (2);
+    bridges := computeBridges(graph);
+    check(length(bridges) = 2, "two disconnected single edges are bridges");
+    index := 1;
+    check(bridges[1].a = 0 and bridges[1].b = 1 and
+          bridges[2].a = 2 and bridges[2].b = 3,
+          "the disconnected edges keep their component order");
+    finishTests("finding_bridges");
+  end func;

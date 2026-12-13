@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Fetch WellRx price                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/fetch_well_rx_price.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Parse the pharmacy cards into ``name|price`` entries.
+ *)
+const func array string: parsePharmacyPrices (in string: html) is func
+  result
+    var array string: entries is 0 times "";
+  local
+    var array string: names is 0 times "";
+    var array string: prices is 0 times "";
+    var integer: index is 1;
+  begin
+    names := findAllBetween(html, "class=\"list-title\">", "</p>");
+    prices := findAllBetween(html, "price price-large\">", "</span>");
+    for index range 1 to min(length(names), length(prices)) do
+      entries &:= trim(stripTags(names[index])) & "|" &
+                  trim(stripTags(prices[index]));
+    end for;
+  end func;
+
+(**
+ *  Reject incomplete searches and otherwise parse the result page.
+ *)
+const func array string: fetchPharmacyAndPriceList (
+    in string: drugName, in string: zipCode, in string: html) is func
+  result
+    var array string: entries is 0 times "";
+  begin
+    if drugName <> "" and zipCode <> "" then
+      entries := parsePharmacyPrices(html);
+    end if;
+  end func;
+
+const func string: searchUrl (in string: drugName, in string: zipCode) is
+  return "https://www.wellrx.com/prescriptions/" & drugName & "/" & zipCode &
+         "/?freshSearch=true";
+
+const proc: main is func
+  local
+    var string: page is
+      "<div class=\"grid-x pharmCard\">" &
+      "<p class=\"list-title\">GoodRx Pharmacy</p>" &
+      "<span class=\"price price-large\">$12.50</span></div>" &
+      "<div class=\"grid-x pharmCard\">" &
+      "<p class=\"list-title\">Local Drugstore</p>" &
+      "<span class=\"price price-large\">$15.00</span></div>";
+  begin
+    check(parsePharmacyPrices(page) =
+          [] ("GoodRx Pharmacy|$12.50", "Local Drugstore|$15.00"),
+          "parses pharmacy names and prices");
+    check(fetchPharmacyAndPriceList("eliquis", "30303", page) =
+          [] ("GoodRx Pharmacy|$12.50", "Local Drugstore|$15.00"),
+          "returns results for a complete search");
+    check(fetchPharmacyAndPriceList("", "30303", page) = (0 times ""),
+          "rejects a missing drug name");
+    check(fetchPharmacyAndPriceList("eliquis", "", page) = (0 times ""),
+          "rejects a missing zip code");
+    check(fetchPharmacyAndPriceList("", "", page) = (0 times ""),
+          "rejects a missing drug name and zip code");
+    check(parsePharmacyPrices("<div>no cards</div>") = (0 times ""),
+          "returns no entries without cards");
+    check(searchUrl("eliquis", "30303") =
+          "https://www.wellrx.com/prescriptions/eliquis/30303/?freshSearch=true",
+          "builds the search url");
+    finishTests("fetch_well_rx_price");
+  end func;

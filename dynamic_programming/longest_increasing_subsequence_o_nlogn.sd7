@@ -1,0 +1,83 @@
+(********************************************************************)
+(*  Longest increasing subsequence length in O(n log n)             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/longest_increasing_subsequence_o_nlogn.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Smallest index in tail[1 .. length] whose value is at least ``key``.
+ *)
+const func integer: ceilIndex (in array integer: tail, in integer: seqLength,
+                               in integer: targetKey) is func
+  result
+    var integer: lowerBound is 1;
+  local
+    var integer: upperBound is 0;
+    var integer: middle is 0;
+  begin
+    lowerBound := 1;
+    upperBound := seqLength;
+    while lowerBound < upperBound do
+      middle := (lowerBound + upperBound) div 2;
+      if tail[middle] >= targetKey then
+        upperBound := middle;
+      else
+        lowerBound := middle + 1;
+      end if;
+    end while;
+    lowerBound := upperBound;
+  end func;
+
+(**
+ *  Length of the longest strictly increasing subsequence.
+ *  Time complexity: O(n log n), space complexity: O(n).
+ *)
+const func integer: longestIncreasingSubsequenceLength (
+    in array integer: values) is func
+  result
+    var integer: resultLength is 0;
+  local
+    var array integer: tail is 0 times 0;
+    var integer: index is 1;
+  begin
+    if length(values) = 0 then
+      resultLength := 0;
+    else
+      tail := length(values) times 0;
+      tail[1] := values[1];
+      resultLength := 1;
+      for index range 2 to length(values) do
+        if values[index] < tail[1] then
+          tail[1] := values[index];
+        elsif values[index] > tail[resultLength] then
+          incr(resultLength);
+          tail[resultLength] := values[index];
+        else
+          tail[ceilIndex(tail, resultLength, values[index])] := values[index];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(longestIncreasingSubsequenceLength([] (2, 5, 3, 7, 11, 8, 10, 13, 6)) =
+          6, "first doctest");
+    check(longestIncreasingSubsequenceLength(0 times 0) = 0,
+          "empty sequence");
+    check(longestIncreasingSubsequenceLength([] (0, 8, 4, 12, 2, 10, 6, 14,
+                                                 1, 9, 5, 13, 3, 11, 7, 15)) =
+          6, "sixteen element doctest");
+    check(longestIncreasingSubsequenceLength([] (5, 4, 3, 2, 1)) = 1,
+          "decreasing sequence");
+    check(longestIncreasingSubsequenceLength([] (1, 2, 3, 4)) = 4,
+          "already increasing");
+    check(longestIncreasingSubsequenceLength([] (2, 2, 2)) = 1,
+          "equal values are not strictly increasing");
+    check(longestIncreasingSubsequenceLength([] (7)) = 1, "single element");
+    finishTests("longest_increasing_subsequence_o_nlogn");
+  end func;

@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Suffix tree example usage                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/suffix_tree/example/example_usage.py            *)
+(*                                                                  *)
+(*  Builds a suffix trie for "monkey banana" and searches the five *)
+(*  patterns of the upstream demo.                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array array string: childChars is 0 times (0 times "");
+var array array integer: childNodes is 0 times (0 times 0);
+var integer: rootNode is 0;
+
+const func integer: createNode is func
+  result
+    var integer: node is 0;
+  begin
+    childChars &:= [] (0 times "");
+    childNodes &:= [] (0 times 0);
+    node := length(childChars);
+  end func;
+
+const func integer: childOf (in integer: node, in string: character) is func
+  result
+    var integer: child is 0;
+  local
+    var integer: index is 1;
+  begin
+    if node <> 0 then
+      for index range 1 to length(childChars[node]) do
+        if child = 0 and childChars[node][index] = character then
+          child := childNodes[node][index];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: addSuffix (in string: suffix, in integer: start) is func
+  local
+    var integer: node is 0;
+    var integer: position is 0;
+    var integer: child is 0;
+  begin
+    node := rootNode;
+    for position range 1 to length(suffix) do
+      child := childOf(node, str(suffix[position]));
+      if child = 0 then
+        child := createNode;
+        childChars[node] &:= [] (str(suffix[position]));
+        childNodes[node] &:= [] (child);
+      end if;
+      node := child;
+    end for;
+  end func;
+
+const proc: buildTree (in string: text) is func
+  local
+    var integer: start is 1;
+  begin
+    childChars := 0 times (0 times "");
+    childNodes := 0 times (0 times 0);
+    rootNode := createNode;
+    for start range 1 to length(text) do
+      addSuffix(text[start ..], start);
+    end for;
+  end func;
+
+const func integer: findNode (in string: pattern) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: position is 0;
+  begin
+    node := rootNode;
+    for position range 1 to length(pattern) do
+      if node <> 0 then
+        node := childOf(node, str(pattern[position]));
+      end if;
+    end for;
+  end func;
+
+const func boolean: search (in string: pattern) is
+  return findNode(pattern) <> 0;
+
+const proc: main is func
+  begin
+    buildTree("monkey banana");
+    check(search("ana"), "yes, 'ana' exists in the text");
+    check(search("ban"), "yes, 'ban' exists in the text");
+    check(search("na"), "yes, 'na' exists in the text");
+    check(not search("xyz"), "no, 'xyz' does not exist in the text");
+    check(search("mon"), "yes, 'mon' exists in the text");
+
+    check(search("banana"), "the whole suffix 'banana' exists");
+    check(search("key b"), "a substring crossing both words exists");
+    check(not search("bananaz"), "a pattern longer than the text is absent");
+    check(search(""), "the empty pattern is found at the root");
+    check(length(childChars) > length("monkey banana"),
+          "the trie has a node per inserted suffix character and more");
+
+    buildTree("");
+    check(search(""), "an empty text contains the empty pattern");
+    check(not search("a"), "an empty text contains no letters");
+    finishTests("suffix_tree_example_usage");
+  end func;

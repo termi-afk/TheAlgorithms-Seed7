@@ -1,0 +1,57 @@
+(********************************************************************)
+(*  CO2 emission                                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/co2_emission.py                                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Format one CarbonIntensity data entry the way the upstream script
+ *  prints it: ``from {from} to {to}: {intensity[actual]}``.
+ *)
+const func string: formatEmissionEntry (in string: fromDate, in string: toDate,
+                                        in string: actual) is func
+  result
+    var string: line is "";
+  begin
+    line := "from " & fromDate & " to " & toDate & ": " & actual;
+  end func;
+
+(**
+ *  Format every entry of a data list, one line per entry.
+ *)
+const func array string: formatEmissionEntries (in array string: fromDates,
+                                                in array string: toDates,
+                                                in array string: actuals) is func
+  result
+    var array string: lines is 0 times "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to min(length(fromDates), min(length(toDates), length(actuals))) do
+      lines &:= formatEmissionEntry(fromDates[index], toDates[index], actuals[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(formatEmissionEntry("2020-10-01T00:00Z", "2020-10-01T00:30Z", "120") =
+          "from 2020-10-01T00:00Z to 2020-10-01T00:30Z: 120",
+          "formats actual intensity");
+    check(formatEmissionEntry("2020-10-02T12:00Z", "2020-10-02T12:30Z", "187") =
+          "from 2020-10-02T12:00Z to 2020-10-02T12:30Z: 187",
+          "formats a second entry");
+    check(formatEmissionEntry("", "", "0") = "from  to : 0",
+          "formats empty boundaries");
+    check(formatEmissionEntries([] ("a", "b"), [] ("c", "d"), [] ("1", "2")) =
+          [] ("from a to c: 1", "from b to d: 2"),
+          "formats a list of entries");
+    check(formatEmissionEntries([] ("a"), [] ("b", "c"), [] ("1")) =
+          [] ("from a to b: 1"),
+          "stops at the shortest parallel list");
+    check(formatEmissionEntries(0 times "", 0 times "", 0 times "") = (0 times ""),
+          "handles empty data");
+    finishTests("co2_emission");
+  end func;

@@ -1,0 +1,226 @@
+(********************************************************************)
+(*  Forecasting and data safety checker                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/forecasting/run.py                         *)
+(*                                                                  *)
+(*  The deterministic parts of the upstream pipeline are ported:    *)
+(*  the normal-equation linear-regression forecast, the numpy-style *)
+(*  percentile/IQR low-limit check and the prediction voting        *)
+(*  safety checker.  The SARIMAX (statsmodels) and RBF SVR         *)
+(*  (sklearn) doctest values come from external estimators that are *)
+(*  not available here, and the random-forest doctest value is      *)
+(*  sklearn-specific, so those three estimators are omitted.        *)
+(*  The upstream branch in data_safety_checker that assigns         *)
+(*  ``safe = not_safe + 1`` is preserved deliberately.              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Solve the 3x3 linear system ``a * beta = b`` by Gauss-Jordan
+ *  elimination with partial pivoting.
+ *)
+const func array float: solve3 (in array array float: a,
+                                in array float: b) is func
+  result
+    var array float: beta is 0 times 0.0;
+  local
+    var array array float: m is 0 times 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: pivot is 1;
+    var integer: scan is 1;
+    var float: factor is 0.0;
+    var float: divisor is 0.0;
+    var float: temp is 0.0;
+    var array float: tempRow is 0 times 0.0;
+  begin
+    m := 3 times (4 times 0.0);
+    for row range 1 to 3 do
+      for col range 1 to 3 do
+        m[row][col] := a[row][col];
+      end for;
+      m[row][4] := b[row];
+    end for;
+    for col range 1 to 3 do
+      pivot := col;
+      for row range col + 1 to 3 do
+        if abs(m[row][col]) > abs(m[pivot][col]) then
+          pivot := row;
+        end if;
+      end for;
+      if pivot <> col then
+        tempRow := m[col];
+        m[col] := m[pivot];
+        m[pivot] := tempRow;
+      end if;
+      divisor := m[col][col];
+      for scan range col to 4 do
+        m[col][scan] /:= divisor;
+      end for;
+      for row range 1 to 3 do
+        if row <> col then
+          factor := m[row][col];
+          for scan range col to 4 do
+            m[row][scan] -:= factor * m[col][scan];
+          end for;
+        end if;
+      end for;
+    end for;
+    beta := 3 times 0.0;
+    for row range 1 to 3 do
+      beta[row] := m[row][4];
+    end for;
+  end func;
+
+(**
+ *  First method: linear regression, the deterministic forecasting
+ *  baseline.  Returns the absolute prediction for the first test row.
+ *)
+const func float: linearRegressionPrediction (
+    in array float: trainDt, in array float: trainUsr,
+    in array float: trainMtch, in array float: testDt,
+    in array float: testMtch) is func
+  result
+    var float: prediction is 0.0;
+  local
+    var array array float: normal is 0 times 0 times 0.0;
+    var array float: rhs is 0 times 0.0;
+    var array float: beta is 0 times 0.0;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: index is 1;
+    var array float: designRow is 0 times 0.0;
+  begin
+    normal := 3 times (3 times 0.0);
+    rhs := 3 times 0.0;
+    for index range 1 to length(trainDt) do
+      designRow := [] (1.0, trainDt[index], trainMtch[index]);
+      for row range 1 to 3 do
+        rhs[row] +:= designRow[row] * trainUsr[index];
+        for col range 1 to 3 do
+          normal[row][col] +:= designRow[row] * designRow[col];
+        end for;
+      end for;
+    end for;
+    beta := solve3(normal, rhs);
+    prediction := abs(beta[1] + testDt[1] * beta[2] + testMtch[1] + beta[3]);
+  end func;
+
+(**
+ *  Percentile with numpy's default linear interpolation.
+ *)
+const func float: percentile (in array float: values, in float: p) is func
+  result
+    var float: value is 0.0;
+  local
+    var array float: sorted is 0 times 0.0;
+    var integer: index is 2;
+    var integer: scan is 1;
+    var float: current is 0.0;
+    var float: position is 0.0;
+    var integer: lower is 1;
+    var integer: upper is 1;
+    var float: fraction is 0.0;
+  begin
+    sorted := values;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      scan := index - 1;
+      while scan >= 1 and sorted[scan] > current do
+        sorted[scan + 1] := sorted[scan];
+        decr(scan);
+      end while;
+      sorted[scan + 1] := current;
+    end for;
+    position := flt(length(sorted) - 1) * p / 100.0;
+    lower := trunc(position) + 1;
+    upper := lower + 1;
+    if upper > length(sorted) then
+      upper := length(sorted);
+    end if;
+    fraction := position - flt(lower - 1);
+    value := sorted[lower] + fraction * (sorted[upper] - sorted[lower]);
+  end func;
+
+(**
+ *  Lower limit for the interquartile-range outlier check.
+ *)
+const func float: interquartileRangeChecker (in array float: trainUser) is func
+  result
+    var float: lowLimit is 0.0;
+  local
+    var float: q1 is 0.0;
+    var float: q3 is 0.0;
+    var float: iqr is 0.0;
+  begin
+    q1 := percentile(trainUser, 25.0);
+    q3 := percentile(trainUser, 75.0);
+    iqr := q3 - q1;
+    lowLimit := q1 - iqr * 0.1;
+  end func;
+
+(**
+ *  Vote on whether the actual result agrees with the forecasts.
+ *  The upstream assignment ``safe = not_safe + 1`` is intentional.
+ *)
+const func boolean: dataSafetyChecker (in array float: listVote,
+                                       in float: actualResult) is func
+  result
+    var boolean: safeVote is FALSE;
+  local
+    var integer: safe is 0;
+    var integer: notSafe is 0;
+    var integer: index is 1;
+  begin
+    for index range 1 to length(listVote) do
+      if listVote[index] > actualResult then
+        safe := notSafe + 1;
+      elsif abs(abs(listVote[index]) - abs(actualResult)) <= 0.1 then
+        incr(safe);
+      else
+        incr(notSafe);
+      end if;
+    end for;
+    safeVote := safe > notSafe;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var float: linear is 0.0;
+    var float: trend is 0.0;
+    var float: low is 0.0;
+    var array float: simple is [] (1.0, 2.0, 3.0, 4.0, 5.0,
+                                   6.0, 7.0, 8.0, 9.0, 10.0);
+    var array float: withOutlier is [] (1.0, 2.0, 3.0, 4.0, 100.0);
+  begin
+    linear := linearRegressionPrediction(
+        [] (2.0, 3.0, 4.0, 5.0), [] (5.0, 3.0, 4.0, 6.0),
+        [] (3.0, 1.0, 2.0, 4.0), [] (2.0), [] (2.0));
+    check(near(linear, 5.0, 0.000001), "upstream linear regression doctest");
+    trend := linearRegressionPrediction(
+        [] (1.0, 2.0, 3.0, 4.0), [] (2.0, 4.0, 6.0, 8.0),
+        [] (1.0, 0.0, 1.0, 0.0), [] (5.0), [] (0.0));
+    check(near(trend, 10.0, 0.000001), "linear trend forecast");
+    check(near(percentile(simple, 25.0), 3.25, 1.0E-12),
+          "first quartile of one to ten");
+    check(near(percentile(simple, 75.0), 7.75, 1.0E-12),
+          "third quartile of one to ten");
+    low := interquartileRangeChecker(simple);
+    check(near(low, 2.8, 1.0E-12), "upstream IQR doctest");
+    low := interquartileRangeChecker(withOutlier);
+    check(near(low, 1.8, 1.0E-12), "IQR low limit with an outlier");
+    check(not dataSafetyChecker([] (2.0, 3.0, 4.0), 5.0),
+          "upstream unsafe-vote doctest");
+    check(dataSafetyChecker([] (4.95, 5.05, 4.9), 5.0),
+          "agreeing forecasts are safe");
+    check(not dataSafetyChecker([] (1.0, 2.0, 3.0), 5.0),
+          "far forecasts are unsafe");
+    finishTests("forecasting_run");
+  end func;

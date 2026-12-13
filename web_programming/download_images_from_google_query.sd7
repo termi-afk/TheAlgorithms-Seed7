@@ -1,0 +1,160 @@
+(********************************************************************)
+(*  Download images from a Google query                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/download_images_from_google_query.py            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const string: THUMBNAIL_PREFIX is "https://encrypted-tbn0.gstatic.com/images?";
+
+(**
+ *  Google limits image searches to 50 results.
+ *)
+const func integer: clampMaxImages (in integer: maxImages) is
+  return min(maxImages, 50);
+
+(**
+ *  Extract the image metadata list from the ``AF_initDataCallback`` blob.
+ *  This mirrors the upstream ``GRID_STATE0`` regular expression.
+ *)
+const func string: extractGridData (in string: html) is func
+  result
+    var string: gridData is "";
+  local
+    var integer: statePos is 0;
+    var integer: listPos is 0;
+    var integer: titleEnd is 0;
+    var integer: allPos is 0;
+  begin
+    statePos := pos(html, "\"GRID_STATE0\"");
+    if statePos > 0 then
+      listPos := pos(html, "[[1,[0,\"", statePos);
+      if listPos > 0 then
+        titleEnd := pos(html, "\",", listPos + length("[[1,[0,\""));
+        if titleEnd > 0 then
+          allPos := pos(html, ",\"All\",", titleEnd + 2);
+          if allPos > 0 then
+            gridData := html[titleEnd + 2 .. allPos - 1];
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: isDigit (in char: character) is
+  return character >= '0' and character <= '9';
+
+(**
+ *  Check that the URL is followed by ``",<width>,<height>]``.
+ *)
+const func boolean: isSizedImageEntry (in string: data,
+                                       in integer: afterQuote) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var integer: index is 0;
+  begin
+    if afterQuote <= length(data) and data[afterQuote] = ',' then
+      index := afterQuote + 1;
+      while index <= length(data) and isDigit(data[index]) do
+        incr(index);
+      end while;
+      if index > afterQuote + 1 and index <= length(data) and
+         data[index] = ',' then
+        incr(index);
+        while index <= length(data) and isDigit(data[index]) do
+          incr(index);
+        end while;
+        if index <= length(data) and data[index] = ']' then
+          valid := TRUE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Collect full-resolution image URLs, dropping Google's encrypted
+ *  thumbnails the same way the upstream regex substitution does.
+ *)
+const func array string: extractImageUrls (in string: gridData) is func
+  result
+    var array string: urls is 0 times "";
+  local
+    var integer: urlPos is 0;
+    var integer: quoteEnd is 0;
+    var string: url is "";
+  begin
+    urlPos := pos(gridData, "\"http");
+    while urlPos > 0 do
+      quoteEnd := pos(gridData, "\"", urlPos + 1);
+      if quoteEnd = 0 then
+        urlPos := 0;
+      else
+        url := gridData[urlPos + 1 .. quoteEnd - 1];
+        if isSizedImageEntry(gridData, quoteEnd + 1) and
+           not startsWith(url, THUMBNAIL_PREFIX) then
+          urls &:= url;
+        end if;
+        urlPos := pos(gridData, "\"http", quoteEnd + 1);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  The number of images actually downloaded for a limit, matching the
+ *  early return in the upstream download loop.
+ *)
+const func integer: downloadedCount (in integer: available,
+                                     in integer: maxImages) is
+  return min(available, clampMaxImages(maxImages));
+
+(**
+ *  Directory and file names used when saving a query's images.
+ *)
+const func string: imageDirectory (in string: query) is
+  return "query_" & replace(query, " ", "_");
+
+const func string: imageFilePath (in string: query, in integer: index) is
+  return imageDirectory(query) & "/original_size_img_" & str(index) & ".jpg";
+
+const proc: main is func
+  local
+    var string: html is
+      "<script>AF_initDataCallback({key: 'ds:1', data:[" &
+      "[\"GRID_STATE0\",null,[[1,[0,\"some title\"," &
+      "[[\"https://encrypted-tbn0.gstatic.com/images?q=tbn:abc\",100,100]," &
+      "[\"https://example.com/full/one.jpg\",800,600]," &
+      "[\"https://example.com/full/two.png\",1024,768]],\"All\"," &
+      "[\"[\\\"x\\\"]\"]]]]]})</script>";
+    var string: grid is "";
+    var array string: urls is 0 times "";
+  begin
+    grid := extractGridData(html);
+    check(grid <> "", "extracts the GRID_STATE0 list");
+    urls := extractImageUrls(grid);
+    check(urls = [] ("https://example.com/full/one.jpg",
+                     "https://example.com/full/two.png"),
+          "extracts full resolution image urls");
+    check(not startsWith(urls[1], THUMBNAIL_PREFIX),
+          "drops encrypted thumbnails");
+    check(extractGridData("<script>nothing</script>") = "",
+          "returns nothing without grid state");
+    check(extractImageUrls("") = (0 times ""),
+          "returns no urls for empty data");
+    check(extractImageUrls("[\"https://example.com/a.jpg\",1,1]") =
+          [] ("https://example.com/a.jpg"), "accepts a sized image entry");
+    check(extractImageUrls("[\"https://example.com/a.jpg\",\"x\"]") =
+          (0 times ""), "rejects an entry without dimensions");
+    check(clampMaxImages(5) = 5, "keeps a small image limit");
+    check(clampMaxImages(60) = 50, "caps the image limit at 50");
+    check(downloadedCount(3, 5) = 3, "downloads every available image");
+    check(downloadedCount(3, 2) = 2, "honours the requested limit");
+    check(imageDirectory("red fox") = "query_red_fox",
+          "builds the image directory");
+    check(imageFilePath("red fox", 0) =
+          "query_red_fox/original_size_img_0.jpg", "builds an image path");
+    finishTests("download_images_from_google_query");
+  end func;

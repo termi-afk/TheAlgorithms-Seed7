@@ -1,0 +1,216 @@
+(********************************************************************)
+(*  Gaussian naive Bayes                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/gaussian_naive_bayes.py                    *)
+(*                                                                  *)
+(*  The sklearn GaussianNB used by the Python example is replaced   *)
+(*  by a complete implementation: per-class priors, feature means   *)
+(*  and variances, and the Gaussian log-likelihood decision rule.   *)
+(*  Plotting and the sklearn iris loader are not included; the      *)
+(*  checks use small labelled samples in the spirit of the example. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const type: gaussianNB is new struct
+    var array integer: classes is 0 times 0;
+    var array float: priors is 0 times 0.0;
+    var array array float: means is 0 times 0 times 0.0;
+    var array array float: variances is 0 times 0 times 0.0;
+  end struct;
+
+const float: TWO_PI is 6.283185307179586;
+
+(**
+ *  Sorted distinct labels of ``labels``.
+ *)
+const func array integer: uniqueLabels (in array integer: labels) is func
+  result
+    var array integer: uniques is 0 times 0;
+  local
+    var array integer: sorted is 0 times 0;
+    var integer: index is 2;
+    var integer: scan is 1;
+    var integer: current is 0;
+  begin
+    sorted := labels;
+    for index range 2 to length(sorted) do
+      current := sorted[index];
+      scan := index - 1;
+      while scan >= 1 and sorted[scan] > current do
+        sorted[scan + 1] := sorted[scan];
+        decr(scan);
+      end while;
+      sorted[scan + 1] := current;
+    end for;
+    for index range 1 to length(sorted) do
+      if length(uniques) = 0 or uniques[length(uniques)] <> sorted[index] then
+        uniques &:= [] (sorted[index]);
+      end if;
+    end for;
+  end func;
+
+const func integer: classIndex (in array integer: classes,
+                                in integer: label) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(classes) do
+      if classes[index] = label then
+        found := index;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Density of a univariate normal distribution.
+ *)
+const func float: gaussianPdf (in float: value, in float: average,
+                               in float: variance) is
+  return exp(-0.5 * (value - average) ** 2 / variance) /
+         sqrt(TWO_PI * variance);
+
+(**
+ *  Fit one Gaussian per class.  Classes are the sorted distinct labels.
+ *  A tiny variance floor (``varSmoothing`` times the largest observed
+ *  variance) keeps constant features from producing division by zero,
+ *  just like sklearn's ``var_smoothing``.
+ *)
+const func gaussianNB: fitGaussianNB (in matrix: features,
+                                      in array integer: labels) is func
+  result
+    var gaussianNB: model is gaussianNB.value;
+  local
+    var integer: sampleCount is 0;
+    var integer: featureCount is 0;
+    var integer: feature is 1;
+    var integer: index is 1;
+    var integer: cls is 1;
+    var array integer: counts is 0 times 0;
+    var float: difference is 0.0;
+    var float: maxVariance is 0.0;
+  begin
+    sampleCount := length(labels);
+    featureCount := length(features[1]);
+    model.classes := uniqueLabels(labels);
+    model.priors := length(model.classes) times 0.0;
+    model.means := length(model.classes) times (featureCount times 0.0);
+    model.variances := length(model.classes) times (featureCount times 0.0);
+    counts := length(model.classes) times 0;
+    for index range 1 to sampleCount do
+      cls := classIndex(model.classes, labels[index]);
+      incr(counts[cls]);
+      for feature range 1 to featureCount do
+        model.means[cls][feature] +:= features[index][feature];
+      end for;
+    end for;
+    for cls range 1 to length(model.classes) do
+      model.priors[cls] := flt(counts[cls]) / flt(sampleCount);
+      for feature range 1 to featureCount do
+        model.means[cls][feature] /:= flt(counts[cls]);
+      end for;
+    end for;
+    for index range 1 to sampleCount do
+      cls := classIndex(model.classes, labels[index]);
+      for feature range 1 to featureCount do
+        difference := features[index][feature] - model.means[cls][feature];
+        model.variances[cls][feature] +:= difference * difference;
+      end for;
+    end for;
+    for cls range 1 to length(model.classes) do
+      for feature range 1 to featureCount do
+        model.variances[cls][feature] /:= flt(counts[cls]);
+        if model.variances[cls][feature] > maxVariance then
+          maxVariance := model.variances[cls][feature];
+        end if;
+      end for;
+    end for;
+    for cls range 1 to length(model.classes) do
+      for feature range 1 to featureCount do
+        model.variances[cls][feature] +:= 0.000000001 * maxVariance;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Most likely class for ``sample`` under the fitted Gaussian model.
+ *)
+const func integer: predictGaussianNB (in gaussianNB: model,
+                                       in array float: sample) is func
+  result
+    var integer: label is 0;
+  local
+    var integer: cls is 1;
+    var integer: feature is 1;
+    var float: score is 0.0;
+    var float: bestScore is 0.0;
+    var float: variance is 0.0;
+  begin
+    for cls range 1 to length(model.classes) do
+      score := log(model.priors[cls]);
+      for feature range 1 to length(sample) do
+        variance := model.variances[cls][feature];
+        score +:= -0.5 * log(TWO_PI * variance)
+                  - (sample[feature] - model.means[cls][feature]) ** 2 /
+                    (2.0 * variance);
+      end for;
+      if cls = 1 or score > bestScore then
+        bestScore := score;
+        label := model.classes[cls];
+      end if;
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var matrix: features is [] ([] (1.0, 1.0), [] (1.2, 1.1),
+                                [] (0.8, 0.9), [] (1.1, 0.8),
+                                [] (5.0, 5.0), [] (5.2, 5.1),
+                                [] (4.8, 4.9), [] (5.1, 5.2));
+    var array integer: labels is [] (0, 0, 0, 0, 1, 1, 1, 1);
+    var gaussianNB: model is gaussianNB.value;
+    var matrix: threeFeatures is [] ([] (0.0), [] (0.2), [] (4.8),
+                                    [] (5.2), [] (9.8), [] (10.2));
+    var array integer: threeLabels is [] (0, 0, 1, 1, 2, 2);
+    var gaussianNB: threeModel is gaussianNB.value;
+  begin
+    model := fitGaussianNB(features, labels);
+    check(length(model.classes) = 2, "two classes discovered");
+    check(near(model.priors[1], 0.5, 1.0E-9) and
+          near(model.priors[2], 0.5, 1.0E-9), "balanced priors");
+    check(near(model.means[1][1], 1.025, 1.0E-9) and
+          near(model.means[1][2], 0.95, 1.0E-9), "class zero means");
+    check(near(model.means[2][1], 5.025, 1.0E-9) and
+          near(model.means[2][2], 5.05, 1.0E-9), "class one means");
+    check(near(model.variances[1][1], 0.021875, 1.0E-6) and
+          near(model.variances[1][2], 0.0125, 1.0E-6),
+          "class zero variances");
+    check(near(gaussianPdf(1.025, model.means[1][1],
+                           model.variances[1][1]),
+               1.0 / sqrt(TWO_PI * 0.021875), 1.0E-4),
+          "gaussian density at the mean");
+    check(predictGaussianNB(model, [] (1.0, 1.0)) = 0, "first cluster label");
+    check(predictGaussianNB(model, [] (5.0, 5.0)) = 1, "second cluster label");
+    check(predictGaussianNB(model, [] (0.9, 1.2)) = 0, "lower-left point label");
+    check(predictGaussianNB(model, [] (5.2, 4.8)) = 1, "upper-right point label");
+    threeModel := fitGaussianNB(threeFeatures, threeLabels);
+    check(threeModel.classes = [] (0, 1, 2), "classes are sorted");
+    check(near(threeModel.priors[1], 0.333333333333, 1.0E-9) and
+          near(threeModel.priors[3], 0.333333333333, 1.0E-9),
+          "three-class priors");
+    check(predictGaussianNB(threeModel, [] (0.1)) = 0, "three-class low value");
+    check(predictGaussianNB(threeModel, [] (5.2)) = 1, "three-class middle value");
+    check(predictGaussianNB(threeModel, [] (10.5)) = 2, "three-class high value");
+    finishTests("gaussian_naive_bayes");
+  end func;

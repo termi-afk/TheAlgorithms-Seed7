@@ -7,25 +7,25 @@ by file stem, so documented name adaptations count as unported here.
 The upstream repository also contains `__init__.py`, test, benchmark and
 documentation files; those are excluded from the counts.
 
-**1199 of 1296 upstream modules matched.**
+**1289 of 1296 upstream modules matched.**
 
 | Category | Upstream | Ported | Remaining | Notes |
 | --- | ---: | ---: | ---: | --- |
-| `sorts` | 58 | 57 | 1 |  |
+| `sorts` | 58 | 58 | 0 |  |
 | `searches` | 17 | 17 | 0 |  |
-| `data_structures` | 129 | 123 | 6 | Pointer-based structures use parallel arrays with 1-based indices. |
-| `graphs` | 63 | 52 | 11 | Adjacency matrices and edge lists; 0-based upstream node ids are preserved in tests. |
-| `maths` | 208 | 206 | 2 | Seed7 integers are 64-bit, so upstream cases above 2^63-1 are omitted. |
-| `strings` | 66 | 61 | 5 | Byte-string algorithms operate on Seed7 strings (1-based indexing). |
-| `dynamic_programming` | 52 | 47 | 5 | Table indices are shifted to 1-based where the recurrence is index-based. |
+| `data_structures` | 129 | 129 | 0 | Pointer-based structures use parallel arrays with 1-based indices. |
+| `graphs` | 63 | 63 | 0 | Adjacency matrices and edge lists; 0-based upstream node ids are preserved in tests. |
+| `maths` | 208 | 208 | 0 | Seed7 integers are 64-bit, so upstream cases above 2^63-1 are omitted. |
+| `strings` | 66 | 66 | 0 | Byte-string algorithms operate on Seed7 strings (1-based indexing). |
+| `dynamic_programming` | 52 | 52 | 0 | Table indices are shifted to 1-based where the recurrence is index-based. |
 | `greedy_methods` | 12 | 12 | 0 |  |
-| `backtracking` | 22 | 18 | 4 |  |
-| `bit_manipulation` | 31 | 24 | 7 |  |
-| `ciphers` | 53 | 51 | 2 | Crypto primitives use the Seed7 standard library where available. |
-| `conversions` | 40 | 38 | 2 | Radix and numeral routines return strings; invalid input raises RANGE_ERROR. |
-| `other` | 31 | 25 | 6 |  |
+| `backtracking` | 22 | 22 | 0 |  |
+| `bit_manipulation` | 31 | 31 | 0 |  |
+| `ciphers` | 53 | 53 | 0 | Crypto primitives use the Seed7 standard library where available. |
+| `conversions` | 40 | 40 | 0 | Radix and numeral routines return strings; invalid input raises RANGE_ERROR. |
+| `other` | 31 | 28 | 3 |  |
 | `hashes` | 14 | 14 | 0 |  |
-| `matrix` | 24 | 23 | 1 |  |
+| `matrix` | 24 | 24 | 0 |  |
 | `geometry` | 10 | 10 | 0 |  |
 | `divide_and_conquer` | 13 | 13 | 0 |  |
 | `scheduling` | 8 | 8 | 0 |  |
@@ -48,11 +48,11 @@ documentation files; those are excluded from the counts.
 | `graphics` | 6 | 6 | 0 |  |
 | `linear_programming` | 1 | 1 | 0 |  |
 | `quantum` | 1 | 1 | 0 |  |
-| `machine_learning` | 45 | 38 | 7 |  |
+| `machine_learning` | 45 | 45 | 0 |  |
 | `neural_network` | 24 | 24 | 0 |  |
 | `computer_vision` | 11 | 11 | 0 |  |
-| `digital_image_processing` | 20 | 19 | 1 |  |
-| `web_programming` | 35 | 0 | 35 |  |
+| `digital_image_processing` | 20 | 20 | 0 |  |
+| `web_programming` | 35 | 33 | 2 |  |
 | `file_transfer` | 2 | 0 | 2 |  |
 
 ## Method

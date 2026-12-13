@@ -1,0 +1,132 @@
+(********************************************************************)
+(*  Search books by ISBN                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/search_books_by_isbn.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove surrounding whitespace and slashes from an Open Library id.
+ *)
+const func string: normalizeOlid (in string: olid) is func
+  result
+    var string: normalized is "";
+  begin
+    normalized := trim(olid);
+    while length(normalized) > 0 and normalized[1] = '/' do
+      normalized := normalized[2 ..];
+    end while;
+    while length(normalized) > 0 and normalized[length(normalized)] = '/' do
+      normalized := normalized[1 .. length(normalized) - 1];
+    end while;
+  end func;
+
+(**
+ *  An olid is valid when it has exactly one slash, e.g. ``isbn/0140328726``.
+ *)
+const func boolean: isValidOlid (in string: olid) is func
+  result
+    var boolean: valid is FALSE;
+  local
+    var string: normalized is "";
+    var integer: slashes is 0;
+    var integer: index is 1;
+  begin
+    normalized := normalizeOlid(olid);
+    for index range 1 to length(normalized) do
+      if normalized[index] = '/' then
+        incr(slashes);
+      end if;
+    end for;
+    valid := slashes = 1;
+  end func;
+
+(**
+ *  Join a comma separated Open Library list the way upstream joins a
+ *  Python list: elements are rendered separated by ``", "``.
+ *)
+const func string: joinCommaList (in string: value) is func
+  result
+    var string: joined is "";
+  local
+    var array string: parts is 0 times "";
+    var integer: index is 1;
+  begin
+    parts := split(value, ',');
+    for index range 1 to length(parts) do
+      if index > 1 then
+        joined &:= ", ";
+      end if;
+      joined &:= trim(parts[index]);
+    end for;
+  end func;
+
+(**
+ *  Build the summary dictionary from local book data.  Authors are
+ *  resolved through ``authorNames`` (olid -> name) exactly as upstream
+ *  resolves them through its API call.
+ *)
+const func array string: summarizeBook (
+    in hash [string] string: book, in hash [string] string: authorNames) is func
+  result
+    var array string: summary is 0 times "";
+  local
+    var array string: authorKeys is 0 times "";
+    var string: authors is "";
+    var integer: index is 1;
+    var string: authorName is "";
+  begin
+    summary &:= "Title: " & book["title" default ""];
+    summary &:= "Publish date: " & book["publish_date" default ""];
+    authorKeys := split(book["authors" default ""], ',');
+    for index range 1 to length(authorKeys) do
+      if index > 1 then
+        authors &:= ", ";
+      end if;
+      authorName := authorNames[trim(authorKeys[index]) default trim(authorKeys[index])];
+      authors &:= authorName;
+    end for;
+    summary &:= "Authors: " & authors;
+    summary &:= "Number of pages: " & book["number_of_pages" default ""];
+    summary &:= "ISBN (10): " & joinCommaList(book["isbn_10" default ""]);
+    summary &:= "ISBN (13): " & joinCommaList(book["isbn_13" default ""]);
+  end func;
+
+const proc: main is func
+  local
+    var hash [string] string: book is (hash [string] string).value;
+    var hash [string] string: authors is (hash [string] string).value;
+    var array string: summary is 0 times "";
+  begin
+    check(normalizeOlid("  isbn/0140328726  ") = "isbn/0140328726",
+          "strips surrounding whitespace");
+    check(normalizeOlid("/authors/OL34184A/") = "authors/OL34184A",
+          "strips surrounding slashes");
+    check(isValidOlid("isbn/0140328726"), "accepts a book olid");
+    check(isValidOlid("/authors/OL7353617A"), "accepts an author olid");
+    check(not isValidOlid("isbn"), "rejects an olid without a slash");
+    check(not isValidOlid("isbn/a/b"), "rejects an olid with two slashes");
+    check(not isValidOlid(""), "rejects an empty olid");
+
+    book @:= ["title"] "The BFG";
+    book @:= ["publish_date"] "1982";
+    book @:= ["authors"] "OL1,OL2";
+    book @:= ["number_of_pages"] "96";
+    book @:= ["isbn_10"] "0140328726";
+    book @:= ["isbn_13"] "9780140328721,9780142410387";
+    authors @:= ["OL1"] "Roald Dahl";
+    authors @:= ["OL2"] "Quentin Blake";
+    summary := summarizeBook(book, authors);
+    check(summary[1] = "Title: The BFG", "maps the title");
+    check(summary[2] = "Publish date: 1982", "maps the publish date");
+    check(summary[3] = "Authors: Roald Dahl, Quentin Blake",
+          "resolves and joins authors");
+    check(summary[4] = "Number of pages: 96", "maps the page count");
+    check(summary[5] = "ISBN (10): 0140328726", "maps the ISBN-10");
+    check(summary[6] = "ISBN (13): 9780140328721, 9780142410387",
+          "joins a list of ISBN-13 values");
+    finishTests("search_books_by_isbn");
+  end func;

@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Odd-even transposition sort (parallel swap simulation)         *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  sorts/odd_even_transposition_parallel.py                        *)
+(*                                                                  *)
+(*  The upstream program models every list element with its own     *)
+(*  process and synchronises the swaps through pipes.  The swaps    *)
+(*  of one round are independent, so a deterministic round by       *)
+(*  round simulation of the very same comparisons produces the      *)
+(*  identical result without a process per element.                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Sort ``values`` with odd-even transposition sort.  Round ``phase``
+ *  compares the pairs ``(position, position + 1)`` with an even
+ *  ``phase + position`` sum, the next round the odd ones.
+ *)
+const proc: oddEvenTransposition (inout array integer: values) is func
+  local
+    var integer: phase is 0;
+    var integer: position is 0;
+    var integer: temp is 0;
+  begin
+    for phase range 0 to length(values) - 1 do
+      for position range 0 to length(values) - 2 do
+        if (phase + position) mod 2 = 0 and
+           values[position + 1] > values[position + 2] then
+          temp := values[position + 1];
+          values[position + 1] := values[position + 2];
+          values[position + 2] := temp;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: oddEvenTranspositionStrings (inout array string: values) is func
+  local
+    var integer: phase is 0;
+    var integer: position is 0;
+    var string: temp is "";
+  begin
+    for phase range 0 to length(values) - 1 do
+      for position range 0 to length(values) - 2 do
+        if (phase + position) mod 2 = 0 and
+           values[position + 1] > values[position + 2] then
+          temp := values[position + 1];
+          values[position + 1] := values[position + 2];
+          values[position + 2] := temp;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: oddEvenTranspositionFloats (inout array float: values) is func
+  local
+    var integer: phase is 0;
+    var integer: position is 0;
+    var float: temp is 0.0;
+  begin
+    for phase range 0 to length(values) - 1 do
+      for position range 0 to length(values) - 2 do
+        if (phase + position) mod 2 = 0 and
+           values[position + 1] > values[position + 2] then
+          temp := values[position + 1];
+          values[position + 1] := values[position + 2];
+          values[position + 2] := temp;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(**
+ *  ``FALSE`` sorts before ``TRUE`` just like in the Python doctest.
+ *)
+const proc: oddEvenTranspositionBooleans (inout array boolean: values) is func
+  local
+    var integer: phase is 0;
+    var integer: position is 0;
+    var boolean: temp is FALSE;
+  begin
+    for phase range 0 to length(values) - 1 do
+      for position range 0 to length(values) - 2 do
+        if (phase + position) mod 2 = 0 and
+           ord(values[position + 1]) > ord(values[position + 2]) then
+          temp := values[position + 1];
+          values[position + 1] := values[position + 2];
+          values[position + 2] := temp;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: numbers is 0 times 0;
+    var array integer: negatives is 0 times 0;
+    var array integer: single is 0 times 0;
+    var array integer: emptyList is 0 times 0;
+    var array string: words is 0 times "";
+    var array float: reals is 0 times 0.0;
+    var array boolean: flags is 0 times FALSE;
+  begin
+    numbers := [] (10, 9, 8, 7, 6, 5, 4, 3, 2, 1);
+    oddEvenTransposition(numbers);
+    check(numbers = [] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10),
+          "reverse sorted numbers become ascending");
+
+    negatives := [] (-442, -98, -554, 266, -491, 985, -53, -529, 82, -429);
+    oddEvenTransposition(negatives);
+    check(negatives = [] (-554, -529, -491, -442, -429, -98, -53, 82, 266,
+                          985),
+          "mixed negative input is sorted");
+
+    words := [] ("a", "x", "c");
+    oddEvenTranspositionStrings(words);
+    check(words = [] ("a", "c", "x"), "strings are sorted");
+
+    reals := [] (1.9, 42.0, 2.8);
+    oddEvenTranspositionFloats(reals);
+    check(reals = [] (1.9, 2.8, 42.0), "floats are sorted");
+
+    flags := [] (FALSE, TRUE, FALSE);
+    oddEvenTranspositionBooleans(flags);
+    check(flags = [] (FALSE, FALSE, TRUE), "booleans are sorted");
+
+    emptyList := 0 times 0;
+    oddEvenTransposition(emptyList);
+    single := [] (42);
+    oddEvenTransposition(single);
+    check(length(emptyList) = 0 and single = [] (42),
+          "empty and single element lists stay valid");
+    finishTests("odd_even_transposition_parallel");
+  end func;

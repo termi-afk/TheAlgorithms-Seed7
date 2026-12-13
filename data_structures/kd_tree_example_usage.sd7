@@ -1,0 +1,249 @@
+(********************************************************************)
+(*  KD-tree example usage                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/kd_tree/example/example_usage.py                *)
+(*                                                                  *)
+(*  The upstream demo builds a KD-tree from random points of a      *)
+(*  ten-dimensional hypercube and searches the nearest neighbour.   *)
+(*  Here the points come from a deterministic generator, so the     *)
+(*  result can be checked against a brute force scan.               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: modulus is 2147483648;
+
+const type: intMatrix is array array integer;
+
+const func integer: nextRandom (inout integer: state) is func
+  result
+    var integer: value is 0;
+  begin
+    state := (state * 1103515245 + 12345) mod modulus;
+    value := state;
+  end func;
+
+const func intMatrix: cubePoints (in integer: pointCount,
+                                            in integer: side,
+                                            in integer: dimensions,
+                                            in integer: seed) is func
+  result
+    var intMatrix: points is 0 times (0 times 0);
+  local
+    var integer: state is 0;
+    var integer: point is 1;
+    var integer: dimension is 1;
+  begin
+    state := seed;
+    points := pointCount times (0 times 0);
+    for point range 1 to pointCount do
+      points[point] := dimensions times 0;
+      for dimension range 1 to dimensions do
+        points[point][dimension] :=
+            (side * nextRandom(state)) div modulus;
+      end for;
+    end for;
+  end func;
+
+const proc: sortPoints (inout intMatrix: points,
+                        in integer: axis) is func
+  local
+    var integer: index is 2;
+    var integer: position is 0;
+    var array integer: temp is 0 times 0;
+  begin
+    for index range 2 to length(points) do
+      temp := points[index];
+      position := index - 1;
+      while position >= 1 and points[position][axis] > temp[axis] do
+        points[position + 1] := points[position];
+        decr(position);
+      end while;
+      points[position + 1] := temp;
+    end for;
+  end func;
+
+(**
+ *  Build the tree and store its nodes in parallel arrays.  ``0`` is
+ *  the null node index.
+ *)
+const func integer: buildKdtree (in intMatrix: points,
+                                 in integer: depth,
+                                 inout intMatrix: nodePoints,
+                                 inout array integer: lefts,
+                                 inout array integer: rights) is func
+  result
+    var integer: node is 0;
+  local
+    var intMatrix: sortedPoints is 0 times (0 times 0);
+    var intMatrix: leftPoints is 0 times (0 times 0);
+    var intMatrix: rightPoints is 0 times (0 times 0);
+    var integer: axis is 0;
+    var integer: medianIndex is 0;
+    var integer: leftChild is 0;
+    var integer: rightChild is 0;
+  begin
+    if length(points) <> 0 then
+      sortedPoints := points;
+      axis := depth mod length(sortedPoints[1]) + 1;
+      sortPoints(sortedPoints, axis);
+      medianIndex := length(sortedPoints) div 2 + 1;
+      if medianIndex > 1 then
+        leftPoints := sortedPoints[1 .. medianIndex - 1];
+      end if;
+      if medianIndex < length(sortedPoints) then
+        rightPoints := sortedPoints[medianIndex + 1 ..];
+      end if;
+      nodePoints &:= [] (sortedPoints[medianIndex]);
+      lefts &:= [] (0);
+      rights &:= [] (0);
+      node := length(nodePoints);
+      leftChild := buildKdtree(leftPoints, depth + 1, nodePoints,
+                               lefts, rights);
+      rightChild := buildKdtree(rightPoints, depth + 1, nodePoints,
+                                lefts, rights);
+      lefts[node] := leftChild;
+      rights[node] := rightChild;
+    end if;
+  end func;
+
+const func integer: squaredDistance (in array integer: query,
+                                     in array integer: point) is func
+  result
+    var integer: distance is 0;
+  local
+    var integer: dimension is 1;
+    var integer: difference is 0;
+  begin
+    for dimension range 1 to length(query) do
+      difference := query[dimension] - point[dimension];
+      distance +:= difference * difference;
+    end for;
+  end func;
+
+const proc: searchNode (in integer: node, in integer: depth,
+                        in array integer: query,
+                        in intMatrix: nodePoints,
+                        in array integer: lefts, in array integer: rights,
+                        inout integer: bestIndex, inout integer: bestDistance,
+                        inout integer: visited) is func
+  local
+    var integer: axis is 0;
+    var integer: currentDistance is 0;
+    var integer: difference is 0;
+    var array integer: point is 0 times 0;
+  begin
+    if node <> 0 then
+      incr(visited);
+      point := nodePoints[node];
+      currentDistance := squaredDistance(query, point);
+      if bestIndex = 0 or currentDistance < bestDistance then
+        bestIndex := node;
+        bestDistance := currentDistance;
+      end if;
+      axis := depth mod length(query) + 1;
+      difference := query[axis] - point[axis];
+      if query[axis] <= point[axis] then
+        searchNode(lefts[node], depth + 1, query, nodePoints, lefts, rights,
+                   bestIndex, bestDistance, visited);
+        if difference * difference < bestDistance then
+          searchNode(rights[node], depth + 1, query, nodePoints, lefts,
+                     rights, bestIndex, bestDistance, visited);
+        end if;
+      else
+        searchNode(rights[node], depth + 1, query, nodePoints, lefts, rights,
+                   bestIndex, bestDistance, visited);
+        if difference * difference < bestDistance then
+          searchNode(lefts[node], depth + 1, query, nodePoints, lefts,
+                     rights, bestIndex, bestDistance, visited);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: nearestNeighbour (in intMatrix: nodePoints,
+                                      in array integer: lefts,
+                                      in array integer: rights,
+                                      in integer: root,
+                                      in array integer: query,
+                                      inout integer: bestDistance,
+                                      inout integer: visited) is func
+  result
+    var integer: bestIndex is 0;
+  begin
+    bestDistance := 1000000000;
+    visited := 0;
+    searchNode(root, 0, query, nodePoints, lefts, rights, bestIndex,
+               bestDistance, visited);
+  end func;
+
+const func integer: bruteForceNearest (in intMatrix: points,
+                                       in array integer: query) is func
+  result
+    var integer: bestDistance is 0;
+  local
+    var integer: index is 1;
+    var integer: distance is 0;
+  begin
+    bestDistance := 1000000000;
+    for index range 1 to length(points) do
+      distance := squaredDistance(query, points[index]);
+      if distance < bestDistance then
+        bestDistance := distance;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: points is 0 times (0 times 0);
+    var intMatrix: nodePoints is 0 times (0 times 0);
+    var array integer: lefts is 0 times 0;
+    var array integer: rights is 0 times 0;
+    var integer: root is 0;
+    var array integer: query is 0 times 0;
+    var integer: bestIndex is 0;
+    var integer: bestDistance is 0;
+    var integer: visited is 0;
+    var integer: expectedDistance is 0;
+    var integer: checkIndex is 1;
+    var boolean: allMatch is TRUE;
+  begin
+    points := cubePoints(40, 10, 3, 2024);
+    root := buildKdtree(points, 0, nodePoints, lefts, rights);
+    check(root <> 0, "a tree is built for forty points");
+    check(length(nodePoints) = 40, "one tree node per point");
+
+    query := [] (3, 4, 5);
+    bestIndex := nearestNeighbour(nodePoints, lefts, rights, root, query,
+                                  bestDistance, visited);
+    expectedDistance := bruteForceNearest(points, query);
+    check(bestIndex <> 0 and bestDistance = expectedDistance,
+          "kd-tree distance equals the brute force distance");
+    check(visited >= 1 and visited <= length(nodePoints),
+          "the search visits a bounded number of nodes");
+
+    query := nodePoints[1];
+    bestIndex := nearestNeighbour(nodePoints, lefts, rights, root, query,
+                                  bestDistance, visited);
+    check(bestDistance = 0, "a query at a stored point has distance zero");
+
+    for checkIndex range 1 to 5 do
+      query := nodePoints[checkIndex];
+      bestIndex := nearestNeighbour(nodePoints, lefts, rights, root, query,
+                                    bestDistance, visited);
+      if bestDistance <> 0 then
+        allMatch := FALSE;
+      end if;
+    end for;
+    check(allMatch, "all sampled stored points are found exactly");
+
+    points := 0 times (0 times 0);
+    root := buildKdtree(points, 0, nodePoints, lefts, rights);
+    bestIndex := nearestNeighbour(nodePoints, lefts, rights, root, [] (1, 2, 3),
+                                  bestDistance, visited);
+    check(root = 0 and bestIndex = 0, "an empty point set has no tree");
+    finishTests("kd_tree_example_usage");
+  end func;

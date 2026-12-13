@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  N queens using slope math                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/n_queens_math.py                                   *)
+(*                                                                  *)
+(*  Collisions are tracked with the formulas row - column and        *)
+(*  row + column for the two diagonals.  Boards are returned rather  *)
+(*  than printed by the solution routine.                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func boolean: contains (in array integer: values, in integer: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(values) do
+      if values[index] = value then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  One board row: "." for every empty square, "Q " for the queen.
+ *  ``column`` is 0-based, as in the upstream representation.
+ *)
+const func string: boardRow (in integer: n, in integer: column) is func
+  result
+    var string: row is "";
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to column do
+      row &:= ". ";
+    end for;
+    row &:= "Q ";
+    for index range column + 1 to n - 1 do
+      row &:= ". ";
+    end for;
+  end func;
+
+(**
+ *  Depth-first placement of one queen per row.  ``possibleBoard``
+ *  holds the column of each queen placed so far (0-based).
+ *)
+const proc: depthFirstSearch (in array integer: possibleBoard,
+                              in array integer: diagonalRight,
+                              in array integer: diagonalLeft,
+                              inout array array string: boards,
+                              in integer: n) is func
+  local
+    var integer: row is 0;
+    var integer: column is 0;
+    var array integer: nextBoard is 0 times 0;
+    var array integer: nextRight is 0 times 0;
+    var array integer: nextLeft is 0 times 0;
+    var array string: board is 0 times "";
+  begin
+    row := length(possibleBoard);
+    if row = n then
+      for column range 1 to n do
+        board &:= [] (boardRow(n, possibleBoard[column]));
+      end for;
+      boards &:= [] (board);
+    else
+      for column range 0 to n - 1 do
+        if not contains(possibleBoard, column) and
+           not contains(diagonalRight, row - column) and
+           not contains(diagonalLeft, row + column) then
+          nextBoard := possibleBoard & [] (column);
+          nextRight := diagonalRight & [] (row - column);
+          nextLeft := diagonalLeft & [] (row + column);
+          depthFirstSearch(nextBoard, nextRight, nextLeft, boards, n);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Every solution for an n x n board.
+ *)
+const proc: nQueensSolution (in integer: n,
+                             inout array array string: boards) is func
+  begin
+    boards := 0 times (0 times "");
+    depthFirstSearch(0 times 0, 0 times 0, 0 times 0, boards, n);
+  end func;
+
+const proc: main is func
+  local
+    var array array string: boards is 0 times (0 times "");
+  begin
+    nQueensSolution(4, boards);
+    check(boards = [] (
+        [] (". Q . . ", ". . . Q ", "Q . . . ", ". . Q . "),
+        [] (". . Q . ", "Q . . . ", ". . . Q ", ". Q . . ")),
+        "four queens doctest");
+    check(length(boards) = 2, "four queens have two solutions");
+
+    nQueensSolution(1, boards);
+    check(boards = [] ([] ("Q ")), "one queen board");
+
+    nQueensSolution(2, boards);
+    check(length(boards) = 0, "two queens have no solution");
+
+    nQueensSolution(3, boards);
+    check(length(boards) = 0, "three queens have no solution");
+
+    nQueensSolution(6, boards);
+    check(length(boards) = 4, "six queens have four solutions");
+
+    nQueensSolution(8, boards);
+    check(length(boards) = 92, "eight queens have 92 solutions");
+    check(length(boards[1]) = 8 and boards[1][1] = "Q . . . . . . . ",
+          "first eight queen board is formatted correctly");
+    finishTests("n_queens_math");
+  end func;

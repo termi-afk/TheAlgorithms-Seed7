@@ -1,0 +1,279 @@
+(********************************************************************)
+(*  Giphy                                                           *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/giphy.py                                        *)
+(*                                                                  *)
+(*  Query formatting, the search URL and extraction of the GIF URLs *)
+(*  from the response are ported.  A fixture response replaces the  *)
+(*  HTTP call.                                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: GIPHY_SEARCH_URL is
+  "https://api.giphy.com/v1/gifs/search?q=";
+
+const func boolean: isSpace (in char: ch) is
+  return ch = ' ' or ch = '\t' or ch = '\n' or ch = '\r';
+
+(**
+ *  Split on runs of whitespace, like Python's ``str.split()``.
+ *)
+const func array string: words (in string: text) is func
+  result
+    var array string: parts is 0 times "";
+  local
+    var integer: index is 1;
+    var integer: start is 0;
+  begin
+    while index <= length(text) do
+      while index <= length(text) and isSpace(text[index]) do
+        incr(index);
+      end while;
+      start := index;
+      while index <= length(text) and not isSpace(text[index]) do
+        incr(index);
+      end while;
+      if index > start then
+        parts &:= text[start .. index - 1];
+      end if;
+    end while;
+  end func;
+
+(**
+ *  ``"+".join(query.split())`` from the upstream module.
+ *)
+const func string: formattedQuery (in string: query) is func
+  result
+    var string: formatted is "";
+  local
+    var array string: parts is 0 times "";
+    var integer: index is 1;
+  begin
+    parts := words(query);
+    for index range 1 to length(parts) do
+      if index > 1 then
+        formatted &:= "+";
+      end if;
+      formatted &:= parts[index];
+    end for;
+  end func;
+
+(**
+ *  Search URL built by the upstream f-string.
+ *)
+const func string: giphyUrl (in string: query, in string: apiKey) is
+  return GIPHY_SEARCH_URL & formattedQuery(query) & "&api_key=" & apiKey;
+
+(**
+ *  Position of the closing bracket matching ``openPos``.
+ *)
+const func integer: matchingBracket (in string: json,
+                                     in integer: openPos) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = '[' then
+          incr(depth);
+        elsif json[index] = ']' then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  The array stored under ``field`` or "" when absent.
+ *)
+const func string: arrayAfter (in string: json, in string: field) is func
+  result
+    var string: arr is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: open is 0;
+    var integer: close is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      open := pos(json, "[", fieldPos);
+      if open <> 0 then
+        close := matchingBracket(json, open);
+        if close <> 0 then
+          arr := json[open .. close];
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Read the string stored under ``field`` from a flat object.
+ *)
+const func string: stringField (in string: json, in string: field) is func
+  result
+    var string: value is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: index is 1;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      index := pos(json, ":", fieldPos) + 1;
+      while index <= length(json) and
+          (json[index] = ' ' or json[index] = '\t' or
+           json[index] = '\n' or json[index] = '\r') do
+        incr(index);
+      end while;
+      if index <= length(json) and json[index] = '"' then
+        incr(index);
+        while index <= length(json) and json[index] <> '"' do
+          value &:= str(json[index]);
+          incr(index);
+        end while;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Position of the closing brace matching ``openPos``.
+ *)
+const func integer: matchingBrace (in string: json, in integer: openPos) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = '{' then
+          incr(depth);
+        elsif json[index] = '}' then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Top-level objects of a JSON array.
+ *)
+const func array string: jsonObjects (in string: json) is func
+  result
+    var array string: objects is 0 times "";
+  local
+    var integer: index is 1;
+    var integer: closePos is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    while index <= length(json) do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+        incr(index);
+      elsif json[index] = '"' then
+        inString := TRUE;
+        incr(index);
+      elsif json[index] = '{' then
+        closePos := matchingBrace(json, index);
+        if closePos = 0 then
+          index := length(json) + 1;
+        else
+          objects &:= json[index .. closePos];
+          index := closePos + 1;
+        end if;
+      else
+        incr(index);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  ``[gif["url"] for gif in response["data"]]``.
+ *)
+const func array string: gifUrls (in string: json) is func
+  result
+    var array string: urls is 0 times "";
+  local
+    var string: dataArray is "";
+    var array string: gifs is 0 times "";
+    var integer: index is 1;
+  begin
+    dataArray := arrayAfter(json, "data");
+    gifs := jsonObjects(dataArray);
+    for index range 1 to length(gifs) do
+      urls &:= stringField(gifs[index], "url");
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: gifJson is
+      "{\"data\":[{\"type\":\"gif\",\"url\":\"https://giphy.com/gifs/space-1\"}," &
+      "{\"type\":\"gif\",\"url\":\"https://giphy.com/gifs/ship-2\"}," &
+      "{\"type\":\"gif\",\"url\":\"https://giphy.com/gifs/nasa-3\"}]," &
+      "\"pagination\":{\"total_count\":3}}";
+    var array string: urls is 0 times "";
+  begin
+    check(formattedQuery("space ship") = "space+ship",
+          "joins query words with plus signs");
+    check(formattedQuery("  space   ship  ") = "space+ship",
+          "collapses surrounding and repeated whitespace");
+    check(formattedQuery("cat") = "cat", "keeps a single word unchanged");
+    check(giphyUrl("space ship", "KEY") =
+          "https://api.giphy.com/v1/gifs/search?q=space+ship&api_key=KEY",
+          "builds the giphy search url");
+
+    urls := gifUrls(gifJson);
+    check(length(urls) = 3, "collects every gif");
+    check(urls[1] = "https://giphy.com/gifs/space-1", "reads the first url");
+    check(urls[3] = "https://giphy.com/gifs/nasa-3", "reads the last url");
+    check(length(gifUrls("{\"data\":[]}")) = 0,
+          "returns no urls for an empty result");
+    finishTests("giphy");
+  end func;

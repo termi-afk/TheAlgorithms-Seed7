@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  Activity selection                                              *)
+(*  Ported from TheAlgorithms/Python: other/activity_selection.py   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the zero-based indices of a maximum set of non-overlapping
+ *  activities. The activities are assumed to be sorted by finish
+ *  time. The first activity is always selected, then every activity
+ *  whose start time is at least the finish time of the previously
+ *  selected activity is taken.
+ *)
+const func array integer: print_max_activities (in array integer: startTime,
+                                                in array integer: finishTime) is func
+  result
+    var array integer: selected is 0 times 0;
+  local
+    var integer: activity is 0;
+    var integer: lastSelected is 0;
+  begin
+    if length(startTime) <> length(finishTime) or length(startTime) = 0 then
+      raise RANGE_ERROR;
+    end if;
+    selected := [] (0);
+    lastSelected := 0;
+    for activity range 1 to length(finishTime) - 1 do
+      if startTime[activity + 1] >= finishTime[lastSelected + 1] then
+        selected &:= activity;
+        lastSelected := activity;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: start is [] (1, 3, 0, 5, 8, 5);
+    var array integer: finish is [] (2, 4, 6, 7, 9, 9);
+  begin
+    check(print_max_activities(start, finish) = [] (0, 1, 3, 4),
+          "selects activities 0, 1, 3 and 4");
+
+    check(print_max_activities([] (1, 2, 3), [] (2, 3, 4)) = [] (0, 1, 2),
+          "selects all back-to-back activities");
+
+    check(print_max_activities([] (1, 1, 1), [] (2, 2, 2)) = [] (0),
+          "selects only one of three identical intervals");
+
+    check(print_max_activities([] (5), [] (9)) = [] (0),
+          "selects a single activity");
+
+    check(print_max_activities([] (1, 0, 2), [] (2, 1, 3)) = [] (0, 2),
+          "uses the first activity as the initial bound");
+
+    check(print_max_activities([] (0, 3, 4, 6), [] (1, 5, 7, 8)) = [] (0, 1, 3),
+          "skips an overlapping activity");
+    finishTests("activity_selection");
+  end func;

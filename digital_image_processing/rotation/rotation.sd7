@@ -1,0 +1,295 @@
+(********************************************************************)
+(*  Image rotation with an affine transformation                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  digital_image_processing/rotation/rotation.py                   *)
+(*                                                                  *)
+(*  Upstream calls OpenCV's getAffineTransform and warpAffine on a  *)
+(*  JPEG.  This port implements the same operations directly: the   *)
+(*  2x3 affine matrix is solved from three point correspondences,   *)
+(*  and the warped image is produced by inverse mapping each        *)
+(*  destination pixel and sampling bilinearly on an integer grid.   *)
+(*  Outside samples are black (0), matching OpenCV's default border. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: intImage is array array integer;
+const type: pointList is array array float;
+const type: affineMatrix is array array float;
+
+(**
+ *  Solve a 3x3 linear equations with partial pivoting.
+ *)
+const func array float: solve3 (in array array float: coefficients,
+    in array float: rightHandSide) is func
+  result
+    var array float: solution is 0 times 0.0;
+  local
+    var array array float: matrix is 0 times (0 times 0.0);
+    var array float: values is 0 times 0.0;
+    var integer: column is 1;
+    var integer: row is 1;
+    var integer: pivotRow is 1;
+    var integer: index is 1;
+    var float: factor is 0.0;
+    var float: temporary is 0.0;
+  begin
+    matrix := coefficients;
+    values := rightHandSide;
+    for column range 1 to 3 do
+      pivotRow := column;
+      for row range column + 1 to 3 do
+        if abs(matrix[row][column]) > abs(matrix[pivotRow][column]) then
+          pivotRow := row;
+        end if;
+      end for;
+      if abs(matrix[pivotRow][column]) < 1.0E-12 then
+        raise RANGE_ERROR;
+      end if;
+      if pivotRow <> column then
+        for index range 1 to 3 do
+          temporary := matrix[column][index];
+          matrix[column][index] := matrix[pivotRow][index];
+          matrix[pivotRow][index] := temporary;
+        end for;
+        temporary := values[column];
+        values[column] := values[pivotRow];
+        values[pivotRow] := temporary;
+      end if;
+      for row range column + 1 to 3 do
+        factor := matrix[row][column] / matrix[column][column];
+        for index range column to 3 do
+          matrix[row][index] -:= factor * matrix[column][index];
+        end for;
+        values[row] -:= factor * values[column];
+      end for;
+    end for;
+    solution := 3 times 0.0;
+    for row range 3 downto 1 do
+      solution[row] := values[row];
+      for column range row + 1 to 3 do
+        solution[row] -:= matrix[row][column] * solution[column];
+      end for;
+      solution[row] := solution[row] / matrix[row][row];
+    end for;
+  end func;
+
+(**
+ *  Compute the 2x3 affine matrix mapping three source points to three
+ *  destination points, as cv2.getAffineTransform does.
+ *)
+const func affineMatrix: getAffineTransform (in pointList: sourcePoints,
+    in pointList: targetPoints) is func
+  result
+    var affineMatrix: transform is 0 times (0 times 0.0);
+  local
+    var array array float: equations is 0 times (0 times 0.0);
+    var array float: firstRow is 0 times 0.0;
+    var array float: secondRow is 0 times 0.0;
+  begin
+    if length(sourcePoints) <> 3 or length(targetPoints) <> 3 then
+      raise RANGE_ERROR;
+    end if;
+    equations := [] (
+        [] (sourcePoints[1][1], sourcePoints[1][2], 1.0),
+        [] (sourcePoints[2][1], sourcePoints[2][2], 1.0),
+        [] (sourcePoints[3][1], sourcePoints[3][2], 1.0));
+    firstRow := solve3(equations, [] (targetPoints[1][1], targetPoints[2][1],
+                                   targetPoints[3][1]));
+    secondRow := solve3(equations, [] (targetPoints[1][2], targetPoints[2][2],
+                                    targetPoints[3][2]));
+    transform := [] (
+        [] (firstRow[1], firstRow[2], firstRow[3]),
+        [] (secondRow[1], secondRow[2], secondRow[3]));
+  end func;
+
+(**
+ *  Invert an invertible 2x3 affine matrix.
+ *)
+const func affineMatrix: invertAffine (in affineMatrix: matrix) is func
+  result
+    var affineMatrix: inverse is 0 times (0 times 0.0);
+  local
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: c is 0.0;
+    var float: d is 0.0;
+    var float: e is 0.0;
+    var float: f is 0.0;
+    var float: determinant is 0.0;
+  begin
+    a := matrix[1][1];
+    b := matrix[1][2];
+    c := matrix[1][3];
+    d := matrix[2][1];
+    e := matrix[2][2];
+    f := matrix[2][3];
+    determinant := a * e - b * d;
+    if abs(determinant) < 1.0E-12 then
+      raise RANGE_ERROR;
+    end if;
+    inverse := [] (
+        [] (e / determinant, -b / determinant,
+            (b * f - c * e) / determinant),
+        [] (-d / determinant, a / determinant,
+            (c * d - a * f) / determinant));
+  end func;
+
+const func integer: clampByte (in float: value) is func
+  result
+    var integer: clamped is 0;
+  local
+    var integer: rounded is 0;
+  begin
+    rounded := round(value);
+    if rounded < 0 then
+      clamped := 0;
+    elsif rounded > 255 then
+      clamped := 255;
+    else
+      clamped := rounded;
+    end if;
+  end func;
+
+(**
+ *  Bilinearly sample ``image`` at the continuous coordinate (x, y).
+ *  Coordinates are zero-based; samples outside the image are black.
+ *)
+const func float: bilinearSample (in intImage: image, in float: x,
+    in float: y) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: height is 0;
+    var integer: width is 0;
+    var integer: x0 is 0;
+    var integer: y0 is 0;
+    var integer: x1 is 0;
+    var integer: y1 is 0;
+    var float: fractionX is 0.0;
+    var float: fractionY is 0.0;
+  begin
+    height := length(image);
+    if height = 0 then
+      value := 0.0;
+    else
+      width := length(image[1]);
+      if width = 0 or x < 0.0 or y < 0.0 or
+         x > float(width - 1) or y > float(height - 1) then
+        value := 0.0;
+      else
+        x0 := trunc(x);
+        y0 := trunc(y);
+        fractionX := x - float(x0);
+        fractionY := y - float(y0);
+        x1 := min(x0 + 1, width - 1);
+        y1 := min(y0 + 1, height - 1);
+        value := (1.0 - fractionX) * (1.0 - fractionY) *
+                     float(image[y0 + 1][x0 + 1]) +
+                 fractionX * (1.0 - fractionY) *
+                     float(image[y0 + 1][x1 + 1]) +
+                 (1.0 - fractionX) * fractionY *
+                     float(image[y1 + 1][x0 + 1]) +
+                 fractionX * fractionY *
+                     float(image[y1 + 1][x1 + 1]);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Warp ``image`` into a ``rows`` by ``columns`` output by inverting
+ *  the affine matrix and sampling the source bilinearly.
+ *)
+const func intImage: warpAffine (in intImage: image,
+    in affineMatrix: matrix, in integer: rows,
+    in integer: columns) is func
+  result
+    var intImage: warped is 0 times (0 times 0);
+  local
+    var affineMatrix: inverse is 0 times (0 times 0.0);
+    var integer: row is 1;
+    var integer: column is 1;
+    var float: sourceX is 0.0;
+    var float: sourceY is 0.0;
+  begin
+    inverse := invertAffine(matrix);
+    warped := rows times (columns times 0);
+    for row range 1 to rows do
+      for column range 1 to columns do
+        sourceX := inverse[1][1] * float(column - 1) +
+                   inverse[1][2] * float(row - 1) + inverse[1][3];
+        sourceY := inverse[2][1] * float(column - 1) +
+                   inverse[2][2] * float(row - 1) + inverse[2][3];
+        warped[row][column] := clampByte(bilinearSample(image, sourceX,
+                                                        sourceY));
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Equivalent of the upstream get_rotation: build the affine map from
+ *  the two point triples and warp the image into ``rows`` by ``cols``.
+ *)
+const func intImage: getRotation (in intImage: image,
+    in pointList: point1, in pointList: point2, in integer: rows,
+    in integer: cols) is
+  return warpAffine(image, getAffineTransform(point1, point2), rows, cols);
+
+const proc: main is func
+  local
+    var intImage: image is 0 times (0 times 0);
+    var intImage: rotated is 0 times (0 times 0);
+    var affineMatrix: transform is 0 times (0 times 0.0);
+    var pointList: point1 is 0 times (0 times 0.0);
+    var pointList: point2 is 0 times (0 times 0.0);
+    var boolean: raised is FALSE;
+  begin
+    image := [] ([] (1, 2, 3), [] (4, 5, 6), [] (7, 8, 9));
+
+    transform := [] ([] (1.0, 0.0, 0.0), [] (0.0, 1.0, 0.0));
+    check(warpAffine(image, transform, 3, 3) = image,
+          "identity affine transform keeps the image unchanged");
+
+    transform := [] ([] (1.0, 0.0, 1.0), [] (0.0, 1.0, 0.0));
+    check(warpAffine([] ([] (1, 2), [] (3, 4)), transform, 2, 2) =
+          [] ([] (0, 1), [] (0, 3)),
+          "translation shifts pixels right and pads with black");
+
+    transform := [] ([] (1.0, 0.0, 0.5), [] (0.0, 1.0, 0.0));
+    check(warpAffine([] ([] (0, 100, 200)), transform, 1, 3) =
+          [] ([] (0, 50, 150)),
+          "half-pixel shift uses bilinear interpolation");
+
+    point1 := [] ([] (0.0, 0.0), [] (2.0, 0.0), [] (0.0, 2.0));
+    point2 := [] ([] (0.0, 2.0), [] (0.0, 0.0), [] (2.0, 2.0));
+    check(getRotation(image, point1, point2, 3, 3) =
+          [] ([] (3, 6, 9), [] (2, 5, 8), [] (1, 4, 7)),
+          "rotation by 90 degrees maps the 3x3 grid correctly");
+
+    point1 := [] ([] (0.0, 0.0), [] (1.0, 0.0), [] (0.0, 1.0));
+    point2 := [] ([] (0.0, 0.0), [] (0.0, 1.0), [] (1.0, 0.0));
+    check(warpAffine([] ([] (1, 2), [] (3, 4)),
+                     getAffineTransform(point1, point2), 2, 2) =
+          [] ([] (1, 3), [] (2, 4)),
+          "getAffineTransform can express a transpose");
+
+    transform := [] ([] (2.0, 0.0, 0.0), [] (0.0, 2.0, 0.0));
+    rotated := warpAffine([] ([] (1, 2), [] (3, 4)), transform, 4, 4);
+    check(rotated[1][1] = 1 and rotated[3][3] = 4 and
+          rotated[1][4] = 0 and rotated[4][1] = 0,
+          "scaling by two interpolates inside and pads outside");
+
+    point1 := [] ([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 2.0));
+    point2 := [] ([] (0.0, 0.0), [] (1.0, 1.0), [] (2.0, 2.0));
+    block
+      ignore(getRotation(image, point1, point2, 3, 3));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "collinear correspondences are rejected");
+    finishTests("rotation");
+  end func;

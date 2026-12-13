@@ -1,0 +1,475 @@
+(********************************************************************)
+(*  Word search board                                               *)
+(*  Ported from TheAlgorithms/Python: other/word_search.py          *)
+(*                                                                  *)
+(*  The deterministic core of the upstream class is ported: the     *)
+(*  board and the eight straight-line insertion directions, with    *)
+(*  their overlap checks. The random board generation and terminal  *)
+(*  visualisation (the upstream CLI layer) are not part of this     *)
+(*  self-testing port.                                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: wordSearch is new struct
+    var integer: width is 0;
+    var integer: height is 0;
+    var array char: cells is 0 times ' ';
+  end struct;
+
+(**
+ *  Create a ``width`` x ``height`` board whose cells are all blanks.
+ *)
+const func wordSearch: newWordSearch (in integer: width,
+                                      in integer: height) is func
+  result
+    var wordSearch: ws is wordSearch.value;
+  begin
+    ws.width := width;
+    ws.height := height;
+    ws.cells := width * height times ' ';
+  end func;
+
+(**
+ *  Return the character at zero-based ``row``, ``col``.
+ *)
+const func char: boardChar (in wordSearch: ws,
+                            in integer: row, in integer: col) is
+  return ws.cells[row * ws.width + col + 1];
+
+(**
+ *  Store ``ch`` at zero-based ``row``, ``col``.
+ *)
+const proc: setBoardChar (inout wordSearch: ws, in integer: row,
+                          in integer: col, in char: ch) is func
+  begin
+    ws.cells[row * ws.width + col + 1] := ch;
+  end func;
+
+(**
+ *  Render the board with "#" for empty cells, rows separated by "/".
+ *)
+const func string: renderBoard (in wordSearch: ws) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: row is 0;
+    var integer: col is 0;
+    var char: ch is ' ';
+  begin
+    for row range 0 to ws.height - 1 do
+      for col range 0 to ws.width - 1 do
+        ch := boardChar(ws, row, col);
+        if ch = ' ' then
+          rendered &:= "#";
+        else
+          rendered &:= str(ch);
+        end if;
+      end for;
+      if row < ws.height - 1 then
+        rendered &:= "/";
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Insert ``word`` upward: board[row - i][col] = word[i].
+ *)
+const proc: insertNorth (inout wordSearch: ws, in string: word,
+                         in array integer: rows,
+                         in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      if wordLength <= row + 1 then
+        colIndex := 1;
+        while colIndex <= length(cols) and not inserted do
+          col := cols[colIndex];
+          free := TRUE;
+          for i range 0 to wordLength - 1 do
+            if boardChar(ws, row - i, col) <> ' ' then
+              free := FALSE;
+            end if;
+          end for;
+          if free then
+            for i range 0 to wordLength - 1 do
+              setBoardChar(ws, row - i, col, word[i + 1]);
+            end for;
+            inserted := TRUE;
+          end if;
+          incr(colIndex);
+        end while;
+      end if;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` to the northeast: board[row - i][col + i].
+ *)
+const proc: insertNortheast (inout wordSearch: ws, in string: word,
+                             in array integer: rows,
+                             in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      if wordLength <= row + 1 then
+        colIndex := 1;
+        while colIndex <= length(cols) and not inserted do
+          col := cols[colIndex];
+          if wordLength + col <= ws.width then
+            free := TRUE;
+            for i range 0 to wordLength - 1 do
+              if boardChar(ws, row - i, col + i) <> ' ' then
+                free := FALSE;
+              end if;
+            end for;
+            if free then
+              for i range 0 to wordLength - 1 do
+                setBoardChar(ws, row - i, col + i, word[i + 1]);
+              end for;
+              inserted := TRUE;
+            end if;
+          end if;
+          incr(colIndex);
+        end while;
+      end if;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` east: board[row][col + i].
+ *)
+const proc: insertEast (inout wordSearch: ws, in string: word,
+                        in array integer: rows,
+                        in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      colIndex := 1;
+      while colIndex <= length(cols) and not inserted do
+        col := cols[colIndex];
+        if wordLength + col <= ws.width then
+          free := TRUE;
+          for i range 0 to wordLength - 1 do
+            if boardChar(ws, row, col + i) <> ' ' then
+              free := FALSE;
+            end if;
+          end for;
+          if free then
+            for i range 0 to wordLength - 1 do
+              setBoardChar(ws, row, col + i, word[i + 1]);
+            end for;
+            inserted := TRUE;
+          end if;
+        end if;
+        incr(colIndex);
+      end while;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` southeast: board[row + i][col + i].
+ *)
+const proc: insertSoutheast (inout wordSearch: ws, in string: word,
+                             in array integer: rows,
+                             in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      if wordLength + row <= ws.height then
+        colIndex := 1;
+        while colIndex <= length(cols) and not inserted do
+          col := cols[colIndex];
+          if wordLength + col <= ws.width then
+            free := TRUE;
+            for i range 0 to wordLength - 1 do
+              if boardChar(ws, row + i, col + i) <> ' ' then
+                free := FALSE;
+              end if;
+            end for;
+            if free then
+              for i range 0 to wordLength - 1 do
+                setBoardChar(ws, row + i, col + i, word[i + 1]);
+              end for;
+              inserted := TRUE;
+            end if;
+          end if;
+          incr(colIndex);
+        end while;
+      end if;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` south: board[row + i][col].
+ *)
+const proc: insertSouth (inout wordSearch: ws, in string: word,
+                         in array integer: rows,
+                         in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      if wordLength + row <= ws.height then
+        colIndex := 1;
+        while colIndex <= length(cols) and not inserted do
+          col := cols[colIndex];
+          free := TRUE;
+          for i range 0 to wordLength - 1 do
+            if boardChar(ws, row + i, col) <> ' ' then
+              free := FALSE;
+            end if;
+          end for;
+          if free then
+            for i range 0 to wordLength - 1 do
+              setBoardChar(ws, row + i, col, word[i + 1]);
+            end for;
+            inserted := TRUE;
+          end if;
+          incr(colIndex);
+        end while;
+      end if;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` to the southwest: board[row + i][col - i].
+ *)
+const proc: insertSouthwest (inout wordSearch: ws, in string: word,
+                             in array integer: rows,
+                             in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      if wordLength + row <= ws.height then
+        colIndex := 1;
+        while colIndex <= length(cols) and not inserted do
+          col := cols[colIndex];
+          if wordLength <= col + 1 then
+            free := TRUE;
+            for i range 0 to wordLength - 1 do
+              if boardChar(ws, row + i, col - i) <> ' ' then
+                free := FALSE;
+              end if;
+            end for;
+            if free then
+              for i range 0 to wordLength - 1 do
+                setBoardChar(ws, row + i, col - i, word[i + 1]);
+              end for;
+              inserted := TRUE;
+            end if;
+          end if;
+          incr(colIndex);
+        end while;
+      end if;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` west: board[row][col - i].
+ *)
+const proc: insertWest (inout wordSearch: ws, in string: word,
+                        in array integer: rows,
+                        in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      colIndex := 1;
+      while colIndex <= length(cols) and not inserted do
+        col := cols[colIndex];
+        if wordLength <= col + 1 then
+          free := TRUE;
+          for i range 0 to wordLength - 1 do
+            if boardChar(ws, row, col - i) <> ' ' then
+              free := FALSE;
+            end if;
+          end for;
+          if free then
+            for i range 0 to wordLength - 1 do
+              setBoardChar(ws, row, col - i, word[i + 1]);
+            end for;
+            inserted := TRUE;
+          end if;
+        end if;
+        incr(colIndex);
+      end while;
+      incr(rowIndex);
+    end while;
+  end func;
+
+(**
+ *  Insert ``word`` to the northwest: board[row - i][col - i].
+ *)
+const proc: insertNorthwest (inout wordSearch: ws, in string: word,
+                             in array integer: rows,
+                             in array integer: cols) is func
+  local
+    var integer: wordLength is 0;
+    var integer: rowIndex is 1;
+    var integer: colIndex is 1;
+    var integer: row is 0;
+    var integer: col is 0;
+    var integer: i is 0;
+    var boolean: free is TRUE;
+    var boolean: inserted is FALSE;
+  begin
+    wordLength := length(word);
+    rowIndex := 1;
+    while rowIndex <= length(rows) and not inserted do
+      row := rows[rowIndex];
+      if wordLength <= row + 1 then
+        colIndex := 1;
+        while colIndex <= length(cols) and not inserted do
+          col := cols[colIndex];
+          if wordLength <= col + 1 then
+            free := TRUE;
+            for i range 0 to wordLength - 1 do
+              if boardChar(ws, row - i, col - i) <> ' ' then
+                free := FALSE;
+              end if;
+            end for;
+            if free then
+              for i range 0 to wordLength - 1 do
+                setBoardChar(ws, row - i, col - i, word[i + 1]);
+              end for;
+              inserted := TRUE;
+            end if;
+          end if;
+          incr(colIndex);
+        end while;
+      end if;
+      incr(rowIndex);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var wordSearch: ws is wordSearch.value;
+  begin
+    ws := newWordSearch(3, 3);
+    insertNorth(ws, "cat", [] (2), [] (2));
+    check(renderBoard(ws) = "##t/##a/##c", "inserts north");
+
+    ws := newWordSearch(3, 3);
+    insertNortheast(ws, "cat", [] (2), [] (0));
+    check(renderBoard(ws) = "##t/#a#/c##", "inserts northeast");
+
+    ws := newWordSearch(3, 3);
+    insertEast(ws, "cat", [] (1), [] (0));
+    check(renderBoard(ws) = "###/cat/###", "inserts east");
+
+    ws := newWordSearch(3, 3);
+    insertSoutheast(ws, "cat", [] (0), [] (0));
+    check(renderBoard(ws) = "c##/#a#/##t", "inserts southeast");
+
+    ws := newWordSearch(3, 3);
+    insertSouth(ws, "cat", [] (0), [] (0));
+    check(renderBoard(ws) = "c##/a##/t##", "inserts south");
+
+    ws := newWordSearch(3, 3);
+    insertSouthwest(ws, "cat", [] (0), [] (2));
+    check(renderBoard(ws) = "##c/#a#/t##", "inserts southwest");
+
+    ws := newWordSearch(3, 3);
+    insertWest(ws, "cat", [] (1), [] (2));
+    check(renderBoard(ws) = "###/tac/###", "inserts west");
+
+    ws := newWordSearch(3, 3);
+    insertNorthwest(ws, "cat", [] (2), [] (2));
+    check(renderBoard(ws) = "t##/#a#/##c", "inserts northwest");
+
+    ws := newWordSearch(3, 3);
+    insertEast(ws, "cat", [] (1), [] (0));
+    insertEast(ws, "dog", [] (1), [] (0));
+    check(renderBoard(ws) = "###/cat/###",
+          "does not overwrite existing letters");
+
+    ws := newWordSearch(3, 3);
+    insertEast(ws, "at", [] (0, 1), [] (2, 1, 0));
+    check(renderBoard(ws) = "#at/###/###",
+          "tries every row and column until insertion succeeds");
+    finishTests("word_search");
+  end func;

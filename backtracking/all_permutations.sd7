@@ -1,0 +1,113 @@
+(********************************************************************)
+(*  All permutations                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/all_permutations.py                                *)
+(*                                                                  *)
+(*  The upstream function accepts lists of integers or strings, so   *)
+(*  both element types are provided.  Instead of printing, the port  *)
+(*  returns the permutations for testability.                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Depth-first generation of every permutation of ``sequence``.
+ *  Time complexity: O(n! * n).
+ *)
+const proc: permuteIntegers (in array integer: sequence, in integer: index,
+                            inout array integer: current,
+                            inout array boolean: used,
+                            inout array array integer: results) is func
+  local
+    var integer: i is 1;
+  begin
+    if index = length(sequence) then
+      results &:= current[1 .. length(current)];
+    else
+      for i range 1 to length(sequence) do
+        if not used[i] then
+          used[i] := TRUE;
+          current &:= [] (sequence[i]);
+          permuteIntegers(sequence, index + 1, current, used, results);
+          current := current[1 .. length(current) - 1];
+          used[i] := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: generateAllIntegers (in array integer: sequence,
+                                 inout array array integer: permutations) is func
+  local
+    var array integer: current is 0 times 0;
+    var array boolean: used is 0 times FALSE;
+  begin
+    permutations := 0 times (0 times 0);
+    used := length(sequence) times FALSE;
+    permuteIntegers(sequence, 0, current, used, permutations);
+  end func;
+
+const proc: permuteStrings (in array string: sequence, in integer: index,
+                            inout array string: current,
+                            inout array boolean: used,
+                            inout array array string: results) is func
+  local
+    var integer: i is 1;
+  begin
+    if index = length(sequence) then
+      results &:= current[1 .. length(current)];
+    else
+      for i range 1 to length(sequence) do
+        if not used[i] then
+          used[i] := TRUE;
+          current &:= [] (sequence[i]);
+          permuteStrings(sequence, index + 1, current, used, results);
+          current := current[1 .. length(current) - 1];
+          used[i] := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: generateAllStrings (in array string: sequence,
+                                inout array array string: permutations) is func
+  local
+    var array string: current is 0 times "";
+    var array boolean: used is 0 times FALSE;
+  begin
+    permutations := 0 times (0 times "");
+    used := length(sequence) times FALSE;
+    permuteStrings(sequence, 0, current, used, permutations);
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: numbers is 0 times (0 times 0);
+    var array array string: words is 0 times (0 times "");
+  begin
+    generateAllIntegers([] (1, 2), numbers);
+    check(numbers = [] ([] (1, 2), [] (2, 1)), "two number doctest");
+
+    generateAllIntegers([] (1, 2, 3), numbers);
+    check(numbers = [] ([] (1, 2, 3), [] (1, 3, 2), [] (2, 1, 3),
+                        [] (2, 3, 1), [] (3, 1, 2), [] (3, 2, 1)),
+          "three number state space tree");
+
+    generateAllIntegers([] (1), numbers);
+    check(numbers = [] ([] (1)), "single number doctest");
+
+    generateAllStrings([] ("A", "B"), words);
+    check(words = [] ([] ("A", "B"), [] ("B", "A")), "two word doctest");
+
+    generateAllStrings([] ("A", "B", "C"), words);
+    check(words = [] ([] ("A", "B", "C"), [] ("A", "C", "B"),
+                      [] ("B", "A", "C"), [] ("B", "C", "A"),
+                      [] ("C", "A", "B"), [] ("C", "B", "A")),
+          "three word state space tree");
+
+    generateAllStrings([] ("only"), words);
+    check(words = [] ([] ("only")), "single word doctest");
+    finishTests("all_permutations");
+  end func;

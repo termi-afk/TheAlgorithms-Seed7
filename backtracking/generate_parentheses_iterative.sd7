@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Generate parentheses (iterative)                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  backtracking/generate_parentheses_iterative.py                  *)
+(*                                                                  *)
+(*  An explicit stack of partial combinations is used, with the     *)
+(*  same push order as upstream, so the result order is identical.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: stackEntry is new struct
+    var string: combination is "";
+    var integer: openCount is 0;
+    var integer: closeCount is 0;
+  end struct;
+
+(**
+ *  All well-formed combinations of ``pairs`` pairs of parentheses,
+ *  generated with an explicit depth-first stack.
+ *  Time complexity: O(2^(2*pairs)).
+ *)
+const func array string: generateParenthesesIterative (in integer: pairs) is func
+  result
+    var array string: result is 0 times "";
+  local
+    var array stackEntry: stack is 0 times stackEntry.value;
+    var stackEntry: entry is stackEntry.value;
+    var stackEntry: nextEntry is stackEntry.value;
+  begin
+    if pairs = 0 then
+      result := [] ("");
+    else
+      entry.combination := "";
+      entry.openCount := 0;
+      entry.closeCount := 0;
+      stack := [] (entry);
+
+      while length(stack) > 0 do
+        entry := stack[length(stack)];
+        stack := stack[1 .. length(stack) - 1];
+
+        if length(entry.combination) = 2 * pairs then
+          result &:= [] (entry.combination);
+        else
+          if entry.openCount < pairs then
+            nextEntry.combination := entry.combination & "(";
+            nextEntry.openCount := entry.openCount + 1;
+            nextEntry.closeCount := entry.closeCount;
+            stack &:= [] (nextEntry);
+          end if;
+          if entry.closeCount < entry.openCount then
+            nextEntry.combination := entry.combination & ")";
+            nextEntry.openCount := entry.openCount;
+            nextEntry.closeCount := entry.closeCount + 1;
+            stack &:= [] (nextEntry);
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(generateParenthesesIterative(3) =
+          [] ("()()()", "()(())", "(())()", "(()())", "((()))"),
+          "three pairs doctest");
+    check(generateParenthesesIterative(2) = [] ("()()", "(())"),
+          "two pairs doctest");
+    check(generateParenthesesIterative(1) = [] ("()"), "one pair doctest");
+    check(generateParenthesesIterative(0) = [] (""), "zero pairs doctest");
+    check(length(generateParenthesesIterative(4)) = 14,
+          "four pairs give fourteen combinations");
+    check(length(generateParenthesesIterative(5)) = 42,
+          "five pairs give forty-two combinations");
+    check(generateParenthesesIterative(3) =
+          generateParenthesesIterative(3), "generation is deterministic");
+    finishTests("generate_parentheses_iterative");
+  end func;

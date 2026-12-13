@@ -1,0 +1,321 @@
+(********************************************************************)
+(*  Instagram crawler                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/instagram_crawler.py                            *)
+(*                                                                  *)
+(*  The profile URL, script-tag extraction, the ``{"config" ...}``  *)
+(*  slice, the ProfilePage -> graphql -> user lookup and all of the *)
+(*  InstagramUser properties are ported.  An embedded HTML fixture  *)
+(*  replaces the network fetch; BeautifulSoup is not needed because *)
+(*  only the script tag contents matter.                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  ``https://www.instagram.com/{username}/``.
+ *)
+const func string: profileUrl (in string: username) is
+  return "https://www.instagram.com/" & username & "/";
+
+(**
+ *  Position of the closing brace matching ``openPos``, ignoring
+ *  braces inside JSON strings.
+ *)
+const func integer: matchingBrace (in string: json, in integer: openPos) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = '{' then
+          incr(depth);
+        elsif json[index] = '}' then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  The object stored under ``field`` or "" when absent.
+ *)
+const func string: objectAfter (in string: json, in string: field) is func
+  result
+    var string: obj is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: open is 0;
+    var integer: close is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      open := pos(json, "{", fieldPos);
+      if open <> 0 then
+        close := matchingBrace(json, open);
+        if close <> 0 then
+          obj := json[open .. close];
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Contents of every ``<script>`` element in document order.
+ *)
+const func array string: scriptContents (in string: html) is func
+  result
+    var array string: contents is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openTag is 0;
+    var integer: gt is 0;
+    var integer: closeTag is 0;
+  begin
+    while searchFrom <= length(html) do
+      openTag := pos(html, "<script", searchFrom);
+      if openTag = 0 then
+        searchFrom := length(html) + 1;
+      else
+        gt := pos(html, ">", openTag);
+        closeTag := pos(html, "</script>", gt);
+        if gt = 0 or closeTag = 0 then
+          searchFrom := length(html) + 1;
+        else
+          contents &:= html[gt + 1 .. closeTag - 1];
+          searchFrom := closeTag + length("</script>");
+        end if;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  ``extract_user_profile``: slice from ``{"config"`` to the last
+ *  character (exclusive), then navigate
+ *  ``entry_data.ProfilePage[0].graphql.user``.
+ *)
+const func string: extractUserProfile (in string: script) is func
+  result
+    var string: user is "";
+  local
+    var integer: start is 0;
+    var string: data is "";
+    var integer: profilePage is 0;
+    var integer: graphqlPos is 0;
+    var string: graphql is "";
+  begin
+    start := pos(script, "{\"config\"");
+    if start <> 0 and length(script) > start then
+      data := script[start .. length(script) - 1];
+      profilePage := pos(data, "\"ProfilePage\"");
+      if profilePage <> 0 then
+        graphqlPos := pos(data, "\"graphql\"", profilePage);
+        if graphqlPos <> 0 then
+          graphql := objectAfter(data[graphqlPos ..], "graphql");
+          user := objectAfter(graphql, "user");
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  ``InstagramUser.get_json``: try the fifth script, fall back to the
+ *  fourth when extracting the profile from it fails.
+ *)
+const func string: getUserData (in string: html) is func
+  result
+    var string: user is "";
+  local
+    var array string: scripts is 0 times "";
+  begin
+    scripts := scriptContents(html);
+    if length(scripts) >= 5 then
+      user := extractUserProfile(scripts[5]);
+    end if;
+    if user = "" and length(scripts) >= 4 then
+      user := extractUserProfile(scripts[4]);
+    end if;
+  end func;
+
+(**
+ *  A string field of the user object, with JSON escape decoding.
+ *)
+const func string: stringField (in string: json, in string: field) is func
+  result
+    var string: value is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: index is 1;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      index := pos(json, ":", fieldPos) + 1;
+      while index <= length(json) and
+          (json[index] = ' ' or json[index] = '\t' or
+           json[index] = '\n' or json[index] = '\r') do
+        incr(index);
+      end while;
+      if index <= length(json) and json[index] = '"' then
+        incr(index);
+        while index <= length(json) and json[index] <> '"' do
+          if json[index] = '\\' and index < length(json) then
+            incr(index);
+            case json[index] of
+              when {'n'}: value &:= "\n";
+              when {'t'}: value &:= "\t";
+              when {'r'}: value &:= "\r";
+              otherwise: value &:= str(json[index]);
+            end case;
+          else
+            value &:= str(json[index]);
+          end if;
+          incr(index);
+        end while;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  An integer field of a JSON object; 0 when absent.
+ *)
+const func integer: integerField (in string: json, in string: field) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: fieldPos is 0;
+    var integer: start is 0;
+    var integer: stop is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      start := pos(json, ":", fieldPos) + 1;
+      while start <= length(json) and
+          (json[start] = ' ' or json[start] = '\t' or
+           json[start] = '\n' or json[start] = '\r') do
+        incr(start);
+      end while;
+      stop := start;
+      while stop <= length(json) and
+          (json[stop] in {'0' .. '9'} or json[stop] = '-') do
+        incr(stop);
+      end while;
+      if stop > start then
+        value := integer(json[start .. stop - 1]);
+      end if;
+    end if;
+  end func;
+
+(**
+ *  A boolean field of a JSON object; FALSE when absent.
+ *)
+const func boolean: booleanField (in string: json, in string: field) is func
+  result
+    var boolean: value is FALSE;
+  local
+    var integer: fieldPos is 0;
+    var integer: start is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      start := pos(json, ":", fieldPos) + 1;
+      while start <= length(json) and
+          (json[start] = ' ' or json[start] = '\t' or
+           json[start] = '\n' or json[start] = '\r') do
+        incr(start);
+      end while;
+      value := start <= length(json) - 3 and
+               json[start .. start + 3] = "true";
+    end if;
+  end func;
+
+(**
+ *  ``user["edge_..."]["count"]``.
+ *)
+const func integer: countField (in string: user, in string: edgeField) is
+  return integerField(objectAfter(user, edgeField), "count");
+
+(**
+ *  ``__str__``: ``fullname (username) is biography``.
+ *)
+const func string: describeUser (in string: user) is
+  return stringField(user, "full_name") & " (" &
+         stringField(user, "username") & ") is " &
+         stringField(user, "biography");
+
+const proc: main is func
+  local
+    var string: header is
+      "<html><head><script src=\"https://static.instagram.com/a.js\"></script>";
+    var string: scriptFour is
+      "<script>window.__additionalDataLoaded = {\"config\":1};</script>";
+    var string: profileScript is
+      "<script>window._sharedData = {\"config\":{\"viewer\":null}," &
+      "\"entry_data\":{\"ProfilePage\":[{\"graphql\":{\"user\":" &
+      "{\"username\":\"github\",\"full_name\":\"GitHub\"," &
+      "\"biography\":\"Built for developers.\"," &
+      "\"business_email\":\"support@github.com\"," &
+      "\"external_url\":\"https://github.com/readme\"," &
+      "\"edge_followed_by\":{\"count\":123456}," &
+      "\"edge_follow\":{\"count\":16}," &
+      "\"edge_owner_to_timeline_media\":{\"count\":200}," &
+      "\"profile_pic_url_hd\":\"https://instagram.fsnc1-1.fna.fbcdn.net/x.jpg\"," &
+      "\"is_verified\":true,\"is_private\":false}}} ]}};</script>";
+    var string: html is "";
+    var string: fallbackHtml is "";
+    var array string: scripts is 0 times "";
+    var string: user is "";
+  begin
+    html := header & "<script></script><script></script>" & scriptFour &
+            profileScript & "</body></html>";
+    fallbackHtml := header & "<script></script><script></script>" &
+                    profileScript &
+                    "<script>console.log(\"no config\")</script></body></html>";
+
+    check(profileUrl("github") = "https://www.instagram.com/github/",
+          "builds the profile url");
+    scripts := scriptContents(html);
+    check(length(scripts) = 5 and pos(scripts[5], "{\"config\"") <> 0,
+          "extracts the five script elements");
+    user := extractUserProfile(scripts[5]);
+    check(stringField(user, "username") = "github",
+          "navigates to the ProfilePage user");
+    check(stringField(user, "full_name") = "GitHub" and
+          stringField(user, "biography") = "Built for developers.",
+          "reads the full name and biography");
+    check(stringField(user, "business_email") = "support@github.com" and
+          stringField(user, "external_url") = "https://github.com/readme",
+          "reads the email and website");
+    check(countField(user, "edge_followed_by") = 123456 and
+          countField(user, "edge_follow") = 16 and
+          countField(user, "edge_owner_to_timeline_media") = 200,
+          "reads followers, followings and posts");
+    check(booleanField(user, "is_verified") and
+          not booleanField(user, "is_private"),
+          "reads the verification and privacy flags");
+    user := getUserData(fallbackHtml);
+    check(stringField(user, "username") = "github" and
+          describeUser(user) = "GitHub (github) is Built for developers.",
+          "falls back to the fourth script and renders the user");
+    finishTests("instagram_crawler");
+  end func;

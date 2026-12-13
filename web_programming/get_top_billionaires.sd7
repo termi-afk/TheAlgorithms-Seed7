@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Get top billionaires                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/get_top_billionaires.py                         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(**
+ *  Calculate the age in whole years.  Only the year, month and day are
+ *  used, which mirrors ``years_old`` in the upstream module.
+ *)
+const func integer: yearsOld (in integer: birthYear, in integer: birthMonth,
+                              in integer: birthDay, in integer: todayYear,
+                              in integer: todayMonth, in integer: todayDay) is func
+  result
+    var integer: age is 0;
+  begin
+    age := todayYear - birthYear;
+    if todayMonth < birthMonth or
+       (todayMonth = birthMonth and todayDay < birthDay) then
+      decr(age);
+    end if;
+  end func;
+
+(**
+ *  Forbes reports ``finalWorth`` in millions of dollars.  The upstream
+ *  script renders it as ``f"{finalWorth / 1000:.1f} Billion"``.
+ *)
+const func string: worthInBillions (in integer: finalWorthInMillions) is func
+  result
+    var string: rendered is "";
+  begin
+    rendered := (flt(finalWorthInMillions) / 1000.0 digits 1) & " Billion";
+  end func;
+
+const proc: main is func
+  local
+    var boolean: allAgesCorrect is TRUE;
+    var integer: offset is 1;
+  begin
+    check(yearsOld(1959, 11, 20, 2024, 1, 12) = 64, "computes 64 years");
+    check(yearsOld(1970, 2, 13, 2024, 1, 12) = 53, "computes 53 years");
+    check(yearsOld(2000, 1, 12, 2024, 1, 12) = 24,
+          "counts the birthday itself");
+    check(yearsOld(2000, 1, 13, 2024, 1, 12) = 23,
+          "does not count a birthday one day away");
+    check(yearsOld(2000, 12, 31, 2024, 1, 1) = 23,
+          "handles a year boundary");
+    for offset range 1 to 110 do
+      if yearsOld(2024 - offset, 1, 12, 2024, 1, 12) <> offset then
+        allAgesCorrect := FALSE;
+      end if;
+    end for;
+    check(allAgesCorrect, "computes every age from 1 to 110");
+    check(worthInBillions(200500) = "200.5 Billion",
+          "renders Forbes net worth");
+    check(worthInBillions(100000) = "100.0 Billion",
+          "keeps one decimal place");
+    finishTests("get_top_billionaires");
+  end func;

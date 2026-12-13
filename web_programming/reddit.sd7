@@ -1,0 +1,119 @@
+(********************************************************************)
+(*  Reddit                                                          *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/reddit.py                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: TermSet is hash [string] boolean;
+
+(* Field names accepted by the Reddit JSON endpoint. *)
+const array string: validTerms is [] (
+    "approved_at_utc", "approved_by", "author_flair_background_color",
+    "author_flair_css_class", "author_flair_richtext",
+    "author_flair_template_id", "author_fullname", "author_premium",
+    "can_mod_post", "category", "clicked", "content_categories",
+    "created_utc", "downs", "edited", "gilded", "gildings", "hidden",
+    "hide_score", "is_created_from_ads_ui", "is_meta",
+    "is_original_content", "is_reddit_media_domain", "is_video",
+    "link_flair_css_class", "link_flair_richtext", "link_flair_text",
+    "link_flair_text_color", "media_embed", "mod_reason_title", "name",
+    "permalink", "pwls", "quarantine", "saved", "score", "secure_media",
+    "secure_media_embed", "selftext", "subreddit",
+    "subreddit_name_prefixed", "subreddit_type", "thumbnail", "title",
+    "top_awarded_type", "total_awards_received", "ups", "upvote_ratio",
+    "url", "user_reports");
+
+(**
+ *  Build a set from the valid field names.
+ *)
+const func TermSet: validTermSet is func
+  result
+    var TermSet: terms is TermSet.value;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(validTerms) do
+      terms @:= [validTerms[index]] TRUE;
+    end for;
+  end func;
+
+(**
+ *  Linear membership test for a string array.
+ *)
+const func boolean: containsTerm (in array string: terms,
+                                  in string: term) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(terms) do
+      if terms[index] = term then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Return the sorted, de-duplicated invalid field names joined by ", ".
+ *  An empty string means every requested field is valid.
+ *)
+const func string: invalidSearchTerms (in array string: wantedData) is func
+  result
+    var string: invalid is "";
+  local
+    var TermSet: valid is TermSet.value;
+    var array string: bad is 0 times "";
+    var integer: index is 1;
+    var boolean: alreadySeen is FALSE;
+  begin
+    valid := validTermSet;
+    for index range 1 to length(wantedData) do
+      alreadySeen := containsTerm(bad, wantedData[index]);
+      if wantedData[index] not in valid and not alreadySeen then
+        bad &:= wantedData[index];
+      end if;
+    end for;
+    bad := sort(bad);
+    for index range 1 to length(bad) do
+      if index > 1 then
+        invalid &:= ", ";
+      end if;
+      invalid &:= bad[index];
+    end for;
+  end func;
+
+(**
+ *  URL of a subreddit listing.
+ *)
+const func string: subredditUrl (in string: subreddit, in integer: limit,
+                                 in string: age) is
+  return "https://www.reddit.com/r/" & subreddit & "/" & age & ".json?limit=" &
+         str(limit);
+
+const proc: main is func
+  begin
+    check(invalidSearchTerms([] ("title", "url", "selftext")) = "",
+          "accepts valid fields");
+    check(invalidSearchTerms(0 times "") = "",
+          "accepts an empty field list");
+    check(invalidSearchTerms([] ("nope")) = "nope",
+          "reports one invalid field");
+    check(invalidSearchTerms([] ("zzz", "aaa", "zzz")) = "aaa, zzz",
+          "sorts and de-duplicates invalid fields");
+    check(invalidSearchTerms([] ("title", "bad_one", "bad_two")) =
+          "bad_one, bad_two",
+          "mixes valid and invalid fields");
+    check(subredditUrl("learnpython", 1, "new") =
+          "https://www.reddit.com/r/learnpython/new.json?limit=1",
+          "builds a subreddit url");
+    check(subredditUrl("python", 10, "top") =
+          "https://www.reddit.com/r/python/top.json?limit=10",
+          "builds a top listing url");
+    check(length(validTerms) = 50, "tracks every valid field name");
+    finishTests("reddit");
+  end func;

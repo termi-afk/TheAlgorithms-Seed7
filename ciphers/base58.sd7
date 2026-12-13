@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Base58 (upstream name)                                          *)
+(*  Ported from TheAlgorithms/Python: ciphers/base58.py             *)
+(*                                                                  *)
+(*  Note: the upstream module named base58.py actually implements   *)
+(*  RFC 4648 Base64, so this faithful port does the same. The       *)
+(*  algorithm is the standard 6-bit grouping with "=" padding.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: B64_CHARSET is
+  "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+(**
+ *  Encode a byte string as Base64 (RFC 4648), including padding.
+ *)
+const func string: base64_encode (in string: data) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var integer: buffer is 0;
+    var integer: bits is 0;
+    var integer: value is 0;
+  begin
+    for index range 1 to length(data) do
+      buffer := buffer * 256 + ord(data[index]);
+      bits +:= 8;
+      while bits >= 6 do
+        bits -:= 6;
+        value := (buffer >> bits) mod 64;
+        encoded &:= B64_CHARSET[value + 1];
+      end while;
+      if bits = 0 then
+        buffer := 0;
+      else
+        buffer := buffer mod (1 << bits);
+      end if;
+    end for;
+    if bits > 0 then
+      value := (buffer << (6 - bits)) mod 64;
+      encoded &:= B64_CHARSET[value + 1];
+    end if;
+    if length(data) mod 3 = 1 then
+      encoded &:= "==";
+    elsif length(data) mod 3 = 2 then
+      encoded &:= "=";
+    end if;
+  end func;
+
+(**
+ *  Decode a Base64 string back to its byte string.
+ *)
+const func string: base64_decode (in string: encoded_data) is func
+  result
+    var string: decoded is "";
+  local
+    var string: data is "";
+    var integer: padding is 0;
+    var integer: index is 1;
+    var integer: buffer is 0;
+    var integer: bits is 0;
+    var integer: value is 0;
+  begin
+    data := encoded_data;
+    while length(data) > 0 and data[length(data)] = '=' do
+      incr(padding);
+      data := data[1 .. length(data) - 1];
+    end while;
+    if (length(data) + padding) mod 4 <> 0 or padding > 2 then
+      raise RANGE_ERROR;
+    end if;
+    for index range 1 to length(data) do
+      value := pos(B64_CHARSET, str(data[index])) - 1;
+      if value < 0 then
+        raise RANGE_ERROR;
+      end if;
+      buffer := buffer * 64 + value;
+      bits +:= 6;
+      while bits >= 8 do
+        bits -:= 8;
+        decoded &:= chr((buffer >> bits) mod 256);
+      end while;
+      if bits = 0 then
+        buffer := 0;
+      else
+        buffer := buffer mod (1 << bits);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: a is "This pull request is part of Hacktoberfest20!";
+    var string: b is "https://tools.ietf.org/html/rfc4648";
+    var string: aEncoded is
+      "VGhpcyBwdWxsIHJlcXVlc3QgaXMgcGFydCBvZiBIYWNrdG9iZXJmZXN0MjAh";
+    var string: bEncoded is
+      "aHR0cHM6Ly90b29scy5pZXRmLm9yZy9odG1sL3JmYzQ2NDg=";
+    var boolean: raised is FALSE;
+  begin
+    check(base64_encode(a) = aEncoded, "encodes the Hacktoberfest message");
+    check(base64_encode(b) = bEncoded, "encodes the RFC 4648 URL");
+    check(base64_encode("A") = "QQ==", "encodes a single byte with padding");
+    check(base64_encode("abc") = "YWJj", "encodes three bytes without padding");
+    check(base64_decode(aEncoded) = a, "decodes the Hacktoberfest message");
+    check(base64_decode(bEncoded) = b, "decodes the RFC 4648 URL");
+    check(base64_decode("QQ==") = "A", "decodes a single padded byte");
+    check(base64_decode("YWJj") = "abc", "decodes three bytes");
+    check(base64_encode("") = "", "encodes the empty string");
+    check(base64_decode("") = "", "decodes the empty string");
+
+    block
+      ignore(base64_decode("abc"));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "rejects a string with incorrect padding");
+    finishTests("base58");
+  end func;

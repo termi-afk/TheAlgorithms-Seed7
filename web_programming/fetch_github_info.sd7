@@ -1,0 +1,146 @@
+(********************************************************************)
+(*  Fetch GitHub info                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/fetch_github_info.py                            *)
+(*                                                                  *)
+(*  Authentication headers, the authenticated-user endpoint and the *)
+(*  field extraction applied to the returned user object are        *)
+(*  ported; the token is supplied by the caller and the response is *)
+(*  an embedded fixture.                                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: BASE_URL is "https://api.github.com";
+const string: AUTHENTICATED_USER_ENDPOINT is BASE_URL & "/user";
+
+(**
+ *  Read the string stored under ``field`` from a flat JSON object.
+ *  Returns "" when the field is absent, null or not a string.
+ *)
+const func string: stringField (in string: json, in string: field) is func
+  result
+    var string: value is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: colon is 0;
+    var integer: index is 1;
+    var string: raw is "";
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      colon := pos(json, ":", fieldPos);
+      if colon <> 0 then
+        index := colon + 1;
+        while index <= length(json) and
+            (json[index] = ' ' or json[index] = '\t' or
+             json[index] = '\n' or json[index] = '\r') do
+          incr(index);
+        end while;
+        if index <= length(json) and json[index] = '"' then
+          incr(index);
+          while index <= length(json) and json[index] <> '"' do
+            if json[index] = '\\' and index < length(json) then
+              incr(index);
+              case json[index] of
+                when {'n'}: raw &:= "\n";
+                when {'t'}: raw &:= "\t";
+                when {'r'}: raw &:= "\r";
+                otherwise: raw &:= str(json[index]);
+              end case;
+            else
+              raw &:= str(json[index]);
+            end if;
+            incr(index);
+          end while;
+          value := raw;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Read the integer stored under ``field``; 0 when absent.
+ *)
+const func integer: integerField (in string: json, in string: field) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: fieldPos is 0;
+    var integer: colon is 0;
+    var integer: start is 0;
+    var integer: stop is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      colon := pos(json, ":", fieldPos);
+      if colon <> 0 then
+        start := colon + 1;
+        while start <= length(json) and
+            (json[start] = ' ' or json[start] = '\t' or
+             json[start] = '\n' or json[start] = '\r') do
+          incr(start);
+        end while;
+        stop := start;
+        while stop <= length(json) and
+            (json[stop] in {'0' .. '9'} or json[stop] = '-') do
+          incr(stop);
+        end while;
+        if stop > start then
+          value := integer(json[start .. stop - 1]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Headers sent with the authenticated-user request.
+ *)
+const func array string: authHeaders (in string: token) is
+  return [] ("Authorization: token " & token,
+             "Accept: application/vnd.github.v3+json");
+
+(**
+ *  Upstream refuses to run with an empty ``USER_TOKEN``.
+ *)
+const func boolean: hasUserToken (in string: token) is
+  return token <> "";
+
+(**
+ *  The error raised by the upstream ``__main__`` block.
+ *)
+const func string: emptyTokenError is
+  return "'USER_TOKEN' field cannot be empty.";
+
+const proc: main is func
+  local
+    var string: userJson is
+      "{\"login\":\"octocat\",\"id\":583231,\"name\":\"The Octocat\"," &
+      "\"company\":\"@github\",\"public_repos\":8," &
+      "\"plan\":{\"name\":\"free\"},\"hireable\":null}";
+    var array string: headers is 0 times "";
+  begin
+    check(AUTHENTICATED_USER_ENDPOINT = "https://api.github.com/user",
+          "targets the authenticated user endpoint");
+
+    headers := authHeaders("ghp_token123");
+    check(headers[1] = "Authorization: token ghp_token123",
+          "sends the token in the Authorization header");
+    check(headers[2] = "Accept: application/vnd.github.v3+json",
+          "requests the v3 JSON media type");
+
+    check(stringField(userJson, "login") = "octocat",
+          "extracts the login");
+    check(integerField(userJson, "id") = 583231,
+          "extracts the numeric id");
+    check(stringField(userJson, "name") = "The Octocat",
+          "extracts a name containing a space");
+    check(integerField(userJson, "public_repos") = 8,
+          "extracts the public repository count");
+
+    check(hasUserToken("") = FALSE and
+          emptyTokenError = "'USER_TOKEN' field cannot be empty.",
+          "rejects an empty token");
+    finishTests("fetch_github_info");
+  end func;

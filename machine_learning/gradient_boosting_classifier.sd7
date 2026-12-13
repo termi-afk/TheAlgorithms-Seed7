@@ -1,0 +1,296 @@
+(********************************************************************)
+(*  Gradient boosting classifier                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/gradient_boosting_classifier.py            *)
+(*                                                                  *)
+(*  The sklearn ``DecisionTreeRegressor(max_depth=1)`` weak         *)
+(*  learners are replaced by an explicit best-split decision        *)
+(*  stump.  The logistic pseudo-residuals and the learning-rate     *)
+(*  update of the Python class are preserved.  The iris/sklearn     *)
+(*  driver is not used; the checks use small labelled samples.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const type: stump is new struct
+    var integer: feature is 0;
+    var float: threshold is 0.0;
+    var float: leftValue is 0.0;
+    var float: rightValue is 0.0;
+    var boolean: valid is FALSE;
+  end struct;
+
+const type: gbClassifier is new struct
+    var array stump: stumps is 0 times stump.value;
+    var float: learningRate is 0.1;
+  end struct;
+
+const func float: gradientAt (in float: target, in float: prediction) is
+  return -target / (1.0 + exp(target * prediction));
+
+(**
+ *  Negative gradient (pseudo-residual) for the logistic loss.
+ *)
+const func array float: gradient (in array float: target,
+                                  in array float: prediction) is func
+  result
+    var array float: residuals is 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    residuals := length(target) times 0.0;
+    for index range 1 to length(target) do
+      residuals[index] := gradientAt(target[index], prediction[index]);
+    end for;
+  end func;
+
+const func array float: sortedValues (in matrix: features,
+                                      in integer: feature) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: scan is 1;
+    var float: current is 0.0;
+  begin
+    values := length(features) times 0.0;
+    for index range 1 to length(features) do
+      values[index] := features[index][feature];
+    end for;
+    for index range 2 to length(values) do
+      current := values[index];
+      scan := index - 1;
+      while scan >= 1 and values[scan] > current do
+        values[scan + 1] := values[scan];
+        decr(scan);
+      end while;
+      values[scan + 1] := current;
+    end for;
+  end func;
+
+(**
+ *  Best depth-one regression tree (decision stump) for ``residuals``.
+ *)
+const func stump: trainStump (in matrix: features,
+                              in array float: residuals) is func
+  result
+    var stump: best is stump.value;
+  local
+    var integer: feature is 1;
+    var integer: thresholdIndex is 1;
+    var integer: index is 1;
+    var float: threshold is 0.0;
+    var float: leftSum is 0.0;
+    var float: leftSquares is 0.0;
+    var float: rightSum is 0.0;
+    var float: rightSquares is 0.0;
+    var integer: leftCount is 0;
+    var integer: rightCount is 0;
+    var float: error is 0.0;
+    var float: bestError is 0.0;
+    var array float: values is 0 times 0.0;
+    var boolean: found is FALSE;
+  begin
+    if length(features) > 1 then
+      for feature range 1 to length(features[1]) do
+        values := sortedValues(features, feature);
+        for thresholdIndex range 1 to length(values) - 1 do
+          if values[thresholdIndex] <> values[thresholdIndex + 1] then
+            threshold := (values[thresholdIndex] +
+                          values[thresholdIndex + 1]) / 2.0;
+            leftSum := 0.0;
+            leftSquares := 0.0;
+            rightSum := 0.0;
+            rightSquares := 0.0;
+            leftCount := 0;
+            rightCount := 0;
+            for index range 1 to length(features) do
+              if features[index][feature] < threshold then
+                leftSum +:= residuals[index];
+                leftSquares +:= residuals[index] * residuals[index];
+                incr(leftCount);
+              else
+                rightSum +:= residuals[index];
+                rightSquares +:= residuals[index] * residuals[index];
+                incr(rightCount);
+              end if;
+            end for;
+            if leftCount > 0 and rightCount > 0 then
+              error := leftSquares - leftSum * leftSum / flt(leftCount)
+                       + rightSquares - rightSum * rightSum / flt(rightCount);
+              if not found or error < bestError then
+                found := TRUE;
+                bestError := error;
+                best.feature := feature;
+                best.threshold := threshold;
+                best.leftValue := leftSum / flt(leftCount);
+                best.rightValue := rightSum / flt(rightCount);
+                best.valid := TRUE;
+              end if;
+            end if;
+          end if;
+        end for;
+      end for;
+    end if;
+    if not found then
+      best.valid := FALSE;
+      best.feature := 0;
+      best.leftValue := 0.0;
+      best.rightValue := 0.0;
+    end if;
+  end func;
+
+const func float: predictStump (in stump: weak,
+                                in array float: sample) is func
+  result
+    var float: prediction is 0.0;
+  begin
+    if weak.valid and weak.feature <> 0 then
+      if sample[weak.feature] < weak.threshold then
+        prediction := weak.leftValue;
+      else
+        prediction := weak.rightValue;
+      end if;
+    else
+      prediction := weak.leftValue;
+    end if;
+  end func;
+
+const func float: signValue (in float: value) is func
+  result
+    var float: signed is 0.0;
+  begin
+    if value > 0.0 then
+      signed := 1.0;
+    elsif value < 0.0 then
+      signed := -1.0;
+    end if;
+  end func;
+
+const func array float: rawPrediction (in gbClassifier: model,
+                                       in matrix: features) is func
+  result
+    var array float: scores is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: estimator is 1;
+  begin
+    scores := length(features) times 0.0;
+    for estimator range 1 to length(model.stumps) do
+      for index range 1 to length(features) do
+        scores[index] +:= model.learningRate *
+                         predictStump(model.stumps[estimator], features[index]);
+      end for;
+    end for;
+  end func;
+
+(**
+ *  Fit ``estimators`` stumps.  As in the Python class, the gradient
+ *  is evaluated at the signed prediction of the model built so far.
+ *)
+const func gbClassifier: fitGradientBoosting (in matrix: features,
+                                              in array float: target,
+                                              in integer: estimators,
+                                              in float: learningRate) is func
+  result
+    var gbClassifier: model is gbClassifier.value;
+  local
+    var array float: signedPrediction is 0 times 0.0;
+    var array float: residuals is 0 times 0.0;
+    var array float: raw is 0 times 0.0;
+    var integer: estimator is 1;
+    var integer: index is 1;
+  begin
+    model.learningRate := learningRate;
+    for estimator range 1 to estimators do
+      raw := rawPrediction(model, features);
+      signedPrediction := length(target) times 0.0;
+      residuals := length(target) times 0.0;
+      for index range 1 to length(target) do
+        signedPrediction[index] := signValue(raw[index]);
+        residuals[index] := -gradientAt(target[index],
+                                        signedPrediction[index]);
+      end for;
+      model.stumps &:= [] (trainStump(features, residuals));
+    end for;
+  end func;
+
+const func array integer: predictGradientBoosting (in gbClassifier: model,
+                                                   in matrix: features) is func
+  result
+    var array integer: predictions is 0 times 0;
+  local
+    var array float: raw is 0 times 0.0;
+    var integer: index is 1;
+  begin
+    raw := rawPrediction(model, features);
+    predictions := length(features) times 0;
+    for index range 1 to length(features) do
+      predictions[index] := trunc(signValue(raw[index]));
+    end for;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var matrix: features is [] ([] (-2.0, 0.0), [] (-1.0, 0.5),
+                                [] (1.0, -0.5), [] (2.0, 0.0));
+    var array float: target is [] (-1.0, -1.0, 1.0, 1.0);
+    var gbClassifier: model is gbClassifier.value;
+    var gbClassifier: again is gbClassifier.value;
+    var gbClassifier: small is gbClassifier.value;
+    var array integer: predictions is 0 times 0;
+    var array integer: repeated is 0 times 0;
+    var array integer: few is 0 times 0;
+    var array float: raw is 0 times 0.0;
+    var integer: index is 1;
+    var integer: correct is 0;
+    var boolean: hasNegative is FALSE;
+    var boolean: hasPositive is FALSE;
+  begin
+    check(near(gradientAt(1.0, 0.0), -0.5, 1.0E-12),
+          "gradient at zero prediction");
+    check(near(gradientAt(1.0, 2.0), -0.119202922022, 1.0E-9),
+          "gradient at positive prediction");
+    check(near(gradientAt(-1.0, -1.0), 0.268941421370, 1.0E-9),
+          "gradient for the negative class");
+    check(length(gradient([] (0.0, 1.0), [] (0.2, 0.8))) = 2,
+          "gradient keeps the sample shape");
+    model := fitGradientBoosting(features, target, 30, 0.5);
+    check(length(model.stumps) = 30, "thirty weak learners fitted");
+    predictions := predictGradientBoosting(model, features);
+    check(length(predictions) = length(target), "prediction shape");
+    for index range 1 to length(target) do
+      if flt(predictions[index]) = target[index] then
+        incr(correct);
+      end if;
+    end for;
+    check(correct = 4, "separable training data classified");
+    repeated := predictGradientBoosting(model, features);
+    check(repeated = predictions, "predictions are deterministic");
+    again := fitGradientBoosting(features, target, 30, 0.5);
+    check(predictGradientBoosting(again, features) = predictions,
+          "repeated fits agree");
+    small := fitGradientBoosting(features, target, 1, 0.5);
+    few := predictGradientBoosting(small, features);
+    for index range 1 to length(few) do
+      if few[index] < 0 then
+        hasNegative := TRUE;
+      elsif few[index] > 0 then
+        hasPositive := TRUE;
+      end if;
+    end for;
+    check(hasNegative and hasPositive, "one stump already separates signs");
+    raw := rawPrediction(model, features);
+    check(raw[1] < 0.0 and raw[4] > 0.0, "raw scores have the right sign");
+    check(length(small.stumps) = 1, "single estimator model size");
+    finishTests("gradient_boosting_classifier");
+  end func;

@@ -1,0 +1,173 @@
+(********************************************************************)
+(*  Crypto price tracker                                            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/crypto_price_tracker.py                         *)
+(*                                                                  *)
+(*  Only the URL construction and CoinGecko response parsing are    *)
+(*  ported; fixtures replace the network call.  Upstream returns    *)
+(*  0.0 whenever the request or the lookup fails, which is preserved.*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const string: COINGECKO_BASE is
+  "https://api.coingecko.com/api/v3/simple/price?ids=";
+
+(**
+ *  URL for one coin, mirroring the f-string in the upstream module.
+ *)
+const func string: cryptoPriceUrl (in string: coin) is
+  return COINGECKO_BASE & coin & "&vs_currencies=usd";
+
+(**
+ *  Position of the closing brace matching ``openPos``.
+ *)
+const func integer: matchingBrace (in string: json, in integer: openPos) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = '{' then
+          incr(depth);
+        elsif json[index] = '}' then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  The object stored under ``field`` or "" when absent.
+ *)
+const func string: objectAfter (in string: json, in string: field) is func
+  result
+    var string: obj is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: colon is 0;
+    var integer: open is 0;
+    var integer: close is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      colon := pos(json, ":", fieldPos);
+      if colon <> 0 then
+        open := pos(json, "{", colon);
+        if open <> 0 then
+          close := matchingBrace(json, open);
+          if close <> 0 then
+            obj := json[open .. close];
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Read the number stored under ``field``, or 0.0 when it is missing
+ *  or is not a JSON number.
+ *)
+const func float: numberAfter (in string: json, in string: field) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: fieldPos is 0;
+    var integer: colon is 0;
+    var integer: start is 0;
+    var integer: stop is 0;
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      colon := pos(json, ":", fieldPos);
+      if colon <> 0 then
+        start := colon + 1;
+        while start <= length(json) and
+            (json[start] = ' ' or json[start] = '\t' or
+             json[start] = '\n' or json[start] = '\r') do
+          incr(start);
+        end while;
+        stop := start;
+        while stop <= length(json) and
+            (json[stop] in {'0' .. '9'} or json[stop] = '-' or
+             json[stop] = '+' or json[stop] = '.' or
+             json[stop] = 'e' or json[stop] = 'E') do
+          incr(stop);
+        end while;
+        if stop > start then
+          value := float(json[start .. stop - 1]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  ``json_response.get(coin, {}).get("usd", 0.0)`` as a float.
+ *)
+const func float: cryptoPriceFromJson (in string: json,
+                                       in string: coin) is func
+  result
+    var float: price is 0.0;
+  local
+    var string: coinObject is "";
+  begin
+    coinObject := objectAfter(json, coin);
+    price := numberAfter(coinObject, "usd");
+  end func;
+
+(**
+ *  The debug line written by the upstream ``__main__`` block:
+ *  ``crypto_price('bitcoin') = 50000.0``.
+ *)
+const func string: priceReport (in string: coin, in float: price) is
+  return "crypto_price('" & coin & "') = " & str(price);
+
+const proc: main is func
+  local
+    var string: bitcoinJson is "{\"bitcoin\":{\"usd\":50000.0}}";
+    var string: ethereumJson is "{\"ethereum\":{\"usd\":3123.45}}";
+  begin
+    check(cryptoPriceUrl("bitcoin") =
+          "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
+          "builds the bitcoin price url");
+    check(cryptoPriceUrl("ethereum") =
+          "https://api.coingecko.com/api/v3/simple/price?ids=ethereum&vs_currencies=usd",
+          "builds the ethereum price url");
+    check(cryptoPriceFromJson(bitcoinJson, "bitcoin") = 50000.0,
+          "parses the bitcoin price");
+    check(cryptoPriceFromJson(ethereumJson, "ethereum") = 3123.45,
+          "parses the ethereum price");
+    check(cryptoPriceFromJson(ethereumJson, "bitcoin") = 0.0,
+          "returns zero for a coin missing from the response");
+    check(cryptoPriceFromJson("{\"bitcoin\":{\"usd\":\"n/a\"}}",
+          "bitcoin") = 0.0,
+          "returns zero for a non numeric price");
+    check(cryptoPriceFromJson("{}", "bitcoin") = 0.0,
+          "returns zero for an empty response");
+    check(priceReport("bitcoin", 50000.0) =
+          "crypto_price('bitcoin') = 50000.0",
+          "renders the debug line");
+    finishTests("crypto_price_tracker");
+  end func;

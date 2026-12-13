@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Gray code sequence                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  bit_manipulation/gray_code_sequence.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+(**
+ *  Render the ``bit_count``-bit Gray code sequence as bit strings,
+ *  using the same recursive construction as the upstream version:
+ *  prefix the previous sequence with 0, then with 1 in reverse order.
+ *)
+const func array string: gray_code_sequence_string (in integer: bit_count) is func
+  result
+    var array string: sequence is 0 times "";
+  local
+    var array string: smaller_sequence is 0 times "";
+    var integer: half is 0;
+    var integer: index is 0;
+  begin
+    if bit_count < 0 then
+      raise RANGE_ERROR;
+    elsif bit_count = 0 then
+      sequence := [] ("0");
+    elsif bit_count = 1 then
+      sequence := [] ("0", "1");
+    else
+      half := 1 << (bit_count - 1);
+      smaller_sequence := gray_code_sequence_string(bit_count - 1);
+      for index range 1 to half do
+        sequence &:= "0" & smaller_sequence[index];
+      end for;
+      for index range half downto 1 do
+        sequence &:= "1" & smaller_sequence[index];
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Interpret a string of "0" and "1" characters as a binary number.
+ *)
+const func integer: binary_to_int (in string: bits) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(bits) do
+      value := value * 2 + ord(bits[index]) - ord('0');
+    end for;
+  end func;
+
+(**
+ *  Return the ``bit_count``-bit Gray code sequence as integers.
+ *)
+const func array integer: gray_code (in integer: bit_count) is func
+  result
+    var array integer: codes is 0 times 0;
+  local
+    var array string: sequence is 0 times "";
+    var integer: index is 1;
+  begin
+    if bit_count < 0 then
+      raise RANGE_ERROR;
+    end if;
+    sequence := gray_code_sequence_string(bit_count);
+    for index range 1 to length(sequence) do
+      codes &:= binary_to_int(sequence[index]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var boolean: raised is FALSE;
+    var array integer: codes is 0 times 0;
+    var integer: index is 1;
+    var bin64: difference is bin64(0);
+    var boolean: adjacent is TRUE;
+  begin
+    check(gray_code(0) = [] (0), "zero bits gives [0]");
+    check(gray_code(1) = [] (0, 1), "one bit gives [0, 1]");
+    check(gray_code(2) = [] (0, 1, 3, 2), "two bits give [0, 1, 3, 2]");
+    check(gray_code(3) = [] (0, 1, 3, 2, 6, 7, 5, 4),
+          "three bits give the reflected sequence");
+    check(gray_code_sequence_string(0) = [] ("0"), "string form of zero bits");
+    check(gray_code_sequence_string(2) = [] ("00", "01", "11", "10"),
+          "two-bit string sequence");
+    check(gray_code_sequence_string(1) = [] ("0", "1"), "one-bit string sequence");
+
+    (* Every adjacent pair, and last/first, differs by exactly one bit. *)
+    codes := gray_code(4);
+    for index range 1 to length(codes) do
+      if index < length(codes) then
+        difference := bin64(codes[index]) >< bin64(codes[index + 1]);
+      else
+        difference := bin64(codes[index]) >< bin64(codes[1]);
+      end if;
+      if difference = bin64(0) or
+         (difference & bin64(integer(difference) - 1)) <> bin64(0) then
+        adjacent := FALSE;
+      end if;
+    end for;
+    check(adjacent, "adjacent gray codes differ by exactly one bit");
+
+    block
+      ignore(gray_code(-1));
+    exception
+      catch RANGE_ERROR:
+        raised := TRUE;
+    end block;
+    check(raised, "negative bit count is rejected");
+    finishTests("gray_code_sequence");
+  end func;

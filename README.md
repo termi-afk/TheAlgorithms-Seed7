@@ -13,15 +13,16 @@ usable in CI without any test framework.
 
 ## Status
 
-Over 1,200 programs cover the algorithmic core of the upstream collection:
-sorts, searches, data structures, graphs, maths, strings, dynamic programming,
-greedy algorithms, backtracking, bit manipulation, ciphers, conversions,
-hashes, matrices, geometry, divide and conquer, scheduling, physics,
-electronics, finance, machine learning, neural networks, image kernels,
-Project Euler and more. `PORTING.md` contains the per-category coverage table,
-including the upstream modules that are intentionally not ported because they
-are thin wrappers around unavailable stacks (HTTP clients, sklearn, OpenCV,
-SymPy, plotting libraries) rather than algorithms.
+1,331 programs cover the upstream algorithms: sorts, searches, data
+structures, graphs, maths, strings, dynamic programming, greedy algorithms,
+backtracking, bit manipulation, ciphers, conversions, hashes, matrices,
+geometry, divide and conquer, scheduling, physics, electronics, finance,
+machine learning, neural networks, image kernels, Project Euler and more.
+
+1,289 of the 1,296 non-boilerplate upstream modules have a same-name port. The
+seven remaining modules are not algorithms: three CLI/self-reference utilities
+(`other/`) and four network transports (`web_programming/`, `file_transfer/`).
+`PORTING.md` contains the per-category table and the full exclusion list.
 
 ## Requirements
 

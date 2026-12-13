@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  Crawl Google Scholar citation                                   *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/crawl_google_scholar_citation.py                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Collect the text between every occurrence of ``openTag`` and the
+ *  following ``closeTag``.
+ *)
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Return the visible text of an anchor fragment whose opening tag was
+ *  captured up to the first ``>``.
+ *)
+const func string: anchorText (in string: fragment) is func
+  result
+    var string: text is "";
+  local
+    var integer: openEnd is 0;
+  begin
+    openEnd := pos(fragment, ">");
+    if openEnd = 0 then
+      text := trim(stripTags(fragment));
+    else
+      text := trim(stripTags(fragment[openEnd + 1 ..]));
+    end if;
+  end func;
+
+(**
+ *  Return the text of the third link in ``div.gs_ri > div.gs_fl``.
+ *  This is the citation count on a Google Scholar result page.
+ *)
+const func string: citationCount (in string: html) is func
+  result
+    var string: citation is "";
+  local
+    var integer: resultDiv is 0;
+    var integer: flDiv is 0;
+    var array string: anchors is 0 times "";
+  begin
+    resultDiv := pos(html, "class=\"gs_ri\"");
+    if resultDiv > 0 then
+      flDiv := pos(html, "class=\"gs_fl\"", resultDiv);
+      if flDiv > 0 then
+        anchors := findAllBetween(html[flDiv ..], "<a", "</a>");
+        if length(anchors) >= 3 then
+          citation := anchorText(anchors[3]);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<div class=\"gs_ri\"><h3>Paper title</h3>" &
+      "<div class=\"gs_fl\">" &
+      "<a href=\"#\">Related articles</a>" &
+      "<a href=\"#\">All 3 versions</a>" &
+      "<a href=\"#\"><b>Cited by 42</b></a>" &
+      "</div></div>";
+  begin
+    check(citationCount(page) = "Cited by 42",
+          "reads the third citation link");
+    check(citationCount("<div class=\"gs_ri\"><div class=\"gs_fl\">" &
+                        "<a>x</a><a>y</a><a>Cited by 7</a></div></div>") =
+          "Cited by 7", "reads a shorter citation link");
+    check(citationCount("<div class=\"gs_ri\"><div class=\"gs_fl\">" &
+                        "<a>x</a><a>y</a></div></div>") = "",
+          "returns nothing with too few links");
+    check(citationCount("<div class=\"gs_ri\">no links</div>") = "",
+          "returns nothing without a gs_fl block");
+    check(citationCount("<div>nothing</div>") = "",
+          "returns nothing without a result block");
+    finishTests("crawl_google_scholar_citation");
+  end func;

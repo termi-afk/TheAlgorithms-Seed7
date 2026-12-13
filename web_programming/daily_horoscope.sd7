@@ -1,0 +1,86 @@
+(********************************************************************)
+(*  Daily horoscope                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/daily_horoscope.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  URL of the daily horoscope page for a zodiac sign number and day.
+ *)
+const func string: horoscopeUrl (in integer: zodiacSign, in string: day) is
+  return "https://www.horoscope.com/us/horoscopes/general/" &
+         "horoscope-general-daily-" & day & ".aspx?sign=" & str(zodiacSign);
+
+(**
+ *  Read the first paragraph of ``div.main-horoscope``.
+ *)
+const func string: parseHoroscope (in string: html) is func
+  result
+    var string: horoscope is "";
+  local
+    var integer: marker is 0;
+    var integer: paragraph is 0;
+    var integer: openEnd is 0;
+    var integer: closePos is 0;
+  begin
+    marker := pos(html, "class=\"main-horoscope\"");
+    if marker > 0 then
+      paragraph := pos(html, "<p", marker);
+      if paragraph > 0 then
+        openEnd := pos(html, ">", paragraph);
+        closePos := pos(html, "</p>", openEnd);
+        if openEnd > 0 and closePos > 0 then
+          horoscope := trim(stripTags(html[openEnd + 1 .. closePos - 1]));
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<div class=\"main-horoscope\"><p> Today brings <strong>clarity</strong> " &
+      "and focus. </p><p>Ignored second paragraph.</p></div>";
+  begin
+    check(horoscopeUrl(1, "today") =
+          "https://www.horoscope.com/us/horoscopes/general/" &
+          "horoscope-general-daily-today.aspx?sign=1",
+          "builds the today url");
+    check(horoscopeUrl(12, "tomorrow") =
+          "https://www.horoscope.com/us/horoscopes/general/" &
+          "horoscope-general-daily-tomorrow.aspx?sign=12",
+          "builds the tomorrow url");
+    check(parseHoroscope(page) = "Today brings clarity and focus.",
+          "parses and strips nested markup");
+    check(parseHoroscope("<div class=\"main-horoscope\"><p>Short text</p></div>") =
+          "Short text", "parses a plain paragraph");
+    check(parseHoroscope("<div>nothing</div>") = "",
+          "returns an empty string without a horoscope");
+    check(parseHoroscope("<div class=\"main-horoscope\"></div>") = "",
+          "returns an empty string without a paragraph");
+    finishTests("daily_horoscope");
+  end func;

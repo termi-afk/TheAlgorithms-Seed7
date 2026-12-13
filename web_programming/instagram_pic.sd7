@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Instagram picture                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/instagram_pic.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const string: NO_META_TAG is
+  "No meta tag with property 'og:image' was found.";
+const string: NO_IMAGE_URL is "Image URL not found in meta tag.";
+
+(**
+ *  Extract the ``content`` attribute of the ``og:image`` meta tag.
+ *  Returns "" when the tag or its content attribute is absent.
+ *)
+const func string: extractOgImage (in string: html) is func
+  result
+    var string: imageUrl is "";
+  local
+    var integer: marker is 0;
+    var integer: contentStart is 0;
+    var integer: contentEnd is 0;
+  begin
+    marker := pos(html, "property=\"og:image\"");
+    if marker > 0 then
+      contentStart := pos(html, "content=\"", marker);
+      if contentStart > 0 then
+        contentStart +:= length("content=\"");
+        contentEnd := pos(html, "\"", contentStart);
+        if contentEnd > 0 then
+          imageUrl := html[contentStart .. contentEnd - 1];
+        end if;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  The result string produced by the upstream module's metadata step.
+ *)
+const func string: ogImageResult (in string: html) is func
+  result
+    var string: result is "";
+  local
+    var string: imageUrl is "";
+  begin
+    if pos(html, "property=\"og:image\"") = 0 then
+      result := NO_META_TAG;
+    else
+      imageUrl := extractOgImage(html);
+      if imageUrl = "" then
+        result := NO_IMAGE_URL;
+      else
+        result := imageUrl;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<html><head><meta property=\"og:image\" " &
+      "content=\"https://cdn.example.com/photo.jpg\" /></head></html>";
+  begin
+    check(extractOgImage(page) = "https://cdn.example.com/photo.jpg",
+          "extracts the og:image url");
+    check(extractOgImage("<meta property=\"og:image\" content=\"\">") = "",
+          "accepts an empty content attribute");
+    check(extractOgImage("<meta property=\"og:title\" content=\"x\">") = "",
+          "ignores other meta tags");
+    check(ogImageResult(page) = "https://cdn.example.com/photo.jpg",
+          "returns the image url");
+    check(ogImageResult("<meta property=\"og:title\" content=\"x\">") =
+          NO_META_TAG, "reports a missing og:image tag");
+    check(ogImageResult("<meta property=\"og:image\">") = NO_IMAGE_URL,
+          "reports a missing content attribute");
+    finishTests("instagram_pic");
+  end func;

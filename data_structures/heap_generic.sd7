@@ -1,0 +1,233 @@
+(********************************************************************)
+(*  Generic heap (min or max depending on the key)                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  data_structures/heap/heap_generic.py                            *)
+(*                                                                  *)
+(*  The upstream class allows a key function.  In Seed7 the score   *)
+(*  is computed with a sign factor: 1 makes a max-heap, -1 a        *)
+(*  min-heap, exactly like ``key=lambda x: -x`` upstream.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: genericHeap is new struct
+    var array integer: items is 0 times 0;
+    var array integer: scores is 0 times 0;
+    var hash [integer] integer: posMap is (hash [integer] integer).value;
+    var integer: count is 0;
+    var integer: sign is 1;
+  end struct;
+
+const func genericHeap: createHeap (in integer: sign) is func
+  result
+    var genericHeap: heap is genericHeap.value;
+  begin
+    heap.sign := sign;
+  end func;
+
+const func integer: parentIndex (in integer: index) is
+  return index div 2;
+
+const func integer: leftIndex (in integer: index) is
+  return 2 * index;
+
+const func integer: rightIndex (in integer: index) is
+  return 2 * index + 1;
+
+const func boolean: lessThan (in genericHeap: heap, in integer: first,
+                              in integer: second) is
+  return heap.scores[first] < heap.scores[second];
+
+const proc: swapItems (inout genericHeap: heap, in integer: first,
+                       in integer: second) is func
+  local
+    var integer: item is 0;
+    var integer: score is 0;
+  begin
+    item := heap.items[first];
+    score := heap.scores[first];
+    heap.items[first] := heap.items[second];
+    heap.scores[first] := heap.scores[second];
+    heap.items[second] := item;
+    heap.scores[second] := score;
+    heap.posMap[heap.items[first]] := first;
+    heap.posMap[heap.items[second]] := second;
+  end func;
+
+const func integer: validParent (in genericHeap: heap, in integer: index) is func
+  result
+    var integer: valid is 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    valid := index;
+    left := leftIndex(index);
+    right := rightIndex(index);
+    if left <= heap.count and not lessThan(heap, left, valid) then
+      valid := left;
+    end if;
+    if right <= heap.count and not lessThan(heap, right, valid) then
+      valid := right;
+    end if;
+  end func;
+
+const proc: heapifyUp (inout genericHeap: heap, in integer: index) is func
+  local
+    var integer: current is 0;
+    var integer: parent is 0;
+  begin
+    current := index;
+    parent := parentIndex(current);
+    while parent >= 1 and not lessThan(heap, current, parent) do
+      swapItems(heap, current, parent);
+      current := parent;
+      parent := parentIndex(current);
+    end while;
+  end func;
+
+const proc: heapifyDown (inout genericHeap: heap, in integer: index) is func
+  local
+    var integer: current is 0;
+    var integer: valid is 0;
+  begin
+    current := index;
+    valid := validParent(heap, current);
+    while valid <> current do
+      swapItems(heap, current, valid);
+      current := valid;
+      valid := validParent(heap, current);
+    end while;
+  end func;
+
+const proc: insertItem (inout genericHeap: heap, in integer: item,
+                        in integer: value) is func
+  local
+    var integer: position is 0;
+  begin
+    position := heap.count + 1;
+    if position <= length(heap.items) then
+      heap.items[position] := item;
+      heap.scores[position] := heap.sign * value;
+    else
+      heap.items &:= [] (item);
+      heap.scores &:= [] (heap.sign * value);
+    end if;
+    heap.posMap @:= [item] position;
+    heap.count := position;
+    heapifyUp(heap, heap.count);
+  end func;
+
+(**
+ *  Update the value of an existing item.  The item keeps its position
+ *  map entry and is sifted in both directions, as upstream.
+ *)
+const proc: updateItem (inout genericHeap: heap, in integer: item,
+                        in integer: value) is func
+  local
+    var integer: index is 0;
+  begin
+    if item in heap.posMap then
+      index := heap.posMap[item];
+      heap.scores[index] := heap.sign * value;
+      heapifyUp(heap, index);
+      heapifyDown(heap, index);
+    end if;
+  end func;
+
+(**
+ *  Delete an existing item.  The last heap entry fills the hole.
+ *)
+const proc: deleteItem (inout genericHeap: heap, in integer: item) is func
+  local
+    var integer: index is 0;
+  begin
+    if item in heap.posMap then
+      index := heap.posMap[item];
+      heap.posMap @:= [item] 0;
+      heap.items[index] := heap.items[heap.count];
+      heap.scores[index] := heap.scores[heap.count];
+      heap.posMap[heap.items[index]] := index;
+      decr(heap.count);
+      if heap.count >= index then
+        heapifyUp(heap, index);
+        heapifyDown(heap, index);
+      end if;
+    end if;
+  end func;
+
+const func boolean: hasTop (in genericHeap: heap) is
+  return heap.count > 0;
+
+const func integer: topItem (in genericHeap: heap) is
+  return heap.items[1];
+
+const func integer: topScore (in genericHeap: heap) is
+  return heap.scores[1];
+
+(**
+ *  Remove and return the top entry.  ``found`` reports whether the
+ *  heap was non-empty.
+ *)
+const proc: extractTop (inout genericHeap: heap, inout integer: item,
+                        inout integer: score, inout boolean: found) is func
+  begin
+    found := heap.count > 0;
+    if found then
+      item := heap.items[1];
+      score := heap.scores[1];
+      deleteItem(heap, item);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var genericHeap: heap is createHeap(1);
+    var integer: item is 0;
+    var integer: score is 0;
+    var boolean: found is FALSE;
+  begin
+    insertItem(heap, 5, 34);
+    insertItem(heap, 6, 31);
+    insertItem(heap, 7, 37);
+    check(hasTop(heap) and topItem(heap) = 7 and topScore(heap) = 37,
+          "max-heap top is the largest value");
+    extractTop(heap, item, score, found);
+    check(found and item = 7 and score = 37, "max-heap extracts 7 first");
+    extractTop(heap, item, score, found);
+    check(found and item = 5 and score = 34, "max-heap extracts 5 second");
+    extractTop(heap, item, score, found);
+    check(found and item = 6 and score = 31, "max-heap extracts 6 last");
+    check(not hasTop(heap), "heap is empty after three extractions");
+
+    heap := createHeap(-1);
+    insertItem(heap, 5, 34);
+    insertItem(heap, 6, 31);
+    insertItem(heap, 7, 37);
+    check(topItem(heap) = 6 and topScore(heap) = -31,
+          "min-heap top is the smallest value with a negated score");
+    extractTop(heap, item, score, found);
+    check(item = 6 and score = -31, "min-heap extracts 6 first");
+    extractTop(heap, item, score, found);
+    check(item = 5 and score = -34, "min-heap extracts 5 second");
+    extractTop(heap, item, score, found);
+    check(item = 7 and score = -37, "min-heap extracts 7 last");
+
+    insertItem(heap, 8, 45);
+    insertItem(heap, 9, 40);
+    insertItem(heap, 10, 50);
+    check(topItem(heap) = 9 and topScore(heap) = -40,
+          "new items keep the min-heap property");
+    updateItem(heap, 10, 30);
+    check(topItem(heap) = 10 and topScore(heap) = -30,
+          "updating a value moves its item to the top");
+    deleteItem(heap, 10);
+    check(topItem(heap) = 9 and topScore(heap) = -40,
+          "deleting the top promotes the next item");
+
+    updateItem(heap, 99, 1);
+    deleteItem(heap, 99);
+    check(topItem(heap) = 9, "updating or deleting an absent item is a no-op");
+    finishTests("heap_generic");
+  end func;

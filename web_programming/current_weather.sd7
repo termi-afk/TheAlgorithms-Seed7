@@ -1,0 +1,137 @@
+(********************************************************************)
+(*  Current weather                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/current_weather.py                              *)
+(*                                                                  *)
+(*  The two provider requests are built exactly as upstream builds  *)
+(*  them.  Responses are supplied as fixtures because the real call *)
+(*  needs private API keys; with no keys upstream raises ValueError.*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+# Define the URL for the APIs with placeholders
+const string: OPENWEATHERMAP_URL_BASE is
+  "https://api.openweathermap.org/data/2.5/weather";
+const string: WEATHERSTACK_URL_BASE is
+  "http://api.weatherstack.com/current";
+
+const string: HEX_DIGITS is "0123456789ABCDEF";
+
+(**
+ *  Percent-encode a query parameter value (RFC 3986 unreserved set).
+ *)
+const func string: urlEncode (in string: value) is func
+  result
+    var string: encoded is "";
+  local
+    var integer: index is 1;
+    var char: ch is ' ';
+  begin
+    for index range 1 to length(value) do
+      ch := value[index];
+      if ch in {'A' .. 'Z'} or ch in {'a' .. 'z'} or
+          ch in {'0' .. '9'} or ch = '-' or ch = '_' or
+          ch = '.' or ch = '~' then
+        encoded &:= str(ch);
+      else
+        encoded &:= "%" & str(HEX_DIGITS[ord(ch) div 16 + 1]) &
+                    str(HEX_DIGITS[ord(ch) mod 16 + 1]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  ``{"q": location, "appid": OPENWEATHERMAP_API_KEY}`` serialized.
+ *)
+const func string: openWeatherMapParams (in string: location,
+                                         in string: apiKey) is
+  return "q=" & urlEncode(location) & "&appid=" & apiKey;
+
+(**
+ *  ``{"query": location, "access_key": WEATHERSTACK_API_KEY}`` serialized.
+ *)
+const func string: weatherstackParams (in string: location,
+                                       in string: apiKey) is
+  return "query=" & urlEncode(location) & "&access_key=" & apiKey;
+
+const func string: openWeatherMapUrl (in string: location,
+                                      in string: apiKey) is
+  return OPENWEATHERMAP_URL_BASE & "?" & openWeatherMapParams(location, apiKey);
+
+const func string: weatherstackUrl (in string: location,
+                                    in string: apiKey) is
+  return WEATHERSTACK_URL_BASE & "?" & weatherstackParams(location, apiKey);
+
+(**
+ *  ``current_weather`` without transport: each provider with a key
+ *  contributes one ``<Provider>|<json>`` entry, in the same order as
+ *  upstream appends its dictionaries.  No keys yields no entries,
+ *  which is the situation in which upstream raises ValueError.
+ *)
+const func array string: currentWeather (in string: openWeatherMapKey,
+                                         in string: weatherstackKey,
+                                         in string: location,
+                                         in string: openWeatherMapJson,
+                                         in string: weatherstackJson) is func
+  result
+    var array string: weatherData is 0 times "";
+  begin
+    if openWeatherMapKey <> "" then
+      weatherData &:= "OpenWeatherMap|" & openWeatherMapJson;
+    end if;
+    if weatherstackKey <> "" then
+      weatherData &:= "Weatherstack|" & weatherstackJson;
+    end if;
+  end func;
+
+(**
+ *  Provider name of a ``<Provider>|<json>`` entry.
+ *)
+const func string: entryProvider (in string: entry) is func
+  result
+    var string: provider is "";
+  local
+    var integer: separator is 0;
+  begin
+    separator := pos(entry, '|');
+    if separator > 1 then
+      provider := entry[1 .. separator - 1];
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: owmJson is
+      "{\"weather\":[{\"description\":\"clear sky\"}]," &
+      "\"main\":{\"temp\":280.32}}";
+    var string: wsJson is
+      "{\"current\":{\"temperature\":12,\"weather_descriptions\":[\"Sunny\"]}}";
+  begin
+    check(openWeatherMapUrl("London", "KEY123") =
+          "https://api.openweathermap.org/data/2.5/weather?q=London&appid=KEY123",
+          "builds the OpenWeatherMap url");
+    check(weatherstackUrl("London", "KEY456") =
+          "http://api.weatherstack.com/current?query=London&access_key=KEY456",
+          "builds the Weatherstack url");
+    check(openWeatherMapParams("New York", "KEY") =
+          "q=New%20York&appid=KEY",
+          "encodes spaces in the location");
+    check(weatherstackParams("40.7,-74.0", "KEY") =
+          "query=40.7%2C-74.0&access_key=KEY",
+          "encodes a latitude,longitude pair");
+
+    check(length(currentWeather("", "", "London", "", "")) = 0,
+          "returns no data without api keys");
+    check(length(currentWeather("KEY1", "", "London", owmJson, "")) = 1,
+          "uses only the provider that has a key");
+    check(entryProvider(currentWeather("KEY1", "", "London", owmJson, "")[1]) =
+          "OpenWeatherMap",
+          "labels the OpenWeatherMap result");
+    check(length(currentWeather("KEY1", "KEY2", "London", owmJson, wsJson)) = 2
+          and currentWeather("KEY1", "KEY2", "London", owmJson, wsJson)[2] =
+          "Weatherstack|" & wsJson,
+          "queries both providers and keeps their order");
+    finishTests("current_weather");
+  end func;

@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Open Google results                                             *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/open_google_results.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Percent-encode a query like ``urllib.parse.quote``: unreserved
+ *  characters and ``/`` stay, everything else becomes ``%XX``.
+ *)
+const func string: percentEncode (in string: text) is func
+  result
+    var string: encoded is "";
+  local
+    const string: hexDigits is "0123456789ABCDEF";
+    var char: character is ' ';
+    var integer: index is 1;
+    var integer: code is 0;
+  begin
+    for index range 1 to length(text) do
+      character := text[index];
+      code := ord(character);
+      if (character >= 'a' and character <= 'z') or
+         (character >= 'A' and character <= 'Z') or
+         (character >= '0' and character <= '9') or
+         character = '_' or character = '.' or character = '-' or
+         character = '~' or character = '/' then
+        encoded &:= str(character);
+      else
+        encoded &:= "%" & str(hexDigits[code div 16 + 1]) &
+                    str(hexDigits[code mod 16 + 1]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Google search URL used by the upstream script.
+ *)
+const func string: searchUrl (in string: query) is
+  return "https://www.google.com/search?q=" & percentEncode(query) & "&num=100";
+
+(**
+ *  Return the first link inside the first ``div`` of a result page.
+ *)
+const func string: firstResultLink (in string: html) is func
+  result
+    var string: link is "";
+  local
+    var integer: divPos is 0;
+    var integer: anchorPos is 0;
+    var integer: hrefPos is 0;
+    var integer: hrefEnd is 0;
+  begin
+    divPos := pos(html, "<div");
+    if divPos > 0 then
+      anchorPos := pos(html, "<a", divPos);
+      if anchorPos > 0 then
+        hrefPos := pos(html, "href=\"", anchorPos);
+        if hrefPos > 0 then
+          hrefPos +:= length("href=\"");
+          hrefEnd := pos(html, "\"", hrefPos);
+          if hrefEnd > 0 then
+            link := html[hrefPos .. hrefEnd - 1];
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<div class=\"results\"><a href=\"https://example.com/result\">" &
+      "Example</a></div>";
+  begin
+    check(percentEncode("hello world") = "hello%20world",
+          "encodes a space as %20");
+    check(percentEncode("c++") = "c%2B%2B",
+          "encodes plus signs");
+    check(percentEncode("a/b") = "a/b", "keeps slashes");
+    check(percentEncode("safe_-_.") = "safe_-_.", "keeps unreserved characters");
+    check(percentEncode("") = "", "handles an empty query");
+    check(percentEncode("é") = "%E9", "encodes a non-ASCII character");
+    check(searchUrl("rust lang") =
+          "https://www.google.com/search?q=rust%20lang&num=100",
+          "builds the search url");
+    check(firstResultLink(page) = "https://example.com/result",
+          "extracts the first result link");
+    check(firstResultLink("<div><span>no link</span></div>") = "",
+          "returns nothing without a link");
+    check(firstResultLink("") = "", "returns nothing for an empty page");
+    finishTests("open_google_results");
+  end func;

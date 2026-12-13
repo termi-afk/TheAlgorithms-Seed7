@@ -1,0 +1,178 @@
+(********************************************************************)
+(*  Prim minimum spanning tree (priority queue)                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/minimum_spanning_tree_prims.py                           *)
+(*                                                                  *)
+(*  The custom binary heap of the upstream implementation is        *)
+(*  replaced by a linear minimum search; the resulting tree and its *)
+(*  edge order are the same for the upstream example.               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INF is 1000000;
+
+const type: neighbour is new struct
+    var integer: vertex is 0;
+    var integer: weight is 0;
+  end struct;
+
+const type: adjacency is array array neighbour;
+
+const type: treeEdge is new struct
+    var integer: fromVertex is 0;
+    var integer: toVertex is 0;
+  end struct;
+
+const proc: connect (inout adjacency: graph, in integer: first,
+                     in integer: second, in integer: weight) is func
+  begin
+    graph[first + 1] &:= neighbour.value;
+    graph[first + 1][length(graph[first + 1])].vertex := second;
+    graph[first + 1][length(graph[first + 1])].weight := weight;
+    graph[second + 1] &:= neighbour.value;
+    graph[second + 1][length(graph[second + 1])].vertex := first;
+    graph[second + 1][length(graph[second + 1])].weight := weight;
+  end func;
+
+const proc: addTreeEdge (inout array treeEdge: edges, in integer: fromVertex,
+                         in integer: toVertex) is func
+  begin
+    edges &:= treeEdge.value;
+    edges[length(edges)].fromVertex := fromVertex;
+    edges[length(edges)].toVertex := toVertex;
+  end func;
+
+(**
+ *  Prim's algorithm starting at vertex 0.  At every step the closest
+ *  vertex outside the tree is selected.
+ *)
+const func array treeEdge: primMST (in adjacency: graph) is func
+  result
+    var array treeEdge: spanningTree is 0 times treeEdge.value;
+  local
+    var array boolean: inTree is 0 times FALSE;
+    var array integer: distance is 0 times 0;
+    var array integer: parent is 0 times 0;
+    var integer: iteration is 1;
+    var integer: chosen is 0;
+    var integer: best is 0;
+    var integer: vertex is 1;
+    var integer: index is 1;
+    var integer: other is 0;
+    var integer: weight is 0;
+  begin
+    if length(graph) = 0 then
+      spanningTree := 0 times treeEdge.value;
+    else
+      inTree := length(graph) times FALSE;
+      distance := length(graph) times INF;
+      parent := length(graph) times (-1);
+      inTree[1] := TRUE;
+      distance[1] := 0;
+      for index range 1 to length(graph[1]) do
+        other := graph[1][index].vertex + 1;
+        distance[other] := graph[1][index].weight;
+        parent[other] := 0;
+      end for;
+      for iteration range 1 to length(graph) - 1 do
+        chosen := 0;
+        best := INF;
+        for vertex range 1 to length(graph) do
+          if not inTree[vertex] and distance[vertex] < best then
+            chosen := vertex;
+            best := distance[vertex];
+          end if;
+        end for;
+        if chosen <> 0 then
+          inTree[chosen] := TRUE;
+          addTreeEdge(spanningTree, parent[chosen], chosen - 1);
+          for index range 1 to length(graph[chosen]) do
+            other := graph[chosen][index].vertex + 1;
+            weight := graph[chosen][index].weight;
+            if not inTree[other] and weight < distance[other] then
+              distance[other] := weight;
+              parent[other] := chosen - 1;
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: treeEdgesEqual (in array treeEdge: left,
+                                    in array treeEdge: right) is func
+  result
+    var boolean: equal is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    if length(left) = length(right) then
+      equal := TRUE;
+      for index range 1 to length(left) do
+        if left[index].fromVertex <> right[index].fromVertex or
+           left[index].toVertex <> right[index].toVertex then
+          equal := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: totalWeight (in adjacency: graph,
+                                 in array treeEdge: edges) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: index is 1;
+    var integer: edge is 1;
+  begin
+    for index range 1 to length(edges) do
+      for edge range 1 to length(graph[edges[index].fromVertex + 1]) do
+        if graph[edges[index].fromVertex + 1][edge].vertex =
+           edges[index].toVertex then
+          total +:= graph[edges[index].fromVertex + 1][edge].weight;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var adjacency: graph is 0 times (0 times neighbour.value);
+    var array treeEdge: result is 0 times treeEdge.value;
+    var array treeEdge: expected is 0 times treeEdge.value;
+  begin
+    graph := 6 times (0 times neighbour.value);
+    connect(graph, 0, 1, 1);
+    connect(graph, 0, 3, 3);
+    connect(graph, 1, 2, 6);
+    connect(graph, 1, 3, 5);
+    connect(graph, 1, 4, 1);
+    connect(graph, 2, 4, 5);
+    connect(graph, 2, 5, 2);
+    connect(graph, 3, 4, 1);
+    connect(graph, 4, 5, 4);
+
+    result := primMST(graph);
+    expected := 0 times treeEdge.value;
+    addTreeEdge(expected, 0, 1);
+    addTreeEdge(expected, 1, 4);
+    addTreeEdge(expected, 4, 3);
+    addTreeEdge(expected, 4, 5);
+    addTreeEdge(expected, 5, 2);
+    check(treeEdgesEqual(result, expected), "the doctest edge order matches");
+    check(length(result) = 5, "six vertices produce five tree edges");
+    check(totalWeight(graph, result) = 9, "the tree total weight is 9");
+    check(result[1].fromVertex = 0 and result[1].toVertex = 1,
+          "the first edge connects vertex 0 to vertex 1");
+    check(result[5].fromVertex = 5 and result[5].toVertex = 2,
+          "the last edge connects vertex 5 to vertex 2");
+    check(result[3].fromVertex = 4 and result[3].toVertex = 3,
+          "vertex 3 is reached from vertex 4");
+
+    graph := 0 times (0 times neighbour.value);
+    check(length(primMST(graph)) = 0, "an empty graph has no tree edges");
+    finishTests("minimum_spanning_tree_prims");
+  end func;

@@ -1,0 +1,154 @@
+(********************************************************************)
+(*  First fundamental form of a parametric surface                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  maths/first_fundamental_form.py                                 *)
+(*                                                                  *)
+(*  Upstream differentiates symbolic expressions with SymPy.  This  *)
+(*  port evaluates the tangent vectors analytically for a set of    *)
+(*  concrete surfaces (plane, paraboloid, cylinder, sphere, torus)  *)
+(*  and computes E = r_u.r_u, F = r_u.r_v, G = r_v.r_v numerically. *)
+(*  The same computation is exposed for arbitrary tangent vectors   *)
+(*  via firstFundamentalFormFromTangents.                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: tangentVectors is new struct
+    var float: xu is 0.0;
+    var float: yu is 0.0;
+    var float: zu is 0.0;
+    var float: xv is 0.0;
+    var float: yv is 0.0;
+    var float: zv is 0.0;
+  end struct;
+
+const type: fundamentalForm is new struct
+    var float: e is 0.0;
+    var float: f is 0.0;
+    var float: g is 0.0;
+  end struct;
+
+(**
+ *  Compute E = r_u.r_u, F = r_u.r_v and G = r_v.r_v from the two
+ *  tangent vectors r_u and r_v of a surface parametrisation.
+ *)
+const func fundamentalForm: firstFundamentalFormFromTangents (
+    in tangentVectors: tangents) is func
+  result
+    var fundamentalForm: form is fundamentalForm.value;
+  begin
+    form.e := tangents.xu * tangents.xu + tangents.yu * tangents.yu +
+              tangents.zu * tangents.zu;
+    form.f := tangents.xu * tangents.xv + tangents.yu * tangents.yv +
+              tangents.zu * tangents.zv;
+    form.g := tangents.xv * tangents.xv + tangents.yv * tangents.yv +
+              tangents.zv * tangents.zv;
+  end func;
+
+(**
+ *  Analytical tangent vectors r_u and r_v for the supported surfaces.
+ *  ``torus`` uses major radius R = 3 and minor radius r = 1.
+ *)
+const func tangentVectors: surfaceTangents (in string: surface,
+    in float: u, in float: v) is func
+  result
+    var tangentVectors: tangents is tangentVectors.value;
+  local
+    const float: majorRadius is 3.0;
+    const float: minorRadius is 1.0;
+    var float: radius is 0.0;
+  begin
+    if surface = "plane" then
+      tangents.xu := 1.0;
+      tangents.yv := 1.0;
+    elsif surface = "paraboloid" then
+      tangents.xu := 1.0;
+      tangents.zu := 2.0 * u;
+      tangents.yv := 1.0;
+      tangents.zv := 2.0 * v;
+    elsif surface = "cylinder" then
+      tangents.xu := -sin(u);
+      tangents.yu := cos(u);
+      tangents.zv := 1.0;
+    elsif surface = "sphere" then
+      tangents.xu := cos(u) * cos(v);
+      tangents.yu := cos(u) * sin(v);
+      tangents.zu := -sin(u);
+      tangents.xv := -sin(u) * sin(v);
+      tangents.yv := sin(u) * cos(v);
+    elsif surface = "torus" then
+      radius := majorRadius + minorRadius * cos(v);
+      tangents.xu := -radius * sin(u);
+      tangents.yu := radius * cos(u);
+      tangents.xv := -minorRadius * sin(v) * cos(u);
+      tangents.yv := -minorRadius * sin(v) * sin(u);
+      tangents.zv := minorRadius * cos(v);
+    else
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+(**
+ *  First fundamental form of a named surface at the parameters (u, v).
+ *)
+const func fundamentalForm: firstFundamentalForm (in string: surface,
+    in float: u, in float: v) is
+  return firstFundamentalFormFromTangents(surfaceTangents(surface, u, v));
+
+const func boolean: nearlyEqual (in float: value1, in float: value2) is
+  return abs(value1 - value2) < 1.0E-9;
+
+const proc: main is func
+  local
+    var fundamentalForm: form is fundamentalForm.value;
+    var tangentVectors: tangents is tangentVectors.value;
+  begin
+    form := firstFundamentalForm("plane", 2.5, -1.25);
+    check(nearlyEqual(form.e, 1.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 1.0),
+          "a plane has E = 1, F = 0, G = 1");
+
+    form := firstFundamentalForm("paraboloid", 1.0, 2.0);
+    check(nearlyEqual(form.e, 5.0) and nearlyEqual(form.f, 8.0) and
+          nearlyEqual(form.g, 17.0),
+          "paraboloid at (1, 2) gives E = 5, F = 8, G = 17");
+
+    form := firstFundamentalForm("paraboloid", 0.0, 0.0);
+    check(nearlyEqual(form.e, 1.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 1.0),
+          "paraboloid is flat at the origin");
+
+    form := firstFundamentalForm("cylinder", 0.7, 3.0);
+    check(nearlyEqual(form.e, 1.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 1.0),
+          "a cylinder has E = 1, F = 0, G = 1");
+
+    form := firstFundamentalForm("sphere", PI / 2.0, 0.3);
+    check(nearlyEqual(form.e, 1.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 1.0),
+          "sphere at the equator gives G = 1");
+
+    form := firstFundamentalForm("sphere", PI / 6.0, 1.2);
+    check(nearlyEqual(form.e, 1.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 0.25),
+          "sphere at u = pi/6 gives G = sin(u)^2 = 0.25");
+
+    form := firstFundamentalForm("torus", 1.0, 0.0);
+    check(nearlyEqual(form.e, 16.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 1.0),
+          "torus with R = 3, r = 1 gives E = 16 on the outer equator");
+
+    tangents.xu := 1.0;
+    tangents.yu := 2.0;
+    tangents.zu := 2.0;
+    tangents.xv := -2.0;
+    tangents.yv := 1.0;
+    form := firstFundamentalFormFromTangents(tangents);
+    check(nearlyEqual(form.e, 9.0) and nearlyEqual(form.f, 0.0) and
+          nearlyEqual(form.g, 5.0),
+          "arbitrary tangent vectors give E = 9, F = 0, G = 5");
+    finishTests("first_fundamental_form");
+  end func;

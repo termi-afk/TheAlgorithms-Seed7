@@ -1,0 +1,389 @@
+(********************************************************************)
+(*  Gradient boosting regressor                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/gradient_boosting_regressor.py             *)
+(*                                                                  *)
+(*  The sklearn GradientBoostingRegressor on the diabetes dataset   *)
+(*  is replaced by a complete least-squares gradient booster whose  *)
+(*  base learners are CART regression trees over multiple features. *)
+(*  Pandas summaries, plotting and the bundled dataset are out of   *)
+(*  scope; the checks fit small regression problems instead.        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+
+const type: regTree is new struct
+    var array integer: splitFeature is 0 times 0;
+    var array float: splitValue is 0 times 0.0;
+    var array integer: left is 0 times 0;
+    var array integer: right is 0 times 0;
+    var array float: prediction is 0 times 0.0;
+    var array boolean: leaf is 0 times FALSE;
+  end struct;
+
+const type: gbRegressor is new struct
+    var array regTree: trees is 0 times regTree.value;
+    var float: learningRate is 0.1;
+    var float: base is 0.0;
+  end struct;
+
+const func integer: newNode (inout regTree: t) is func
+  result
+    var integer: index is 1;
+  begin
+    t.splitFeature &:= [] (0);
+    t.splitValue &:= [] (0.0);
+    t.left &:= [] (0);
+    t.right &:= [] (0);
+    t.prediction &:= [] (0.0);
+    t.leaf &:= [] (FALSE);
+    index := length(t.splitFeature);
+  end func;
+
+const func float: meanOf (in array float: values,
+                          in array integer: indices) is func
+  result
+    var float: average is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    if length(indices) > 0 then
+      for index range 1 to length(indices) do
+        average +:= values[indices[index]];
+      end for;
+      average /:= flt(length(indices));
+    end if;
+  end func;
+
+const func float: sumOfSquares (in array float: values,
+                                in array integer: indices) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(indices) do
+      total +:= values[indices[index]] * values[indices[index]];
+    end for;
+  end func;
+
+const func array float: sortedFeatureValues (in matrix: features,
+                                             in array integer: indices,
+                                             in integer: feature) is func
+  result
+    var array float: values is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: scan is 1;
+    var float: current is 0.0;
+  begin
+    values := length(indices) times 0.0;
+    for index range 1 to length(indices) do
+      values[index] := features[indices[index]][feature];
+    end for;
+    for index range 2 to length(values) do
+      current := values[index];
+      scan := index - 1;
+      while scan >= 1 and values[scan] > current do
+        values[scan + 1] := values[scan];
+        decr(scan);
+      end while;
+      values[scan + 1] := current;
+    end for;
+  end func;
+
+const proc: buildNode (inout regTree: t, in integer: node,
+                       in matrix: features, in array float: target,
+                       in array integer: indices,
+                       in integer: depth, in integer: minLeaf) is func
+  local
+    var integer: feature is 1;
+    var integer: thresholdIndex is 1;
+    var integer: index is 1;
+    var integer: bestFeature is 0;
+    var float: threshold is 0.0;
+    var float: bestThreshold is 0.0;
+    var float: leftSum is 0.0;
+    var float: leftSquares is 0.0;
+    var float: rightSum is 0.0;
+    var float: rightSquares is 0.0;
+    var integer: leftCount is 0;
+    var integer: rightCount is 0;
+    var float: error is 0.0;
+    var float: bestError is 0.0;
+    var float: parentSum is 0.0;
+    var float: parentSquares is 0.0;
+    var float: parentError is 0.0;
+    var array float: values is 0 times 0.0;
+    var array integer: leftIndices is 0 times 0;
+    var array integer: rightIndices is 0 times 0;
+    var integer: leftNode is 1;
+    var integer: rightNode is 1;
+  begin
+    if length(indices) < 2 * minLeaf or depth <= 0 then
+      t.prediction[node] := meanOf(target, indices);
+      t.leaf[node] := TRUE;
+    else
+      parentSum := 0.0;
+      parentSquares := sumOfSquares(target, indices);
+      for index range 1 to length(indices) do
+        parentSum +:= target[indices[index]];
+      end for;
+      parentError := parentSquares -
+                     parentSum * parentSum / flt(length(indices));
+      bestFeature := 0;
+      for feature range 1 to length(features[1]) do
+        values := sortedFeatureValues(features, indices, feature);
+        for thresholdIndex range 1 to length(values) - 1 do
+          if values[thresholdIndex] <> values[thresholdIndex + 1] then
+            threshold := (values[thresholdIndex] +
+                          values[thresholdIndex + 1]) / 2.0;
+            leftSum := 0.0;
+            leftSquares := 0.0;
+            rightSum := 0.0;
+            rightSquares := 0.0;
+            leftCount := 0;
+            rightCount := 0;
+            for index range 1 to length(indices) do
+              if features[indices[index]][feature] < threshold then
+                leftSum +:= target[indices[index]];
+                leftSquares +:= target[indices[index]] *
+                                target[indices[index]];
+                incr(leftCount);
+              else
+                rightSum +:= target[indices[index]];
+                rightSquares +:= target[indices[index]] *
+                                 target[indices[index]];
+                incr(rightCount);
+              end if;
+            end for;
+            if leftCount >= minLeaf and rightCount >= minLeaf then
+              error := leftSquares - leftSum * leftSum / flt(leftCount)
+                       + rightSquares - rightSum * rightSum / flt(rightCount);
+              if bestFeature = 0 or error < bestError - 0.000000000001 then
+                bestFeature := feature;
+                bestThreshold := threshold;
+                bestError := error;
+              end if;
+            end if;
+          end if;
+        end for;
+      end for;
+      if bestFeature = 0 or bestError >= parentError - 0.000000000001 then
+        t.prediction[node] := meanOf(target, indices);
+        t.leaf[node] := TRUE;
+      else
+        leftIndices := 0 times 0;
+        rightIndices := 0 times 0;
+        for index range 1 to length(indices) do
+          if features[indices[index]][bestFeature] < bestThreshold then
+            leftIndices &:= [] (indices[index]);
+          else
+            rightIndices &:= [] (indices[index]);
+          end if;
+        end for;
+        t.splitFeature[node] := bestFeature;
+        t.splitValue[node] := bestThreshold;
+        leftNode := newNode(t);
+        t.left[node] := leftNode;
+        buildNode(t, leftNode, features, target, leftIndices,
+                  depth - 1, minLeaf);
+        rightNode := newNode(t);
+        t.right[node] := rightNode;
+        buildNode(t, rightNode, features, target, rightIndices,
+                  depth - 1, minLeaf);
+      end if;
+    end if;
+  end func;
+
+const func regTree: trainRegressionTree (in matrix: features,
+                                         in array float: target,
+                                         in integer: depth,
+                                         in integer: minLeaf) is func
+  result
+    var regTree: t is regTree.value;
+  local
+    var array integer: indices is 0 times 0;
+    var integer: index is 1;
+    var integer: root is 1;
+  begin
+    indices := length(target) times 0;
+    for index range 1 to length(target) do
+      indices[index] := index;
+    end for;
+    root := newNode(t);
+    buildNode(t, root, features, target, indices, depth, minLeaf);
+  end func;
+
+const func float: predictTree (in regTree: t,
+                               in array float: sample) is func
+  result
+    var float: prediction is 0.0;
+  local
+    var integer: node is 1;
+  begin
+    while not t.leaf[node] do
+      if sample[t.splitFeature[node]] < t.splitValue[node] then
+        node := t.left[node];
+      else
+        node := t.right[node];
+      end if;
+    end while;
+    prediction := t.prediction[node];
+  end func;
+
+const func gbRegressor: fitGradientBoosting (in matrix: features,
+                                             in array float: target,
+                                             in integer: estimators,
+                                             in float: learningRate,
+                                             in integer: depth,
+                                             in integer: minLeaf) is func
+  result
+    var gbRegressor: model is gbRegressor.value;
+  local
+    var array float: current is 0 times 0.0;
+    var array float: residuals is 0 times 0.0;
+    var array integer: indices is 0 times 0;
+    var integer: index is 1;
+    var integer: estimator is 1;
+    var regTree: weak is regTree.value;
+  begin
+    model.learningRate := learningRate;
+    indices := length(target) times 0;
+    for index range 1 to length(target) do
+      indices[index] := index;
+    end for;
+    model.base := meanOf(target, indices);
+    current := length(target) times model.base;
+    for estimator range 1 to estimators do
+      residuals := length(target) times 0.0;
+      for index range 1 to length(target) do
+        residuals[index] := target[index] - current[index];
+      end for;
+      weak := trainRegressionTree(features, residuals, depth, minLeaf);
+      model.trees &:= [] (weak);
+      for index range 1 to length(target) do
+        current[index] +:= learningRate * predictTree(weak, features[index]);
+      end for;
+    end for;
+  end func;
+
+const func array float: predictGradientBoosting (in gbRegressor: model,
+                                                 in matrix: features) is func
+  result
+    var array float: predictions is 0 times 0.0;
+  local
+    var integer: index is 1;
+    var integer: estimator is 1;
+  begin
+    predictions := length(features) times model.base;
+    for estimator range 1 to length(model.trees) do
+      for index range 1 to length(features) do
+        predictions[index] +:= model.learningRate *
+                               predictTree(model.trees[estimator],
+                                           features[index]);
+      end for;
+    end for;
+  end func;
+
+const func float: meanSquaredError (in array float: actual,
+                                    in array float: predicted) is func
+  result
+    var float: error is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(actual) do
+      error +:= (actual[index] - predicted[index]) ** 2;
+    end for;
+    if length(actual) > 0 then
+      error /:= flt(length(actual));
+    end if;
+  end func;
+
+const func float: rSquared (in array float: actual,
+                            in array float: predicted) is func
+  result
+    var float: score is 0.0;
+  local
+    var array integer: indices is 0 times 0;
+    var float: average is 0.0;
+    var float: total is 0.0;
+    var float: residual is 0.0;
+    var integer: index is 1;
+  begin
+    indices := length(actual) times 0;
+    for index range 1 to length(actual) do
+      indices[index] := index;
+    end for;
+    average := meanOf(actual, indices);
+    for index range 1 to length(actual) do
+      total +:= (actual[index] - average) ** 2;
+      residual +:= (actual[index] - predicted[index]) ** 2;
+    end for;
+    if total > 0.0 then
+      score := 1.0 - residual / total;
+    end if;
+  end func;
+
+const func boolean: near (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var matrix: features is 0 times 0 times 0.0;
+    var array float: target is 0 times 0.0;
+    var gbRegressor: model is gbRegressor.value;
+    var gbRegressor: again is gbRegressor.value;
+    var gbRegressor: few is gbRegressor.value;
+    var gbRegressor: many is gbRegressor.value;
+    var array float: predictions is 0 times 0.0;
+    var array float: earlyPredictions is 0 times 0.0;
+    var array float: latePredictions is 0 times 0.0;
+    var matrix: constantFeatures is [] ([] (0.0), [] (1.0), [] (2.0));
+    var array float: constantTarget is [] (5.0, 5.0, 5.0);
+    var gbRegressor: flat is gbRegressor.value;
+    var array float: flatPredictions is 0 times 0.0;
+    var integer: index is 1;
+  begin
+    features := 10 times (1 times 0.0);
+    target := 10 times 0.0;
+    for index range 1 to 10 do
+      features[index][1] := flt(index - 1);
+      target[index] := 3.0 * flt(index - 1) + 2.0;
+    end for;
+    model := fitGradientBoosting(features, target, 60, 0.3, 3, 1);
+    check(length(model.trees) = 60, "sixty boosted trees fitted");
+    check(near(model.base, 15.5, 1.0E-9), "base prediction is the target mean");
+    predictions := predictGradientBoosting(model, features);
+    check(length(predictions) = 10, "prediction shape");
+    check(meanSquaredError(target, predictions) < 0.5,
+          "boosted trees fit the linear target");
+    check(rSquared(target, predictions) > 0.95, "high explained variance");
+    check(near(predictions[1], 2.0, 1.0) and near(predictions[10], 29.0, 1.5),
+          "endpoint predictions near the line");
+    check(predictGradientBoosting(model, features) = predictions,
+          "predictions are deterministic");
+    again := fitGradientBoosting(features, target, 60, 0.3, 3, 1);
+    check(predictGradientBoosting(again, features) = predictions,
+          "repeated fits agree");
+    few := fitGradientBoosting(features, target, 5, 0.1, 3, 1);
+    many := fitGradientBoosting(features, target, 40, 0.1, 3, 1);
+    earlyPredictions := predictGradientBoosting(few, features);
+    latePredictions := predictGradientBoosting(many, features);
+    check(meanSquaredError(target, latePredictions) <
+          meanSquaredError(target, earlyPredictions),
+          "more boosting rounds reduce the error");
+    flat := fitGradientBoosting(constantFeatures, constantTarget, 20, 0.2, 3, 1);
+    flatPredictions := predictGradientBoosting(flat, constantFeatures);
+    check(near(flatPredictions[1], 5.0, 1.0E-9) and
+          near(flatPredictions[3], 5.0, 1.0E-9),
+          "constant target keeps the constant prediction");
+    finishTests("gradient_boosting_regressor");
+  end func;

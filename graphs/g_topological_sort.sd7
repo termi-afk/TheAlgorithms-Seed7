@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Topological sort of a clothing dependency graph                 *)
+(*  Ported from TheAlgorithms/Python: graphs/g_topological_sort.py *)
+(*                                                                  *)
+(*  Depth first search appends finished vertices to a stack;        *)
+(*  popping the stack yields a valid dressing order.                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const func intMatrix: demoGraph is func
+  result
+    var intMatrix: graph is 0 times (0 times 0);
+  begin
+    graph := 9 times (0 times 0);
+    graph[1] := [] (1, 4);
+    graph[2] := [] (2, 4);
+    graph[3] := [] (3);
+    graph[6] := [] (4);
+    graph[7] := [] (2, 7);
+    graph[8] := [] (3);
+  end func;
+
+const func array string: clothingNames is
+  return [] ("underwear", "pants", "belt", "suit", "shoe", "socks",
+             "shirt", "tie", "watch");
+
+const proc: depthFirstSearch (in intMatrix: graph, in integer: vertex,
+                              inout array boolean: visited,
+                              inout array integer: stack) is func
+  local
+    var integer: index is 1;
+    var integer: neighbour is 0;
+  begin
+    visited[vertex + 1] := TRUE;
+    for index range 1 to length(graph[vertex + 1]) do
+      neighbour := graph[vertex + 1][index];
+      if not visited[neighbour + 1] then
+        depthFirstSearch(graph, neighbour, visited, stack);
+      end if;
+    end for;
+    stack &:= [] (vertex);
+  end func;
+
+const func array integer: topologicalSort (in intMatrix: graph) is func
+  result
+    var array integer: stack is 0 times 0;
+  local
+    var array boolean: visited is 0 times FALSE;
+    var integer: vertex is 0;
+  begin
+    visited := length(graph) times FALSE;
+    for vertex range 0 to length(graph) - 1 do
+      if not visited[vertex + 1] then
+        depthFirstSearch(graph, vertex, visited, stack);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Pop the stack and translate the vertices to clothing names.
+ *)
+const func array string: dressingOrder (in array integer: stack,
+                                        in array string: names) is func
+  result
+    var array string: order is 0 times "";
+  local
+    var integer: position is 0;
+  begin
+    for position range length(stack) downto 1 do
+      order &:= [] (names[stack[position] + 1]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times (0 times 0);
+    var array integer: stack is 0 times 0;
+    var array string: order is 0 times "";
+  begin
+    graph := demoGraph;
+    stack := topologicalSort(graph);
+    check(length(stack) = 9, "every clothing item appears once");
+    check(stack = [] (3, 2, 4, 1, 0, 5, 7, 6, 8),
+          "the finish order matches the upstream stack");
+    check(stack[1] = 3, "the suit is finished first");
+    check(stack[9] = 8, "the watch is finished last");
+
+    order := dressingOrder(stack, clothingNames);
+    check(order = [] ("watch", "shirt", "tie", "socks", "underwear",
+                      "pants", "shoe", "belt", "suit"),
+          "popping the stack yields the dressing order");
+    check(order[9] = "suit", "the suit is put on last");
+    check(order[1] = "watch", "the watch is put on first");
+
+    check(length(topologicalSort(0 times (0 times 0))) = 0,
+          "an empty graph yields an empty order");
+    finishTests("g_topological_sort");
+  end func;

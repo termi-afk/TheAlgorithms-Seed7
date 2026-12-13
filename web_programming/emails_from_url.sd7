@@ -1,0 +1,168 @@
+(********************************************************************)
+(*  Emails from URL                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/emails_from_url.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Return the network location (host) of a URL, or "" when the input
+ *  has no scheme, matching ``urllib.parse.urlparse(...).netloc``.
+ *)
+const func string: getSubDomainName (in string: url) is func
+  result
+    var string: host is "";
+  local
+    var integer: schemeEnd is 0;
+    var integer: stop is 1;
+  begin
+    schemeEnd := pos(url, "://");
+    if schemeEnd > 0 then
+      host := url[schemeEnd + 3 ..];
+      while stop <= length(host) and host[stop] <> '/' and
+            host[stop] <> '?' and host[stop] <> '#' do
+        incr(stop);
+      end while;
+      if stop <= length(host) then
+        host := host[1 .. stop - 1];
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Return the last two labels of the host, e.g. ``c.d``.
+ *)
+const func string: getDomainName (in string: url) is func
+  result
+    var string: domain is "";
+  local
+    var array string: labels is 0 times "";
+  begin
+    labels := split(getSubDomainName(url), '.');
+    if length(labels) >= 2 then
+      domain := labels[length(labels) - 1] & "." & labels[length(labels)];
+    elsif length(labels) = 1 then
+      domain := labels[1];
+    end if;
+  end func;
+
+(**
+ *  Make a link absolute.  Absolute links and other schemes are kept,
+ *  links starting with the domain get an https scheme and everything
+ *  else is resolved against the domain.
+ *)
+const func string: normalizeLink (in string: domain, in string: link) is func
+  result
+    var string: normalized is "";
+  local
+    var integer: colon is 0;
+    var integer: slash is 0;
+  begin
+    if startsWith(link, "http://") or startsWith(link, "https://") then
+      normalized := link;
+    elsif startsWith(link, domain) then
+      normalized := "https://" & link;
+    else
+      colon := pos(link, ":");
+      slash := pos(link, "/");
+      if colon > 0 and (slash = 0 or colon < slash) then
+        normalized := link;
+      elsif length(link) > 0 and link[1] = '/' then
+        normalized := "https://" & domain & link;
+      else
+        normalized := "https://" & domain & "/" & link;
+      end if;
+    end if;
+  end func;
+
+const func boolean: isAlnum (in char: character) is
+  return (character >= 'a' and character <= 'z') or
+         (character >= 'A' and character <= 'Z') or
+         (character >= '0' and character <= '9');
+
+(**
+ *  Linear membership test for a string array.
+ *)
+const func boolean: containsEmail (in array string: emails,
+                                   in string: email) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(emails) do
+      if emails[index] = email then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Find every ``local@domain`` address in the text.  The result is
+ *  sorted and contains no duplicates, like ``sorted(valid_emails)``.
+ *)
+const func array string: extractEmails (in string: text,
+                                        in string: domain) is func
+  result
+    var array string: emails is 0 times "";
+  local
+    var string: suffix is "";
+    var integer: atPos is 0;
+    var integer: start is 0;
+    var string: email is "";
+  begin
+    suffix := "@" & domain;
+    atPos := pos(text, suffix);
+    while atPos > 0 do
+      start := atPos - 1;
+      while start >= 1 and isAlnum(text[start]) do
+        decr(start);
+      end while;
+      if start < atPos - 1 then
+        email := text[start + 1 .. atPos - 1] & suffix;
+        if not containsEmail(emails, email) then
+          emails &:= email;
+        end if;
+      end if;
+      atPos := pos(text, suffix, atPos + length(suffix));
+    end while;
+    emails := sort(emails);
+  end func;
+
+const proc: main is func
+  local
+    var string: page is
+      "<a href=\"/about\">About</a>" &
+      "<a href=\"contact\">Contact</a>" &
+      "<a href=\"https://github.com/readme\">Readme</a>" &
+      "<p>support@github.com</p><p>noreply@github.com</p>" &
+      "<p>support@github.com</p><p>someone@example.com</p>";
+  begin
+    check(getSubDomainName("https://a.b.c.d/e/f?g=h,i=j#k") = "a.b.c.d",
+          "extracts a sub domain");
+    check(getSubDomainName("Not a URL!") = "", "has no host for plain text");
+    check(getDomainName("https://a.b.c.d/e/f?g=h,i=j#k") = "c.d",
+          "extracts the main domain");
+    check(getDomainName("Not a URL!") = "", "has no domain for plain text");
+    check(normalizeLink("github.com", "https://github.com/x") =
+          "https://github.com/x", "keeps absolute links");
+    check(normalizeLink("github.com", "github.com/x") =
+          "https://github.com/x", "prefixes a bare domain link");
+    check(normalizeLink("github.com", "/x") = "https://github.com/x",
+          "resolves a root-relative link");
+    check(normalizeLink("github.com", "x") = "https://github.com/x",
+          "resolves a relative link");
+    check(normalizeLink("github.com", "mailto:a@b.c") = "mailto:a@b.c",
+          "keeps other schemes");
+    check(extractEmails(page, "github.com") =
+          [] ("noreply@github.com", "support@github.com"),
+          "extracts and sorts unique emails");
+    check(extractEmails(page, "example.com") = [] ("someone@example.com"),
+          "only matches the requested domain");
+    check(extractEmails("no addresses here", "github.com") = (0 times ""),
+          "returns nothing without matches");
+    finishTests("emails_from_url");
+  end func;

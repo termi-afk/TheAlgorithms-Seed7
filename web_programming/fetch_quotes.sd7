@@ -1,0 +1,190 @@
+(********************************************************************)
+(*  Fetch quotes                                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/fetch_quotes.py                                 *)
+(*                                                                  *)
+(*  The ZenQuotes endpoints and the parsing of the returned list of *)
+(*  ``{"q": ..., "a": ..., "h": ...}`` objects are ported.  Fixture *)
+(*  JSON replaces the network request.                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const string: API_ENDPOINT_URL is "https://zenquotes.io/api";
+
+const func string: quoteOfTheDayUrl is
+  return API_ENDPOINT_URL & "/today";
+
+const func string: randomQuotesUrl is
+  return API_ENDPOINT_URL & "/random";
+
+(**
+ *  Position of the closing brace matching ``openPos``.
+ *)
+const func integer: matchingBrace (in string: json, in integer: openPos) is func
+  result
+    var integer: closePos is 0;
+  local
+    var integer: index is 0;
+    var integer: depth is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    index := openPos;
+    while index <= length(json) and closePos = 0 do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+      else
+        if json[index] = '"' then
+          inString := TRUE;
+        elsif json[index] = '{' then
+          incr(depth);
+        elsif json[index] = '}' then
+          decr(depth);
+          if depth = 0 then
+            closePos := index;
+          end if;
+        end if;
+      end if;
+      incr(index);
+    end while;
+  end func;
+
+(**
+ *  Split a JSON array into its top-level objects.
+ *)
+const func array string: jsonObjects (in string: json) is func
+  result
+    var array string: objects is 0 times "";
+  local
+    var integer: index is 1;
+    var integer: closePos is 0;
+    var boolean: inString is FALSE;
+    var boolean: escaped is FALSE;
+  begin
+    while index <= length(json) do
+      if inString then
+        if escaped then
+          escaped := FALSE;
+        elsif json[index] = '\\' then
+          escaped := TRUE;
+        elsif json[index] = '"' then
+          inString := FALSE;
+        end if;
+        incr(index);
+      elsif json[index] = '"' then
+        inString := TRUE;
+        incr(index);
+      elsif json[index] = '{' then
+        closePos := matchingBrace(json, index);
+        if closePos = 0 then
+          index := length(json) + 1;
+        else
+          objects &:= json[index .. closePos];
+          index := closePos + 1;
+        end if;
+      else
+        incr(index);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Read a string field, decoding the common JSON escapes.
+ *)
+const func string: stringField (in string: json, in string: field) is func
+  result
+    var string: value is "";
+  local
+    var integer: fieldPos is 0;
+    var integer: index is 1;
+    var string: raw is "";
+  begin
+    fieldPos := pos(json, "\"" & field & "\"");
+    if fieldPos <> 0 then
+      index := pos(json, ":", fieldPos) + 1;
+      while index <= length(json) and
+          (json[index] = ' ' or json[index] = '\t' or
+           json[index] = '\n' or json[index] = '\r') do
+        incr(index);
+      end while;
+      if index <= length(json) and json[index] = '"' then
+        incr(index);
+        while index <= length(json) and json[index] <> '"' do
+          if json[index] = '\\' and index < length(json) then
+            incr(index);
+            case json[index] of
+              when {'n'}: raw &:= "\n";
+              when {'t'}: raw &:= "\t";
+              when {'r'}: raw &:= "\r";
+              otherwise: raw &:= str(json[index]);
+            end case;
+          else
+            raw &:= str(json[index]);
+          end if;
+          incr(index);
+        end while;
+        value := raw;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Number of quotes in a ZenQuotes response list.
+ *)
+const func integer: quoteCount (in string: json) is
+  return length(jsonObjects(json));
+
+(**
+ *  Field ``field`` of the ``number``-th quote (1-based).
+ *)
+const func string: quoteField (in string: json, in integer: number,
+                               in string: field) is func
+  result
+    var string: value is "";
+  local
+    var array string: objects is 0 times "";
+  begin
+    objects := jsonObjects(json);
+    if number >= 1 and number <= length(objects) then
+      value := stringField(objects[number], field);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: quotesJson is
+      "[{\"q\":\"The best way to predict the future is to invent it.\"," &
+      "\"a\":\"Alan Kay\",\"h\":\"<blockquote>&ldquo;The best way to " &
+      "predict the future is to invent it.&rdquo; &mdash; <cite>Alan Kay" &
+      "</cite></blockquote>\"}," &
+      "{\"q\":\"Stay \\\"hungry\\\"\",\"a\":\"Steve Jobs\"," &
+      "\"h\":\"<blockquote>Stay hungry</blockquote>\"}]";
+  begin
+    check(quoteOfTheDayUrl = "https://zenquotes.io/api/today",
+          "builds the quote-of-the-day url");
+    check(randomQuotesUrl = "https://zenquotes.io/api/random",
+          "builds the random-quotes url");
+    check(quoteCount(quotesJson) = 2, "counts the returned quotes");
+    check(quoteField(quotesJson, 1, "q") =
+          "The best way to predict the future is to invent it.",
+          "extracts the first quote text");
+    check(quoteField(quotesJson, 1, "a") = "Alan Kay",
+          "extracts the first author");
+    check(quoteField(quotesJson, 1, "h") =
+          "<blockquote>&ldquo;The best way to predict the future is to " &
+          "invent it.&rdquo; &mdash; <cite>Alan Kay</cite></blockquote>",
+          "extracts the html representation");
+    check(quoteField(quotesJson, 2, "q") = "Stay \"hungry\"",
+          "unescapes quotes in the text");
+    check(quoteCount("[]") = 0, "handles an empty quote list");
+    finishTests("fetch_quotes");
+  end func;

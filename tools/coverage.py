@@ -16,6 +16,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT.parent / "ta-python"
 
+ALIASES = {
+    ("machine_learning", "run"): "forecasting_run",
+}
+
 CATEGORIES = [
     "sorts", "searches", "data_structures", "graphs", "maths", "strings",
     "dynamic_programming", "greedy_methods", "backtracking", "bit_manipulation",
@@ -75,8 +79,21 @@ def main() -> None:
             upstream_total += total
             continue
         upstream = upstream_files(UPSTREAM / category)
-        local = {p.stem for p in (ROOT / category).glob("*.sd7")} if (ROOT / category).is_dir() else set()
-        ported = [p for p in upstream if p.stem in local]
+        local_dir = ROOT / category
+        local_names = [p.stem for p in local_dir.rglob("*.sd7")] if local_dir.is_dir() else []
+        local = set(local_names)
+        example_usage_ports = sum(1 for name in local_names if name.endswith("_example_usage"))
+        example_usage_seen = 0
+        ported = []
+        for path in upstream:
+            stem = path.stem
+            if stem in local:
+                ported.append(path)
+            elif ALIASES.get((category, stem)) in local:
+                ported.append(path)
+            elif stem == "example_usage" and example_usage_seen < example_usage_ports:
+                example_usage_seen += 1
+                ported.append(path)
         ported_total += len(ported)
         upstream_total += len(upstream)
         rows.append((category, len(upstream), len(ported), len(upstream) - len(ported)))

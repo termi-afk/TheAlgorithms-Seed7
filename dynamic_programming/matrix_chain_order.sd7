@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  Matrix chain order                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  dynamic_programming/matrix_chain_order.py                       *)
+(*                                                                  *)
+(*  Upstream tables are 0-based with row/column 0 unused.  Seed7     *)
+(*  arrays are 1-based, so every table index is shifted by one;      *)
+(*  the matrix labels printed by the optimal solution stay the       *)
+(*  upstream A1 .. A(n-1).                                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: INFINITY is 1000000000;
+
+(**
+ *  Fill the cost table and the split-point table for the matrix chain
+ *  described by ``dimensions``.
+ *  Time complexity: O(n^3), space complexity: O(n^2).
+ *)
+const proc: matrixChainOrder (in array integer: dimensions,
+                              inout array array integer: costs,
+                              inout array array integer: splits) is func
+  local
+    var integer: n is 0;
+    var integer: chainLength is 2;
+    var integer: first is 1;
+    var integer: last is 1;
+    var integer: split is 1;
+    var integer: cost is 0;
+  begin
+    n := length(dimensions);
+    costs := n times (n times 0);
+    splits := n times (n times 0);
+
+    if n >= 3 then
+      for chainLength range 2 to n - 1 do
+        for first range 2 to n - chainLength + 1 do
+          last := first + chainLength - 1;
+          costs[first][last] := INFINITY;
+          for split range first to last - 1 do
+            cost := costs[first][split] + costs[split + 1][last] +
+                    dimensions[first - 1] * dimensions[split] *
+                    dimensions[last];
+            if cost < costs[first][last] then
+              costs[first][last] := cost;
+              splits[first][last] := split;
+            end if;
+          end for;
+        end for;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Parenthesized grouping of the matrices, with A1 .. A(n-1) labels.
+ *)
+const func string: printOptimalSolution (in array array integer: splits,
+                                         in integer: first,
+                                         in integer: last) is func
+  result
+    var string: order is "";
+  local
+    var integer: split is 0;
+  begin
+    if first = last then
+      order := "A" & str(first - 1);
+    else
+      split := splits[first][last];
+      order := "( " & printOptimalSolution(splits, first, split) & " " &
+               printOptimalSolution(splits, split + 1, last) & " )";
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array array integer: costs is 0 times [] (0);
+    var array array integer: splits is 0 times [] (0);
+    var array integer: dimensions is 0 times 0;
+  begin
+    dimensions := [] (10, 30, 5);
+    matrixChainOrder(dimensions, costs, splits);
+    check(length(costs) = 3 and length(costs[1]) = 3,
+          "tables have one row and column per dimension");
+    check(costs[2][3] = 1500, "doctest cost for [10, 30, 5]");
+    check(splits[2][3] = 2, "doctest split for [10, 30, 5]");
+    check(printOptimalSolution(splits, 2, 3) = "( A1 A2 )",
+          "two matrices are grouped");
+
+    dimensions := [] (40, 20, 30, 10, 30);
+    matrixChainOrder(dimensions, costs, splits);
+    check(costs[2][5] = 26000, "classic four matrix cost");
+    check(splits[2][5] = 4, "classic four matrix split");
+    check(printOptimalSolution(splits, 2, 5) =
+          "( ( A1 ( A2 A3 ) ) A4 )", "classic four matrix grouping");
+
+    dimensions := [] (30, 35, 15, 5, 10, 20, 25);
+    matrixChainOrder(dimensions, costs, splits);
+    check(costs[2][7] = 15125, "upstream main example cost");
+    check(printOptimalSolution(splits, 2, 7) =
+          "( ( A1 ( A2 A3 ) ) ( ( A4 A5 ) A6 ) )",
+          "upstream main example grouping");
+
+    dimensions := [] (10, 20);
+    matrixChainOrder(dimensions, costs, splits);
+    check(costs[2][2] = 0, "a single matrix needs no multiplication");
+    check(printOptimalSolution(splits, 2, 2) = "A1", "single matrix label");
+    finishTests("matrix_chain_order");
+  end func;

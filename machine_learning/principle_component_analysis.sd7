@@ -1,0 +1,366 @@
+(********************************************************************)
+(*  Principal component analysis                                    *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*      machine_learning/principle_component_analysis.py            *)
+(*                                                                  *)
+(*  StandardScaler plus sklearn PCA are replaced by an explicit     *)
+(*  implementation: column standardisation, the covariance matrix,  *)
+(*  a Jacobi symmetric eigensolver, descending eigenvalues and the  *)
+(*  projection onto the leading components.  The iris loader and    *)
+(*  printing of the first rows are not needed for the checks.       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: matrix is array array float;
+const type: vector is array float;
+
+const type: pcaResult is new struct
+    var matrix: transformed is 0 times 0 times 0.0;
+    var matrix: components is 0 times 0 times 0.0;
+    var array float: eigenvalues is 0 times 0.0;
+    var array float: varianceRatio is 0 times 0.0;
+  end struct;
+
+const func matrix: zeros (in integer: rows, in integer: cols) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+  begin
+    res := rows times (cols times 0.0);
+    for row range 1 to rows do
+      res[row] := cols times 0.0;
+    end for;
+  end func;
+
+const func matrix: identity (in integer: size) is func
+  result
+    var matrix: res is 0 times 0 times 0.0;
+  local
+    var integer: index is 1;
+  begin
+    res := zeros(size, size);
+    for index range 1 to size do
+      res[index][index] := 1.0;
+    end for;
+  end func;
+
+const func vector: columnMeans (in matrix: data) is func
+  result
+    var vector: means is 0 times 0.0;
+  local
+    var integer: sample is 1;
+    var integer: feature is 1;
+  begin
+    means := length(data[1]) times 0.0;
+    for sample range 1 to length(data) do
+      for feature range 1 to length(data[sample]) do
+        means[feature] +:= data[sample][feature];
+      end for;
+    end for;
+    for feature range 1 to length(means) do
+      means[feature] /:= flt(length(data));
+    end for;
+  end func;
+
+const func vector: columnStds (in matrix: data, in vector: means) is func
+  result
+    var vector: stds is 0 times 0.0;
+  local
+    var integer: sample is 1;
+    var integer: feature is 1;
+    var float: difference is 0.0;
+  begin
+    stds := length(means) times 0.0;
+    for sample range 1 to length(data) do
+      for feature range 1 to length(means) do
+        difference := data[sample][feature] - means[feature];
+        stds[feature] +:= difference * difference;
+      end for;
+    end for;
+    for feature range 1 to length(stds) do
+      stds[feature] := sqrt(stds[feature] / flt(length(data)));
+      if stds[feature] = 0.0 then
+        stds[feature] := 1.0;
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Column-wise standardisation to zero mean and unit variance.
+ *)
+const func matrix: standardize (in matrix: data) is func
+  result
+    var matrix: scaled is 0 times 0 times 0.0;
+  local
+    var vector: means is 0 times 0.0;
+    var vector: stds is 0 times 0.0;
+    var integer: sample is 1;
+    var integer: feature is 1;
+  begin
+    means := columnMeans(data);
+    stds := columnStds(data, means);
+    scaled := zeros(length(data), length(means));
+    for sample range 1 to length(data) do
+      for feature range 1 to length(means) do
+        scaled[sample][feature] :=
+            (data[sample][feature] - means[feature]) / stds[feature];
+      end for;
+    end for;
+  end func;
+
+const func matrix: covarianceMatrix (in matrix: scaled) is func
+  result
+    var matrix: covariance is 0 times 0 times 0.0;
+  local
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: sample is 1;
+  begin
+    covariance := zeros(length(scaled[1]), length(scaled[1]));
+    for row range 1 to length(scaled[1]) do
+      for col range 1 to length(scaled[1]) do
+        for sample range 1 to length(scaled) do
+          covariance[row][col] +:=
+              scaled[sample][row] * scaled[sample][col];
+        end for;
+        covariance[row][col] /:= flt(length(scaled));
+      end for;
+    end for;
+  end func;
+
+const proc: jacobiEigen (in matrix: input, inout vector: values,
+                         inout matrix: vectors) is func
+  local
+    var matrix: a is 0 times 0 times 0.0;
+    var integer: n is 1;
+    var integer: sweep is 1;
+    var integer: p is 1;
+    var integer: q is 1;
+    var integer: row is 1;
+    var integer: col is 1;
+    var integer: largestP is 1;
+    var integer: largestQ is 2;
+    var float: largest is 0.0;
+    var float: theta is 0.0;
+    var float: t is 0.0;
+    var float: c is 0.0;
+    var float: s is 0.0;
+    var float: app is 0.0;
+    var float: aqq is 0.0;
+    var float: apq is 0.0;
+    var float: temp is 0.0;
+    var boolean: done is FALSE;
+  begin
+    n := length(input);
+    a := input;
+    vectors := identity(n);
+    sweep := 1;
+    while sweep <= 100 and not done do
+      largest := 0.0;
+      largestP := 1;
+      largestQ := 2;
+      for p range 1 to n do
+        for q range p + 1 to n do
+          if abs(a[p][q]) > largest then
+            largest := abs(a[p][q]);
+            largestP := p;
+            largestQ := q;
+          end if;
+        end for;
+      end for;
+      if largest < 0.000000000001 then
+        done := TRUE;
+      else
+        p := largestP;
+        q := largestQ;
+        apq := a[p][q];
+        app := a[p][p];
+        aqq := a[q][q];
+        theta := (aqq - app) / (2.0 * apq);
+        if theta >= 0.0 then
+          t := 1.0 / (theta + sqrt(theta * theta + 1.0));
+        else
+          t := -1.0 / (-theta + sqrt(theta * theta + 1.0));
+        end if;
+        c := 1.0 / sqrt(t * t + 1.0);
+        s := t * c;
+        for row range 1 to n do
+          temp := a[row][p];
+          a[row][p] := c * temp - s * a[row][q];
+          a[row][q] := s * temp + c * a[row][q];
+        end for;
+        for col range 1 to n do
+          temp := a[p][col];
+          a[p][col] := c * temp - s * a[q][col];
+          a[q][col] := s * temp + c * a[q][col];
+        end for;
+        for row range 1 to n do
+          temp := vectors[row][p];
+          vectors[row][p] := c * temp - s * vectors[row][q];
+          vectors[row][q] := s * temp + c * vectors[row][q];
+        end for;
+        incr(sweep);
+      end if;
+    end while;
+    values := n times 0.0;
+    for row range 1 to n do
+      values[row] := a[row][row];
+    end for;
+  end func;
+
+(**
+ *  Project standardised ``data`` onto its ``nComponents`` leading
+ *  principal components.
+ *)
+const func pcaResult: applyPca (in matrix: data,
+                                in integer: nComponents) is func
+  result
+    var pcaResult: outcome is pcaResult.value;
+  local
+    var matrix: scaled is 0 times 0 times 0.0;
+    var matrix: covariance is 0 times 0 times 0.0;
+    var vector: eigenvalues is 0 times 0.0;
+    var matrix: eigenvectors is 0 times 0 times 0.0;
+    var array integer: order is 0 times 0;
+    var integer: index is 1;
+    var integer: scan is 1;
+    var integer: current is 0;
+    var integer: component is 1;
+    var integer: feature is 1;
+    var integer: sample is 1;
+    var integer: used is 1;
+    var float: totalVariance is 0.0;
+  begin
+    scaled := standardize(data);
+    covariance := covarianceMatrix(scaled);
+    jacobiEigen(covariance, eigenvalues, eigenvectors);
+    order := length(eigenvalues) times 0;
+    for index range 1 to length(order) do
+      order[index] := index;
+    end for;
+    for index range 2 to length(order) do
+      current := order[index];
+      scan := index - 1;
+      while scan >= 1 and eigenvalues[order[scan]] < eigenvalues[current] do
+        order[scan + 1] := order[scan];
+        decr(scan);
+      end while;
+      order[scan + 1] := current;
+    end for;
+    used := nComponents;
+    if used > length(eigenvalues) then
+      used := length(eigenvalues);
+    end if;
+    if used < 0 then
+      used := 0;
+    end if;
+    outcome.eigenvalues := length(eigenvalues) times 0.0;
+    outcome.varianceRatio := length(eigenvalues) times 0.0;
+    totalVariance := 0.0;
+    for index range 1 to length(eigenvalues) do
+      totalVariance +:= eigenvalues[index];
+    end for;
+    for index range 1 to length(eigenvalues) do
+      outcome.eigenvalues[index] := eigenvalues[order[index]];
+      if totalVariance > 0.0 then
+        outcome.varianceRatio[index] :=
+            eigenvalues[order[index]] / totalVariance;
+      end if;
+    end for;
+    outcome.components := zeros(used, length(eigenvalues));
+    for component range 1 to used do
+      for feature range 1 to length(eigenvalues) do
+        outcome.components[component][feature] :=
+            eigenvectors[feature][order[component]];
+      end for;
+    end for;
+    outcome.transformed := zeros(length(scaled), used);
+    for sample range 1 to length(scaled) do
+      for component range 1 to used do
+        for feature range 1 to length(eigenvalues) do
+          outcome.transformed[sample][component] +:=
+              scaled[sample][feature] *
+              outcome.components[component][feature];
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func float: dot (in vector: a, in vector: b) is func
+  result
+    var float: product is 0.0;
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to length(a) do
+      product +:= a[index] * b[index];
+    end for;
+  end func;
+
+const func float: norm (in vector: v) is
+  return sqrt(dot(v, v));
+
+const func boolean: near (in float: a, in float: b, in float: tolerance) is
+  return abs(a - b) < tolerance;
+
+const proc: main is func
+  local
+    var matrix: line is [] ([] (1.0, 1.0), [] (2.0, 2.0), [] (3.0, 3.0),
+                             [] (4.0, 4.0), [] (5.0, 5.0), [] (6.0, 6.0));
+    var matrix: cloud is [] ([] (1.0, 1.0), [] (2.0, 1.5), [] (3.0, 2.9),
+                             [] (4.0, 4.1), [] (5.0, 5.2), [] (6.0, 5.8));
+    var pcaResult: outcome is pcaResult.value;
+    var pcaResult: single is pcaResult.value;
+    var pcaResult: spread is pcaResult.value;
+    var matrix: scaled is 0 times 0 times 0.0;
+    var vector: means is 0 times 0.0;
+    var vector: eigenvalues is 0 times 0.0;
+    var matrix: eigenvectors is 0 times 0 times 0.0;
+    var matrix: known is [] ([] (2.0, 1.0), [] (1.0, 2.0));
+    var float: ratioSum is 0.0;
+    var integer: index is 1;
+  begin
+    outcome := applyPca(line, 2);
+    check(length(outcome.transformed) = 6, "one transformed row per sample");
+    check(length(outcome.transformed[1]) = 2, "two components retained");
+    check(near(outcome.varianceRatio[1], 1.0, 1.0E-9),
+          "collinear data has one non-zero variance");
+    check(near(norm(outcome.components[1]), 1.0, 1.0E-9),
+          "first component has unit norm");
+    check(near(dot(outcome.components[1], outcome.components[2]), 0.0,
+               1.0E-9), "components are orthogonal");
+    check(near(outcome.varianceRatio[1] + outcome.varianceRatio[2], 1.0,
+               1.0E-9), "variance ratios sum to one");
+    single := applyPca(line, 1);
+    check(length(single.transformed) = 6 and
+          length(single.transformed[1]) = 1, "single component projection");
+    check(near(abs(single.transformed[1][1]), 2.070197, 1.0E-4),
+          "projection magnitude of the first sample");
+    scaled := standardize(line);
+    means := columnMeans(scaled);
+    check(near(means[1], 0.0, 1.0E-9) and near(means[2], 0.0, 1.0E-9),
+          "standardised columns have zero mean");
+    spread := applyPca(cloud, 2);
+    check(spread.varianceRatio[1] > 0.9,
+          "correlated cloud is dominated by one component");
+    check(spread.varianceRatio[1] >= spread.varianceRatio[2],
+          "eigenvalues are ordered descending");
+    jacobiEigen(known, eigenvalues, eigenvectors);
+    check((near(eigenvalues[1], 3.0, 1.0E-9) and
+           near(eigenvalues[2], 1.0, 1.0E-9)) or
+          (near(eigenvalues[1], 1.0, 1.0E-9) and
+           near(eigenvalues[2], 3.0, 1.0E-9)),
+          "eigenvalues of the two by two matrix");
+    ratioSum := 0.0;
+    for index range 1 to length(spread.varianceRatio) do
+      ratioSum +:= spread.varianceRatio[index];
+    end for;
+    check(near(ratioSum, 1.0, 1.0E-9), "all variance is explained");
+    finishTests("principle_component_analysis");
+  end func;

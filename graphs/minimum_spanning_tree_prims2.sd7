@@ -1,0 +1,248 @@
+(********************************************************************)
+(*  Prim minimum spanning tree with a min-priority queue            *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  graphs/minimum_spanning_tree_prims2.py                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: maxSize is 1000000;
+
+const type: minQueue is new struct
+    var array integer: elements is 0 times 0;
+    var array integer: weights is 0 times 0;
+    var hash [integer] integer: positionMap is (hash [integer] integer).value;
+    var integer: count is 0;
+  end struct;
+
+const func minQueue: createQueue is func
+  result
+    var minQueue: queue is minQueue.value;
+  begin
+    queue.elements := [] (0);
+    queue.weights := [] (0);
+  end func;
+
+const func boolean: isEmpty (in minQueue: queue) is
+  return queue.count = 0;
+
+const func integer: parentPosition (in integer: position) is
+  return position div 2;
+
+const proc: swapNodes (inout minQueue: queue, in integer: first,
+                       in integer: second) is func
+  local
+    var integer: element is 0;
+    var integer: weight is 0;
+  begin
+    element := queue.elements[first];
+    weight := queue.weights[first];
+    queue.elements[first] := queue.elements[second];
+    queue.weights[first] := queue.weights[second];
+    queue.elements[second] := element;
+    queue.weights[second] := weight;
+    queue.positionMap[queue.elements[first]] := first;
+    queue.positionMap[queue.elements[second]] := second;
+  end func;
+
+const proc: bubbleUp (inout minQueue: queue, in integer: element) is func
+  local
+    var integer: current is 0;
+    var integer: parent is 0;
+    var boolean: done is FALSE;
+  begin
+    current := queue.positionMap[element];
+    while current > 1 and not done do
+      parent := parentPosition(current);
+      if queue.weights[parent] > queue.weights[current] then
+        swapNodes(queue, parent, current);
+        current := parent;
+      else
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: bubbleDown (inout minQueue: queue, in integer: element) is func
+  local
+    var integer: current is 0;
+    var integer: smallest is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var boolean: changed is TRUE;
+  begin
+    current := queue.positionMap[element];
+    while changed do
+      changed := FALSE;
+      smallest := current;
+      left := 2 * current;
+      right := 2 * current + 1;
+      if left <= queue.count and
+         queue.weights[left] < queue.weights[smallest] then
+        smallest := left;
+      end if;
+      if right <= queue.count and
+         queue.weights[right] < queue.weights[smallest] then
+        smallest := right;
+      end if;
+      if smallest <> current then
+        swapNodes(queue, smallest, current);
+        current := smallest;
+        changed := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: push (inout minQueue: queue, in integer: element,
+                  in integer: weight) is func
+  begin
+    queue.count +:= 1;
+    if queue.count <= length(queue.elements) then
+      queue.elements[queue.count] := element;
+      queue.weights[queue.count] := weight;
+    else
+      queue.elements &:= [] (element);
+      queue.weights &:= [] (weight);
+    end if;
+    queue.positionMap @:= [element] queue.count;
+    bubbleUp(queue, element);
+  end func;
+
+(**
+ *  Remove and return the element with the lowest weight.
+ *)
+const func integer: extractMin (inout minQueue: queue) is func
+  result
+    var integer: element is 0;
+  begin
+    if queue.count > 1 then
+      swapNodes(queue, 1, queue.count);
+    end if;
+    element := queue.elements[queue.count];
+    queue.count -:= 1;
+    if queue.count > 0 then
+      bubbleDown(queue, queue.elements[1]);
+    end if;
+  end func;
+
+const proc: updateKey (inout minQueue: queue, in integer: element,
+                       in integer: weight) is func
+  local
+    var integer: position is 0;
+  begin
+    position := queue.positionMap[element];
+    queue.weights[position] := weight;
+    if position > 1 and queue.weights[parentPosition(position)] > weight then
+      bubbleUp(queue, element);
+    else
+      bubbleDown(queue, element);
+    end if;
+  end func;
+
+const type: weightedGraph is new struct
+    var array array integer: weights is 0 times (0 times 0);
+    var integer: nodes is 0;
+  end struct;
+
+const func weightedGraph: newGraph (in integer: nodeCount) is func
+  result
+    var weightedGraph: graph is weightedGraph.value;
+  local
+    var integer: index is 1;
+  begin
+    graph.nodes := nodeCount;
+    graph.weights := nodeCount times (0 times 0);
+    for index range 1 to nodeCount do
+      graph.weights[index] := nodeCount times 0;
+    end for;
+  end func;
+
+const proc: addEdge (inout weightedGraph: graph, in integer: first,
+                     in integer: second, in integer: weight) is func
+  begin
+    graph.weights[first][second] := weight;
+    graph.weights[second][first] := weight;
+  end func;
+
+(**
+ *  Prim's algorithm.  ``dist`` holds the cost of connecting each vertex
+ *  to the growing tree, ``parent`` the corresponding tree neighbour.
+ *)
+const proc: primsAlgo (in weightedGraph: graph, inout array integer: dist,
+                       inout array integer: parent) is func
+  local
+    var minQueue: queue is createQueue;
+    var integer: node is 0;
+    var integer: neighbour is 0;
+    var integer: weight is 0;
+  begin
+    dist := graph.nodes times maxSize;
+    parent := graph.nodes times (-1);
+    for node range 1 to graph.nodes do
+      push(queue, node, dist[node]);
+    end for;
+    if not isEmpty(queue) then
+      node := extractMin(queue);
+      dist[node] := 0;
+      for neighbour range 1 to graph.nodes do
+        weight := graph.weights[node][neighbour];
+        if weight > 0 and dist[neighbour] > dist[node] + weight then
+          dist[neighbour] := dist[node] + weight;
+          updateKey(queue, neighbour, dist[neighbour]);
+          parent[neighbour] := node;
+        end if;
+      end for;
+    end if;
+    while not isEmpty(queue) do
+      node := extractMin(queue);
+      for neighbour range 1 to graph.nodes do
+        weight := graph.weights[node][neighbour];
+        if weight > 0 and dist[neighbour] > dist[node] + weight then
+          dist[neighbour] := dist[node] + weight;
+          updateKey(queue, neighbour, dist[neighbour]);
+          parent[neighbour] := node;
+        end if;
+      end for;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var minQueue: queue is createQueue;
+    var weightedGraph: graph is weightedGraph.value;
+    var array integer: dist is 0 times 0;
+    var array integer: parent is 0 times 0;
+  begin
+    push(queue, 1, 1000);
+    push(queue, 2, 100);
+    push(queue, 3, 4000);
+    push(queue, 4, 3000);
+    check(extractMin(queue) = 2, "the lightest element is extracted first");
+    updateKey(queue, 4, 50);
+    check(extractMin(queue) = 4, "an updated key moves to the front");
+    check(extractMin(queue) = 1, "element 1 is extracted third");
+    check(extractMin(queue) = 3, "element 3 is extracted last");
+    check(isEmpty(queue), "the queue reports itself empty");
+
+    graph := newGraph(4);
+    addEdge(graph, 1, 2, 3);
+    addEdge(graph, 2, 3, 10);
+    addEdge(graph, 3, 4, 5);
+    addEdge(graph, 1, 3, 15);
+    addEdge(graph, 2, 4, 100);
+    primsAlgo(graph, dist, parent);
+    check(abs(dist[1] - dist[2]) = 3, "a and b differ by 3");
+    check(abs(dist[4] - dist[2]) = 15, "d and b differ by 15");
+    check(abs(dist[1] - dist[3]) = 13, "a and c differ by 13");
+    check(dist[1] = 0 and dist[4] = 18, "distances from the root are exact");
+    check(parent[2] = 1 and parent[3] = 2 and parent[4] = 3,
+          "the parent chain follows the tree");
+
+    graph := newGraph(0);
+    primsAlgo(graph, dist, parent);
+    check(length(dist) = 0 and length(parent) = 0,
+          "an empty graph has no distances");
+    finishTests("minimum_spanning_tree_prims2");
+  end func;

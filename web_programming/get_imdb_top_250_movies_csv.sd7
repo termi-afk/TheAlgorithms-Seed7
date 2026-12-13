@@ -1,0 +1,135 @@
+(********************************************************************)
+(*  Get IMDb top 250 movies as CSV                                  *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  web_programming/get_imdb_top_250_movies_csv.py                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+(**
+ *  Remove markup tags from a fragment.
+ *)
+const func string: stripTags (in string: text) is func
+  result
+    var string: plain is "";
+  local
+    var integer: index is 1;
+    var boolean: insideTag is FALSE;
+  begin
+    for index range 1 to length(text) do
+      if text[index] = '<' then
+        insideTag := TRUE;
+      elsif text[index] = '>' then
+        insideTag := FALSE;
+      elsif not insideTag then
+        plain &:= str(text[index]);
+      end if;
+    end for;
+  end func;
+
+(**
+ *  Collect the text between every occurrence of ``openTag`` and the
+ *  following ``closeTag``.
+ *)
+const func array string: findAllBetween (in string: text, in string: openTag,
+                                         in string: closeTag) is func
+  result
+    var array string: found is 0 times "";
+  local
+    var integer: searchFrom is 1;
+    var integer: openPos is 0;
+    var integer: closePos is 0;
+  begin
+    openPos := pos(text, openTag, searchFrom);
+    while openPos > 0 do
+      closePos := pos(text, closeTag, openPos + length(openTag));
+      if closePos = 0 then
+        openPos := 0;
+      else
+        found &:= text[openPos + length(openTag) .. closePos - 1];
+        searchFrom := closePos + length(closeTag);
+        openPos := pos(text, openTag, searchFrom);
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Extract the movie titles rendered in ``h3.ipc-title__text``.
+ *)
+const func array string: extractTitles (in string: html) is func
+  result
+    var array string: titles is 0 times "";
+  local
+    var array string: raw is 0 times "";
+    var integer: index is 1;
+  begin
+    raw := findAllBetween(html, "class=\"ipc-title__text\">", "</h3>");
+    for index range 1 to length(raw) do
+      titles &:= trim(stripTags(raw[index]));
+    end for;
+  end func;
+
+(**
+ *  Extract the ratings rendered in ``span.ipc-rating-star--rating``.
+ *)
+const func array string: extractRatings (in string: html) is func
+  result
+    var array string: ratings is 0 times "";
+  local
+    var array string: raw is 0 times "";
+    var integer: index is 1;
+  begin
+    raw := findAllBetween(html, "class=\"ipc-rating-star--rating\">", "</span>");
+    for index range 1 to length(raw) do
+      ratings &:= trim(stripTags(raw[index]));
+    end for;
+  end func;
+
+(**
+ *  Render the header and one CSV row per movie.
+ *)
+const func array string: movieCsvRows (in array string: titles,
+                                       in array string: ratings) is func
+  result
+    var array string: rows is [] ("Movie title,IMDb rating");
+  local
+    var integer: index is 1;
+  begin
+    for index range 1 to min(length(titles), length(ratings)) do
+      rows &:= titles[index] & "," & ratings[index];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: html is
+      "<h3 class=\"ipc-title__text\"><a href=\"/title/tt0111161/\">" &
+      "1. The Shawshank Redemption</a></h3>" &
+      "<span class=\"ipc-rating-star--rating\"><strong>9.3</strong></span>" &
+      "<h3 class=\"ipc-title__text\"><a href=\"/title/tt0068646/\">" &
+      "2. The Godfather</a></h3>" &
+      "<span class=\"ipc-rating-star--rating\"><strong>9.2</strong></span>" &
+      "<h3 class=\"ipc-title__text\"><a href=\"/title/tt0468569/\">" &
+      "3. The Dark Knight</a></h3>" &
+      "<span class=\"ipc-rating-star--rating\"><strong>9.0</strong></span>";
+  begin
+    check(extractTitles(html) =
+          [] ("1. The Shawshank Redemption", "2. The Godfather",
+              "3. The Dark Knight"),
+          "extracts movie titles");
+    check(extractRatings(html) = [] ("9.3", "9.2", "9.0"),
+          "extracts movie ratings");
+    check(movieCsvRows(extractTitles(html), extractRatings(html))[1] =
+          "Movie title,IMDb rating", "writes the CSV header");
+    check(movieCsvRows(extractTitles(html), extractRatings(html))[2] =
+          "1. The Shawshank Redemption,9.3", "writes the first CSV row");
+    check(movieCsvRows(extractTitles(html), extractRatings(html))[4] =
+          "3. The Dark Knight,9.0", "writes the last CSV row");
+    check(movieCsvRows([] ("Only"), 0 times "") = [] ("Movie title,IMDb rating"),
+          "writes no row without a rating");
+    check(extractTitles("<p>no movies</p>") = (0 times ""),
+          "returns no titles for unrelated markup");
+    finishTests("get_imdb_top_250_movies_csv");
+  end func;

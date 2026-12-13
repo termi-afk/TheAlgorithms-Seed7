@@ -1,0 +1,79 @@
+(********************************************************************)
+(*  Floyd-Warshall all pairs shortest paths                         *)
+(*  Ported from TheAlgorithms/Python: graphs/graphs_floyd_warshall.py *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: intMatrix is array array integer;
+
+const integer: INF is 1000000;
+
+(**
+ *  Compute the shortest distance between every pair of vertices.
+ *  ``INF`` marks pairs that are not connected; negative weights are
+ *  allowed as long as there is no negative cycle.
+ *)
+const func intMatrix: floydWarshall (in intMatrix: graph) is func
+  result
+    var intMatrix: distance is 0 times (0 times 0);
+  local
+    var integer: size is 0;
+    var integer: k is 1;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    size := length(graph);
+    distance := graph;
+    for k range 1 to size do
+      for i range 1 to size do
+        for j range 1 to size do
+          if distance[i][k] <> INF and distance[k][j] <> INF and
+             distance[i][k] + distance[k][j] < distance[i][j] then
+            distance[i][j] := distance[i][k] + distance[k][j];
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var intMatrix: graph is 0 times (0 times 0);
+    var intMatrix: expected is 0 times (0 times 0);
+    var intMatrix: distance is 0 times (0 times 0);
+  begin
+    graph := [] ([] (0, 3, INF), [] (2, 0, INF), [] (INF, 7, 0));
+    expected := [] ([] (0, 3, INF), [] (2, 0, INF), [] (9, 7, 0));
+    distance := floydWarshall(graph);
+    check(distance = expected, "the doctest matrix matches");
+
+    graph := [] ([] (0, INF, INF), [] (INF, 0, 2), [] (INF, 1, 0));
+    distance := floydWarshall(graph);
+    check(distance = graph, "unreachable pairs stay infinite");
+
+    graph := [] ([] (0, -2, INF), [] (INF, 0, 3), [] (1, INF, 0));
+    expected := [] ([] (0, -2, 1), [] (4, 0, 3), [] (1, -1, 0));
+    distance := floydWarshall(graph);
+    check(distance = expected, "negative edge weights are handled");
+    check(distance[1][2] = -2 and distance[3][2] = -1,
+          "negative distances are reported correctly");
+
+    graph := [] ([] (0, 5, INF, 10), [] (INF, 0, 3, INF),
+                 [] (INF, INF, 0, 1), [] (INF, INF, INF, 0));
+    expected := [] ([] (0, 5, 8, 9), [] (INF, 0, 3, 4),
+                    [] (INF, INF, 0, 1), [] (INF, INF, INF, 0));
+    distance := floydWarshall(graph);
+    check(distance = expected, "new shorter paths are discovered");
+    check(distance[1][4] = 9 and distance[2][4] = 4,
+          "transitively reached vertices get the right distance");
+
+    graph := [] ([] (0, INF), [] (INF, 0));
+    check(floydWarshall(graph) = graph, "a graph without edges stays unchanged");
+
+    check(floydWarshall(0 times (0 times 0)) = (0 times (0 times 0)),
+          "an empty graph yields an empty matrix");
+    finishTests("graphs_floyd_warshall");
+  end func;
