@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Compile and run one self-testing Seed7 program.
+# Usage: run_one.sh <repo-root> <s7c> <source-file>
+set -u
+root=$1
+s7c=$2
+source_file=$3
+dir=$(dirname "$source_file")
+base=$(basename "$source_file" .sd7)
+rel=${source_file#"$root"/}
+
+cd "$dir" || { echo "FAIL $rel (cd)"; exit 1; }
+
+if ! "$s7c" -O2 -l "$root/lib" "$base.sd7" >"$base.build.log" 2>&1; then
+  echo "FAIL $rel (compile)"
+  grep -m 3 '\*\*\*' "$base.build.log" >&2 || tail -3 "$base.build.log" >&2
+  exit 1
+fi
+
+output=$("./$base.exe" 2>&1)
+status=$?
+if [ "$status" -eq 0 ] && printf '%s\n' "$output" | grep -q '^PASS '; then
+  echo "PASS $rel"
+else
+  echo "FAIL $rel (run, status $status)"
+  printf '%s\n' "$output" | tail -6 >&2
+  exit 1
+fi

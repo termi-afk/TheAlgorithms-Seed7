@@ -1,0 +1,27 @@
+name: Seed7 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Seed7
+        run: |
+          git clone --depth 1 https://github.com/ThomasMertes/seed7.git "$RUNNER_TEMP/seed7"
+          cd "$RUNNER_TEMP/seed7/src"
+          make depend
+          make -j"$(nproc)"
+          sudo make install
+
+      - name: Compiler version
+        run: s7c -h | head -1
+
+      - name: Run test suite
+        run: JOBS="$(nproc)" S7C=s7c ./tests/run_all.sh
