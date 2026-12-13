@@ -12,7 +12,7 @@ mapfile -d '' sources < <(find "$root" -name '*.sd7' -not -path "$root/lib/*" -p
 
 printf 'Building and running %d programs with %d jobs\n' "${#sources[@]}" "$jobs"
 printf '%s\0' "${sources[@]}" |
-  xargs -0 -n1 -P "$jobs" "$root/tests/run_one.sh" "$root" "$s7c" >"$results"
+  xargs -0 -n1 -P "$jobs" bash "$root/tests/run_one.sh" "$root" "$s7c" >"$results"
 status=$?
 
 sort "$results"
