@@ -7,7 +7,7 @@ by file stem, so documented name adaptations count as unported here.
 The upstream repository also contains `__init__.py`, test, benchmark and
 documentation files; those are excluded from the counts.
 
-**1289 of 1296 upstream modules matched.**
+**1290 of 1296 upstream modules matched.**
 
 | Category | Upstream | Ported | Remaining | Notes |
 | --- | ---: | ---: | ---: | --- |
@@ -23,7 +23,7 @@ documentation files; those are excluded from the counts.
 | `bit_manipulation` | 31 | 31 | 0 |  |
 | `ciphers` | 53 | 53 | 0 | Crypto primitives use the Seed7 standard library where available. |
 | `conversions` | 40 | 40 | 0 | Radix and numeral routines return strings; invalid input raises RANGE_ERROR. |
-| `other` | 31 | 28 | 3 |  |
+| `other` | 31 | 29 | 2 |  |
 | `hashes` | 14 | 14 | 0 |  |
 | `matrix` | 24 | 24 | 0 |  |
 | `geometry` | 10 | 10 | 0 |  |

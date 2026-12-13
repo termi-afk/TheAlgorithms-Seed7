@@ -13,15 +13,15 @@ usable in CI without any test framework.
 
 ## Status
 
-1,331 programs cover the upstream algorithms: sorts, searches, data
+1,332 programs cover the upstream algorithms: sorts, searches, data
 structures, graphs, maths, strings, dynamic programming, greedy algorithms,
 backtracking, bit manipulation, ciphers, conversions, hashes, matrices,
 geometry, divide and conquer, scheduling, physics, electronics, finance,
 machine learning, neural networks, image kernels, Project Euler and more.
 
-1,289 of the 1,296 non-boilerplate upstream modules have a same-name port. The
-seven remaining modules are not algorithms: three CLI/self-reference utilities
-(`other/`) and four network transports (`web_programming/`, `file_transfer/`).
+1,290 of the 1,296 non-boilerplate upstream modules have a same-name port. The
+six remaining modules are not algorithms: two CLI/idiom utilities (`other/`)
+and four network transports (`web_programming/`, `file_transfer/`).
 `PORTING.md` contains the per-category table and the full exclusion list.
 
 ## Requirements
@@ -39,6 +39,13 @@ S7C=/c/seed7/bin/s7c.exe ./tests/run_all.sh
 
 The suite prints one `PASS <path>` or `FAIL <path>` line per program and a
 final summary. Any failure makes the script exit non-zero.
+
+The pure quine in `other/quine.sd7` is excluded from the generic suite because
+it prints its own source instead of a `PASS` line. It has a dedicated check:
+
+```sh
+./tests/test_quine.sh         # verifies stdout equals the source byte for byte
+```
 
 To build and run a single program:
 

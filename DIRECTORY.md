@@ -824,7 +824,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `conversions/volume_conversions.sd7`
 * `conversions/weight_conversion.sd7`
 
-## other (30)
+## other (31)
 
 * `other/activity_selection.sd7`
 * `other/alternative_list_arrange.sd7`
@@ -850,6 +850,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 * `other/number_container_system.sd7`
 * `other/password.sd7`
 * `other/password_generator.sd7`
+* `other/quine.sd7`
 * `other/scoring_algorithm.sd7`
 * `other/sdes.sd7`
 * `other/sliding_window_maximum.sd7`
