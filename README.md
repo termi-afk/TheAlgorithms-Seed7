@@ -25,9 +25,6 @@ and a Python callable-composition idiom (`other/`). Network modules port their
 request-building/response-parsing or chunk-protocol cores; transport is left
 to the caller. `PORTING.md` contains the per-category table.
 
-Project Euler stops at problem 100 in the checkout; the rest survive in the
-repository's history.
-
 ## Requirements
 
 Seed7 3.5.10 or newer, with `s7c` on `PATH`. Nothing else is required: the
@@ -98,7 +95,7 @@ shared assertion module available to the include statement.
 | `physics/`, `electronics/`, `financial/`, `blockchain/` | Applied formulas and simulations |
 | `machine_learning/`, `neural_network/` | Numerical cores and activation/optimiser functions |
 | `web_programming/`, `file_transfer/` | HTTP clients and chunked TCP file transfer, integration-tested |
-| `project_euler/` | Self-contained Project Euler solutions |
+| `project_euler/` | Self-contained solutions to the first 100 Project Euler problems at `HEAD` |
 | `other/` | Small classics that fit no other category |
 
 `PORTING.md` tracks upstream coverage and `DIRECTORY.md` lists every ported

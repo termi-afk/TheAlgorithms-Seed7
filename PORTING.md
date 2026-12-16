@@ -39,7 +39,7 @@ documentation files; those are excluded from the counts.
 | `physics` | 47 | 47 | 0 |  |
 | `electronics` | 23 | 23 | 0 |  |
 | `financial` | 17 | 17 | 0 |  |
-| `project_euler` | 139 | 91 | 48 | Each solution recomputes the upstream answer as a check. The first hundred are in the tree; earlier commits hold the rest. |
+| `project_euler` | 139 | 91 | 48 | Each solution recomputes the upstream answer as a check. |
 | `blockchain` | 6 | 6 | 0 |  |
 | `audio_filters` | 4 | 4 | 0 |  |
 | `genetic_algorithm` | 2 | 2 | 0 |  |
