@@ -323,6 +323,8 @@ window.Stepper = (() => {
   let job = null;
   let mainWorker = null;
   let generation = 0;
+  let playTimer = null;
+  const PLAY = "M6 4v16l13-8z", PAUSE = "M7 4v16M17 4v16";
 
   function showStatus(text) { $("dbgStatus").textContent = text; }
 
@@ -541,6 +543,42 @@ window.Stepper = (() => {
       });
   }
 
+  // ---------- automatic playback ----------
+
+  function showPlayButton() {
+    const playing = playTimer !== null;
+    $("dbgPlay").innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${playing ? PAUSE : PLAY}"/></svg>` +
+      (playing ? "Pause" : "Play");
+    $("dbgPlay").setAttribute("aria-pressed", String(playing));
+  }
+
+  function pause() {
+    clearInterval(playTimer);
+    playTimer = null;
+    showPlayButton();
+  }
+
+  // Advance at the chosen number of steps per second. Faster speeds move
+  // several steps per tick. Playback waits while a replay loads distant
+  // steps, and at the end while the program is still recording.
+  function play() {
+    if (playTimer) return pause();
+    if (!run) return;
+    if (k >= total - 1 && !mainWorker) goTo(0);
+    const perSecond = Number($("dbgSpeed").value);
+    const tick = Math.max(16, 1000 / perSecond);
+    const stride = Math.max(1, Math.round(perSecond * tick / 1000));
+    playTimer = setInterval(() => {
+      if (!run || windowWorker) return;
+      if (k >= total - 1) {
+        if (!mainWorker) pause();
+        return;
+      }
+      goTo(Math.min(total - 1, k + stride));
+    }, tick);
+    showPlayButton();
+  }
+
   const nav = {
     first: () => goTo(0),
     last: () => goTo(total - 1),
@@ -555,6 +593,7 @@ window.Stepper = (() => {
 
   function stop(keepTrace = false) {
     generation++;
+    pause();
     cancelReplay();
     mainWorker?.terminate();
     mainWorker = null;
@@ -640,10 +679,28 @@ window.Stepper = (() => {
       dbgFirst: nav.first, dbgReverse: nav.reverse, dbgBackOver: nav.backOver, dbgBack: nav.back,
       dbgNext: nav.next, dbgOver: nav.over, dbgOut: nav.out, dbgContinue: nav.continue, dbgLast: nav.last,
     };
-    for (const [id, fn] of Object.entries(buttons)) $(id).addEventListener("click", () => run && fn());
-    $("dbgSlider").addEventListener("input", e => goTo(Number(e.target.value), true));
+    for (const [id, fn] of Object.entries(buttons)) {
+      $(id).addEventListener("click", () => {
+        if (!run) return;
+        pause();
+        fn();
+      });
+    }
+    $("dbgPlay").addEventListener("click", play);
+    $("dbgSpeed").addEventListener("change", () => {
+      if (playTimer) {
+        pause();
+        play();
+      }
+    });
+    showPlayButton();
+    $("dbgSlider").addEventListener("input", e => {
+      pause();
+      goTo(Number(e.target.value), true);
+    });
     $("jump").addEventListener("submit", e => {
       e.preventDefault();
+      pause();
       goTo($("stepNumber").valueAsNumber - 1);
     });
     $("dbgCode").addEventListener("click", e => {
@@ -657,6 +714,12 @@ window.Stepper = (() => {
     document.addEventListener("keydown", e => {
       if (!run || $("dbg").classList.contains("hidden")) return;
       if (e.target.closest("input, textarea, select") && e.target.type !== "range") return;
+      if (e.key === " ") {
+        if (e.target.closest("button, a")) return;
+        e.preventDefault();
+        play();
+        return;
+      }
       const keys = {
         ArrowRight: e.shiftKey ? nav.over : nav.next,
         ArrowLeft: e.shiftKey ? nav.backOver : nav.back,
@@ -665,7 +728,7 @@ window.Stepper = (() => {
         F8: e.shiftKey ? nav.reverse : nav.continue,
       };
       const fn = keys[e.key];
-      if (fn) { e.preventDefault(); fn(); }
+      if (fn) { e.preventDefault(); pause(); fn(); }
     });
   }
 

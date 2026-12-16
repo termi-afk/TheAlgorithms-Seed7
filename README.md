@@ -9,7 +9,8 @@ A [Seed7](https://seed7.net/) port of the algorithms and data structures from
 
 Choose **Run & debug** to execute a program's examples locally with Seed7
 in WebAssembly. Step forward or backward with the arrow keys, click a line
-number to set a breakpoint, and use F8 to continue. The debugger shows the
+number to set a breakpoint, and use F8 to continue. Play (or Space) runs
+the steps automatically at 2 to 2,000 steps per second. The debugger shows the
 call stack, variables and full program output. The four network examples
 use local fixtures. Their source links open the original implementations.
 
