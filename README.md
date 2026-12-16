@@ -25,9 +25,8 @@ and a Python callable-composition idiom (`other/`). Network modules port their
 request-building/response-parsing or chunk-protocol cores; transport is left
 to the caller. `PORTING.md` contains the per-category table.
 
-The tree is curated rather than exhaustive: the Project Euler corner keeps the
-first hundred problems, and older revisions of this repository go further.
-`git log -- project_euler` is a valid place to look.
+Project Euler stops at problem 100 in the checkout; the rest survive in the
+repository's history.
 
 ## Requirements
 

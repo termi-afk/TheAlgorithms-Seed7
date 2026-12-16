@@ -42,7 +42,7 @@ NOTES = {
     "dynamic_programming": "Table indices are shifted to 1-based where the recurrence is index-based.",
     "ciphers": "Crypto primitives use the Seed7 standard library where available.",
     "conversions": "Radix and numeral routines return strings; invalid input raises RANGE_ERROR.",
-    "project_euler": "Each solution recomputes the upstream answer as a check. The first hundred remain in the tree; the rest are preserved in earlier revisions.",
+    "project_euler": "Each solution recomputes the upstream answer as a check. The first hundred are in the tree; earlier commits hold the rest.",
 }
 
 
