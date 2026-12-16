@@ -7,7 +7,7 @@ by file stem, so documented name adaptations count as unported here.
 The upstream repository also contains `__init__.py`, test, benchmark and
 documentation files; those are excluded from the counts.
 
-**1294 of 1296 upstream modules matched.**
+**1246 of 1296 upstream modules matched.**
 
 | Category | Upstream | Ported | Remaining | Notes |
 | --- | ---: | ---: | ---: | --- |
@@ -39,7 +39,7 @@ documentation files; those are excluded from the counts.
 | `physics` | 47 | 47 | 0 |  |
 | `electronics` | 23 | 23 | 0 |  |
 | `financial` | 17 | 17 | 0 |  |
-| `project_euler` | 139 | 139 | 0 | Each solution recomputes the upstream answer as a check. |
+| `project_euler` | 139 | 91 | 48 | Each solution recomputes the upstream answer as a check. The first hundred remain in the tree; the rest are preserved in earlier revisions. |
 | `blockchain` | 6 | 6 | 0 |  |
 | `audio_filters` | 4 | 4 | 0 |  |
 | `genetic_algorithm` | 2 | 2 | 0 |  |

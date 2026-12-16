@@ -13,17 +13,21 @@ usable in CI without any test framework.
 
 ## Status
 
-1,336 programs cover the upstream algorithms: sorts, searches, data
+1,297 programs cover the upstream algorithms: sorts, searches, data
 structures, graphs, maths, strings, dynamic programming, greedy algorithms,
 backtracking, bit manipulation, ciphers, conversions, hashes, matrices,
 geometry, divide and conquer, scheduling, physics, electronics, finance,
 machine learning, neural networks, image kernels, Project Euler and more.
 
-1,294 of the 1,296 non-boilerplate upstream modules have a same-name port. The
+1,246 of the 1,296 non-boilerplate upstream modules have a same-name port. The
 two remaining modules are not algorithms: a terminal progress-bar formatter
 and a Python callable-composition idiom (`other/`). Network modules port their
 request-building/response-parsing or chunk-protocol cores; transport is left
 to the caller. `PORTING.md` contains the per-category table.
+
+The tree is curated rather than exhaustive: the Project Euler corner keeps the
+first hundred problems, and older revisions of this repository go further.
+`git log -- project_euler` is a valid place to look.
 
 ## Requirements
 
