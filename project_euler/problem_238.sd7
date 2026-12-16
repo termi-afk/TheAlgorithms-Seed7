@@ -1,0 +1,437 @@
+(********************************************************************)
+(*  Infinite String Tour                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_238/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin32.s7i";
+  include "test.s7i";
+
+const integer: S0 is 14025256;
+const integer: MODULUS is 20300713;
+const integer: TARGET_K is 2000000000000000;
+
+var array bin32: presentBits is 0 times bin32(0);
+var array bin32: unknownBits is 0 times bin32(0);
+var array integer: activeWords is 0 times 0;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: t is 0;
+  begin
+    aa := a;
+    bb := b;
+    while bb <> 0 do
+      t := aa mod bb;
+      aa := bb;
+      bb := t;
+    end while;
+    g := aa;
+  end func;
+
+const func integer: modPow (in integer: baseVal, in integer: expVal,
+                            in integer: modVal) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := baseVal mod modVal;
+    e := expVal;
+    result := 1;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modVal;
+      end if;
+      b := (b * b) mod modVal;
+      e := e div 2;
+    end while;
+  end func;
+
+const func array integer: primeFactors (in integer: n) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: m is 0;
+    var integer: d is 0;
+  begin
+    m := n;
+    if m mod 2 = 0 then
+      factors &:= 2;
+      while m mod 2 = 0 do
+        m := m div 2;
+      end while;
+    end if;
+    d := 3;
+    while d * d <= m do
+      if m mod d = 0 then
+        factors &:= d;
+        while m mod d = 0 do
+          m := m div d;
+        end while;
+      end if;
+      d +:= 2;
+    end while;
+    if m > 1 then
+      factors &:= m;
+    end if;
+  end func;
+
+const func integer: totient (in integer: n) is func
+  result
+    var integer: phi is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+  begin
+    phi := n;
+    factors := primeFactors(n);
+    for idx range 1 to length(factors) do
+      p := factors[idx];
+      phi := (phi div p) * (p - 1);
+    end for;
+  end func;
+
+const func integer: multiplicativeOrder (in integer: a, in integer: modVal,
+                                         in integer: groupOrder) is func
+  result
+    var integer: order is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var boolean: again is FALSE;
+  begin
+    order := groupOrder;
+    primes := primeFactors(groupOrder);
+    for idx range 1 to length(primes) do
+      p := primes[idx];
+      again := TRUE;
+      while again and order mod p = 0 do
+        if modPow(a, order div p, modVal) = 1 then
+          order := order div p;
+        else
+          again := FALSE;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const func integer: bbsPeriod is func
+  result
+    var integer: period is 0;
+  local
+    var integer: tmp is 0;
+    var integer: d is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: lam is 0;
+    var integer: ordS0 is 0;
+    var integer: phiOrd is 0;
+  begin
+    tmp := MODULUS;
+    p := 0;
+    q := 0;
+    if tmp mod 2 = 0 then
+      p := 2;
+      q := tmp div 2;
+    else
+      d := 3;
+      while p = 0 and d * d <= tmp do
+        if tmp mod d = 0 then
+          p := d;
+          q := tmp div d;
+        end if;
+        d +:= 2;
+      end while;
+    end if;
+    lam := ((p - 1) * (q - 1)) div gcd(p - 1, q - 1);
+    ordS0 := multiplicativeOrder(S0, MODULUS, lam);
+    phiOrd := totient(ordS0);
+    period := multiplicativeOrder(2, ordS0, phiOrd);
+  end func;
+
+const func integer: digitSum (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: m is 0;
+  begin
+    m := n;
+    while m > 0 do
+      total +:= m mod 10;
+      m := m div 10;
+    end while;
+  end func;
+
+const func array integer: makePopTable is func
+  result
+    var array integer: table is 65536 times 0;
+  local
+    var integer: v is 0;
+  begin
+    for v range 1 to 65535 do
+      table[v + 1] := table[v div 2 + 1] + (v mod 2);
+    end for;
+  end func;
+
+const array integer: POP is makePopTable;
+
+const func integer: popCount32 (in integer: x) is func
+  result
+    var integer: cnt is 0;
+  begin
+    cnt := POP[(x mod 65536) + 1] + POP[(x div 65536) + 1];
+  end func;
+
+const func integer: periodDigitSum (in integer: periodTerms) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: s is 0;
+    var integer: term is 0;
+  begin
+    s := S0;
+    for term range 1 to periodTerms do
+      total +:= digitSum(s);
+      s := (s * s) mod MODULUS;
+    end for;
+  end func;
+
+const proc: buildPresent (in integer: periodTerms, in integer: totalSum) is func
+  local
+    var integer: s is 0;
+    var integer: term is 0;
+    var string: digits is "";
+    var integer: pos is 0;
+    var integer: d is 0;
+    var integer: running is 0;
+    var integer: idx is 0;
+    var integer: word is 0;
+    var integer: bitPos is 0;
+  begin
+    s := S0;
+    running := 0;
+    presentBits[1] := presentBits[1] | bin32(1);
+    for term range 1 to periodTerms do
+      digits := str(s);
+      for pos range 1 to length(digits) do
+        d := ord(digits[pos]) - ord('0');
+        running +:= d;
+        idx := running;
+        if idx >= totalSum then
+          idx := 0;
+        end if;
+        word := idx div 32 + 1;
+        bitPos := idx mod 32;
+        presentBits[word] := presentBits[word] | (bin32(1) << bitPos);
+      end for;
+      s := (s * s) mod MODULUS;
+    end for;
+  end func;
+
+const func bin32: contiguousBits (in integer: startPos,
+                                  in integer: countBits) is func
+  result
+    var bin32: bitsVal is bin32(0);
+  local
+    var integer: w0 is 0;
+    var integer: b is 0;
+    var integer: maskVal is 0;
+  begin
+    w0 := startPos div 32;
+    b := startPos mod 32;
+    bitsVal := presentBits[w0 + 1] >> b;
+    if b + countBits > 32 then
+      bitsVal := bitsVal | ((presentBits[w0 + 2] & bin32((1 << b) - 1)) << (32 - b));
+    end if;
+    maskVal := (1 << countBits) - 1;
+    bitsVal := bitsVal & bin32(maskVal);
+  end func;
+
+const func bin32: circularBits (in integer: startPos, in integer: countBits,
+                                in integer: totalBits) is func
+  result
+    var bin32: bitsVal is bin32(0);
+  local
+    var integer: c1 is 0;
+    var integer: c2 is 0;
+  begin
+    if startPos + countBits <= totalBits then
+      bitsVal := contiguousBits(startPos, countBits);
+    else
+      c1 := totalBits - startPos;
+      c2 := countBits - c1;
+      bitsVal := contiguousBits(startPos, c1);
+      if c2 > 0 then
+        bitsVal := bitsVal | (contiguousBits(0, c2) << c1);
+      end if;
+    end if;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: periodTerms is 0;
+    var integer: totalSum is 0;
+    var integer: wordCount is 0;
+    var integer: lastBits is 0;
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: rem is 0;
+    var integer: remWords is 0;
+    var integer: remLastBits is 0;
+    var integer: smallWords is 0;
+    var integer: smallLastBits is 0;
+    var integer: totalAll is 0;
+    var integer: prefixSmall is 0;
+    var integer: prefixRem is 0;
+    var integer: startStep is 0;
+    var integer: activeCount is 0;
+    var integer: oldCount is 0;
+    var integer: ri is 0;
+    var integer: wi is 0;
+    var integer: w is 0;
+    var integer: p is 0;
+    var integer: cntBits is 0;
+    var integer: startPos is 0;
+    var integer: shift is 0;
+    var bin32: rotated is bin32(0);
+    var bin32: newBits is bin32(0);
+    var integer: c is 0;
+    var integer: maskVal is 0;
+    var integer: s is 0;
+    var string: digits is "";
+    var integer: pos is 0;
+    var integer: d is 0;
+  begin
+    periodTerms := bbsPeriod;
+    totalSum := periodDigitSum(periodTerms);
+    wordCount := (totalSum + 31) div 32;
+
+    presentBits := wordCount times bin32(0);
+    buildPresent(periodTerms, totalSum);
+
+    unknownBits := wordCount times bin32(0);
+    for i range 1 to wordCount do
+      unknownBits[i] := bin32(4294967295);
+    end for;
+    lastBits := totalSum mod 32;
+    if lastBits > 0 then
+      unknownBits[wordCount] := bin32((1 << lastBits) - 1);
+    end if;
+
+    activeWords := wordCount times 0;
+    for i range 1 to wordCount do
+      activeWords[i] := i;
+    end for;
+    activeCount := wordCount;
+
+    q := TARGET_K div totalSum;
+    rem := TARGET_K mod totalSum;
+
+    remWords := rem div 32 + 1;
+    remLastBits := (rem mod 32) + 1;
+    smallWords := 1000 div 32 + 1;
+    smallLastBits := (1000 mod 32) + 1;
+
+    totalAll := 0;
+    prefixSmall := 0;
+    prefixRem := 0;
+    startStep := 0;
+    shift := 0;
+    s := S0;
+
+    while activeCount > 0 do
+      digits := str(s);
+      pos := 1;
+      while activeCount > 0 and pos <= length(digits) do
+        d := ord(digits[pos]) - ord('0');
+        incr(startStep);
+        oldCount := activeCount;
+        wi := 0;
+        for ri range 1 to oldCount do
+          w := activeWords[ri];
+          p := (w - 1) * 32;
+          cntBits := 32;
+          if p + 32 > totalSum then
+            cntBits := totalSum - p;
+          end if;
+          startPos := p + shift;
+          if startPos >= totalSum then
+            startPos := startPos - totalSum;
+          end if;
+          rotated := circularBits(startPos, cntBits, totalSum);
+          newBits := unknownBits[w] & rotated;
+          if newBits <> bin32(0) then
+            c := popCount32(integer(newBits));
+            totalAll +:= startStep * c;
+
+            if w <= smallWords then
+              if w = smallWords then
+                maskVal := (1 << smallLastBits) - 1;
+              else
+                maskVal := 4294967295;
+              end if;
+              if w = 1 then
+                maskVal := maskVal - 1;
+              end if;
+              c := popCount32(integer(newBits & bin32(maskVal)));
+              if c > 0 then
+                prefixSmall +:= startStep * c;
+              end if;
+            end if;
+
+            if w <= remWords then
+              if w = remWords then
+                maskVal := (1 << remLastBits) - 1;
+              else
+                maskVal := 4294967295;
+              end if;
+              if w = 1 then
+                maskVal := maskVal - 1;
+              end if;
+              c := popCount32(integer(newBits & bin32(maskVal)));
+              if c > 0 then
+                prefixRem +:= startStep * c;
+              end if;
+            end if;
+
+            unknownBits[w] := unknownBits[w] >< newBits;
+          end if;
+          if unknownBits[w] <> bin32(0) then
+            incr(wi);
+            activeWords[wi] := w;
+          end if;
+        end for;
+        activeCount := wi;
+        if activeCount > 0 then
+          shift := shift + d;
+          if shift >= totalSum then
+            shift := shift - totalSum;
+          end if;
+        end if;
+        incr(pos);
+      end while;
+      if activeCount > 0 then
+        s := (s * s) mod MODULUS;
+      end if;
+    end while;
+
+    check(prefixSmall = 4742, "sum p(1..1000) = 4742");
+    answer := q * totalAll + prefixRem;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve = 9922545104535661, "problem 238");
+    finishTests("problem_238");
+  end func;

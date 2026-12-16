@@ -1,0 +1,445 @@
+(********************************************************************)
+(*  Squarefree Hilbert numbers                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_580     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: CACHE_SIZE is 2097152;
+const integer: CACHE_MASK is 2097151;
+
+var array integer: cacheKey is 0 times 0;
+var array integer: cacheVal is 0 times 0;
+var array integer: mu is 0 times 0;
+var array integer: prefixMu is 0 times 0;
+var integer: muLimit is 0;
+var array integer: sq1Small is 0 times 0;
+
+const func integer: maxInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  begin
+    if a > b then
+      result := a;
+    else
+      result := b;
+    end if;
+  end func;
+
+const func integer: icbrt (in integer: n) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    if n <= 0 then
+      x := 0;
+    else
+      while hi * hi * hi <= n do
+        hi := hi * 2;
+      end while;
+      lo := 0;
+      while lo < hi do
+        mid := (lo + hi + 1) div 2;
+        if mid * mid * mid <= n then
+          lo := mid;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+      x := lo;
+    end if;
+  end func;
+
+const func array integer: primesUpto (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: i is 0;
+  begin
+    if n >= 2 then
+      sieve := (n + 1) times TRUE;
+      sieve[1] := FALSE;
+      p := 2;
+      while p * p <= n do
+        if sieve[p] then
+          multiple := p * p;
+          while multiple <= n do
+            sieve[multiple] := FALSE;
+            multiple +:= p;
+          end while;
+        end if;
+        incr(p);
+      end while;
+      for i range 2 to n do
+        if sieve[i] then
+          primes &:= i;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: buildMobius (in integer: limit) is func
+  local
+    var array boolean: isComp is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: s is 0;
+    var integer: j is 0;
+    var boolean: stop is FALSE;
+  begin
+    muLimit := limit;
+    mu := (limit + 1) times 0;
+    isComp := (limit + 1) times FALSE;
+    mu[1] := 1;
+    for i range 2 to limit do
+      if not isComp[i] then
+        primes &:= i;
+        mu[i] := -1;
+      end if;
+      j := 1;
+      stop := FALSE;
+      while j <= length(primes) and not stop do
+        p := primes[j];
+        ip := i * p;
+        if ip > limit then
+          stop := TRUE;
+        else
+          isComp[ip] := TRUE;
+          if (i mod p) = 0 then
+            mu[ip] := 0;
+            stop := TRUE;
+          else
+            mu[ip] := -mu[i];
+          end if;
+        end if;
+        incr(j);
+      end while;
+    end for;
+    prefixMu := (limit + 1) times 0;
+    s := 0;
+    for i range 1 to limit do
+      s +:= mu[i];
+      prefixMu[i] := s;
+    end for;
+  end func;
+
+const func integer: cacheHash (in integer: ckey) is func
+  result
+    var integer: h is 0;
+  begin
+    h := (((ckey mod 1000000007) * 48271) +
+          ((ckey div 1000000007) mod 1000000007)) mod CACHE_SIZE;
+  end func;
+
+const func boolean: cacheGet (in integer: ckey, inout integer: value) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: h is 0;
+  begin
+    h := cacheHash(ckey);
+    while cacheKey[h] <> 0 and not found do
+      if cacheKey[h] = ckey then
+        found := TRUE;
+        value := cacheVal[h];
+      else
+        h := (h + 1) mod CACHE_SIZE;
+      end if;
+    end while;
+  end func;
+
+const proc: cachePut (in integer: ckey, in integer: value) is func
+  local
+    var integer: h is 0;
+  begin
+    h := cacheHash(ckey);
+    while cacheKey[h] <> 0 and cacheKey[h] <> ckey do
+      h := (h + 1) mod CACHE_SIZE;
+    end while;
+    cacheKey[h] := ckey;
+    cacheVal[h] := value;
+  end func;
+
+const func integer: mertensM (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: l is 2;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: cached is 0;
+  begin
+    if n <= muLimit then
+      res := prefixMu[n];
+    else
+      if cacheGet(2 * n, cached) then
+        res := cached;
+      else
+        res := 1;
+        l := 2;
+        while l <= n do
+          q := n div l;
+          r := n div q;
+          res -:= (r - l + 1) * mertensM(q);
+          l := r + 1;
+        end while;
+        cachePut(2 * n, res);
+      end if;
+    end if;
+  end func;
+
+const func integer: mertensModd (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: x is 0;
+    var integer: cached is 0;
+  begin
+    if n <= 0 then
+      res := 0;
+    else
+      if cacheGet(2 * n + 1, cached) then
+        res := cached;
+      else
+        res := 0;
+        x := n;
+        while x > 0 do
+          res +:= mertensM(x);
+          x := x div 2;
+        end while;
+        cachePut(2 * n + 1, res);
+      end if;
+    end if;
+  end func;
+
+const func integer: cMod4Prefix (in integer: q) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: r is 0;
+  begin
+    r := q mod 4;
+    if r = 1 or r = 2 then
+      res := 1;
+    else
+      res := 0;
+    end if;
+  end func;
+
+const func integer: sq1 (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: D is 0;
+    var integer: sqrtx is 0;
+    var integer: O is 0;
+    var integer: T is 0;
+    var integer: d is 0;
+    var integer: md is 0;
+    var integer: q is 0;
+    var integer: qmax is 0;
+    var integer: r is 0;
+    var integer: l is 0;
+    var integer: s is 0;
+  begin
+    if x <= 0 then
+      res := 0;
+    else
+      D := icbrt(x);
+      sqrtx := sqrt(x);
+      if D > sqrtx then
+        D := sqrtx;
+      end if;
+      O := 0;
+      T := 0;
+      d := 1;
+      while d <= D do
+        md := mu[d];
+        if md <> 0 then
+          q := x div (d * d);
+          O +:= md * ((q + 1) div 2);
+          T +:= md * cMod4Prefix(q);
+        end if;
+        d +:= 2;
+      end while;
+      qmax := x div ((D + 1) * (D + 1));
+      for q range 1 to qmax do
+        r := sqrt(x div q);
+        if r > D then
+          l := sqrt(x div (q + 1)) + 1;
+          if l <= D then
+            l := D + 1;
+          end if;
+          if l <= r then
+            s := mertensModd(r) - mertensModd(l - 1);
+            if s <> 0 then
+              O +:= s * ((q + 1) div 2);
+              T +:= s * cMod4Prefix(q);
+            end if;
+          end if;
+        end if;
+      end for;
+      res := (O + T) div 2;
+    end if;
+  end func;
+
+const func array integer: sq1PrefixSmall (in integer: limit) is func
+  result
+    var array integer: pref is 0 times 0;
+  local
+    var array boolean: isSqfree is 0 times FALSE;
+    var array integer: ps is 0 times 0;
+    var integer: p is 0;
+    var integer: sq is 0;
+    var integer: m is 0;
+    var integer: c is 0;
+    var integer: n is 0;
+  begin
+    if limit <= 0 then
+      pref := [] (0);
+    else
+      isSqfree := (limit + 1) times TRUE;
+      ps := primesUpto(sqrt(limit));
+      for p range ps do
+        sq := p * p;
+        for m range sq to limit step sq do
+          isSqfree[m] := FALSE;
+        end for;
+      end for;
+      pref := (limit + 1) times 0;
+      c := 0;
+      for n range 1 to limit do
+        if isSqfree[n] and (n mod 4) = 1 then
+          incr(c);
+        end if;
+        pref[n] := c;
+      end for;
+    end if;
+  end func;
+
+const func integer: segmentedPrimeSum (in integer: N, in integer: pMin) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: limit is 0;
+    var array integer: base is 0 times 0;
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: size is 0;
+    var integer: segOdds is 0;
+    var array boolean: seg is 0 times FALSE;
+    var integer: bi is 0;
+    var integer: p is 0;
+    var integer: pp is 0;
+    var integer: start is 0;
+    var integer: idx is 0;
+    var integer: pos is 0;
+    var integer: i is 0;
+    var integer: prime is 0;
+    var integer: q is 0;
+  begin
+    limit := sqrt(N);
+    base := primesUpto(sqrt(limit) + 1);
+    low := pMin + 1;
+    if low < 3 then
+      low := 3;
+    end if;
+    if (low mod 2) = 0 then
+      incr(low);
+    end if;
+    segOdds := 1 << 20;
+    total := 0;
+    while low <= limit do
+      high := limit + 1;
+      if low + 2 * segOdds < high then
+        high := low + 2 * segOdds;
+      end if;
+      size := ((high - low) + 1) div 2;
+      seg := size times TRUE;
+      bi := 2;
+      while bi <= length(base) and base[bi] * base[bi] < high do
+        p := base[bi];
+        pp := p * p;
+        start := ((low + p - 1) div p) * p;
+        if start < pp then
+          start := pp;
+        end if;
+        if (start mod 2) = 0 then
+          start +:= p;
+        end if;
+        if start < high then
+          idx := (start - low) div 2 + 1;
+          if idx <= size then
+            for pos range idx to size step p do
+              seg[pos] := FALSE;
+            end for;
+          end if;
+        end if;
+        incr(bi);
+      end while;
+      for i range 1 to size do
+        if seg[i] then
+          prime := low + 2 * (i - 1);
+          if (prime mod 4) = 3 and prime > pMin then
+            q := N div (prime * prime);
+            total +:= sq1Small[q];
+          end if;
+        end if;
+      end for;
+      low := high;
+      if (low mod 2) = 0 then
+        incr(low);
+      end if;
+    end while;
+  end func;
+
+const func integer: solve (in integer: N) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: mLimit is 0;
+    var integer: V is 0;
+    var integer: qmax is 0;
+    var integer: smallLimit is 0;
+    var array integer: primesV is 0 times 0;
+    var integer: p is 0;
+  begin
+    if length(cacheKey) = 0 then
+      cacheKey := CACHE_SIZE times 0;
+      cacheVal := CACHE_SIZE times 0;
+    end if;
+    mLimit := maxInt(300000, icbrt(N) + 10);
+    if muLimit < mLimit then
+      buildMobius(mLimit);
+    end if;
+
+    V := icbrt(N);
+    qmax := N div ((V + 1) * (V + 1));
+    smallLimit := maxInt(V, qmax) + 8;
+    sq1Small := sq1PrefixSmall(smallLimit);
+
+    ans := sq1(N);
+    primesV := primesUpto(V);
+    for p range primesV do
+      if (p mod 4) = 3 then
+        ans +:= sq1(N div (p * p));
+      end if;
+    end for;
+    ans +:= segmentedPrimeSum(N, V);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10000000) = 2327192, "example 10^7");
+    check(solve(10000000000000000) = 2327213148095366, "problem 580");
+    finishTests("problem_580");
+  end func;

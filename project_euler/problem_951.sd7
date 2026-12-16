@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  A Game of Chance                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_951      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  Binomial coefficient n choose k, computed without overflow:
+    every intermediate value is itself a binomial coefficient.        *)
+const func integer: binom (in integer: n, in integer: kIn) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: k is 0;
+    var integer: i is 0;
+  begin
+    k := kIn;
+    if k > n - k then
+      k := n - k;
+    end if;
+    for i range 1 to k do
+      res := res * (n - k + i) div i;
+    end for;
+  end func;
+
+(*  Balanced strings of length 2n with no maximal run of length 2.   *)
+const func integer: balancedNoRun2 (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: dp is 0 times 0;
+    var array integer: nw is 0 times 0;
+    var integer: pos is 1;
+    var integer: r is 0;
+    var integer: b is 0;
+    var integer: last is 0;
+    var integer: rs is 1;
+    var integer: cnt is 0;
+    var integer: nrs is 1;
+  begin
+    if n <= 0 then
+      total := 0;
+      if n = 0 then
+        total := 1;
+      end if;
+    else
+      dp := (n + 1) * 8 times 0;
+      nw := (n + 1) * 8 times 0;
+      dp[1 * 8 + 0 * 4 + 1] := 1;
+      dp[0 * 8 + 1 * 4 + 1] := 1;
+      for pos range 1 to 2 * n - 1 do
+        nw := (n + 1) * 8 times 0;
+        for r range 0 to n do
+          b := pos - r;
+          if b >= 0 and b <= n then
+            for last range 0 to 1 do
+              for rs range 1 to 3 do
+                cnt := dp[r * 8 + last * 4 + rs];
+                if cnt <> 0 then
+                  if r + 1 <= n then
+                    if last = 0 then
+                      if rs < 3 then
+                        nrs := rs + 1;
+                      else
+                        nrs := 3;
+                      end if;
+                      nw[(r + 1) * 8 + 0 * 4 + nrs] +:= cnt;
+                    else
+                      if rs <> 2 then
+                        nw[(r + 1) * 8 + 0 * 4 + 1] +:= cnt;
+                      end if;
+                    end if;
+                  end if;
+                  if b + 1 <= n then
+                    if last = 1 then
+                      if rs < 3 then
+                        nrs := rs + 1;
+                      else
+                        nrs := 3;
+                      end if;
+                      nw[r * 8 + 1 * 4 + nrs] +:= cnt;
+                    else
+                      if rs <> 2 then
+                        nw[r * 8 + 1 * 4 + 1] +:= cnt;
+                      end if;
+                    end if;
+                  end if;
+                end if;
+              end for;
+            end for;
+          end if;
+        end for;
+        dp := nw;
+      end for;
+      for last range 0 to 1 do
+        total +:= dp[n * 8 + last * 4 + 1];
+        total +:= dp[n * 8 + last * 4 + 3];
+      end for;
+    end if;
+  end func;
+
+const func integer: fairConfigurations (in integer: n) is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := binom(2 * n, n) - balancedNoRun2(n);
+  end func;
+
+const proc: main is func
+  begin
+    check(fairConfigurations(2) = 4, "F(2) = 4");
+    check(fairConfigurations(8) = 11892, "F(8) = 11892");
+    check(fairConfigurations(26) = 495568995495726, "problem 951");
+    finishTests("problem_951");
+  end func;

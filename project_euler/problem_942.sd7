@@ -1,0 +1,107 @@
+(********************************************************************)
+(*  Mersenne's Square Root                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_942      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: powMod (in integer: base, in integer: exp, in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exp;
+    res := 1;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(* G(q) = sum_{a=1..q-1} (a/q) * 2^a  (mod MOD), q an odd prime. *)
+const func integer: gaussSumMod (in integer: q) is func
+  result
+    var integer: s is 0;
+  local
+    var array integer: bits is 0 times 0;
+    var integer: half is 0;
+    var integer: sq is 0;
+    var integer: delta is 0;
+    var integer: i is 0;
+    var integer: a is 0;
+    var integer: pow2 is 0;
+    var integer: idx is 0;
+  begin
+    (* Bit mask of the non-zero quadratic residues mod q.
+       Words hold 63 bits so that 1 << 62 is the highest shift (no overflow). *)
+    bits := ((q + 62) div 63) times 0;
+    half := (q - 1) div 2;
+    sq := 1;
+    delta := 3;
+    for i range 1 to half do
+      idx := sq - 1;
+      bits[idx div 63 + 1] +:= 1 << (idx mod 63);
+      sq +:= delta;
+      if sq >= q then
+        sq -:= q;
+      end if;
+      delta +:= 2;
+    end for;
+
+    s := 0;
+    pow2 := 2 mod MOD;
+    for a range 1 to q - 1 do
+      idx := a - 1;
+      if (bits[idx div 63 + 1] >> (idx mod 63)) mod 2 = 1 then
+        s +:= pow2;
+        if s >= MOD then
+          s -:= MOD;
+        end if;
+      else
+        s -:= pow2;
+        if s < 0 then
+          s +:= MOD;
+        end if;
+      end if;
+      pow2 := pow2 * 2;
+      if pow2 >= MOD then
+        pow2 -:= MOD;
+      end if;
+    end for;
+  end func;
+
+(* Minimal square root of q modulo p = 2^q - 1, reduced modulo MOD. *)
+const func integer: rMod (in integer: q) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: g is 0;
+    var integer: pMod is 0;
+    var integer: r is 0;
+  begin
+    g := gaussSumMod(q);
+    pMod := (powMod(2, q, MOD) - 1) mod MOD;
+    r := q mod 8;
+    if r = 1 or r = 3 then
+      answer := (pMod - g) mod MOD;
+    else
+      answer := g;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(rMod(5) = 6, "R(5) = 6");
+    check(rMod(17) = 47569, "R(17) = 47569");
+    check(rMod(74207281) = 557539756, "problem 942");
+    finishTests("problem_942");
+  end func;

@@ -1,0 +1,474 @@
+(********************************************************************)
+(*  Coprime permutations                                           *)
+(*  Ported from the Python reference solver: project_euler/problem_886 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 83456729;
+
+(* Bipartite coprimality graph state. *)
+var array array integer: matrix is 0 times 0 times 0;
+var array integer: rowClassRep is 0 times 0;
+var array integer: rowClassCount is 0 times 0;
+var integer: rowClassNr is 0;
+var array integer: colClassRep is 0 times 0;
+var array integer: colClassCount is 0 times 0;
+var integer: colClassNr is 0;
+var array integer: rowSupports is 0 times 0;
+var array array integer: classEntry is 0 times 0 times 0;
+var array array integer: binomTable is 0 times 0 times 0;
+
+(* State of the grouped permanent recursion. *)
+var integer: permActiveCount is 0;
+var array integer: permActiveCols is 0 times 0;
+var array integer: permActiveCounts is 0 times 0;
+var array integer: permSupports is 0 times 0;
+var array integer: permRowCounts is 0 times 0;
+var array integer: permRowSums is 0 times 0;
+var integer: permTotal is 0;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: rest is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      rest := x mod y;
+      x := y;
+      y := rest;
+    end while;
+    g := x;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: factor is 1;
+    var integer: rest is 0;
+  begin
+    factor := base mod modulus;
+    rest := exponent;
+    while rest > 0 do
+      if rest mod 2 = 1 then
+        power := (power * factor) mod modulus;
+      end if;
+      factor := (factor * factor) mod modulus;
+      rest := rest div 2;
+    end while;
+  end func;
+
+const func integer: popcount (in integer: mask) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: rest is 0;
+  begin
+    rest := mask;
+    while rest <> 0 do
+      cnt +:= rest mod 2;
+      rest := rest div 2;
+    end while;
+  end func;
+
+(* Group equal masks, preserving first-seen order. *)
+const proc: groupedClasses (in array integer: masks,
+                            inout array integer: reps,
+                            inout array integer: counts,
+                            inout integer: classNr) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: found is FALSE;
+  begin
+    reps := 0 times 0;
+    counts := 0 times 0;
+    classNr := 0;
+    for i range 1 to length(masks) do
+      found := FALSE;
+      for j range 1 to classNr do
+        if masks[reps[j]] = masks[i] then
+          incr(counts[j]);
+          found := TRUE;
+        end if;
+      end for;
+      if not found then
+        reps &:= i;
+        counts &:= 1;
+        incr(classNr);
+      end if;
+    end for;
+  end func;
+
+const func integer: determinantMod (in array array integer: inputMatrix) is func
+  result
+    var integer: det is 1;
+  local
+    var array array integer: a is 0 times 0 times 0;
+    var integer: size is 0;
+    var integer: col is 0;
+    var integer: row is 0;
+    var integer: pivot is 0;
+    var integer: pivotValue is 0;
+    var integer: invPivot is 0;
+    var integer: factor is 0;
+    var integer: j is 0;
+    var array integer: tmpRow is 0 times 0;
+  begin
+    size := length(inputMatrix);
+    if size = 0 then
+      det := 1;
+    else
+      a := inputMatrix;
+      det := 1;
+      col := 1;
+      while col <= size and det <> 0 do
+        pivot := 0;
+        row := col;
+        while row <= size and pivot = 0 do
+          if a[row][col] mod MOD <> 0 then
+            pivot := row;
+          end if;
+          incr(row);
+        end while;
+        if pivot = 0 then
+          det := 0;
+        else
+          if pivot <> col then
+            tmpRow := a[col];
+            a[col] := a[pivot];
+            a[pivot] := tmpRow;
+            det := -det;
+          end if;
+          pivotValue := a[col][col] mod MOD;
+          det := (det * pivotValue) mod MOD;
+          invPivot := powMod(pivotValue, MOD - 2, MOD);
+          for row range col + 1 to size do
+            if a[row][col] <> 0 then
+              factor := (a[row][col] * invPivot) mod MOD;
+              for j range col to size do
+                a[row][j] := (a[row][j] - factor * a[col][j]) mod MOD;
+              end for;
+            end if;
+          end for;
+        end if;
+        incr(col);
+      end while;
+      det := det mod MOD;
+    end if;
+  end func;
+
+const proc: permanentRec (in integer: colPos, in integer: chosen,
+                          in integer: coeff) is func
+  local
+    var integer: classSize is 0;
+    var array integer: affected is 0 times 0;
+    var integer: idx is 0;
+    var integer: take is 0;
+    var integer: product is 0;
+    var boolean: hasZero is FALSE;
+  begin
+    if colPos > permActiveCount then
+      hasZero := FALSE;
+      for idx range 1 to length(permRowSums) do
+        if permRowSums[idx] = 0 then
+          hasZero := TRUE;
+        end if;
+      end for;
+      if not hasZero then
+        product := coeff;
+        for idx range 1 to length(permRowSums) do
+          product := (product *
+                      powMod(permRowSums[idx], permRowCounts[idx], MOD)) mod MOD;
+        end for;
+        if chosen mod 2 = 1 then
+          permTotal -:= product;
+        else
+          permTotal +:= product;
+        end if;
+      end if;
+    else
+      classSize := permActiveCounts[colPos];
+      affected := 0 times 0;
+      for idx range 1 to length(permSupports) do
+        if (permSupports[idx] >> (colPos - 1)) mod 2 = 1 then
+          affected &:= idx;
+        end if;
+      end for;
+      for take range 0 to classSize do
+        if take <> 0 then
+          for idx range 1 to length(affected) do
+            permRowSums[affected[idx]] +:= take;
+          end for;
+        end if;
+        permanentRec(colPos + 1, chosen + take,
+                     (coeff * binomTable[classSize + 1][take + 1]) mod MOD);
+        if take <> 0 then
+          for idx range 1 to length(affected) do
+            permRowSums[affected[idx]] -:= take;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* Permanent of the multiset matrix, grouped by row/column classes. *)
+const func integer: groupedPermanent (in integer: rowSelected,
+                                      in integer: colSelected) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: colClass is 0;
+    var integer: rowClass is 0;
+    var integer: remaining is 0;
+    var integer: support is 0;
+    var integer: newCol is 0;
+    var integer: oldCol is 0;
+    var integer: originalSupport is 0;
+    var integer: rowTotal is 0;
+    var integer: idx is 0;
+    var boolean: found is FALSE;
+  begin
+    permActiveCount := 0;
+    permActiveCols := 0 times 0;
+    permActiveCounts := 0 times 0;
+    for colClass range 1 to colClassNr do
+      remaining := colClassCount[colClass] -
+                   ((colSelected >> (colClass - 1)) mod 2);
+      if remaining <> 0 then
+        incr(permActiveCount);
+        permActiveCols &:= colClass;
+        permActiveCounts &:= remaining;
+      end if;
+    end for;
+
+    (* The distinguished row 1 sees every column. *)
+    permSupports := 0 times 0;
+    permRowCounts := 0 times 0;
+    permSupports &:= (1 << permActiveCount) - 1;
+    permRowCounts &:= 1;
+    for rowClass range 1 to rowClassNr do
+      remaining := rowClassCount[rowClass] -
+                   ((rowSelected >> (rowClass - 1)) mod 2);
+      if remaining <> 0 then
+        support := 0;
+        originalSupport := rowSupports[rowClass];
+        for newCol range 1 to permActiveCount do
+          oldCol := permActiveCols[newCol];
+          if (originalSupport >> (oldCol - 1)) mod 2 = 1 then
+            support +:= 1 << (newCol - 1);
+          end if;
+        end for;
+        found := FALSE;
+        for idx range 1 to length(permSupports) do
+          if permSupports[idx] = support then
+            permRowCounts[idx] +:= remaining;
+            found := TRUE;
+          end if;
+        end for;
+        if not found then
+          permSupports &:= support;
+          permRowCounts &:= remaining;
+        end if;
+      end if;
+    end for;
+
+    rowTotal := 0;
+    for idx range 1 to length(permRowCounts) do
+      rowTotal +:= permRowCounts[idx];
+    end for;
+    permRowSums := length(permSupports) times 0;
+    permTotal := 0;
+    permanentRec(1, 0, 1);
+    if rowTotal mod 2 = 1 then
+      permTotal := -permTotal;
+    end if;
+    value := permTotal mod MOD;
+  end func;
+
+(* Count coprime permutations of {2..n}, for even n. *)
+const func integer: countCoprime (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: half is 0;
+    var integer: row is 0;
+    var integer: col is 0;
+    var array integer: masks is 0 times 0;
+    var integer: mask is 0;
+    var integer: size is 0;
+    var integer: sign is 0;
+    var array integer: rowMasksSize is 0 times 0;
+    var array integer: rowMultsSize is 0 times 0;
+    var array integer: colMasksSize is 0 times 0;
+    var array integer: colMultsSize is 0 times 0;
+    var integer: mult is 0;
+    var integer: bit is 0;
+    var integer: support is 0;
+    var integer: ri is 0;
+    var integer: ci is 0;
+    var integer: rowPos is 0;
+    var integer: colPos is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var array array integer: detMatrix is 0 times 0 times 0;
+    var integer: det is 0;
+    var integer: perm is 0;
+    var integer: term is 0;
+  begin
+    if n < 2 then
+      answer := 0;
+    else
+      half := n div 2;
+      matrix := half times half times 0;
+      for row range 1 to half do
+        for col range 1 to half do
+          if gcdInt(2 * row - 1, 2 * col) = 1 then
+            matrix[row][col] := 1;
+          else
+            matrix[row][col] := 0;
+          end if;
+        end for;
+      end for;
+
+      (* Row classes (rows 2..half of the matrix) and column classes. *)
+      masks := 0 times 0;
+      for row range 2 to half do
+        mask := 0;
+        for col range 1 to half do
+          if matrix[row][col] = 1 then
+            mask +:= 1 << (col - 1);
+          end if;
+        end for;
+        masks &:= mask;
+      end for;
+      groupedClasses(masks, rowClassRep, rowClassCount, rowClassNr);
+
+      masks := 0 times 0;
+      for col range 1 to half do
+        mask := 0;
+        for row range 1 to half do
+          if matrix[row][col] = 1 then
+            mask +:= 1 << (row - 1);
+          end if;
+        end for;
+        masks &:= mask;
+      end for;
+      groupedClasses(masks, colClassRep, colClassCount, colClassNr);
+
+      classEntry := rowClassNr times colClassNr times 0;
+      for row range 1 to rowClassNr do
+        for col range 1 to colClassNr do
+          classEntry[row][col] := matrix[rowClassRep[row] + 1][colClassRep[col]];
+        end for;
+      end for;
+
+      rowSupports := rowClassNr times 0;
+      for row range 1 to rowClassNr do
+        support := 0;
+        for col range 1 to colClassNr do
+          if matrix[rowClassRep[row] + 1][colClassRep[col]] = 1 then
+            support +:= 1 << (col - 1);
+          end if;
+        end for;
+        rowSupports[row] := support;
+      end for;
+
+      binomTable := (half + 1) times (half + 1) times 0;
+      for size range 0 to half do
+        binomTable[size + 1][1] := 1;
+        binomTable[size + 1][size + 1] := 1;
+        for col range 1 to size - 1 do
+          binomTable[size + 1][col + 1] :=
+            binomTable[size][col] + binomTable[size][col + 1];
+        end for;
+      end for;
+
+      answer := 0;
+      for size range 0 to colClassNr do
+        sign := 1;
+        if size mod 2 = 1 then
+          sign := -1;
+        end if;
+
+        rowMasksSize := 0 times 0;
+        rowMultsSize := 0 times 0;
+        for mask range 0 to (1 << rowClassNr) - 1 do
+          if popcount(mask) = size then
+            rowMasksSize &:= mask;
+            mult := 1;
+            for b range 1 to rowClassNr do
+              if (mask >> (b - 1)) mod 2 = 1 then
+                mult := (mult * rowClassCount[b]) mod MOD;
+              end if;
+            end for;
+            rowMultsSize &:= mult;
+          end if;
+        end for;
+
+        colMasksSize := 0 times 0;
+        colMultsSize := 0 times 0;
+        for mask range 0 to (1 << colClassNr) - 1 do
+          if popcount(mask) = size then
+            colMasksSize &:= mask;
+            mult := 1;
+            for c range 1 to colClassNr do
+              if (mask >> (c - 1)) mod 2 = 1 then
+                mult := (mult * colClassCount[c]) mod MOD;
+              end if;
+            end for;
+            colMultsSize &:= mult;
+          end if;
+        end for;
+
+        for ri range 1 to length(rowMasksSize) do
+          for ci range 1 to length(colMasksSize) do
+            detMatrix := size times size times 0;
+            rowPos := 0;
+            for b range 1 to rowClassNr do
+              if (rowMasksSize[ri] >> (b - 1)) mod 2 = 1 then
+                incr(rowPos);
+                colPos := 0;
+                for c range 1 to colClassNr do
+                  if (colMasksSize[ci] >> (c - 1)) mod 2 = 1 then
+                    incr(colPos);
+                    detMatrix[rowPos][colPos] := classEntry[b][c];
+                  end if;
+                end for;
+              end if;
+            end for;
+            det := determinantMod(detMatrix);
+            if det <> 0 then
+              perm := groupedPermanent(rowMasksSize[ri], colMasksSize[ci]);
+              term := (rowMultsSize[ri] * colMultsSize[ci]) mod MOD;
+              term := (term * det) mod MOD;
+              term := (term * det) mod MOD;
+              term := (term * perm) mod MOD;
+              term := (term * perm) mod MOD;
+              if sign < 0 then
+                answer := (answer - term) mod MOD;
+              else
+                answer := (answer + term) mod MOD;
+              end if;
+            end if;
+          end for;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countCoprime(4) = 2, "P(4) = 2");
+    check(countCoprime(10) = 576, "P(10) = 576");
+    check(countCoprime(34) = 5570163, "problem 886");
+    finishTests("problem_886");
+  end func;

@@ -1,0 +1,82 @@
+(********************************************************************)
+(*  Hexagonal Orchards                                             *)
+(*  Ported from D:/code/_pe_ref/solvers/351.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Summatory totient function: sum_{i=1..n} phi(i).
+ *  Uses the quotient-block recurrence with O(sqrt(n)) memory.
+ *)
+const func integer: totientSum (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: L is 0;
+    var integer: x is 0;
+    var integer: g is 0;
+    var integer: z is 0;
+    var integer: k is 0;
+    var integer: res is 0;
+    var integer: lim is 0;
+    var array integer: v is 0 times 0;
+    var array integer: bigV is 0 times 0;
+  begin
+    L := sqrt(n);
+    v := (L + 1) times 0;
+    bigV := (n div L + 1) times 0;
+
+    for x range 1 to L do
+      res := x * (x + 1) div 2;
+      lim := sqrt(x);
+      for g range 2 to lim do
+        res -:= v[x div g];
+      end for;
+      for z range 1 to lim do
+        if x div z <> z then
+          res -:= (x div z - x div (z + 1)) * v[z];
+        end if;
+      end for;
+      v[x] := res;
+    end for;
+
+    x := n div L;
+    while x >= 1 do
+      k := n div x;
+      res := k * (k + 1) div 2;
+      lim := sqrt(k);
+      for g range 2 to lim do
+        if k div g <= L then
+          res -:= v[k div g];
+        else
+          res -:= bigV[x * g];
+        end if;
+      end for;
+      for z range 1 to lim do
+        if z <> k div z then
+          res -:= (k div z - k div (z + 1)) * v[z];
+        end if;
+      end for;
+      bigV[x] := res;
+      decr(x);
+    end while;
+    answer := bigV[1];
+  end func;
+
+const func integer: H (in integer: n) is func
+  result
+    var integer: hidden is 0;
+  begin
+    hidden := 3 * n * (n + 1) - 6 * totientSum(n);
+  end func;
+
+const proc: main is func
+  begin
+    check(H(5) = 30, "H(5) = 30");
+    check(H(10) = 138, "H(10) = 138");
+    check(H(1000) = 1177848, "H(1000) = 1177848");
+    check(H(100000000) = 11762187201804552, "problem 351");
+    finishTests("problem_351");
+  end func;

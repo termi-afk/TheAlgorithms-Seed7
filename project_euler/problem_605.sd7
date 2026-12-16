@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Pairwise Coin-Tossing Game                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_605      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 100000000;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    value := x;
+  end func;
+
+const func integer: powerMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: factor is 1;
+    var integer: power is 1;
+  begin
+    factor := base mod modulus;
+    power := exponent;
+    while power > 0 do
+      if power mod 2 = 1 then
+        value := value * factor mod modulus;
+      end if;
+      factor := factor * factor mod modulus;
+      power := power div 2;
+    end while;
+  end func;
+
+(* Reduced fraction numerator/denominator for P_n(k), for small n. *)
+const func array integer: reducedFractionP (in integer: n, in integer: k) is func
+  result
+    var array integer: fraction is 0 times 0;
+  local
+    var integer: A is 0;
+    var integer: N0 is 0;
+    var integer: num is 0;
+    var integer: den is 0;
+    var integer: g1 is 0;
+    var integer: g2 is 0;
+    var integer: g is 0;
+    var integer: gnd is 0;
+  begin
+    A := (1 << n) - 1;
+    N0 := (k - 1) * A + n;
+    num := (1 << (n - k)) * N0;
+    den := A * A;
+    g1 := gcd(N0, A);
+    g2 := gcd(N0 div g1, A);
+    g := g1 * g2;
+    num := num div g;
+    den := den div g;
+    gnd := gcd(num, den);
+    num := num div gnd;
+    den := den div gnd;
+    fraction := [] (num, den);
+  end func;
+
+(* Last 8 digits of M_n(k) for n = 10^8+7; fraction is already reduced. *)
+const func integer: last8digitsM (in integer: n, in integer: k) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: twoN is 0;
+    var integer: aMod is 0;
+    var integer: n0Mod is 0;
+    var integer: part1 is 0;
+    var integer: part2 is 0;
+  begin
+    twoN := powerMod(2, n, MOD);
+    aMod := (twoN - 1) mod MOD;
+    n0Mod := ((k - 1) * aMod + (n mod MOD)) mod MOD;
+    part1 := powerMod(2, n - k, MOD);
+    part2 := aMod * aMod mod MOD;
+    value := (part1 * n0Mod mod MOD) * part2 mod MOD;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: fraction is 0 times 0;
+  begin
+    fraction := reducedFractionP(3, 1);
+    check(fraction[1] = 12 and fraction[2] = 49, "P_3(1)");
+    check(fraction[1] * fraction[2] = 588, "M_3(1)");
+    fraction := reducedFractionP(6, 2);
+    check(fraction[1] = 368 and fraction[2] = 1323, "P_6(2)");
+    check(fraction[1] * fraction[2] = 486864, "M_6(2)");
+    check(last8digitsM(100000007, 10007) = 59992576, "problem 605");
+    finishTests("problem_605");
+  end func;

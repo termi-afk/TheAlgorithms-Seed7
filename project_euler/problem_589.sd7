@@ -1,0 +1,590 @@
+(********************************************************************)
+(*  Poohsticks Marathon                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_589     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+const integer: MAX_ITER is 2000;
+const float: TOLERANCE is 1.0e-12;
+
+const type: floatMatrix is array array float;
+
+const func float: arithSum (in integer: a, in integer: b) is func
+  result
+    var float: res is 0.0;
+  local
+    var integer: cnt is 0;
+  begin
+    if a <= b then
+      cnt := b - a + 1;
+      res := flt((a + b) * cnt) / 2.0;
+    end if;
+  end func;
+
+const func float: expectedMinConsecutive (in integer: low, in integer: high) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: lSize is 0;
+    var float: denom is 0.0;
+    var integer: i is 0;
+    var integer: v is 0;
+    var float: w is 0.0;
+  begin
+    lSize := high - low + 1;
+    denom := flt(lSize * lSize);
+    total := 0.0;
+    for i range 0 to lSize - 1 do
+      v := low + i;
+      w := flt(2 * lSize - 2 * i - 1) / denom;
+      total +:= flt(v) * w;
+    end for;
+  end func;
+
+const func array float: gaussSolve (inout floatMatrix: mat,
+                                    in array float: bVec) is func
+  result
+    var array float: sol is 0 times 0.0;
+  local
+    var integer: dim is 0;
+    var integer: col is 0;
+    var integer: piv is 0;
+    var float: best is 0.0;
+    var integer: r is 0;
+    var float: vv is 0.0;
+    var float: inv is 0.0;
+    var integer: j is 0;
+    var float: factor is 0.0;
+    var array float: tmpRow is 0 times 0.0;
+  begin
+    dim := length(mat);
+    for col range 1 to dim do
+      mat[col] &:= bVec[col];
+    end for;
+    for col range 1 to dim do
+      piv := col;
+      best := abs(mat[col][col]);
+      for r range col + 1 to dim do
+        vv := abs(mat[r][col]);
+        if vv > best then
+          best := vv;
+          piv := r;
+        end if;
+      end for;
+      if best < 1.0e-18 then
+        raise NUMERIC_ERROR;
+      end if;
+      if piv <> col then
+        tmpRow := mat[col];
+        mat[col] := mat[piv];
+        mat[piv] := tmpRow;
+      end if;
+      inv := 1.0 / mat[col][col];
+      for j range col to dim + 1 do
+        mat[col][j] *:= inv;
+      end for;
+      for r range 1 to dim do
+        if r <> col then
+          factor := mat[r][col];
+          if factor <> 0.0 then
+            for j range col to dim + 1 do
+              mat[r][j] -:= factor * mat[col][j];
+            end for;
+          end if;
+        end if;
+      end for;
+    end for;
+    sol := dim times 0.0;
+    for r range 1 to dim do
+      sol[r] := mat[r][dim + 1];
+    end for;
+  end func;
+
+const func array float: computeC1Direct (in integer: n, in integer: m,
+                                         inout float: b0Out) is func
+  result
+    var array float: c1 is 0 times 0.0;
+  local
+    var integer: lSize is 0;
+    var integer: aLow is 0;
+    var integer: aHigh is 0;
+    var integer: mDim is 0;
+    var float: eminA is 0.0;
+    var float: kFac is 0.0;
+    var float: invL is 0.0;
+    var float: b0Const is 0.0;
+    var array float: b0Coeff is 0 times 0.0;
+    var array float: q0 is 0 times 0.0;
+    var floatMatrix: p0 is 0 times 0 times 0.0;
+    var integer: y is 0;
+    var integer: ltLow is 0;
+    var integer: ltHigh is 0;
+    var float: sumLtA is 0.0;
+    var integer: jLo is 0;
+    var integer: jHi is 0;
+    var integer: j is 0;
+    var integer: gtLow is 0;
+    var integer: gtHigh is 0;
+    var integer: countGt is 0;
+    var float: baseGt is 0.0;
+    var boolean: eqCase is FALSE;
+    var float: qVal is 0.0;
+    var integer: d is 0;
+    var array float: prefQ is 0 times 0.0;
+    var float: sAcc is 0.0;
+    var floatMatrix: prefP is 0 times 0 times 0.0;
+    var array float: wArr is 0 times 0.0;
+    var float: sumWQ is 0.0;
+    var float: constB1 is 0.0;
+    var array float: b1 is 0 times 0.0;
+    var floatMatrix: aMat is 0 times 0 times 0.0;
+    var array float: bVec is 0 times 0.0;
+    var integer: t is 0;
+    var float: const1 is 0.0;
+    var integer: yLo is 0;
+    var integer: yHi is 0;
+    var float: qGt is 0.0;
+    var float: pGt is 0.0;
+    var float: rhs is 0.0;
+    var array float: sol is 0 times 0.0;
+    var float: ss is 0.0;
+  begin
+    lSize := m - n + 1;
+    aLow := n + 5;
+    aHigh := m + 5;
+    mDim := aHigh;
+    eminA := expectedMinConsecutive(aLow, aHigh);
+    kFac := flt(lSize) / flt(lSize - 1);
+    invL := 1.0 / flt(lSize);
+    b0Const := kFac * eminA;
+    b0Coeff := (mDim + 1) times 0.0;
+    for d range 1 to lSize - 1 do
+      b0Coeff[d] := kFac * (2.0 / flt(lSize * lSize)) * flt(lSize - d);
+    end for;
+
+    q0 := (mDim + 1) times 0.0;
+    p0 := (mDim + 1) times (mDim + 1) times 0.0;
+    for y range 1 to mDim do
+      ltLow := aLow;
+      ltHigh := aHigh;
+      if y - 1 < ltHigh then
+        ltHigh := y - 1;
+      end if;
+      sumLtA := arithSum(ltLow, ltHigh);
+      if ltLow <= ltHigh then
+        jLo := y - ltHigh;
+        jHi := y - ltLow;
+        for j range jLo to jHi do
+          if j >= 1 and j <= mDim then
+            p0[y][j] +:= invL;
+          end if;
+        end for;
+      end if;
+      gtLow := aLow;
+      if y + 1 > gtLow then
+        gtLow := y + 1;
+      end if;
+      gtHigh := aHigh;
+      if gtHigh >= gtLow then
+        countGt := gtHigh - gtLow + 1;
+      else
+        countGt := 0;
+      end if;
+      baseGt := flt(countGt * y);
+      if gtLow <= gtHigh then
+        jLo := gtLow - y;
+        jHi := gtHigh - y;
+        for j range jLo to jHi do
+          if j >= 1 and j <= mDim then
+            p0[y][j] +:= invL;
+          end if;
+        end for;
+      end if;
+      eqCase := aLow <= y and y <= aHigh;
+      if eqCase then
+        qVal := (sumLtA + baseGt + flt(y)) * invL;
+        qVal +:= b0Const * invL;
+        for d range 1 to lSize - 1 do
+          p0[y][d] +:= b0Coeff[d] * invL;
+        end for;
+      else
+        qVal := (sumLtA + baseGt) * invL;
+      end if;
+      q0[y] := qVal;
+    end for;
+
+    prefQ := (mDim + 1) times 0.0;
+    sAcc := 0.0;
+    for y range 1 to mDim do
+      sAcc +:= q0[y];
+      prefQ[y] := sAcc;
+    end for;
+    prefP := (mDim + 1) times (mDim + 1) times 0.0;
+    for j range 1 to mDim do
+      sAcc := 0.0;
+      for y range 1 to mDim do
+        sAcc +:= p0[y][j];
+        prefP[j][y] := sAcc;
+      end for;
+    end for;
+
+    wArr := (mDim + 1) times 0.0;
+    for d range 1 to lSize - 1 do
+      wArr[d] := flt(lSize - d);
+    end for;
+    sumWQ := 0.0;
+    for d range 1 to lSize - 1 do
+      sumWQ +:= wArr[d] * q0[d];
+    end for;
+    constB1 := kFac * eminA + kFac * (1.0 / flt(lSize * lSize)) * sumWQ;
+    b1 := (mDim + 1) times 0.0;
+    for j range 1 to mDim do
+      ss := 0.0;
+      for d range 1 to lSize - 1 do
+        ss +:= wArr[d] * p0[d][j];
+      end for;
+      b1[j] := kFac * (1.0 / flt(lSize * lSize)) * ss;
+    end for;
+
+    aMat := mDim times mDim times 0.0;
+    bVec := mDim times 0.0;
+    for t range 1 to mDim do
+      ltLow := aLow;
+      ltHigh := aHigh;
+      if t - 1 < ltHigh then
+        ltHigh := t - 1;
+      end if;
+      sumLtA := arithSum(ltLow, ltHigh);
+      gtLow := aLow;
+      if t + 1 > gtLow then
+        gtLow := t + 1;
+      end if;
+      gtHigh := aHigh;
+      if gtHigh >= gtLow then
+        countGt := gtHigh - gtLow + 1;
+      else
+        countGt := 0;
+      end if;
+      baseGt := flt(countGt * t);
+      eqCase := aLow <= t and t <= aHigh;
+      if eqCase then
+        const1 := (sumLtA + baseGt + flt(t)) * invL;
+      else
+        const1 := (sumLtA + baseGt) * invL;
+      end if;
+      qGt := 0.0;
+      if gtLow <= gtHigh then
+        yLo := gtLow - t;
+        yHi := gtHigh - t;
+        if yLo > 1 then
+          qGt := prefQ[yHi] - prefQ[yLo - 1];
+        else
+          qGt := prefQ[yHi];
+        end if;
+        for j range 1 to mDim do
+          if yLo > 1 then
+            pGt := prefP[j][yHi] - prefP[j][yLo - 1];
+          else
+            pGt := prefP[j][yHi];
+          end if;
+          aMat[t][j] -:= invL * pGt;
+        end for;
+      end if;
+      rhs := const1 + invL * qGt;
+      if eqCase then
+        rhs +:= invL * constB1;
+      end if;
+      bVec[t] := rhs;
+      aMat[t][t] +:= 1.0;
+      if eqCase then
+        for j range 1 to mDim do
+          aMat[t][j] -:= invL * b1[j];
+        end for;
+      end if;
+    end for;
+
+    sol := gaussSolve(aMat, bVec);
+    c1 := (mDim + 1) times 0.0;
+    for j range 1 to mDim do
+      c1[j] := sol[j];
+    end for;
+    ss := 0.0;
+    for d range 1 to lSize - 1 do
+      ss +:= flt(lSize - d) * 2.0 * c1[d];
+    end for;
+    b0Out := kFac * (eminA + ss / flt(lSize * lSize));
+  end func;
+
+const func boolean: computeC1Iterative (in integer: n, in integer: m,
+                                        inout array float: c1Out,
+                                        inout float: b0Out) is func
+  result
+    var boolean: converged is FALSE;
+  local
+    var integer: lSize is 0;
+    var integer: aLow is 0;
+    var integer: aHigh is 0;
+    var integer: mDim is 0;
+    var float: eminA is 0.0;
+    var float: kFac is 0.0;
+    var float: invL is 0.0;
+    var float: meanA is 0.0;
+    var array float: c1 is 0 times 0.0;
+    var array float: c0 is 0 times 0.0;
+    var array float: newC0 is 0 times 0.0;
+    var array float: newC1 is 0 times 0.0;
+    var array float: pref1 is 0 times 0.0;
+    var array float: pref0 is 0 times 0.0;
+    var float: wRelax is 1.15;
+    var integer: iter is 0;
+    var integer: i is 0;
+    var integer: x is 0;
+    var integer: d is 0;
+    var float: ss is 0.0;
+    var float: b0 is 0.0;
+    var float: b1 is 0.0;
+    var float: sAcc is 0.0;
+    var integer: ltLow is 0;
+    var integer: ltHigh is 0;
+    var float: sumLtA is 0.0;
+    var float: sumLtC is 0.0;
+    var integer: gtLow is 0;
+    var integer: gtHigh is 0;
+    var integer: countGt is 0;
+    var float: baseGt is 0.0;
+    var float: sumGtC is 0.0;
+    var boolean: eqCase is FALSE;
+    var float: total is 0.0;
+    var integer: yLo is 0;
+    var integer: yHi is 0;
+    var float: err is 0.0;
+    var float: vv is 0.0;
+  begin
+    lSize := m - n + 1;
+    aLow := n + 5;
+    aHigh := m + 5;
+    mDim := aHigh;
+    eminA := expectedMinConsecutive(aLow, aHigh);
+    kFac := flt(lSize) / flt(lSize - 1);
+    invL := 1.0 / flt(lSize);
+    meanA := flt(aLow + aHigh) / 2.0;
+    c1 := (mDim + 1) times 0.0;
+    c0 := (mDim + 1) times 0.0;
+    for x range 1 to mDim do
+      if flt(x) < meanA then
+        c1[x] := meanA + flt(x);
+      else
+        c1[x] := meanA + meanA;
+      end if;
+      c0[x] := meanA + flt(x);
+    end for;
+    iter := 0;
+    while iter < MAX_ITER and not converged do
+      pref1 := (mDim + 1) times 0.0;
+      sAcc := 0.0;
+      for i range 1 to mDim do
+        sAcc +:= c1[i];
+        pref1[i] := sAcc;
+      end for;
+      ss := 0.0;
+      for d range 1 to lSize - 1 do
+        ss +:= flt(lSize - d) * 2.0 * c1[d];
+      end for;
+      b0 := kFac * (eminA + ss / flt(lSize * lSize));
+      newC0 := (mDim + 1) times 0.0;
+      for x range 1 to mDim do
+        ltLow := aLow;
+        ltHigh := aHigh;
+        if x - 1 < ltHigh then
+          ltHigh := x - 1;
+        end if;
+        sumLtA := arithSum(ltLow, ltHigh);
+        sumLtC := 0.0;
+        if ltLow <= ltHigh then
+          yLo := x - ltHigh;
+          yHi := x - ltLow;
+          if yLo > 1 then
+            sumLtC := pref1[yHi] - pref1[yLo - 1];
+          else
+            sumLtC := pref1[yHi];
+          end if;
+        end if;
+        gtLow := aLow;
+        if x + 1 > gtLow then
+          gtLow := x + 1;
+        end if;
+        gtHigh := aHigh;
+        if gtHigh >= gtLow then
+          countGt := gtHigh - gtLow + 1;
+        else
+          countGt := 0;
+        end if;
+        baseGt := flt(countGt * x);
+        sumGtC := 0.0;
+        if gtLow <= gtHigh then
+          yLo := gtLow - x;
+          yHi := gtHigh - x;
+          if yLo > 1 then
+            sumGtC := pref1[yHi] - pref1[yLo - 1];
+          else
+            sumGtC := pref1[yHi];
+          end if;
+        end if;
+        eqCase := aLow <= x and x <= aHigh;
+        if eqCase then
+          total := sumLtA + sumLtC + baseGt + sumGtC + flt(x) + b0;
+        else
+          total := sumLtA + sumLtC + baseGt + sumGtC;
+        end if;
+        newC0[x] := total * invL;
+      end for;
+      for x range 1 to mDim do
+        c0[x] +:= wRelax * (newC0[x] - c0[x]);
+      end for;
+
+      pref0 := (mDim + 1) times 0.0;
+      sAcc := 0.0;
+      for i range 1 to mDim do
+        sAcc +:= c0[i];
+        pref0[i] := sAcc;
+      end for;
+      ss := 0.0;
+      for d range 1 to lSize - 1 do
+        ss +:= flt(lSize - d) * c0[d];
+      end for;
+      b1 := kFac * (eminA + ss / flt(lSize * lSize));
+      newC1 := (mDim + 1) times 0.0;
+      for x range 1 to mDim do
+        ltLow := aLow;
+        ltHigh := aHigh;
+        if x - 1 < ltHigh then
+          ltHigh := x - 1;
+        end if;
+        sumLtA := arithSum(ltLow, ltHigh);
+        gtLow := aLow;
+        if x + 1 > gtLow then
+          gtLow := x + 1;
+        end if;
+        gtHigh := aHigh;
+        if gtHigh >= gtLow then
+          countGt := gtHigh - gtLow + 1;
+        else
+          countGt := 0;
+        end if;
+        baseGt := flt(countGt * x);
+        sumGtC := 0.0;
+        if gtLow <= gtHigh then
+          yLo := gtLow - x;
+          yHi := gtHigh - x;
+          if yLo > 1 then
+            sumGtC := pref0[yHi] - pref0[yLo - 1];
+          else
+            sumGtC := pref0[yHi];
+          end if;
+        end if;
+        eqCase := aLow <= x and x <= aHigh;
+        if eqCase then
+          total := sumLtA + baseGt + sumGtC + flt(x) + b1;
+        else
+          total := sumLtA + baseGt + sumGtC;
+        end if;
+        newC1[x] := total * invL;
+      end for;
+      err := 0.0;
+      for x range 1 to mDim do
+        vv := c1[x] + wRelax * (newC1[x] - c1[x]);
+        if vv <> vv or abs(vv) > 1.0e300 then
+          raise NUMERIC_ERROR;
+        end if;
+        if abs(vv - c1[x]) > err then
+          err := abs(vv - c1[x]);
+        end if;
+        c1[x] := vv;
+      end for;
+      if err < TOLERANCE then
+        ss := 0.0;
+        for d range 1 to lSize - 1 do
+          ss +:= flt(lSize - d) * 2.0 * c1[d];
+        end for;
+        b0Out := kFac * (eminA + ss / flt(lSize * lSize));
+        c1Out := c1;
+        converged := TRUE;
+      end if;
+      incr(iter);
+    end while;
+  end func;
+
+const func float: expectedGame (in integer: m, in integer: n) is func
+  result
+    var float: res is 0.0;
+  local
+    var integer: lSize is 0;
+    var array float: c1 is 0 times 0.0;
+    var float: b0 is 0.0;
+    var boolean: ok is FALSE;
+    var float: emin0 is 0.0;
+    var float: sAcc is 0.0;
+    var integer: d is 0;
+    var float: prob is 0.0;
+    var float: denom is 0.0;
+  begin
+    lSize := m - n + 1;
+    if lSize >= 25 then
+      ok := computeC1Iterative(n, m, c1, b0);
+    end if;
+    if not ok then
+      c1 := computeC1Direct(n, m, b0);
+    end if;
+    emin0 := expectedMinConsecutive(n, m);
+    sAcc := b0 / flt(lSize);
+    denom := flt(lSize * lSize);
+    for d range 1 to lSize - 1 do
+      prob := 2.0 * flt(lSize - d) / denom;
+      sAcc +:= prob * c1[d];
+    end for;
+    res := emin0 + sAcc;
+  end func;
+
+const func float: solveS (in integer: k) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: m is 0;
+    var integer: n is 0;
+  begin
+    for m range 2 to k do
+      for n range 1 to m - 1 do
+        total +:= expectedGame(m, n);
+      end for;
+    end for;
+  end func;
+
+const func string: fmt2 (in float: x) is func
+  result
+    var string: res is "";
+  local
+    var integer: cents is 0;
+    var integer: whole is 0;
+    var integer: frac is 0;
+  begin
+    cents := round((x + 1.0e-9) * 100.0);
+    whole := cents div 100;
+    frac := cents mod 100;
+    if frac < 10 then
+      res := str(whole) & ".0" & str(frac);
+    else
+      res := str(whole) & "." & str(frac);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(fmt2(expectedGame(60, 30)) = "1036.15", "E(60,30)");
+    check(fmt2(solveS(5)) = "7722.82", "S(5)");
+    check(fmt2(solveS(100)) = "131776959.25", "problem 589");
+    finishTests("problem_589");
+  end func;

@@ -1,0 +1,159 @@
+(********************************************************************)
+(*  Multiples with Small Digits                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_303      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func boolean: nextPermutation (inout array integer: seq) is func
+  result
+    var boolean: hasNext is FALSE;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: temp is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    i := length(seq) - 1;
+    while i >= 1 and seq[i] >= seq[i + 1] do
+      decr(i);
+    end while;
+    if i >= 1 then
+      j := length(seq);
+      while seq[j] <= seq[i] do
+        decr(j);
+      end while;
+      temp := seq[i];
+      seq[i] := seq[j];
+      seq[j] := temp;
+      left := i + 1;
+      right := length(seq);
+      while left < right do
+        temp := seq[left];
+        seq[left] := seq[right];
+        seq[right] := temp;
+        incr(left);
+        decr(right);
+      end while;
+      hasNext := TRUE;
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: solved is 0 times FALSE;
+    var array integer: openList is 0 times 0;
+    var array integer: nextOpen is 0 times 0;
+    var array integer: digits is 15 times 0;
+    var array integer: zeroOneTwo is 0 times 0;
+    var array integer: longer is 0 times 0;
+    var integer: factor is 0;
+    var integer: current is 0;
+    var integer: multiple is 0;
+    var integer: candidate is 0;
+    var integer: i is 0;
+    var integer: digitIdx is 0;
+    var boolean: found is FALSE;
+    var boolean: lastMustBeZero is FALSE;
+    var integer: n is 0;
+    var integer: k is 0;
+  begin
+    solved := (limit + 1) times FALSE;
+    if limit >= 9999 then
+      total +:= integer(11112222222222222222_ div 9999_);
+      solved[9999] := TRUE;
+    end if;
+
+    for factor range 10 downto 1 do
+      current := factor * 999;
+      if current <= limit then
+        for i range 1 to 3 do
+          digits[i] := 1;
+        end for;
+        for i range 4 to 15 do
+          digits[i] := 2;
+        end for;
+        found := FALSE;
+        while not found do
+          multiple := 0;
+          for i range 1 to 15 do
+            multiple := multiple * 10 + digits[i];
+          end for;
+          if factor mod 5 = 0 then
+            multiple := multiple * 10;
+          end if;
+          if multiple mod current = 0 then
+            total +:= multiple div current;
+            solved[current] := TRUE;
+            found := TRUE;
+          elsif not nextPermutation(digits) then
+            found := TRUE;
+          end if;
+        end while;
+      end if;
+    end for;
+
+    openList := 0 times 0;
+    for n range 1 to limit do
+      if not solved[n] then
+        openList &:= n;
+      end if;
+    end for;
+
+    zeroOneTwo := 0 times 0;
+    zeroOneTwo &:= 1;
+    zeroOneTwo &:= 2;
+    while length(openList) > 0 do
+      nextOpen := 0 times 0;
+      for i range 1 to length(openList) do
+        current := openList[i];
+        lastMustBeZero := current mod 5 = 0;
+        found := FALSE;
+        digitIdx := 1;
+        while digitIdx <= length(zeroOneTwo) and not found do
+          multiple := zeroOneTwo[digitIdx];
+          if lastMustBeZero then
+            candidate := multiple * 10;
+          else
+            candidate := multiple;
+          end if;
+          if candidate mod current = 0 then
+            total +:= candidate div current;
+            found := TRUE;
+          else
+            incr(digitIdx);
+          end if;
+        end while;
+        if not found then
+          nextOpen &:= current;
+        end if;
+      end for;
+      openList := nextOpen;
+      if length(openList) > 0 then
+        longer := (3 * length(zeroOneTwo)) times 0;
+        k := 0;
+        for i range 1 to length(zeroOneTwo) do
+          multiple := zeroOneTwo[i];
+          incr(k);
+          longer[k] := multiple * 10;
+          incr(k);
+          longer[k] := multiple * 10 + 1;
+          incr(k);
+          longer[k] := multiple * 10 + 2;
+        end for;
+        zeroOneTwo := longer;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(100) = 11363107, "example 100");
+    check(solve(10000) = 1111981904675169, "problem 303");
+    finishTests("problem_303");
+  end func;

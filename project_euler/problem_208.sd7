@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Robot Walks                                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_208/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array integer: walkCache is 0 times 0;
+var array integer: numVisited is 5 times 0;
+var integer: maxPerArc is 0;
+var integer: idFactor is 0;
+
+const func integer: searchWalks (in integer: arcsLeft,
+                                 in integer: currentArc) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: cacheKey is 0;
+    var integer: v is 0;
+    var integer: turnLeft is 0;
+    var integer: turnRight is 0;
+    var boolean: valid is TRUE;
+  begin
+    if arcsLeft = 0 then
+      if currentArc = 0 then
+        for v range 1 to 5 do
+          if numVisited[v] <> numVisited[1] then
+            valid := FALSE;
+          end if;
+        end for;
+        if valid then
+          result := 1;
+        end if;
+      end if;
+    else
+      cacheKey := currentArc;
+      for v range 1 to 5 do
+        cacheKey := cacheKey * idFactor + numVisited[v];
+      end for;
+      if walkCache[cacheKey + 1] <> -1 then
+        result := walkCache[cacheKey + 1];
+      else
+        turnLeft := (currentArc + 1) mod 5;
+        if numVisited[turnLeft + 1] < maxPerArc then
+          incr(numVisited[turnLeft + 1]);
+          result +:= searchWalks(arcsLeft - 1, turnLeft);
+          decr(numVisited[turnLeft + 1]);
+        end if;
+
+        turnRight := (currentArc + 4) mod 5;
+        if numVisited[turnRight + 1] < maxPerArc then
+          incr(numVisited[turnRight + 1]);
+          result +:= searchWalks(arcsLeft - 1, turnRight);
+          decr(numVisited[turnRight + 1]);
+        end if;
+
+        walkCache[cacheKey + 1] := result;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve (in integer: numArcs) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: i is 0;
+    var integer: size is 0;
+  begin
+    maxPerArc := numArcs div 5;
+    idFactor := maxPerArc + 1;
+    size := 5;
+    for i range 1 to 5 do
+      size := size * idFactor;
+    end for;
+    walkCache := size times -1;
+    numVisited := 5 times 0;
+    answer := searchWalks(numArcs, 0);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(25) = 70932, "70932 closed paths of 25 arcs");
+    check(solve(70) = 331951449665644800, "problem 208");
+    finishTests("problem_208");
+  end func;

@@ -1,0 +1,224 @@
+(********************************************************************)
+(*  Polynomials with at least one integer root                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MAP_CAP is 2048;
+
+const func integer: hashKey (in string: aKey, in integer: cap) is func
+  result
+    var integer: h is 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(aKey) do
+      h := (h * 131 + ord(aKey[i])) mod cap;
+    end for;
+    h := h + 1;
+  end func;
+
+const proc: mapClear (inout array string: keys,
+                      inout array integer: vals,
+                      inout array boolean: used,
+                      inout array integer: touched,
+                      inout integer: touchedCount) is func
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to touchedCount do
+      used[touched[i]] := FALSE;
+    end for;
+    touchedCount := 0;
+  end func;
+
+const proc: mapAdd (inout array string: keys,
+                    inout array integer: vals,
+                    inout array boolean: used,
+                    inout array integer: touched,
+                    inout integer: touchedCount,
+                    in string: aKey,
+                    in integer: value) is func
+  local
+    var integer: cap is 0;
+    var integer: idx is 0;
+  begin
+    cap := length(keys);
+    idx := hashKey(aKey, cap);
+    while used[idx] and keys[idx] <> aKey do
+      incr(idx);
+      if idx > cap then
+        idx := 1;
+      end if;
+    end while;
+    if used[idx] then
+      vals[idx] +:= value;
+    else
+      used[idx] := TRUE;
+      keys[idx] := aKey;
+      vals[idx] := value;
+      incr(touchedCount);
+      touched[touchedCount] := idx;
+    end if;
+  end func;
+
+const func integer: mapGet (in array string: keys,
+                             in array integer: vals,
+                             in array boolean: used,
+                             in string: aKey) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: cap is 0;
+    var integer: idx is 0;
+    var boolean: found is FALSE;
+  begin
+    cap := length(keys);
+    idx := hashKey(aKey, cap);
+    while used[idx] and not found do
+      if keys[idx] = aKey then
+        value := vals[idx];
+        found := TRUE;
+      else
+        incr(idx);
+        if idx > cap then
+          idx := 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: solvePowerTen (in integer: digits) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: root0Count is 0;
+    var integer: unionCount is 0;
+    var array string: curKeys is MAP_CAP times "";
+    var array integer: curVals is MAP_CAP times 0;
+    var array boolean: curUsed is MAP_CAP times FALSE;
+    var array integer: curTouched is MAP_CAP times 0;
+    var integer: curTouchedCount is 0;
+    var array string: nextKeys is MAP_CAP times "";
+    var array integer: nextVals is MAP_CAP times 0;
+    var array boolean: nextUsed is MAP_CAP times FALSE;
+    var array integer: nextTouched is MAP_CAP times 0;
+    var integer: nextTouchedCount is 0;
+    var integer: mask is 0;
+    var array integer: ks is 10 times 0;
+    var integer: m is 0;
+    var integer: j is 0;
+    var integer: subsetTotal is 0;
+    var integer: digitCount is 0;
+    var string: startKey is "";
+    var integer: pos is 0;
+    var integer: dStart is 0;
+    var integer: dEnd is 0;
+    var integer: ti is 0;
+    var integer: slot is 0;
+    var string: state is "";
+    var integer: ways is 0;
+    var integer: d is 0;
+    var boolean: ok is FALSE;
+    var string: newKey is "";
+    var integer: c is 0;
+    var integer: s is 0;
+    var integer: k is 0;
+    var integer: newC is 0;
+  begin
+    root0Count := 10 ** (digits - 1);
+    unionCount := 0;
+
+    for mask range 1 to 511 do
+      m := 0;
+      for j range 1 to 9 do
+        if ((mask >> (j - 1)) mod 2) = 1 then
+          incr(m);
+          ks[m] := j;
+        end if;
+      end for;
+
+      subsetTotal := 0;
+      for digitCount range 1 to digits do
+        mapClear(curKeys, curVals, curUsed, curTouched, curTouchedCount);
+        mapClear(nextKeys, nextVals, nextUsed, nextTouched, nextTouchedCount);
+
+        startKey := "";
+        for j range 1 to m do
+          startKey &:= chr(128);
+        end for;
+        mapAdd(curKeys, curVals, curUsed, curTouched, curTouchedCount,
+               startKey, 1);
+
+        pos := 0;
+        while pos < digitCount and curTouchedCount > 0 do
+          mapClear(nextKeys, nextVals, nextUsed, nextTouched, nextTouchedCount);
+          if digitCount = 1 then
+            dStart := 1;
+            dEnd := 9;
+          elsif pos = 0 or pos = digitCount - 1 then
+            dStart := 1;
+            dEnd := 9;
+          else
+            dStart := 0;
+            dEnd := 9;
+          end if;
+
+          for ti range 1 to curTouchedCount do
+            slot := curTouched[ti];
+            state := curKeys[slot];
+            ways := curVals[slot];
+            for d range dStart to dEnd do
+              ok := TRUE;
+              newKey := "";
+              j := 1;
+              while j <= m and ok do
+                c := ord(state[j]) - 128;
+                s := c + d;
+                k := ks[j];
+                if s mod k <> 0 then
+                  ok := FALSE;
+                else
+                  newC := -(s div k);
+                  newKey &:= chr(newC + 128);
+                end if;
+                incr(j);
+              end while;
+              if ok then
+                mapAdd(nextKeys, nextVals, nextUsed, nextTouched,
+                       nextTouchedCount, newKey, ways);
+              end if;
+            end for;
+          end for;
+
+          mapClear(curKeys, curVals, curUsed, curTouched, curTouchedCount);
+          for ti range 1 to nextTouchedCount do
+            slot := nextTouched[ti];
+            mapAdd(curKeys, curVals, curUsed, curTouched, curTouchedCount,
+                   nextKeys[slot], nextVals[slot]);
+          end for;
+          incr(pos);
+        end while;
+
+        if curTouchedCount > 0 then
+          subsetTotal +:= mapGet(curKeys, curVals, curUsed, startKey);
+        end if;
+      end for;
+
+      if m mod 2 = 1 then
+        unionCount +:= subsetTotal;
+      else
+        unionCount -:= subsetTotal;
+      end if;
+    end for;
+
+    answer := root0Count + unionCount;
+  end func;
+
+const proc: main is func
+  begin
+    check(solvePowerTen(5) = 14696, "Z(100000) = 14696");
+    check(solvePowerTen(16) = 1311109198529286, "problem 269");
+    finishTests("problem_269");
+  end func;

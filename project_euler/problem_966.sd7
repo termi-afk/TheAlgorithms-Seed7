@@ -1,0 +1,515 @@
+(********************************************************************)
+(*  Triangle Circle Intersection                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_966      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const float: EPS is 1.0e-12;
+
+const func float: fmin (in float: x, in float: y) is func
+  result
+    var float: res is 0.0;
+  begin
+    if y < x then
+      res := y;
+    else
+      res := x;
+    end if;
+  end func;
+
+const func float: fmax (in float: x, in float: y) is func
+  result
+    var float: res is 0.0;
+  begin
+    if y > x then
+      res := y;
+    else
+      res := x;
+    end if;
+  end func;
+
+(* Intersections of segment A->B with the circle at the origin, radius^2 = r2. *)
+const proc: segmentCircleTs (in float: ax, in float: ay, in float: bx, in float: by,
+                             in float: r2, inout integer: k,
+                             inout float: t1, inout float: t2) is func
+  local
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+    var float: qa is 0.0;
+    var float: qb is 0.0;
+    var float: qc is 0.0;
+    var float: disc is 0.0;
+    var float: sdisc is 0.0;
+    var float: inv2a is 0.0;
+    var array float: ts is 2 times 0.0;
+    var integer: count is 0;
+    var float: t2c is 0.0;
+    var float: tmp is 0.0;
+  begin
+    dx := bx - ax;
+    dy := by - ay;
+    qa := dx * dx + dy * dy;
+    k := 0;
+    t1 := 0.0;
+    t2 := 0.0;
+    if qa >= 1.0e-18 then
+      qb := 2.0 * (ax * dx + ay * dy);
+      qc := ax * ax + ay * ay - r2;
+      disc := qb * qb - 4.0 * qa * qc;
+      if disc >= -1.0e-12 then
+        if disc < 0.0 then
+          disc := 0.0;
+        end if;
+        sdisc := sqrt(disc);
+        inv2a := 0.5 / qa;
+        t1 := (-qb - sdisc) * inv2a;
+        t2 := (-qb + sdisc) * inv2a;
+        count := 0;
+        if -EPS <= t1 and t1 <= 1.0 + EPS then
+          if t1 < 0.0 then
+            ts[1] := 0.0;
+          elsif t1 > 1.0 then
+            ts[1] := 1.0;
+          else
+            ts[1] := t1;
+          end if;
+          count := 1;
+        end if;
+        if -EPS <= t2 and t2 <= 1.0 + EPS then
+          if t2 < 0.0 then
+            t2c := 0.0;
+          elsif t2 > 1.0 then
+            t2c := 1.0;
+          else
+            t2c := t2;
+          end if;
+          if count = 0 or abs(t2c - ts[1]) > 1.0e-11 then
+            ts[count + 1] := t2c;
+            incr(count);
+          end if;
+        end if;
+        k := count;
+        if count = 1 then
+          t1 := ts[1];
+          t2 := 0.0;
+        elsif count = 2 then
+          if ts[1] > ts[2] then
+            tmp := ts[1];
+            ts[1] := ts[2];
+            ts[2] := tmp;
+          end if;
+          t1 := ts[1];
+          t2 := ts[2];
+        else
+          t1 := 0.0;
+          t2 := 0.0;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(* Signed area of triangle (0,p,q) intersected with the circle. *)
+const func float: triOrSector (in float: px, in float: py,
+                               in float: qx, in float: qy,
+                               in float: r2) is func
+  result
+    var float: res is 0.0;
+  local
+    var float: cross is 0.0;
+    var float: p2 is 0.0;
+    var float: q2 is 0.0;
+    var float: dot is 0.0;
+  begin
+    cross := px * qy - py * qx;
+    p2 := px * px + py * py;
+    q2 := qx * qx + qy * qy;
+    if p2 <= r2 + 1.0e-12 and q2 <= r2 + 1.0e-12 then
+      res := 0.5 * cross;
+    else
+      dot := px * qx + py * qy;
+      res := 0.5 * r2 * atan2(cross, dot);
+    end if;
+  end func;
+
+const proc: projectToCircle (inout float: x, inout float: y, in float: r) is func
+  local
+    var float: dist is 0.0;
+    var float: scale is 0.0;
+  begin
+    dist := sqrt(x * x + y * y);
+    if dist >= 1.0e-18 then
+      scale := r / dist;
+      x := x * scale;
+      y := y * scale;
+    end if;
+  end func;
+
+const func float: edgeContrib (in float: ax, in float: ay,
+                               in float: bx, in float: by,
+                               in float: r2) is func
+  result
+    var float: res is 0.0;
+  local
+    var integer: k is 0;
+    var float: t1 is 0.0;
+    var float: t2 is 0.0;
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+    var float: r is 0.0;
+    var float: ix is 0.0;
+    var float: iy is 0.0;
+    var float: i1x is 0.0;
+    var float: i1y is 0.0;
+    var float: i2x is 0.0;
+    var float: i2y is 0.0;
+  begin
+    segmentCircleTs(ax, ay, bx, by, r2, k, t1, t2);
+    if k = 0 then
+      res := triOrSector(ax, ay, bx, by, r2);
+    else
+      dx := bx - ax;
+      dy := by - ay;
+      r := sqrt(r2);
+      if k = 1 then
+        ix := ax + dx * t1;
+        iy := ay + dy * t1;
+        projectToCircle(ix, iy, r);
+        res := triOrSector(ax, ay, ix, iy, r2) +
+               triOrSector(ix, iy, bx, by, r2);
+      else
+        i1x := ax + dx * t1;
+        i1y := ay + dy * t1;
+        i2x := ax + dx * t2;
+        i2y := ay + dy * t2;
+        projectToCircle(i1x, i1y, r);
+        projectToCircle(i2x, i2y, r);
+        res := triOrSector(ax, ay, i1x, i1y, r2) +
+               triOrSector(i1x, i1y, i2x, i2y, r2) +
+               triOrSector(i2x, i2y, bx, by, r2);
+      end if;
+    end if;
+  end func;
+
+const func float: triangleCircleIntersectionArea (
+    in float: ax, in float: ay, in float: bx, in float: by,
+    in float: cx, in float: cy, in float: ox, in float: oy,
+    in float: r) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: r2 is 0.0;
+  begin
+    r2 := r * r;
+    total := edgeContrib(ax - ox, ay - oy, bx - ox, by - oy, r2) +
+             edgeContrib(bx - ox, by - oy, cx - ox, cy - oy, r2) +
+             edgeContrib(cx - ox, cy - oy, ax - ox, ay - oy, r2);
+    total := abs(total);
+  end func;
+
+const proc: triangleCoordsFromSides (in integer: a, in integer: b, in integer: c,
+                                     inout float: ax, inout float: ay,
+                                     inout float: bx, inout float: by,
+                                     inout float: cx, inout float: cy) is func
+  local
+    var float: x is 0.0;
+    var float: y2 is 0.0;
+  begin
+    ax := 0.0;
+    ay := 0.0;
+    bx := flt(c);
+    by := 0.0;
+    x := (flt(b) * flt(b) + flt(c) * flt(c) - flt(a) * flt(a)) / (2.0 * flt(c));
+    y2 := flt(b) * flt(b) - x * x;
+    if y2 < 0.0 and y2 > -1.0e-12 then
+      y2 := 0.0;
+    end if;
+    cx := x;
+    if y2 > 0.0 then
+      cy := sqrt(y2);
+    else
+      cy := 0.0;
+    end if;
+  end func;
+
+const func float: triangleArea (in float: ax, in float: ay,
+                                in float: bx, in float: by,
+                                in float: cx, in float: cy) is
+  return abs(0.5 * ((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)));
+
+const proc: circumcenter (in float: ax, in float: ay,
+                          in float: bx, in float: by,
+                          in float: cx, in float: cy,
+                          inout boolean: found,
+                          inout float: ux, inout float: uy) is func
+  local
+    var float: d is 0.0;
+    var float: a2 is 0.0;
+    var float: b2 is 0.0;
+    var float: c2 is 0.0;
+  begin
+    d := 2.0 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    if abs(d) < 1.0e-15 then
+      found := FALSE;
+      ux := 0.0;
+      uy := 0.0;
+    else
+      a2 := ax * ax + ay * ay;
+      b2 := bx * bx + by * by;
+      c2 := cx * cx + cy * cy;
+      ux := (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d;
+      uy := (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
+      found := TRUE;
+    end if;
+  end func;
+
+var float: gAx is 0.0;
+var float: gAy is 0.0;
+var float: gBx is 0.0;
+var float: gBy is 0.0;
+var float: gCx is 0.0;
+var float: gCy is 0.0;
+var float: gR is 0.0;
+var float: gArea is 0.0;
+var float: gXmin is 0.0;
+var float: gXmax is 0.0;
+var float: gYmin is 0.0;
+var float: gYmax is 0.0;
+
+const proc: clampPoint (inout float: px, inout float: py) is func
+  begin
+    if px < gXmin then
+      px := gXmin;
+    elsif px > gXmax then
+      px := gXmax;
+    end if;
+    if py < gYmin then
+      py := gYmin;
+    elsif py > gYmax then
+      py := gYmax;
+    end if;
+  end func;
+
+const func float: evalAt (in float: px, in float: py) is func
+  result
+    var float: res is 0.0;
+  begin
+    res := triangleCircleIntersectionArea(gAx, gAy, gBx, gBy, gCx, gCy, px, py, gR);
+    if res < 0.0 then
+      res := 0.0;
+    end if;
+    if res > gArea then
+      res := gArea;
+    end if;
+  end func;
+
+const func float: maximizeIntersection (in integer: a, in integer: b,
+                                        in integer: c) is func
+  result
+    var float: bestv is 0.0;
+  local
+    var float: area is 0.0;
+    var float: r is 0.0;
+    var float: cenx is 0.0;
+    var float: ceny is 0.0;
+    var integer: per is 0;
+    var float: incx is 0.0;
+    var float: incy is 0.0;
+    var boolean: hasCc is FALSE;
+    var float: ccx is 0.0;
+    var float: ccy is 0.0;
+    var array float: startsX is 9 times 0.0;
+    var array float: startsY is 9 times 0.0;
+    var integer: scount is 0;
+    var float: bestx is 0.0;
+    var float: besty is 0.0;
+    var float: span is 0.0;
+    var float: stepf is 0.0;
+    var array float: dirsX is 8 times 0.0;
+    var array float: dirsY is 8 times 0.0;
+    var float: tolStep is 0.0;
+    var boolean: movedAny is FALSE;
+    var boolean: improved is FALSE;
+    var float: bx0 is 0.0;
+    var float: by0 is 0.0;
+    var float: bv0 is 0.0;
+    var float: px is 0.0;
+    var float: py is 0.0;
+    var float: v is 0.0;
+    var integer: i is 0;
+    var integer: inner is 0;
+  begin
+    triangleCoordsFromSides(a, b, c, gAx, gAy, gBx, gBy, gCx, gCy);
+    area := triangleArea(gAx, gAy, gBx, gBy, gCx, gCy);
+    if area <= 0.0 then
+      bestv := 0.0;
+    else
+      gArea := area;
+      r := sqrt(area / PI);
+      gR := r;
+      gXmin := fmin(fmin(gAx, gBx), gCx) - r;
+      gXmax := fmax(fmax(gAx, gBx), gCx) + r;
+      gYmin := fmin(fmin(gAy, gBy), gCy) - r;
+      gYmax := fmax(fmax(gAy, gBy), gCy) + r;
+      cenx := (gAx + gBx + gCx) / 3.0;
+      ceny := (gAy + gBy + gCy) / 3.0;
+      per := a + b + c;
+      incx := (flt(a) * gAx + flt(b) * gBx + flt(c) * gCx) / flt(per);
+      incy := (flt(a) * gAy + flt(b) * gBy + flt(c) * gCy) / flt(per);
+      circumcenter(gAx, gAy, gBx, gBy, gCx, gCy, hasCc, ccx, ccy);
+      scount := 0;
+      startsX[1] := cenx; startsY[1] := ceny;
+      startsX[2] := incx; startsY[2] := incy;
+      startsX[3] := gAx; startsY[3] := gAy;
+      startsX[4] := gBx; startsY[4] := gBy;
+      startsX[5] := gCx; startsY[5] := gCy;
+      startsX[6] := (gAx + gBx) * 0.5; startsY[6] := (gAy + gBy) * 0.5;
+      startsX[7] := (gBx + gCx) * 0.5; startsY[7] := (gBy + gCy) * 0.5;
+      startsX[8] := (gCx + gAx) * 0.5; startsY[8] := (gCy + gAy) * 0.5;
+      scount := 8;
+      if hasCc then
+        incr(scount);
+        startsX[scount] := ccx;
+        startsY[scount] := ccy;
+      end if;
+      bestx := cenx;
+      besty := ceny;
+      clampPoint(bestx, besty);
+      bestv := evalAt(bestx, besty);
+      for i range 1 to scount do
+        px := startsX[i];
+        py := startsY[i];
+        clampPoint(px, py);
+        v := evalAt(px, py);
+        if v > bestv then
+          bestv := v;
+          bestx := px;
+          besty := py;
+        end if;
+      end for;
+      span := fmax(gXmax - gXmin, gYmax - gYmin);
+      stepf := fmax(span, r);
+      dirsX := [] (1.0, -1.0, 0.0, 0.0, 1.0, 1.0, -1.0, -1.0);
+      dirsY := [] (0.0, 0.0, 1.0, -1.0, 1.0, -1.0, 1.0, -1.0);
+      tolStep := fmax(1.0e-7, 1.0e-7 * fmax(1.0, r));
+      while stepf > tolStep do
+        movedAny := FALSE;
+        inner := 1;
+        while inner = 1 do
+          improved := FALSE;
+          bx0 := bestx;
+          by0 := besty;
+          bv0 := bestv;
+          for i range 1 to 8 do
+            px := bestx + dirsX[i] * stepf;
+            py := besty + dirsY[i] * stepf;
+            clampPoint(px, py);
+            v := evalAt(px, py);
+            if v > bv0 + 1.0e-13 then
+              bv0 := v;
+              bx0 := px;
+              by0 := py;
+              improved := TRUE;
+            end if;
+          end for;
+          if improved then
+            bestv := bv0;
+            bestx := bx0;
+            besty := by0;
+            movedAny := TRUE;
+          else
+            inner := 0;
+          end if;
+        end while;
+        if not movedAny then
+          stepf := stepf * 0.5;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: gcdInt (in integer: x, in integer: y) is func
+  result
+    var integer: a is 0;
+  local
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := x;
+    b := y;
+    if a < 0 then
+      a := -a;
+    end if;
+    if b < 0 then
+      b := -b;
+    end if;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+  end func;
+
+const type: coeffMapType is hash [integer] integer;
+
+const func integer: shapeKey (in integer: a, in integer: b, in integer: c) is
+  return (a * 201 + b) * 201 + c;
+
+const func float: solve (in integer: limit) is func
+  result
+    var float: total is 0.0;
+  local
+    var coeffMapType: coeffMap is coeffMapType.value;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: maxc is 0;
+    var integer: g is 0;
+    var integer: coeff is 0;
+    var integer: shape is 0;
+    var float: term is 0.0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var float: corr is 0.0;
+  begin
+    for a range 1 to limit do
+      for b range a to limit do
+        maxc := min(a + b - 1, limit - a - b);
+        if maxc >= b then
+          for c range b to maxc do
+            g := gcdInt(a, gcdInt(b, c));
+            shape := shapeKey(a div g, b div g, c div g);
+            if shape in coeffMap then
+              coeffMap @:= [shape] coeffMap[shape] + g * g;
+            else
+              coeffMap @:= [shape] g * g;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+    total := 0.0;
+    corr := 0.0;
+    for coeff key shape range coeffMap do
+      a := shape div (201 * 201);
+      b := (shape div 201) mod 201;
+      c := shape mod 201;
+      term := maximizeIntersection(a, b, c) * flt(coeff);
+      y := term - corr;
+      t := total + y;
+      corr := (t - total) - y;
+      total := t;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(maximizeIntersection(3, 4, 5) - 4.593049) < 2.0e-6, "I(3,4,5)");
+    check(abs(maximizeIntersection(3, 4, 6) - 3.552564) < 2.0e-6, "I(3,4,6)");
+    check((solve(200) digits 2) = "29337152.09", "problem 966");
+    finishTests("problem_966");
+  end func;

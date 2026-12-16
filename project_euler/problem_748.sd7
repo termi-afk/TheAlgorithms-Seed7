@@ -1,0 +1,132 @@
+(********************************************************************)
+(*  Upside Down Diophantine Equation                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_748      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const integer: MODULUS is 1000000000;
+const integer: THRESHOLD is 1000000000000000000;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    if n > 0 then
+      r := sqrt(n);
+      while (r + 1) * (r + 1) <= n do
+        incr(r);
+      end while;
+      while r * r > n do
+        decr(r);
+      end while;
+    end if;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    result := x;
+  end func;
+
+(*  S(N) modulo 10^9.                                              *)
+const func integer: solveS (in integer: bound) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rMax is 0;
+    var integer: mMax is 0;
+    var array integer: sq is 0 times 0;
+    var integer: i is 0;
+    var integer: m is 0;
+    var integer: mm is 0;
+    var integer: nMax is 0;
+    var integer: nStart is 0;
+    var integer: n is 0;
+    var integer: nn is 0;
+    var integer: r is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: z is 0;
+  begin
+    rMax := integer(sqrt(sqrt(2_ * bigInteger(bound) * bigInteger(bound) div 13_)));
+    mMax := isqrt(rMax);
+    sq := (mMax + 1) times 0;
+    for i range 1 to mMax do
+      sq[i] := i * i;
+    end for;
+
+    for m range 1 to mMax do
+      mm := sq[m];
+      nMax := isqrt(rMax - mm);
+      nStart := (m + 1) mod 2;
+      n := nStart;
+      while n <= nMax do
+        if gcdInt(m, n) = 1 then
+          nn := n * n;
+          r := mm + nn;
+          u := mm - nn;
+          v := 2 * m * n;
+          a := 3 * u - 2 * v;
+          if a < 0 then
+            a := -a;
+          end if;
+          b := 3 * v + 2 * u;
+          if b < 0 then
+            b := -b;
+          end if;
+          if a < b then
+            p := b;
+            q := a;
+          else
+            p := a;
+            q := b;
+          end if;
+          if p mod 13 <> 0 or q mod 13 <> 0 then
+            x := q * r;
+            y := p * r;
+            if x <= bound and y <= bound then
+              z := p * q;
+              if z <= bound then
+                total +:= x + y + z;
+                if total >= THRESHOLD then
+                  total := total mod MODULUS;
+                end if;
+              end if;
+            end if;
+          end if;
+        end if;
+        n +:= 2;
+      end while;
+    end for;
+    total := total mod MODULUS;
+  end func;
+
+const proc: main is func
+  begin
+    check(solveS(100) = 124, "S(10^2) = 124");
+    check(solveS(1000) = 1470, "S(10^3) = 1470");
+    check(solveS(100000) = 2340084, "S(10^5) = 2340084");
+    check(solveS(10000000000000000) = 276402862, "problem 748");
+    finishTests("problem_748");
+  end func;

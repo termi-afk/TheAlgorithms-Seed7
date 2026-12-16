@@ -1,0 +1,320 @@
+(********************************************************************)
+(*  Factor Shuffle                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_823      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1234567891;
+const integer: STREAK_NEEDED is 2000;
+
+var array integer: spf is 0 times 0;
+
+(*  Flat pool of prime factors.  Each pile owns a contiguous segment
+    [pilePos[p]..pileEnd[p]] of tok and consumes it from the front.    *)
+var array integer: tok is 0 times 0;
+var integer: tokUsed is 0;
+var integer: tokCapacity is 0;
+var array integer: pileStart is 0 times 0;
+var array integer: pileEnd is 0 times 0;
+var array integer: pilePos is 0 times 0;
+var integer: pileCount is 0;
+var integer: totalFactors is 0;
+
+var array integer: exBuf is 0 times 0;
+var array integer: extracted is 0 times 0;
+var integer: exCount is 0;
+
+(*  Per-column circular buffers of the last k values of the k-th
+    smallest factor of each newly added number.                         *)
+var array integer: buf is 0 times 0;
+var array integer: bufPos is 0 times 0;
+var array integer: patterns is 0 times 0;
+var integer: kLim is 0;
+var integer: endT is 0;
+var integer: kMax is 0;
+
+const proc: buildSieve (in integer: n) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    spf := (n + 1) times 0;
+    for i range 1 to n do
+      spf[i] := i;
+    end for;
+    i := 2;
+    while i * i <= n do
+      if spf[i] = i then
+        j := i * i;
+        while j <= n do
+          if spf[j] = j then
+            spf[j] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func integer: factorCount (in integer: x) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: y is 0;
+  begin
+    y := x;
+    while y > 1 do
+      incr(cnt);
+      y := y div spf[y];
+    end while;
+  end func;
+
+const proc: initPiles (in integer: n) is func
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: startIdx is 0;
+  begin
+    buildSieve(n);
+    totalFactors := 0;
+    for x range 2 to n do
+      totalFactors +:= factorCount(x);
+    end for;
+    tokCapacity := 4 * totalFactors + 100;
+    tok := tokCapacity times 0;
+    tokUsed := 0;
+    pileStart := (totalFactors + 10) times 0;
+    pileEnd := (totalFactors + 10) times 0;
+    pilePos := (totalFactors + 10) times 0;
+    exBuf := (totalFactors + 10) times 0;
+    extracted := (totalFactors + 10) times 0;
+    pileCount := 0;
+    for x range 2 to n do
+      startIdx := tokUsed + 1;
+      y := x;
+      while y > 1 do
+        incr(tokUsed);
+        tok[tokUsed] := spf[y];
+        y := y div spf[y];
+      end while;
+      incr(pileCount);
+      pileStart[pileCount] := startIdx;
+      pileEnd[pileCount] := tokUsed;
+      pilePos[pileCount] := startIdx;
+    end for;
+  end func;
+
+(*  Pack the live factors at the front of the pool.  *)
+const proc: compactPool is func
+  local
+    var integer: r is 0;
+    var integer: p is 0;
+    var integer: newUsed is 0;
+    var integer: newStart is 0;
+  begin
+    newUsed := 0;
+    for r range 1 to pileCount do
+      newStart := newUsed + 1;
+      for p range pilePos[r] to pileEnd[r] do
+        incr(newUsed);
+        tok[newUsed] := tok[p];
+      end for;
+      pileStart[r] := newStart;
+      pileEnd[r] := newUsed;
+      pilePos[r] := newStart;
+    end for;
+    tokUsed := newUsed;
+  end func;
+
+(*  One round: pop the smallest factor of every pile, then add the
+    sorted multiset of popped factors as a new pile.                   *)
+const proc: runOneRound is func
+  local
+    var integer: k is 0;
+    var integer: r is 0;
+    var integer: w is 0;
+    var integer: p is 0;
+    var integer: startIdx is 0;
+    var integer: i is 0;
+  begin
+    k := pileCount;
+    exCount := 0;
+    w := 0;
+    for r range 1 to k do
+      p := pilePos[r];
+      incr(exCount);
+      exBuf[exCount] := tok[p];
+      incr(p);
+      if p <= pileEnd[r] then
+        incr(w);
+        pileStart[w] := pileStart[r];
+        pileEnd[w] := pileEnd[r];
+        pilePos[w] := p;
+      end if;
+    end for;
+    pileCount := w;
+    extracted := sort(exBuf[1 .. exCount]);
+    if tokUsed + exCount > tokCapacity then
+      compactPool;
+    end if;
+    startIdx := tokUsed + 1;
+    for i range 1 to exCount do
+      incr(tokUsed);
+      tok[tokUsed] := extracted[i];
+    end for;
+    incr(pileCount);
+    pileStart[pileCount] := startIdx;
+    pileEnd[pileCount] := tokUsed;
+    pilePos[pileCount] := startIdx;
+  end func;
+
+const func integer: currentSum is func
+  result
+    var integer: total is 0;
+  local
+    var integer: r is 0;
+    var integer: p is 0;
+    var integer: prod is 1;
+  begin
+    for r range 1 to pileCount do
+      prod := 1;
+      for p range pilePos[r] to pileEnd[r] do
+        prod := (prod * tok[p]) mod MOD;
+      end for;
+      total := (total + prod) mod MOD;
+    end for;
+  end func;
+
+const func integer: directSum (in integer: n, in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rr is 0;
+  begin
+    initPiles(n);
+    for rr range 1 to m do
+      runOneRound;
+    end for;
+    total := currentSum;
+  end func;
+
+(*  Simulate until the k-th column rotates with period k for every k,
+    then read the state off the recorded cycles.                       *)
+const proc: periodicSolve (in integer: n) is func
+  local
+    var integer: t is 0;
+    var integer: kk is 0;
+    var integer: mm is 0;
+    var integer: v is 0;
+    var integer: baseIdx is 0;
+    var integer: s is 0;
+    var boolean: allOk is TRUE;
+    var boolean: stopSim is FALSE;
+    var integer: streak is 0;
+  begin
+    initPiles(n);
+    kLim := sqrt(2 * totalFactors) + 10;
+    buf := (kLim * (kLim + 1) div 2) times 0;
+    bufPos := (kLim + 1) times 0;
+    patterns := (kLim * (kLim + 1) div 2) times 0;
+    kMax := 0;
+    endT := 0;
+    streak := 0;
+    t := 0;
+    while not stopSim and t < 200000 do
+      incr(t);
+      runOneRound;
+      mm := exCount;
+      if mm > kLim then
+        mm := kLim;
+      end if;
+      if t <= kLim then
+        for kk range 1 to kLim do
+          if kk <= mm then
+            v := extracted[kk];
+          else
+            v := 1;
+          end if;
+          baseIdx := (kk - 1) * kk div 2;
+          buf[baseIdx + bufPos[kk] + 1] := v;
+          bufPos[kk] := (bufPos[kk] + 1) mod kk;
+        end for;
+        streak := 0;
+      else
+        allOk := TRUE;
+        for kk range 1 to kLim do
+          if kk <= mm then
+            v := extracted[kk];
+          else
+            v := 1;
+          end if;
+          baseIdx := (kk - 1) * kk div 2;
+          if buf[baseIdx + bufPos[kk] + 1] <> v then
+            allOk := FALSE;
+          end if;
+          buf[baseIdx + bufPos[kk] + 1] := v;
+          bufPos[kk] := (bufPos[kk] + 1) mod kk;
+        end for;
+        if allOk then
+          incr(streak);
+          if streak >= STREAK_NEEDED then
+            endT := t;
+            stopSim := TRUE;
+          end if;
+        else
+          streak := 0;
+        end if;
+      end if;
+    end while;
+    kMax := 0;
+    for kk range 1 to kLim do
+      baseIdx := (kk - 1) * kk div 2;
+      for s range 0 to kk - 1 do
+        v := buf[baseIdx + (bufPos[kk] + s) mod kk + 1];
+        patterns[baseIdx + s + 1] := v;
+        if v <> 1 and kk > kMax then
+          kMax := kk;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: finalSum (in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: r0 is 0;
+    var integer: d is 0;
+    var integer: r is 0;
+    var integer: k is 0;
+    var integer: prod is 1;
+    var integer: v is 0;
+  begin
+    r0 := m - endT - 1;
+    total := 0;
+    for d range 0 to kMax - 1 do
+      r := r0 - d;
+      if patterns[(d + 1 - 1) * (d + 1) div 2 + (r mod (d + 1)) + 1] <> 1 then
+        prod := 1;
+        for k range kMax downto d + 1 do
+          v := patterns[(k - 1) * k div 2 + (r mod k) + 1];
+          if v <> 1 then
+            prod := (prod * v) mod MOD;
+          end if;
+        end for;
+        total := (total + prod) mod MOD;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(directSum(5, 3) = 21, "S(5,3) = 21");
+    check(directSum(10, 100) = 257, "S(10,100) = 257");
+    periodicSolve(10000);
+    check(finalSum(10000000000000000) = 865849519, "problem 823");
+    finishTests("problem_823");
+  end func;

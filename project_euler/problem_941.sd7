@@ -1,0 +1,461 @@
+(********************************************************************)
+(*  de Bruijn's Combination Lock                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_941      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LCG_MUL is 920461;
+const integer: LCG_ADD is 800217387569;
+const integer: MOD_1E12 is 1000000000000;
+const integer: MAX_COUNT is 10000000;
+const integer: BIG_MOD is 1000000000000000000;
+
+(* ------------------------------------------------------------------ *)
+(* Rank machinery for fixed alphabet size gK and word length gN       *)
+(* ------------------------------------------------------------------ *)
+
+var integer: gK is 10;
+var integer: gN is 12;
+var array integer: powK is 13 times 0;      (* powK[i+1] = k^i *)
+var array integer: neckRep is 13 times 0;
+var array integer: prevNeck is 13 times 0;
+var array integer: tNeck is 13 times 0;
+var array integer: vVals is 13 times 0;
+var array integer: bMat is 169 times 0;     (* 13 x 13, flat *)
+var array integer: sufMat is 169 times 0;   (* 13 x 13, flat *)
+
+const func integer: bAt (in integer: i, in integer: j) is func
+  result
+    var integer: x is 0;
+  begin
+    x := bMat[i * 13 + j + 1];
+  end func;
+
+const func integer: sufAt (in integer: i, in integer: j) is func
+  result
+    var integer: x is 0;
+  begin
+    x := sufMat[i * 13 + j + 1];
+  end func;
+
+const proc: setB (in integer: i, in integer: j, in integer: x) is func
+  begin
+    bMat[i * 13 + j + 1] := x;
+  end func;
+
+const proc: setSuf (in integer: i, in integer: j, in integer: x) is func
+  begin
+    sufMat[i * 13 + j + 1] := x;
+  end func;
+
+const proc: setupRank is func
+  local
+    var integer: i is 0;
+  begin
+    powK := 13 times 0;
+    powK[1] := 1;
+    for i range 1 to gN do
+      powK[i + 1] := powK[i] * gK;
+    end for;
+  end func;
+
+(* Length of the longest prefix of w[1..n] that is a Lyndon word. *)
+const func integer: lynLen (in array integer: w) is func
+  result
+    var integer: p is 1;
+  local
+    var integer: i is 2;
+    var boolean: stop is FALSE;
+  begin
+    p := 1;
+    i := 2;
+    while i <= gN and not stop do
+      if w[i] < w[i - p] then
+        stop := TRUE;
+      elsif w[i] > w[i - p] then
+        p := i;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: isNecklace (in array integer: w) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: p is 1;
+    var integer: i is 2;
+  begin
+    p := 1;
+    for i range 2 to gN do
+      if w[i] < w[i - p] then
+        ok := FALSE;
+      elsif w[i] > w[i - p] then
+        p := i;
+      end if;
+    end for;
+    ok := ok and (gN mod p = 0);
+  end func;
+
+(* out[1..n] = largest necklace <= w[1..n]. *)
+const proc: largestNecklace (in array integer: w, inout array integer: out) is func
+  local
+    var integer: i is 0;
+    var integer: p is 0;
+  begin
+    for i range 1 to gN do
+      out[i] := w[i];
+    end for;
+    while not isNecklace(out) do
+      p := lynLen(out);
+      out[p] -:= 1;
+      for i range p + 1 to gN do
+        out[i] := gK;
+      end for;
+    end while;
+  end func;
+
+(* Number of strings whose necklace is <= w[1..n]. *)
+const func integer: countT (in array integer: w) is func
+  result
+    var integer: tot is 0;
+  local
+    var integer: t is 0;
+    var integer: j is 0;
+    var integer: s is 0;
+    var integer: i is 0;
+    var integer: b0 is 0;
+    var integer: sfx is 0;
+    var integer: rowBase is 0;
+    var integer: sufBase is 0;
+    var integer: nxt is 0;
+    var integer: colIdx is 0;
+    var integer: cur is 0;
+  begin
+    largestNecklace(w, tNeck);
+
+    bMat[1] := 1;
+    for t range 1 to gN do
+      rowBase := t * 13 + 1;
+      nxt := 0;
+      colIdx := 1;
+      bMat[rowBase + t] := 0;
+      for j range t - 1 downto 0 do
+        cur := nxt + (gK - tNeck[j + 1]) * bMat[colIdx];
+        bMat[rowBase + j] := cur;
+        nxt := cur;
+        colIdx +:= 13;
+      end for;
+    end for;
+
+    for i range 2 to gN do
+      s := i;
+      sufBase := i * 13 + 1;
+      for j range i to gN do
+        if tNeck[j] > tNeck[j - s + 1] then
+          s := j + 1;
+        end if;
+        sufMat[sufBase + j] := j - s + 1;
+      end for;
+    end for;
+
+    (* vVals[m+1] = digits (tNeck[j]-1) for j=1..m+1 read as a base-gK number *)
+    vVals[1] := tNeck[1] - 1;
+    for j range 1 to gN - 1 do
+      vVals[j + 1] := vVals[j] * gK + (tNeck[j + 1] - 1);
+    end for;
+
+    tot := lynLen(tNeck);
+    for t range 1 to gN do
+      b0 := bMat[(t - 1) * 13 + 1];
+      tot +:= b0 * vVals[gN - t + 1];
+      for j range gN - t + 1 to gN - 1 do
+        if j < gN - t + 2 then
+          sfx := 0;
+        else
+          sfx := sufMat[(gN - t + 2) * 13 + j + 1];
+        end if;
+        if tNeck[j + 1] > tNeck[sfx + 1] then
+          tot +:= bMat[(gN - j + sfx) * 13 + sfx + 2] +
+                  (tNeck[j + 1] - tNeck[sfx + 1] - 1) * bMat[(gN - j - 1) * 13 + 1];
+        end if;
+      end for;
+    end for;
+  end func;
+
+(* 1-based rank (start position) of w in the lexicographically smallest
+   de Bruijn sequence of order gN over gK symbols. *)
+const proc: rankDb (in array integer: wIn, inout integer: rank) is func
+  local
+    var array integer: w is 13 times 0;
+    var array integer: myNeck is 13 times 0;
+    var array integer: prevTmp is 13 times 0;
+    var integer: t is 0;
+    var integer: j is 0;
+    var integer: s is 0;
+    var integer: i is 0;
+    var integer: j2 is 0;
+    var integer: r is 0;
+  begin
+    for i range 1 to gN do
+      w[i] := wIn[i];
+    end for;
+    t := 0;
+    while t < gN and w[t + 1] = gK do
+      incr(t);
+    end while;
+    j := t;
+    while j < gN and w[j + 1] = 1 do
+      incr(j);
+    end while;
+    if t >= 1 and j = gN then
+      rank := powK[gN + 1] - t + 1;
+    elsif isNecklace(w) then
+      rank := 1 - lynLen(w) + countT(w);
+    else
+      for i range 1 to gN do
+        myNeck[i] := w[i];
+      end for;
+      s := 0;
+      while not isNecklace(myNeck) do
+        incr(s);
+        for i range 1 to gN do
+          j2 := i + s;
+          if j2 <= gN then
+            myNeck[i] := w[j2];
+          else
+            myNeck[i] := w[j2 - gN];
+          end if;
+        end for;
+      end while;
+      if s <> t then
+        rankDb(myNeck, r);
+        rank := r + lynLen(myNeck) - s;
+      elsif lynLen(myNeck) < gN then
+        rankDb(myNeck, r);
+        rank := r - s;
+      else
+        for i range gN - s + 1 to gN do
+          myNeck[i] := 1;
+        end for;
+        largestNecklace(myNeck, prevTmp);
+        rankDb(prevTmp, r);
+        rank := r + lynLen(prevTmp) - s;
+      end if;
+    end if;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Small de Bruijn generator (used for self tests)                    *)
+(* ------------------------------------------------------------------ *)
+
+var array integer: dbA is 0 times 0;
+var array integer: dbSeq is 0 times 0;
+
+const proc: dbRec (in integer: t, in integer: p, in integer: kk, in integer: nn) is func
+  local
+    var integer: j is 0;
+  begin
+    if t > nn then
+      if nn mod p = 0 then
+        for j range 1 to p do
+          dbSeq &:= dbA[j + 1];
+        end for;
+      end if;
+    else
+      dbA[t + 1] := dbA[t - p + 1];
+      dbRec(t + 1, p, kk, nn);
+      for j range dbA[t - p + 1] + 1 to kk - 1 do
+        dbA[t + 1] := j;
+        dbRec(t + 1, t, kk, nn);
+      end for;
+    end if;
+  end func;
+
+(* Linearized lexicographically smallest de Bruijn sequence. *)
+const func string: deBruijnSequence (in integer: kk, in integer: nn) is func
+  result
+    var string: s is "";
+  local
+    var integer: i is 0;
+  begin
+    dbA := (kk * nn + 1) times 0;
+    dbSeq := 0 times 0;
+    dbRec(1, 1, kk, nn);
+    s := "";
+    for i range 1 to length(dbSeq) do
+      s &:= str(dbSeq[i]);
+    end for;
+    s &:= s[1 .. nn - 1];
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* LCG values and digit conversion                                    *)
+(* ------------------------------------------------------------------ *)
+
+var array integer: digits4 is 40000 times 0;
+
+const proc: initDigits4 is func
+  local
+    var integer: x is 0;
+  begin
+    for x range 0 to 9999 do
+      digits4[x * 4 + 1] := x div 1000 + 1;
+      digits4[x * 4 + 2] := (x div 100) mod 10 + 1;
+      digits4[x * 4 + 3] := (x div 10) mod 10 + 1;
+      digits4[x * 4 + 4] := x mod 10 + 1;
+    end for;
+  end func;
+
+const proc: intToWord (in integer: x, inout array integer: w) is func
+  local
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: lo is 0;
+  begin
+    hi := x div 100000000;
+    mid := (x div 10000) mod 10000;
+    lo := x mod 10000;
+    w[1] := digits4[hi * 4 + 1];
+    w[2] := digits4[hi * 4 + 2];
+    w[3] := digits4[hi * 4 + 3];
+    w[4] := digits4[hi * 4 + 4];
+    w[5] := digits4[mid * 4 + 1];
+    w[6] := digits4[mid * 4 + 2];
+    w[7] := digits4[mid * 4 + 3];
+    w[8] := digits4[mid * 4 + 4];
+    w[9] := digits4[lo * 4 + 1];
+    w[10] := digits4[lo * 4 + 2];
+    w[11] := digits4[lo * 4 + 3];
+    w[12] := digits4[lo * 4 + 4];
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Sorting and F(N)                                                   *)
+(* ------------------------------------------------------------------ *)
+
+var array integer: keyArr is 0 times 0;
+var array integer: valArr is 0 times 0;
+var array integer: keyTmp is 0 times 0;
+var array integer: valTmp is 0 times 0;
+
+const proc: radixPass (in array integer: srcK, in array integer: srcV,
+                       inout array integer: dstK, inout array integer: dstV,
+                       in integer: n, in integer: shift) is func
+  local
+    var array integer: counts is 65537 times 0;
+    var integer: i is 0;
+    var integer: b is 0;
+    var integer: total is 0;
+    var integer: c is 0;
+    var integer: p is 0;
+  begin
+    counts := 65537 times 0;
+    for i range 1 to n do
+      b := (srcK[i] >> shift) mod 65536;
+      counts[b + 1] +:= 1;
+    end for;
+    total := 0;
+    for b range 0 to 65535 do
+      c := counts[b + 1];
+      counts[b + 1] := total;
+      total +:= c;
+    end for;
+    for i range 1 to n do
+      b := (srcK[i] >> shift) mod 65536;
+      p := counts[b + 1] + 1;
+      dstK[p] := srcK[i];
+      dstV[p] := srcV[i];
+      counts[b + 1] := p;
+    end for;
+  end func;
+
+(* LSD radix sort of (keyArr, valArr); result ends in (keyTmp, valTmp). *)
+const proc: radixSort (in integer: n) is func
+  begin
+    radixPass(keyArr, valArr, keyTmp, valTmp, n, 0);
+    radixPass(keyTmp, valTmp, keyArr, valArr, n, 16);
+    radixPass(keyArr, valArr, keyTmp, valTmp, n, 32);
+  end func;
+
+(* F(count) modulo modulus. *)
+const proc: computeF (in integer: cnt, in integer: modulus, inout integer: answer) is func
+  local
+    var integer: a is 0;
+    var integer: i is 0;
+    var array integer: w is 13 times 0;
+    var integer: rank is 0;
+  begin
+    keyArr := cnt times 0;
+    valArr := cnt times 0;
+    keyTmp := cnt times 0;
+    valTmp := cnt times 0;
+    a := 0;
+    for i range 1 to cnt do
+      a := (LCG_MUL * a + LCG_ADD) mod MOD_1E12;
+      intToWord(a, w);
+      rankDb(w, rank);
+      keyArr[i] := rank;
+      valArr[i] := a;
+    end for;
+    radixSort(cnt);
+    answer := 0;
+    for i range 1 to cnt do
+      answer := (answer + i * (valTmp[i] mod modulus)) mod modulus;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var string: db2 is "";
+    var array integer: w is 13 times 0;
+    var integer: x is 0;
+    var integer: i is 0;
+    var integer: idx is 0;
+    var integer: rank is 0;
+    var integer: ans is 0;
+    var string: binStr is "";
+  begin
+    initDigits4;
+
+    check(deBruijnSequence(3, 2) = "0010211220", "C(3,2) = 0010211220");
+
+    (* Rank must match the direct position in the de Bruijn sequence: k=2, n=4. *)
+    gK := 2;
+    gN := 4;
+    setupRank;
+    db2 := deBruijnSequence(2, 4);
+    for x range 0 to 15 do
+      w := 13 times 0;
+      binStr := "";
+      for i range 1 to 4 do
+        if (x >> (4 - i)) mod 2 = 1 then
+          w[i] := 2;
+          binStr &:= "1";
+        else
+          w[i] := 1;
+          binStr &:= "0";
+        end if;
+      end for;
+      rankDb(w, rank);
+      idx := pos(db2, binStr);
+      check(idx > 0 and rank = idx, "rank matches position");
+    end for;
+
+    gK := 10;
+    gN := 12;
+    setupRank;
+    computeF(2, BIG_MOD, ans);
+    check(ans = 2194210461325, "F(2) = 2194210461325");
+    computeF(10, BIG_MOD, ans);
+    check(ans = 32698850376317, "F(10) = 32698850376317");
+    computeF(MAX_COUNT, 1234567891, ans);
+    check(ans = 1068765750, "problem 941");
+    finishTests("problem_941");
+  end func;
+
+
+
+

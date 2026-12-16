@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Box-Ball System                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_426      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: SEED_START is 290797;
+const integer: SEED_MOD is 50515093;
+const integer: INFINITE_RUN is 1000000000000000000;
+
+const proc: absorbRun (inout array integer: stackSym,
+    inout array integer: stackLen, inout integer: top,
+    inout integer: sumSq, in integer: sym, in integer: runLength) is func
+  local
+    var integer: k is 0;
+    var integer: curSym is 0;
+    var integer: curLen is 0;
+  begin
+    if stackSym[top] = sym then
+      stackLen[top] +:= runLength;
+    else
+      top +:= 1;
+      if top <= length(stackSym) then
+        stackSym[top] := sym;
+        stackLen[top] := runLength;
+      else
+        stackSym &:= sym;
+        stackLen &:= runLength;
+      end if;
+    end if;
+
+    while top >= 2 and stackLen[top] >= stackLen[top - 1] do
+      k := stackLen[top - 1];
+      sumSq +:= k * k;
+
+      curSym := stackSym[top];
+      curLen := stackLen[top] - k;
+      top -:= 2;
+
+      if curLen > 0 then
+        if stackSym[top] = curSym then
+          stackLen[top] +:= curLen;
+        else
+          top +:= 1;
+          if top <= length(stackSym) then
+            stackSym[top] := curSym;
+            stackLen[top] := curLen;
+          else
+            stackSym &:= curSym;
+            stackLen &:= curLen;
+          end if;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: solitonSumSquaresFromRuns (in array integer: runs) is func
+  result
+    var integer: sumSq is 0;
+  local
+    var array integer: stackSym is 0 times 0;
+    var array integer: stackLen is 0 times 0;
+    var integer: top is 1;
+    var integer: totalBalls is 0;
+    var integer: curSym is 1;
+    var integer: runLength is 0;
+  begin
+    stackSym &:= 0;
+    stackLen &:= INFINITE_RUN;
+
+    for runLength range runs do
+      if curSym = 1 then
+        totalBalls +:= runLength;
+      end if;
+      absorbRun(stackSym, stackLen, top, sumSq, curSym, runLength);
+      curSym := 1 - curSym;
+    end for;
+
+    absorbRun(stackSym, stackLen, top, sumSq, 0, totalBalls + 100);
+  end func;
+
+const func integer: solitonSumSquaresFromT (in integer: n) is func
+  result
+    var integer: sumSq is 0;
+  local
+    var array integer: stackSym is 0 times 0;
+    var array integer: stackLen is 0 times 0;
+    var integer: top is 1;
+    var integer: totalBalls is 0;
+    var integer: curSym is 1;
+    var integer: s is SEED_START;
+    var integer: runLength is 0;
+    var integer: i is 0;
+  begin
+    stackSym &:= 0;
+    stackLen &:= INFINITE_RUN;
+
+    for i range 0 to n do
+      runLength := (s mod 64) + 1;
+      if curSym = 1 then
+        totalBalls +:= runLength;
+      end if;
+      absorbRun(stackSym, stackLen, top, sumSq, curSym, runLength);
+      s := (s * s) mod SEED_MOD;
+      curSym := 1 - curSym;
+    end for;
+
+    absorbRun(stackSym, stackLen, top, sumSq, 0, totalBalls + 100);
+  end func;
+
+const proc: main is func
+  begin
+    check(solitonSumSquaresFromRuns([] (2, 2, 2, 1, 2)) = 14,
+        "statement example (2,2,2,1,2)");
+    check(solitonSumSquaresFromT(10) = 8912,
+        "statement example t0..t10");
+    check(solitonSumSquaresFromT(10000000) = 31591886008,
+        "problem 426");
+    finishTests("problem_426");
+  end func;

@@ -1,0 +1,143 @@
+(********************************************************************)
+(*  Incomplete Words II                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_658     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: powMod (in integer: base0, in integer: exp0) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: base is 0;
+    var integer: exp is 0;
+  begin
+    base := base0 mod MOD;
+    exp := exp0;
+    while exp > 0 do
+      if odd(exp) then
+        res := (res * base) mod MOD;
+      end if;
+      base := (base * base) mod MOD;
+      exp := exp div 2;
+    end while;
+  end func;
+
+(*
+   S(k, n) = sum_{alpha=1..k} I(alpha, n)  (mod MOD), in O(k) time
+   and memory.  Uses Fermat's little theorem, a linear sieve for all
+   x^e mod MOD, and a binomial generating-function identity for the
+   coefficient of each geometric sum G(m).
+*)
+const func integer: sFast (in integer: k, in integer: n) is func
+  result
+    var integer: ans is 0;
+  local
+    var array integer: inv is 0 times 0;
+    var array integer: powerMod is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var integer: limit is 0;
+    var integer: exp is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: v is 0;
+    var integer: pi is 0;
+    var integer: m is 0;
+    var integer: geom is 0;
+    var integer: coef is 0;
+    var integer: inv2 is 0;
+    var integer: inv2pow is 0;
+    var integer: neg2 is 0;
+    var integer: k1 is 0;
+    var integer: sign is 0;
+    var integer: term is 0;
+    var integer: prefix is 0;
+    var integer: n1 is 0;
+  begin
+    if k > 0 then
+      limit := k - 1;
+      exp := (n + 1) mod (MOD - 1);
+
+      inv := (k + 2) times 0;
+      inv[1] := 1;
+      for i range 2 to k + 1 do
+        inv[i] := (MOD - (MOD div i) * inv[MOD mod i] mod MOD) mod MOD;
+      end for;
+
+      (* Linear sieve: powerMod[x + 1] = x^exp mod MOD for x = 0..limit. *)
+      powerMod := (limit + 2) times 0;
+      if limit >= 1 then
+        powerMod[2] := 1;
+      end if;
+      for i range 2 to limit do
+        if powerMod[i + 1] = 0 then
+          powerMod[i + 1] := powMod(i, exp);
+          primes &:= i;
+        end if;
+        pi := powerMod[i + 1];
+        j := 1;
+        while j <= length(primes) do
+          p := primes[j];
+          v := i * p;
+          if v > limit then
+            j := length(primes) + 1;
+          else
+            powerMod[v + 1] := (pi * powerMod[p + 1]) mod MOD;
+            if i mod p = 0 then
+              j := length(primes) + 1;
+            else
+              incr(j);
+            end if;
+          end if;
+        end while;
+      end for;
+
+      inv2 := (MOD + 1) div 2;
+      inv2pow := inv2;
+      neg2 := MOD - 2;
+      k1 := k + 1;
+      if odd(k) then
+        sign := 1;
+      else
+        sign := MOD - 1;
+      end if;
+
+      term := 1;
+      prefix := 1;
+      n1 := (n + 1) mod MOD;
+      ans := 0;
+      for m range 0 to limit do
+        if m = 0 then
+          geom := 1;
+        elsif m = 1 then
+          geom := n1;
+        else
+          geom := (((powerMod[m + 1] - 1) mod MOD) * inv[m - 1]) mod MOD;
+        end if;
+
+        coef := (1 - (inv2pow * ((1 - sign * prefix) mod MOD) mod MOD)) mod MOD;
+        ans := (ans + geom * coef) mod MOD;
+
+        if m < limit then
+          term := (term * (k1 - m)) mod MOD;
+          term := (term * inv[m + 1]) mod MOD;
+          term := (term * neg2) mod MOD;
+          prefix := (prefix + term) mod MOD;
+          inv2pow := (inv2pow * inv2) mod MOD;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(sFast(4, 4) = 406, "example S(4,4)");
+    check(sFast(8, 8) = 27902680, "example S(8,8)");
+    check(sFast(10, 100) = 983602076, "example S(10,100)");
+    check(sFast(10000000, 1000000000000) = 958280177, "problem 658");
+    finishTests("problem_658");
+  end func;

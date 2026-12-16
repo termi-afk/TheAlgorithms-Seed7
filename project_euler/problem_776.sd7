@@ -1,0 +1,191 @@
+(********************************************************************)
+(*  Digit Sum Division                                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "bigrat.s7i";
+  include "test.s7i";
+
+const integer: ARRSIZE is 175;
+
+const func array bigInteger: sumByDigitSumUpto (in integer: n) is func
+  result
+    var array bigInteger: sums is 0 times 0_;
+  local
+    var string: digits is "";
+    var integer: numDigits is 0;
+    var integer: maxSum is 0;
+    var array bigInteger: cntTight is ARRSIZE times 0_;
+    var array bigInteger: sumTight is ARRSIZE times 0_;
+    var array bigInteger: cntLoose is ARRSIZE times 0_;
+    var array bigInteger: sumLoose is ARRSIZE times 0_;
+    var array bigInteger: nCntTight is ARRSIZE times 0_;
+    var array bigInteger: nSumTight is ARRSIZE times 0_;
+    var array bigInteger: nCntLoose is ARRSIZE times 0_;
+    var array bigInteger: nSumLoose is ARRSIZE times 0_;
+    var integer: pos is 0;
+    var integer: lim is 0;
+    var integer: s is 0;
+    var integer: d is 0;
+    var integer: ns is 0;
+    var bigInteger: c is 0_;
+    var bigInteger: v10 is 0_;
+  begin
+    digits := str(n);
+    numDigits := length(digits);
+    maxSum := 9 * numDigits;
+    cntTight := ARRSIZE times 0_;
+    sumTight := ARRSIZE times 0_;
+    cntLoose := ARRSIZE times 0_;
+    sumLoose := ARRSIZE times 0_;
+    cntTight[1] := 1_;
+    for pos range 1 to numDigits do
+      lim := ord(digits[pos]) - ord('0');
+      nCntTight := ARRSIZE times 0_;
+      nSumTight := ARRSIZE times 0_;
+      nCntLoose := ARRSIZE times 0_;
+      nSumLoose := ARRSIZE times 0_;
+
+      for s range 0 to maxSum do
+        c := cntLoose[s + 1];
+        if c <> 0_ then
+          v10 := sumLoose[s + 1] * 10_;
+          for d range 0 to 9 do
+            ns := s + d;
+            nCntLoose[ns + 1] +:= c;
+            nSumLoose[ns + 1] +:= v10 + c * bigInteger(d);
+          end for;
+        end if;
+      end for;
+
+      for s range 0 to maxSum do
+        c := cntTight[s + 1];
+        if c <> 0_ then
+          v10 := sumTight[s + 1] * 10_;
+          for d range 0 to lim do
+            ns := s + d;
+            if d = lim then
+              nCntTight[ns + 1] +:= c;
+              nSumTight[ns + 1] +:= v10 + c * bigInteger(d);
+            else
+              nCntLoose[ns + 1] +:= c;
+              nSumLoose[ns + 1] +:= v10 + c * bigInteger(d);
+            end if;
+          end for;
+        end if;
+      end for;
+
+      cntTight := nCntTight;
+      sumTight := nSumTight;
+      cntLoose := nCntLoose;
+      sumLoose := nSumLoose;
+    end for;
+
+    sums := (maxSum + 1) times 0_;
+    for s range 0 to maxSum do
+      sums[s + 1] := sumTight[s + 1] + sumLoose[s + 1];
+    end for;
+  end func;
+
+const func bigRational: fRational (in integer: n) is func
+  result
+    var bigRational: total is bigRational.value;
+  local
+    var array bigInteger: sums is 0 times 0_;
+    var integer: ds is 0;
+  begin
+    sums := sumByDigitSumUpto(n);
+    for ds range 1 to length(sums) - 1 do
+      if sums[ds + 1] <> 0_ then
+        total := total + sums[ds + 1] / bigInteger(ds);
+      end if;
+    end for;
+  end func;
+
+const func string: formatScientific (in bigInteger: num, in bigInteger: den,
+                                     in integer: sig) is func
+  result
+    var string: stri is "";
+  local
+    var bigInteger: ip is 0_;
+    var integer: e is 0;
+    var integer: power is 0;
+    var bigInteger: scaledNum is 0_;
+    var bigInteger: scaledDen is 0_;
+    var bigInteger: mant is 0_;
+    var bigInteger: limit is 0_;
+    var string: digits is "";
+    var bigInteger: t is 0_;
+    var integer: k is 0;
+  begin
+    if num = 0_ then
+      stri := "0.";
+      for k range 2 to sig do
+        stri &:= "0";
+      end for;
+      stri &:= "e0";
+    else
+      ip := num div den;
+      if ip > 0_ then
+        e := length(str(ip)) - 1;
+      else
+        k := 0;
+        t := num;
+        while t < den do
+          t := t * 10_;
+          incr(k);
+        end while;
+        e := -k;
+      end if;
+
+      power := (sig - 1) - e;
+      if power >= 0 then
+        scaledNum := num * (10_ ** power);
+        scaledDen := den;
+      else
+        scaledNum := num;
+        scaledDen := den * (10_ ** (-power));
+      end if;
+
+      mant := (2_ * scaledNum + scaledDen) div (2_ * scaledDen);
+      limit := 10_ ** sig;
+      if mant >= limit then
+        mant := mant div 10_;
+        incr(e);
+      end if;
+
+      digits := str(mant);
+      while length(digits) < sig do
+        digits := "0" & digits;
+      end while;
+      if sig = 1 then
+        stri := digits;
+      else
+        stri := digits[1 .. 1] & "." & digits[2 .. length(digits)];
+      end if;
+      stri &:= "e" & str(e);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var bigRational: fr is bigRational.value;
+  begin
+    fr := fRational(10);
+    check(fr.numerator = 19_ * fr.denominator, "F(10) = 19");
+
+    fr := fRational(123);
+    check(formatScientific(fr.numerator, fr.denominator, 13) = "1.187764610390e3",
+          "F(123)");
+
+    fr := fRational(12345);
+    check(formatScientific(fr.numerator, fr.denominator, 13) = "4.855801996238e6",
+          "F(12345)");
+
+    fr := fRational(1234567890123456789);
+    check(formatScientific(fr.numerator, fr.denominator, 13) = "9.627509725002e33",
+          "problem 776");
+
+    finishTests("problem_776");
+  end func;

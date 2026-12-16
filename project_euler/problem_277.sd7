@@ -1,0 +1,78 @@
+(********************************************************************)
+(*  A Modified Collatz Sequence                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_277      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: isGood (in integer: start, in string: sequence) is func
+  result
+    var boolean: good is TRUE;
+  local
+    var integer: x is 0;
+    var integer: idx is 1;
+  begin
+    x := start;
+    while idx <= length(sequence) and good do
+      if x mod 3 = 0 then
+        if sequence[idx] <> 'D' then
+          good := FALSE;
+        end if;
+        x := x div 3;
+      elsif x mod 3 = 1 then
+        if sequence[idx] <> 'U' then
+          good := FALSE;
+        end if;
+        x := (4 * x + 2) div 3;
+      else
+        if sequence[idx] <> 'd' then
+          good := FALSE;
+        end if;
+        x := (2 * x - 1) div 3;
+      end if;
+      incr(idx);
+    end while;
+  end func;
+
+const func integer: solve (in integer: start, in string: sequence) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: current is 0;
+    var integer: stepSize is 1;
+    var integer: prefixLen is 1;
+    var integer: iterations is 0;
+    var boolean: good is FALSE;
+    var boolean: failed is FALSE;
+    var string: partial is "";
+  begin
+    current := start;
+    stepSize := 1;
+    while prefixLen <= length(sequence) and not failed do
+      partial := sequence[1 .. prefixLen];
+      iterations := 0;
+      good := isGood(current, partial);
+      while not good and iterations < 100 do
+        current +:= stepSize;
+        incr(iterations);
+        good := isGood(current, partial);
+      end while;
+      if not good then
+        failed := TRUE;
+      else
+        stepSize *:= 3;
+      end if;
+      incr(prefixLen);
+    end while;
+    if not failed then
+      answer := current;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000000, "DdDddUUdDD") = 1004064, "example sequence");
+    check(solve(1000000000000000, "UDDDUdddDDUDDddDdDddDDUDDdUUDd") = 1125977393124310, "problem 277");
+    finishTests("problem_277");
+  end func;

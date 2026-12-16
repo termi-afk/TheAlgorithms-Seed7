@@ -1,0 +1,615 @@
+(********************************************************************)
+(*  Consonant Circle Crossing                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/983             *)
+(*                                                                  *)
+(*  A perfect consonant set of n circles is searched in the family  *)
+(*  of parity-subset constructions: with k oriented radius vectors, *)
+(*  the centres are all even subset sums, giving 2^(k-1) circles.   *)
+(*  For each radius squared m we take the lattice points on        *)
+(*  x^2 + y^2 = m, pair antipodal points, and depth-first search   *)
+(*  for k oriented vectors whose circles have exactly n harmony    *)
+(*  points, no tangencies, and a connected intersection graph.     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bitset.s7i";
+  include "test.s7i";
+
+const integer: OFF is 32768;      (* 1 << 15 *)
+const integer: PACK is 131072;    (* 1 << 17 *)
+const integer: HT_SIZE is 65536;
+
+var bitset: deltas is EMPTY_SET;
+
+var array integer: circleX is 0 times 0;
+var array integer: circleY is 0 times 0;
+var integer: circleLen is 0;
+
+var array integer: pairIdx1 is 0 times 0;
+var array integer: pairIdx2 is 0 times 0;
+var integer: numPairs is 0;
+
+var array integer: selX is 0 times 0;
+var array integer: selY is 0 times 0;
+var integer: selCount is 0;
+
+var integer: dfsK is 0;
+var array integer: dfsMasks is 0 times 0;
+var integer: dfsNumMasks is 0;
+var integer: dfsN is 0;
+var boolean: dFound is FALSE;
+
+var array integer: htKey is HT_SIZE times 0;
+var array integer: htVal is HT_SIZE times 0;
+var array integer: htHead is HT_SIZE times 0;
+
+const func integer: encode (in integer: x, in integer: y) is func
+  result
+    var integer: code is 0;
+  begin
+    code := (x + OFF) * PACK + (y + OFF);
+  end func;
+
+const func integer: isqrtInt (in integer: m) is func
+  result
+    var integer: r is 0;
+  begin
+    while (r + 1) * (r + 1) <= m do
+      incr(r);
+    end while;
+  end func;
+
+const func integer: antipodalPairCount (in integer: m) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: x is 0;
+    var integer: product is 1;
+    var integer: p is 3;
+    var integer: exponent is 0;
+    var boolean: bad is FALSE;
+  begin
+    x := m;
+    while x mod 2 = 0 do
+      x := x div 2;
+    end while;
+    while p * p <= x and not bad do
+      if x mod p = 0 then
+        exponent := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(exponent);
+        end while;
+        if p mod 4 = 1 then
+          product *:= exponent + 1;
+        elsif exponent mod 2 = 1 then
+          bad := TRUE;
+        end if;
+      end if;
+      p +:= 2;
+    end while;
+    if not bad then
+      if x > 1 then
+        if x mod 4 = 1 then
+          product *:= 2;
+        elsif x mod 4 = 3 then
+          bad := TRUE;
+        end if;
+      end if;
+    end if;
+    if bad then
+      answer := 0;
+    else
+      answer := 2 * product;
+    end if;
+  end func;
+
+const proc: setCirclePoints (in integer: m) is func
+  local
+    var integer: lim is 0;
+    var integer: x is 0;
+    var integer: y2 is 0;
+    var integer: y is 0;
+  begin
+    lim := isqrtInt(m);
+    circleX := 0 times 0;
+    circleY := 0 times 0;
+    for x range -lim to lim do
+      y2 := m - x * x;
+      if y2 >= 0 then
+        y := isqrtInt(y2);
+        if y * y = y2 then
+          circleX &:= x;
+          circleY &:= y;
+          if y <> 0 then
+            circleX &:= x;
+            circleY &:= -y;
+          end if;
+        end if;
+      end if;
+    end for;
+    circleLen := length(circleX);
+  end func;
+
+const proc: sortCirclePoints is func
+  local
+    var array integer: codes is 0 times 0;
+    var integer: i is 0;
+  begin
+    codes := 0 times 0;
+    for i range 1 to circleLen do
+      codes &:= encode(circleX[i], circleY[i]);
+    end for;
+    codes := sort(codes);
+    circleX := circleLen times 0;
+    circleY := circleLen times 0;
+    for i range 1 to circleLen do
+      circleX[i] := codes[i] div PACK - OFF;
+      circleY[i] := codes[i] mod PACK - OFF;
+    end for;
+  end func;
+
+const proc: setOppositePairs is func
+  local
+    var array boolean: used is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+  begin
+    used := circleLen times FALSE;
+    pairIdx1 := 0 times 0;
+    pairIdx2 := 0 times 0;
+    for i range 1 to circleLen do
+      if not used[i] then
+        cx := -circleX[i];
+        cy := -circleY[i];
+        j := 1;
+        while j <= circleLen and (circleX[j] <> cx or circleY[j] <> cy) do
+          incr(j);
+        end while;
+        used[i] := TRUE;
+        if j <= circleLen then
+          used[j] := TRUE;
+        end if;
+        pairIdx1 &:= i;
+        pairIdx2 &:= j;
+      end if;
+    end for;
+    numPairs := length(pairIdx1);
+  end func;
+
+const proc: buildDeltas is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    deltas := EMPTY_SET;
+    for i range 1 to circleLen do
+      for j range 1 to circleLen do
+        if i <> j then
+          incl(deltas, encode(circleX[i] - circleX[j], circleY[i] - circleY[j]));
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func boolean: passesFourVectorPrune (in integer: vx, in integer: vy) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+    var integer: sg1 is 1;
+    var integer: sg2 is 1;
+    var integer: x1 is 0;
+    var integer: y1 is 0;
+    var integer: x2 is 0;
+    var integer: y2 is 0;
+    var integer: xx is 0;
+    var integer: yy is 0;
+  begin
+    if selCount >= 3 then
+      for i range 1 to selCount - 2 do
+        for j range i + 1 to selCount - 1 do
+          for k range j + 1 to selCount do
+            for s1 range 1 to 2 do
+              if s1 = 1 then
+                sg1 := 1;
+              else
+                sg1 := -1;
+              end if;
+              x1 := vx + sg1 * selX[i];
+              y1 := vy + sg1 * selY[i];
+              for s2 range 1 to 2 do
+                if s2 = 1 then
+                  sg2 := 1;
+                else
+                  sg2 := -1;
+                end if;
+                x2 := x1 + sg2 * selX[j];
+                y2 := y1 + sg2 * selY[j];
+                xx := x2 + selX[k];
+                yy := y2 + selY[k];
+                if (xx <> 0 or yy <> 0) and encode(xx, yy) in deltas then
+                  ok := FALSE;
+                end if;
+                xx := x2 - selX[k];
+                yy := y2 - selY[k];
+                if (xx <> 0 or yy <> 0) and encode(xx, yy) in deltas then
+                  ok := FALSE;
+                end if;
+              end for;
+            end for;
+          end for;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func integer: popcount (in integer: x) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: v is 0;
+  begin
+    v := x;
+    while v <> 0 do
+      if v mod 2 = 1 then
+        incr(cnt);
+      end if;
+      v := v div 2;
+    end while;
+  end func;
+
+const proc: setEvenMasks (in integer: k) is func
+  local
+    var integer: mask is 0;
+  begin
+    dfsMasks := 0 times 0;
+    for mask range 0 to 2 ** k - 1 do
+      if popcount(mask) mod 2 = 0 then
+        dfsMasks &:= mask;
+      end if;
+    end for;
+    dfsNumMasks := length(dfsMasks);
+  end func;
+
+const func integer: hashOf (in integer: hkey) is func
+  result
+    var integer: h is 0;
+  begin
+    h := ((hkey mod 65536) * 40503 + (hkey div 65536) * 12345) mod 65536 + 1;
+  end func;
+
+const func boolean: quickHarmony (in integer: n) is func
+  result
+    var boolean: ok is FALSE;
+  local
+    var integer: mi is 0;
+    var integer: pi is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var integer: hkey is 0;
+    var integer: h is 0;
+    var integer: harmony is 0;
+    var integer: mask is 0;
+    var integer: bit is 0;
+  begin
+    htKey := HT_SIZE times 0;
+    for mi range 1 to dfsNumMasks do
+      mask := dfsMasks[mi];
+      cx := 0;
+      cy := 0;
+      for bit range 1 to dfsK do
+        if (mask div (2 ** (bit - 1))) mod 2 = 1 then
+          cx +:= selX[bit];
+          cy +:= selY[bit];
+        end if;
+      end for;
+      for pi range 1 to circleLen do
+        hkey := encode(cx + circleX[pi], cy + circleY[pi]);
+        h := hashOf(hkey);
+        while htKey[h] <> 0 and htKey[h] <> hkey do
+          h := h mod HT_SIZE + 1;
+        end while;
+        if htKey[h] = 0 then
+          htKey[h] := hkey;
+          htVal[h] := 1;
+        elsif htVal[h] = 1 then
+          htVal[h] := 2;
+          incr(harmony);
+        else
+          htVal[h] +:= 1;
+        end if;
+      end for;
+    end for;
+    ok := harmony = n;
+  end func;
+
+const func integer: findRoot (inout array integer: parent, in integer: x0) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := x0;
+    while parent[x] <> x do
+      parent[x] := parent[parent[x]];
+      x := parent[x];
+    end while;
+    root := x;
+  end func;
+
+const proc: unionSets (inout array integer: parent, inout array integer: size, in integer: a, in integer: b) is func
+  local
+    var integer: ra is 0;
+    var integer: rb is 0;
+    var integer: tmp is 0;
+  begin
+    ra := findRoot(parent, a);
+    rb := findRoot(parent, b);
+    if ra <> rb then
+      if size[ra] < size[rb] then
+        tmp := ra;
+        ra := rb;
+        rb := tmp;
+      end if;
+      parent[rb] := ra;
+      size[ra] +:= size[rb];
+    end if;
+  end func;
+
+const func boolean: strictPerfect (in integer: n) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var array integer: maskList is 0 times 0;
+    var array integer: centerX is 0 times 0;
+    var array integer: centerY is 0 times 0;
+    var integer: mi is 0;
+    var integer: pi is 0;
+    var integer: ci is 0;
+    var integer: bit is 0;
+    var integer: mask is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var array integer: centerCodes is 0 times 0;
+    var bitset: centerSet is EMPTY_SET;
+    var array integer: tangentDiffs is 0 times 0;
+    var integer: other is 0;
+    var integer: hkey is 0;
+    var integer: h is 0;
+    var array integer: allKeys is 0 times 0;
+    var array integer: incNext is 0 times 0;
+    var array integer: incCenter is 0 times 0;
+    var integer: harmonyCount is 0;
+    var array integer: parent is 0 times 0;
+    var array integer: size is 0 times 0;
+    var integer: root is 0;
+    var integer: firstCenter is 0;
+    var integer: idx is 0;
+  begin
+    centerX := 0 times 0;
+    centerY := 0 times 0;
+    for mi range 1 to dfsNumMasks do
+      mask := dfsMasks[mi];
+      cx := 0;
+      cy := 0;
+      for bit range 1 to dfsK do
+        if (mask div (2 ** (bit - 1))) mod 2 = 1 then
+          cx +:= selX[bit];
+          cy +:= selY[bit];
+        end if;
+      end for;
+      centerX &:= cx;
+      centerY &:= cy;
+    end for;
+    centerCodes := 0 times 0;
+    centerSet := EMPTY_SET;
+    for ci range 1 to n do
+      hkey := encode(centerX[ci], centerY[ci]);
+      centerCodes &:= hkey;
+      incl(centerSet, hkey);
+    end for;
+    tangentDiffs := 0 times 0;
+    for pi range 1 to circleLen do
+      tangentDiffs &:= encode(2 * circleX[pi], 2 * circleY[pi]);
+    end for;
+    for ci range 1 to n do
+      for pi range 1 to length(tangentDiffs) do
+        other := centerCodes[ci] + tangentDiffs[pi];
+        if other in centerSet and centerCodes[ci] < other then
+          ok := FALSE;
+        end if;
+      end for;
+    end for;
+    if ok then
+      htKey := HT_SIZE times 0;
+      htVal := HT_SIZE times 0;
+      htHead := HT_SIZE times 0;
+      allKeys := 0 times 0;
+      incNext := 0 times 0;
+      incCenter := 0 times 0;
+      for ci range 1 to n do
+        for pi range 1 to circleLen do
+          hkey := encode(centerX[ci] + circleX[pi], centerY[ci] + circleY[pi]);
+          h := hashOf(hkey);
+          while htKey[h] <> 0 and htKey[h] <> hkey do
+            h := h mod HT_SIZE + 1;
+          end while;
+          if htKey[h] = 0 then
+            htKey[h] := hkey;
+            htVal[h] := 0;
+            htHead[h] := 0;
+            allKeys &:= hkey;
+          end if;
+          htVal[h] +:= 1;
+          incCenter &:= ci;
+          incNext &:= htHead[h];
+          htHead[h] := length(incCenter);
+        end for;
+      end for;
+      harmonyCount := 0;
+      for idx range 1 to length(allKeys) do
+        hkey := allKeys[idx];
+        h := hashOf(hkey);
+        while htKey[h] <> 0 and htKey[h] <> hkey do
+          h := h mod HT_SIZE + 1;
+        end while;
+        if htKey[h] = hkey and htVal[h] >= 2 then
+          incr(harmonyCount);
+        end if;
+      end for;
+      if harmonyCount <> n then
+        ok := FALSE;
+      else
+        parent := n times 0;
+        size := n times 1;
+        for ci range 1 to n do
+          parent[ci] := ci;
+        end for;
+        for idx range 1 to length(allKeys) do
+          hkey := allKeys[idx];
+          h := hashOf(hkey);
+          while htKey[h] <> 0 and htKey[h] <> hkey do
+            h := h mod HT_SIZE + 1;
+          end while;
+          if htKey[h] = hkey and htVal[h] >= 2 then
+            firstCenter := incCenter[htHead[h]];
+            pi := htHead[h];
+            while incNext[pi] <> 0 do
+              pi := incNext[pi];
+              unionSets(parent, size, firstCenter, incCenter[pi]);
+            end while;
+          end if;
+        end for;
+        root := findRoot(parent, 1);
+        for ci range 2 to n do
+          if findRoot(parent, ci) <> root then
+            ok := FALSE;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: dfs (in integer: start) is func
+  local
+    var integer: needed is 0;
+    var integer: pairIndex is 0;
+    var integer: choice is 0;
+    var integer: numChoices is 0;
+    var integer: vx is 0;
+    var integer: vy is 0;
+  begin
+    if selCount = dfsK then
+      if not dFound then
+        if quickHarmony(dfsN) then
+          if strictPerfect(dfsN) then
+            dFound := TRUE;
+          end if;
+        end if;
+      end if;
+    else
+      needed := dfsK - selCount;
+      pairIndex := start;
+      while pairIndex <= numPairs - needed + 1 and not dFound do
+        if selCount = 0 then
+          numChoices := 1;
+        else
+          numChoices := 2;
+        end if;
+        for choice range 1 to numChoices do
+          if not dFound then
+            if choice = 1 then
+              vx := circleX[pairIdx1[pairIndex]];
+              vy := circleY[pairIdx1[pairIndex]];
+            else
+              vx := circleX[pairIdx2[pairIndex]];
+              vy := circleY[pairIdx2[pairIndex]];
+            end if;
+            if passesFourVectorPrune(vx, vy) then
+              incr(selCount);
+              selX[selCount] := vx;
+              selY[selCount] := vy;
+              dfs(pairIndex + 1);
+              decr(selCount);
+            end if;
+          end if;
+        end for;
+        incr(pairIndex);
+      end while;
+    end if;
+  end func;
+
+const func boolean: hasUnitCoordinate is func
+  result
+    var boolean: ok is FALSE;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to circleLen do
+      if abs(circleX[i]) = 1 or abs(circleY[i]) = 1 then
+        ok := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: hasValidOrientedVectors (in integer: k) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    dfsK := k;
+    setEvenMasks(k);
+    dfsN := 2 ** (k - 1);
+    buildDeltas;
+    selX := k times 0;
+    selY := k times 0;
+    selCount := 0;
+    dFound := FALSE;
+    dfs(1);
+    ok := dFound;
+  end func;
+
+const func integer: minRadiusSqForParityFamily (in integer: k, in integer: mLimit,
+                                               in boolean: filtered) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: m is 1;
+    var integer: p is 0;
+    var boolean: found is FALSE;
+  begin
+    while m <= mLimit and not found do
+      p := antipodalPairCount(m);
+      if p >= k then
+        if not filtered or p = k or p = k + 2 then
+          setCirclePoints(m);
+          if not filtered or hasUnitCoordinate then
+            sortCirclePoints;
+            setOppositePairs;
+            if numPairs = p then
+              if hasValidOrientedVectors(k) then
+                answer := m;
+                found := TRUE;
+              end if;
+            end if;
+          end if;
+        end if;
+      end if;
+      incr(m);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(minRadiusSqForParityFamily(2, 20, FALSE) = 1, "R(2)^2 = 1");
+    check(minRadiusSqForParityFamily(3, 50, FALSE) = 5, "R(4)^2 = 5");
+    check(minRadiusSqForParityFamily(10, 20000, TRUE) = 6725, "problem 983");
+    finishTests("problem_983");
+  end func;
+

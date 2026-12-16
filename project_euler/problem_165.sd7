@@ -1,0 +1,136 @@
+(********************************************************************)
+(*  Intersections                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_165/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "hashsetof.s7i";
+  include "test.s7i";
+
+var integer: nextValueSeed is 290797;
+
+const func integer: nextValue is func
+  result
+    var integer: value is 0;
+  begin
+    nextValueSeed := (nextValueSeed * nextValueSeed) mod 50515093;
+    value := nextValueSeed mod 500;
+  end func;
+
+(* Python's round() rounds halfway cases to even. *)
+const func integer: pyRound (in float: x) is func
+  result
+    var integer: r is 0;
+  begin
+    r := round(x);
+    if abs(x - float(r)) = 0.5 and abs(r) mod 2 = 1 then
+      if r > 0 then
+        decr(r);
+      else
+        incr(r);
+      end if;
+    end if;
+  end func;
+
+const func hashset(string): countIntersections (in array integer: ax,
+                                               in array integer: ay,
+                                               in array integer: bx,
+                                               in array integer: by,
+                                               in integer: segmentCount) is func
+  result
+    var hashset(string): seen is hashset(string).value;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: s1x is 0;
+    var integer: s1y is 0;
+    var integer: s2x is 0;
+    var integer: s2y is 0;
+    var integer: det is 0;
+    var float: s is 0.0;
+    var float: t is 0.0;
+    var float: px is 0.0;
+    var float: py is 0.0;
+    var integer: qx is 0;
+    var integer: qy is 0;
+  begin
+    for i range 1 to segmentCount do
+      for j range 1 to i - 1 do
+        s1x := bx[i] - ax[i];
+        s1y := by[i] - ay[i];
+        s2x := bx[j] - ax[j];
+        s2y := by[j] - ay[j];
+        det := s1x * s2y - s2x * s1y;
+        if det <> 0 then
+          s := float(s1x * (ay[i] - ay[j]) - s1y * (ax[i] - ax[j]))
+               / float(det);
+          t := float(s2x * (ay[i] - ay[j]) - s2y * (ax[i] - ax[j]))
+               / float(det);
+          if s > 0.0 and s < 1.0 and t > 0.0 and t < 1.0 then
+            px := float(ax[i]) + t * float(s1x);
+            py := float(ay[i]) + t * float(s1y);
+            qx := pyRound(px / 1.0e-8);
+            qy := pyRound(py / 1.0e-8);
+            incl(seen, str(qx) & "," & str(qy));
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var array integer: ax is 0 times 0;
+    var array integer: ay is 0 times 0;
+    var array integer: bx is 0 times 0;
+    var array integer: by is 0 times 0;
+    var integer: i is 0;
+  begin
+    nextValueSeed := 290797;
+    ax := limit times 0;
+    ay := limit times 0;
+    bx := limit times 0;
+    by := limit times 0;
+    for i range 1 to limit do
+      ax[i] := nextValue();
+      ay[i] := nextValue();
+      bx[i] := nextValue();
+      by[i] := nextValue();
+    end for;
+    count := card(countIntersections(ax, ay, bx, by, limit));
+  end func;
+
+const proc: main is func
+  local
+    var array integer: ax is 3 times 0;
+    var array integer: ay is 3 times 0;
+    var array integer: bx is 3 times 0;
+    var array integer: by is 3 times 0;
+    var integer: first0 is 0;
+    var integer: first1 is 0;
+    var integer: first2 is 0;
+    var integer: first3 is 0;
+  begin
+    nextValueSeed := 290797;
+    first0 := nextValue();
+    first1 := nextValue();
+    first2 := nextValue();
+    first3 := nextValue();
+    check(first0 = 27, "first value");
+    check(first1 = 144, "second value");
+    check(first2 = 12, "third value");
+    check(first3 = 232, "fourth value");
+
+    ax[1] := 27; ay[1] := 44; bx[1] := 12; by[1] := 32;
+    ax[2] := 46; ay[2] := 53; bx[2] := 17; by[2] := 62;
+    ax[3] := 46; ay[3] := 70; bx[3] := 22; by[3] := 40;
+    check(card(countIntersections(ax, ay, bx, by, 3)) = 1,
+          "example three segments");
+
+    check(solve(5000) = 2868868, "problem 165");
+    finishTests("problem_165");
+  end func;

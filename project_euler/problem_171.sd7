@@ -1,0 +1,86 @@
+(********************************************************************)
+(*  Square Sum of the Digital Squares                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_171      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: solve (in integer: numDigits) is func
+  result
+    var integer: answer is 0;
+  local
+    const integer: modulo is 1000000000;
+    var integer: maxSum is 0;
+    var array integer: counts is 0 times 0;
+    var array integer: values is 0 times 0;
+    var array integer: nextCounts is 0 times 0;
+    var array integer: nextValues is 0 times 0;
+    var integer: placeValue is 1;
+    var integer: lengthIndex is 1;
+    var integer: squareSum is 0;
+    var integer: previousLimit is 0;
+    var integer: count is 0;
+    var integer: valueSum is 0;
+    var integer: digit is 1;
+    var integer: nextSum is 0;
+    var integer: root is 1;
+  begin
+    maxSum := numDigits * 9 * 9;
+    counts := (maxSum + 1) times 0;
+    values := (maxSum + 1) times 0;
+    counts[1] := 1;
+
+    for lengthIndex range 1 to numDigits do
+      nextCounts := (maxSum + 1) times 0;
+      nextValues := (maxSum + 1) times 0;
+      previousLimit := 81 * (lengthIndex - 1);
+      for squareSum range 0 to previousLimit do
+        count := counts[squareSum + 1];
+        valueSum := values[squareSum + 1];
+        if count <> 0 or valueSum <> 0 then
+          for digit range 0 to 9 do
+            nextSum := squareSum + digit * digit;
+            nextCounts[nextSum + 1] :=
+                (nextCounts[nextSum + 1] + count) mod modulo;
+            nextValues[nextSum + 1] :=
+                (nextValues[nextSum + 1] + valueSum +
+                 (digit * placeValue mod modulo) * count) mod modulo;
+          end for;
+        end if;
+      end for;
+      counts := nextCounts;
+      values := nextValues;
+      placeValue := (placeValue * 10) mod modulo;
+    end for;
+
+    root := 1;
+    while root * root <= maxSum do
+      answer := (answer + values[root * root + 1]) mod modulo;
+      incr(root);
+    end while;
+  end func;
+
+const func integer: digitSquareSum (in integer: number) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var integer: digit is 0;
+  begin
+    n := number;
+    while n > 0 do
+      digit := n mod 10;
+      total +:= digit * digit;
+      n := n div 10;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(digitSquareSum(3) = 9, "f(3) = 9");
+    check(digitSquareSum(25) = 29, "f(25) = 29");
+    check(digitSquareSum(442) = 36, "f(442) = 36");
+    check(solve(20) = 142989277, "problem 171");
+    finishTests("problem_171");
+  end func;

@@ -1,0 +1,160 @@
+(********************************************************************)
+(*  Diophantine reciprocals III                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_454/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: isqrt (in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if value > 0 then
+      while high <= value div high do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if middle <= value div middle then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const proc: buildSpf (inout array integer: spf, in integer: limit) is func
+  local
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: root is 0;
+  begin
+    for i range 0 to limit do
+      spf[i] := i;
+    end for;
+    root := isqrt(limit);
+    for p range 2 to root do
+      if spf[p] = p then
+        for multiple range p * p to limit step p do
+          if spf[multiple] = multiple then
+            spf[multiple] := p;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func integer: sumFloorSegment (in integer: x, in integer: lo,
+                                      in integer: hi) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: j is 0;
+  begin
+    if hi > lo and x > 0 then
+      i := lo + 1;
+      while i <= hi do
+        q := x div i;
+        if q = 0 then
+          i := hi + 1;
+        else
+          j := x div q;
+          if j > hi then
+            j := hi;
+          end if;
+          res +:= q * (j - i + 1);
+          i := j + 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: F (in integer: L) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: divs is 129 times 0;
+    var array integer: mus is 129 times 0;
+    var array integer: facPrimes is 9 times 0;
+    var integer: B is 0;
+    var integer: n is 0;
+    var integer: tmp is 0;
+    var integer: p is 0;
+    var integer: last is 0;
+    var integer: numP is 0;
+    var integer: pi is 0;
+    var integer: divCount is 0;
+    var integer: oldCount is 0;
+    var integer: idx is 0;
+    var integer: d is 0;
+    var integer: mu is 0;
+    var integer: k is 0;
+    var integer: x is 0;
+    var integer: Ln is 0;
+  begin
+    B := isqrt(L);
+    spf := [0 .. B] times 0;
+    buildSpf(spf, B);
+
+    for n range 2 to B do
+      tmp := n;
+      numP := 0;
+      last := 0;
+      while tmp > 1 do
+        p := spf[tmp];
+        tmp := tmp div p;
+        if p <> last then
+          numP +:= 1;
+          facPrimes[numP] := p;
+          last := p;
+        end if;
+      end while;
+
+      divs[1] := 1;
+      mus[1] := 1;
+      divCount := 1;
+      for pi range 1 to numP do
+        p := facPrimes[pi];
+        oldCount := divCount;
+        for idx range 1 to oldCount do
+          divCount +:= 1;
+          divs[divCount] := divs[idx] * p;
+          mus[divCount] := -mus[idx];
+        end for;
+      end for;
+
+      Ln := L div n;
+      for idx range 1 to divCount do
+        d := divs[idx];
+        mu := mus[idx];
+        k := n div d;
+        if k > 1 then
+          x := Ln div d;
+          if x > 0 then
+            total +:= mu * sumFloorSegment(x, k, 2 * k - 1);
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(F(15) = 4, "F(15) = 4");
+    check(F(1000) = 1069, "F(1000) = 1069");
+    check(F(1000000000000) = 5435004633092, "problem 454");
+    finishTests("problem_454");
+  end func;

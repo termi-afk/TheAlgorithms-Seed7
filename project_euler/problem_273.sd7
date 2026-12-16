@@ -1,0 +1,184 @@
+(********************************************************************)
+(*  Sum of Squares                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_273      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array integer: primeA is 0 times 0;
+var array integer: primeB is 0 times 0;
+var integer: numPrimes is 0;
+var array array integer: solX is 0 times (0 times 0);
+var array array integer: solY is 0 times (0 times 0);
+var integer: totalAns is 0;
+
+const func boolean: isPrime (in integer: p) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: d is 2;
+  begin
+    if p < 2 then
+      prime := FALSE;
+    elsif p > 2 and (p mod 2 = 0) then
+      prime := FALSE;
+    else
+      d := 3;
+      while prime and d * d <= p do
+        if p mod d = 0 then
+          prime := FALSE;
+        end if;
+        d +:= 2;
+      end while;
+    end if;
+  end func;
+
+const func boolean: findRepresentation (in integer: p,
+                                        inout integer: ra,
+                                        inout integer: rb) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: b is 1;
+    var integer: a is 1;
+  begin
+    b := 1;
+    while not found and b * b < p do
+      a := 1;
+      while not found and a < b do
+        if a * a + b * b = p then
+          ra := a;
+          rb := b;
+          found := TRUE;
+        else
+          incr(a);
+        end if;
+      end while;
+      if not found then
+        incr(b);
+      end if;
+    end while;
+  end func;
+
+const proc: expandSolutions (in integer: level, in integer: a,
+                             in integer: b) is func
+  local
+    var integer: m is 0;
+    var integer: i is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: nx is 0;
+    var integer: ny is 0;
+    var integer: t is 0;
+    var array integer: nextX is 0 times 0;
+    var array integer: nextY is 0 times 0;
+  begin
+    if level = 0 then
+      nextX := [1 .. 1] times 0;
+      nextY := [1 .. 1] times 0;
+      nextX[1] := a;
+      nextY[1] := b;
+    else
+      m := length(solX[level]);
+      nextX := [1 .. 2 * m] times 0;
+      nextY := [1 .. 2 * m] times 0;
+      for i range 1 to m do
+        x := solX[level][i];
+        y := solY[level][i];
+        nx := x * a + y * b;
+        ny := abs(x * b - y * a);
+        if nx > ny then
+          t := nx; nx := ny; ny := t;
+        end if;
+        nextX[2 * i - 1] := nx;
+        nextY[2 * i - 1] := ny;
+
+        nx := abs(x * a - y * b);
+        ny := x * b + y * a;
+        if nx > ny then
+          t := nx; nx := ny; ny := t;
+        end if;
+        nextX[2 * i] := nx;
+        nextY[2 * i] := ny;
+      end for;
+    end if;
+    solX[level + 1] := nextX;
+    solY[level + 1] := nextY;
+  end func;
+
+const proc: search (in integer: level, in integer: index) is func
+  local
+    var integer: i is 0;
+  begin
+    if index > numPrimes then
+      if level > 0 then
+        for i range 1 to length(solX[level]) do
+          totalAns +:= solX[level][i];
+        end for;
+      end if;
+    else
+      search(level, index + 1);
+      expandSolutions(level, primeA[index], primeB[index]);
+      search(level + 1, index + 1);
+    end if;
+  end func;
+
+const func integer: sumOfAValues (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: p is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    primeA := 0 times 0;
+    primeB := 0 times 0;
+    p := 5;
+    while p <= limit do
+      if isPrime(p) then
+        a := 0;
+        b := 0;
+        if findRepresentation(p, a, b) then
+          primeA &:= a;
+          primeB &:= b;
+        end if;
+      end if;
+      p +:= 4;
+    end while;
+    numPrimes := length(primeA);
+    solX := [0 .. numPrimes] times (0 times 0);
+    solY := [0 .. numPrimes] times (0 times 0);
+    solX[0] := [1 .. 1] times 1;
+    solY[0] := [1 .. 1] times 0;
+    totalAns := 0;
+    search(0, 1);
+    answer := totalAns;
+  end func;
+
+const func integer: bruteS (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    a := 0;
+    while a * a <= n do
+      b := a;
+      while a * a + b * b <= n do
+        if a * a + b * b = n then
+          total +:= a;
+        end if;
+        incr(b);
+      end while;
+      incr(a);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(bruteS(65) = 5, "example S(65)=5");
+    check(sumOfAValues(150) = 2032447591196869022, "problem 273");
+    finishTests("problem_273");
+  end func;

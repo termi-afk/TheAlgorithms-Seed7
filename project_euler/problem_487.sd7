@@ -1,0 +1,241 @@
+(********************************************************************)
+(*  Sums of Power Sums                                              *)
+(*  Ported from _pe_ref/solvers/487.py                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    r := 1 mod modulus;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := (r * b) mod modulus;
+      end if;
+      e := e div 2;
+      b := (b * b) mod modulus;
+    end while;
+  end func;
+
+const func integer: powerSumExact (in integer: k, in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to n do
+      total +:= i ** k;
+    end for;
+  end func;
+
+const func integer: sExact (in integer: k, in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+    var integer: fk is 0;
+  begin
+    for i range 1 to n do
+      fk +:= i ** k;
+      total +:= fk;
+    end for;
+  end func;
+
+const func array integer: sievePrimes (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: number is 2;
+    var integer: multiple is 1;
+  begin
+    if limit >= 2 then
+      isPrime := (limit + 1) times TRUE;
+      isPrime[1] := FALSE;
+      for number range 2 to sqrt(limit) do
+        if isPrime[number] then
+          for multiple range number * number to limit step number do
+            isPrime[multiple] := FALSE;
+          end for;
+        end if;
+      end for;
+      for number range 2 to limit do
+        if isPrime[number] then
+          primes &:= [] (number);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func array integer: primesInInterval (in integer: low,
+                                            in integer: high) is func
+  result
+    var array integer: found is 0 times 0;
+  local
+    var array integer: small is 0 times 0;
+    var integer: x is 0;
+    var integer: idx is 1;
+    var integer: p is 0;
+    var boolean: isPrime is FALSE;
+    var boolean: stop is FALSE;
+  begin
+    small := sievePrimes(sqrt(high) + 1);
+    for x range low to high do
+      if x >= 2 then
+        isPrime := TRUE;
+        stop := FALSE;
+        idx := 1;
+        while idx <= length(small) and not stop do
+          p := small[idx];
+          if p * p > x then
+            stop := TRUE;
+          elsif x mod p = 0 then
+            isPrime := (x = p);
+            stop := TRUE;
+          else
+            incr(idx);
+          end if;
+        end while;
+        if isPrime then
+          found &:= [] (x);
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func array integer: invFactorialsUpTo (in integer: maxD,
+                                             in integer: p) is func
+  result
+    var array integer: invFact is (maxD + 1) times 0;
+  local
+    var array integer: factArr is 0 times 0;
+    var integer: i is 0;
+  begin
+    factArr := (maxD + 1) times 0;
+    factArr[1] := 1;
+    for i range 1 to maxD do
+      factArr[i + 1] := (factArr[i] * i) mod p;
+    end for;
+    invFact[maxD + 1] := modPow(factArr[maxD + 1], p - 2, p);
+    for i range maxD downto 1 do
+      invFact[i] := (invFact[i + 1] * i) mod p;
+    end for;
+  end func;
+
+const func integer: lagrangeEval (in array integer: y, in integer: n,
+    in integer: d, in integer: p,
+    in array integer: invFact) is func
+  result
+    var integer: r is 0;
+  local
+    var array integer: pre is 0 times 0;
+    var array integer: suf is 0 times 0;
+    var integer: i is 0;
+    var integer: num is 0;
+    var integer: term is 0;
+    var integer: res is 0;
+  begin
+    if n <= d then
+      r := y[n + 1];
+    else
+      pre := (d + 2) times 1;
+      suf := (d + 2) times 1;
+      for i range 0 to d do
+        pre[i + 2] := (pre[i + 1] * ((n - i) mod p)) mod p;
+      end for;
+      for i range d downto 0 do
+        suf[i + 1] := (suf[i + 2] * ((n - i) mod p)) mod p;
+      end for;
+      res := 0;
+      for i range 0 to d do
+        num := (pre[i + 1] * suf[i + 2]) mod p;
+        term := (y[i + 1] * num) mod p;
+        term := (term * invFact[i + 1]) mod p;
+        term := (term * invFact[d - i + 1]) mod p;
+        if (d - i) mod 2 = 1 then
+          res := res - term;
+        else
+          res := res + term;
+        end if;
+      end for;
+      r := res mod p;
+    end if;
+  end func;
+
+const proc: prefixPowerSums (in integer: k, in integer: d1, in integer: d2,
+    in integer: p, inout array integer: yk,
+    inout array integer: yk1) is func
+  local
+    var integer: i is 0;
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: pk is 0;
+  begin
+    yk := (d1 + 1) times 0;
+    yk1 := (d2 + 1) times 0;
+    s0 := 0;
+    s1 := 0;
+    for i range 1 to d2 do
+      pk := modPow(i, k, p);
+      s0 := (s0 + pk) mod p;
+      if i <= d1 then
+        yk[i + 1] := s0;
+      end if;
+      s1 := (s1 + (pk * i) mod p) mod p;
+      yk1[i + 1] := s1;
+    end for;
+  end func;
+
+const func integer: sKModPrime (in integer: k, in integer: n,
+                                in integer: p) is func
+  result
+    var integer: r is 0;
+  local
+    var array integer: invFact is 0 times 0;
+    var array integer: yk is 0 times 0;
+    var array integer: yk1 is 0 times 0;
+    var integer: d1 is 0;
+    var integer: d2 is 0;
+    var integer: n0 is 0;
+    var integer: fk is 0;
+    var integer: fk1 is 0;
+  begin
+    d1 := k + 1;
+    d2 := k + 2;
+    n0 := n mod p;
+    invFact := invFactorialsUpTo(d2, p);
+    prefixPowerSums(k, d1, d2, p, yk, yk1);
+    fk := lagrangeEval(yk, n0, d1, p, invFact);
+    fk1 := lagrangeEval(yk1, n0, d2, p, invFact);
+    r := ((((n + 1) mod p) * fk) mod p - fk1) mod p;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+  begin
+    primes := primesInInterval(2000000000, 2000002000);
+    for i range 1 to length(primes) do
+      total +:= sKModPrime(10000, 1000000000000, primes[i]);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(powerSumExact(2, 10) = 385, "f_2(10) = 385");
+    check(sExact(4, 100) = 35375333830, "S_4(100) = 35375333830");
+    check(solve = 106650212746, "problem 487");
+    finishTests("problem_487");
+  end func;

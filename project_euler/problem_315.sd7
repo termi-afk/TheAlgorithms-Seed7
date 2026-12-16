@@ -1,0 +1,222 @@
+(********************************************************************)
+(*  Digital Root Clocks                                             *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_315/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const array integer: DIGIT_MASKS is [] (
+  16#77,  (16#24), 16#5D, 16#6D, 16#2E,
+  16#6B, 16#7B, 16#27, 16#7F, 16#6F);
+
+var array integer: bytePop is 256 times 0;
+
+const proc: initBytePop is func
+  local
+    var integer: i is 1;
+  begin
+    bytePop[1] := 0;
+    for i range 1 to 255 do
+      bytePop[i + 1] := bytePop[(i div 2) + 1] + (i mod 2);
+    end for;
+  end func;
+
+const func integer: digitSum (in integer: nArg) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: n is 0;
+  begin
+    n := nArg;
+    while n > 0 do
+      s +:= n mod 10;
+      n := n div 10;
+    end while;
+  end func;
+
+const func integer: popcountSeg (in integer: segArg) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: seg is 0;
+  begin
+    seg := segArg;
+    while seg <> 0 do
+      count +:= bytePop[(seg mod 256) + 1];
+      seg := seg div 256;
+    end while;
+  end func;
+
+const func integer: segmentsOfNumber (in integer: nArg) is func
+  result
+    var integer: out is 0;
+  local
+    var integer: n is 0;
+    var integer: shift is 0;
+  begin
+    n := nArg;
+    if n = 0 then
+      out := DIGIT_MASKS[1];
+    else
+      while n > 0 do
+        out +:= DIGIT_MASKS[(n mod 10) + 1] << shift;
+        n := n div 10;
+        shift +:= 8;
+      end while;
+    end if;
+  end func;
+
+const func integer: samTotal (in integer: nArg) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var integer: seg is 0;
+  begin
+    n := nArg;
+    while n >= 10 do
+      seg := segmentsOfNumber(n);
+      total +:= 2 * popcountSeg(seg);
+      n := digitSum(n);
+    end while;
+    seg := segmentsOfNumber(n);
+    total +:= 2 * popcountSeg(seg);
+  end func;
+
+const func integer: xorPopCount (in integer: a, in integer: b) is func
+  result
+    var integer: count is 0;
+  begin
+    count := popcountSeg(ord(bin64(a) >< bin64(b)));
+  end func;
+
+const func integer: maxTotal (in integer: nArg) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var integer: prev is 0;
+    var integer: seg is 0;
+  begin
+    n := nArg;
+    prev := 0;
+    while n >= 10 do
+      seg := segmentsOfNumber(n);
+      total +:= xorPopCount(prev, seg);
+      prev := seg;
+      n := digitSum(n);
+    end while;
+    seg := segmentsOfNumber(n);
+    total +:= xorPopCount(prev, seg) + popcountSeg(seg);
+  end func;
+
+const func array boolean: primeSieveOdd (in integer: limit) is func
+  result
+    var array boolean: isPrime is 0 times FALSE;
+  local
+    var integer: size is 0;
+    var integer: maxI is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: start is 0;
+    var integer: multiple is 0;
+  begin
+    size := limit div 2 + 1;
+    isPrime := size times TRUE;
+    isPrime[1] := FALSE;
+    maxI := (trunc(sqrt(float(limit))) - 1) div 2;
+    for i range 1 to maxI do
+      if isPrime[i + 1] then
+        p := 2 * i + 1;
+        start := (p * p) div 2;
+        multiple := start;
+        while multiple < size do
+          isPrime[multiple + 1] := FALSE;
+          multiple +:= p;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve (in integer: aArg, in integer: bArg) is func
+  result
+    var integer: totalDiff is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: n is 0;
+    var integer: p is 0;
+    var integer: segP is 0;
+    var integer: popP is 0;
+    var integer: sd is 0;
+    var array integer: segSmall is 73 times 0;
+    var array integer: samSmall is 73 times 0;
+    var array integer: maxSmall is 73 times 0;
+    var integer: v is 0;
+    var integer: ds is 0;
+    var integer: segV is 0;
+    var integer: xorCount is 0;
+  begin
+    a := aArg;
+    b := bArg;
+    if a > b then
+      a := bArg;
+      b := aArg;
+    end if;
+
+    for v range 0 to 72 do
+      segV := segmentsOfNumber(v);
+      segSmall[v + 1] := segV;
+      ds := digitSum(v);
+      if v < 10 then
+        samSmall[v + 1] := 2 * popcountSeg(segV);
+        maxSmall[v + 1] := popcountSeg(segV);
+      else
+        samSmall[v + 1] := 2 * popcountSeg(segV) + samSmall[ds + 1];
+        xorCount := xorPopCount(segV, segSmall[ds + 1]);
+        maxSmall[v + 1] := xorCount + maxSmall[ds + 1];
+      end if;
+    end for;
+
+    isPrime := primeSieveOdd(b);
+
+    n := a;
+    if n mod 2 = 0 then
+      n +:= 1;
+    end if;
+    if n < 3 then
+      n := 3;
+    end if;
+
+    while n <= b do
+      if isPrime[(n div 2) + 1] then
+        segP := segmentsOfNumber(n);
+        popP := popcountSeg(segP);
+        sd := digitSum(n);
+        totalDiff +:= popP + samSmall[sd + 1]
+                      - xorPopCount(segP, segSmall[sd + 1])
+                      - maxSmall[sd + 1];
+      end if;
+      n +:= 2;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    initBytePop;
+    check(popcountSeg(DIGIT_MASKS[1 + 1]) = 2, "digit 1 uses two segments");
+    check(popcountSeg(DIGIT_MASKS[4 + 1]) = 4, "digit 4 uses four segments");
+    check(popcountSeg(DIGIT_MASKS[8 + 1]) = 7, "digit 8 uses all segments");
+    check(popcountSeg(DIGIT_MASKS[2 + 1]) = 5, "digit 2 uses five segments");
+    check(popcountSeg(DIGIT_MASKS[7 + 1]) = 4, "digit 7 uses four segments");
+    check(samTotal(137) = 40, "statement example Sam(137) = 40");
+    check(maxTotal(137) = 30, "statement example Max(137) = 30");
+    check(samTotal(137) - maxTotal(137) = 10, "statement example difference 10");
+    check(solve(10000000, 20000000) = 13625242, "problem 315");
+    finishTests("problem_315");
+  end func;

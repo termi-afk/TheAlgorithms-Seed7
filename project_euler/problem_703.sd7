@@ -1,0 +1,148 @@
+(********************************************************************)
+(*  Circular Logic II                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_703      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1001001011;
+const integer: MAXSTATES is 1048576;
+
+var array integer: successor is MAXSTATES times 0;
+var array integer: indegree is MAXSTATES times 0;
+var array integer: acc0 is MAXSTATES times 0;
+var array integer: acc1 is MAXSTATES times 0;
+var array boolean: inCycle is MAXSTATES times FALSE;
+var array boolean: visited is MAXSTATES times FALSE;
+var array integer: queueArr is MAXSTATES times 0;
+var array integer: cycleNodes is MAXSTATES times 0;
+var array integer: w0 is MAXSTATES times 0;
+var array integer: w1 is MAXSTATES times 0;
+
+(* S(n) modulo modulus: count independent sets of the functional graph
+   of the shift map on n-bit strings. *)
+const func integer: S (in integer: n, in integer: modulus) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: states is 0;
+    var integer: mask is 0;
+    var integer: shift is 0;
+    var integer: s is 0;
+    var integer: t is 0;
+    var integer: b1 is 0;
+    var integer: b2 is 0;
+    var integer: b3 is 0;
+    var integer: newBit is 0;
+    var integer: ns is 0;
+    var integer: head is 1;
+    var integer: tail is 1;
+    var integer: u is 0;
+    var integer: p is 0;
+    var integer: dp0 is 0;
+    var integer: dp1 is 0;
+    var integer: v is 0;
+    var integer: cycleLen is 0;
+    var integer: i is 0;
+    var integer: prev0 is 0;
+    var integer: prev1 is 0;
+    var integer: cur0 is 0;
+    var integer: cur1 is 0;
+    var integer: case1 is 0;
+    var integer: case2 is 0;
+  begin
+    states := 1 << n;
+    mask := (1 << (n - 1)) - 1;
+    shift := n - 3;
+    for s range 0 to states - 1 do
+      successor[s + 1] := 0;
+      indegree[s + 1] := 0;
+      acc0[s + 1] := 1;
+      acc1[s + 1] := 1;
+      inCycle[s + 1] := TRUE;
+      visited[s + 1] := FALSE;
+    end for;
+    for s range 0 to states - 1 do
+      t := s >> shift;
+      b1 := (t >> 2) mod 2;
+      b2 := (t >> 1) mod 2;
+      b3 := t mod 2;
+      newBit := b1 * ((b2 + b3) mod 2);
+      ns := ((s mod (mask + 1)) << 1) + newBit;
+      successor[s + 1] := ns;
+      indegree[ns + 1] +:= 1;
+    end for;
+
+    (* Prune trees attached to the cycles (Kahn style). *)
+    head := 1;
+    tail := 1;
+    for s range 0 to states - 1 do
+      if indegree[s + 1] = 0 then
+        queueArr[tail] := s;
+        incr(tail);
+      end if;
+    end for;
+    while head < tail do
+      u := queueArr[head];
+      incr(head);
+      inCycle[u + 1] := FALSE;
+      p := successor[u + 1];
+      dp0 := acc0[u + 1];
+      dp1 := acc1[u + 1];
+      acc0[p + 1] := (acc0[p + 1] * ((dp0 + dp1) mod modulus)) mod modulus;
+      acc1[p + 1] := (acc1[p + 1] * dp0) mod modulus;
+      indegree[p + 1] -:= 1;
+      if indegree[p + 1] = 0 then
+        queueArr[tail] := p;
+        incr(tail);
+      end if;
+    end while;
+
+    (* Independent set count on each cycle. *)
+    for v range 0 to states - 1 do
+      if inCycle[v + 1] and not visited[v + 1] then
+        cycleLen := 0;
+        u := v;
+        while not visited[u + 1] do
+          visited[u + 1] := TRUE;
+          incr(cycleLen);
+          cycleNodes[cycleLen] := u;
+          u := successor[u + 1];
+        end while;
+        for i range 1 to cycleLen do
+          w0[i] := acc0[cycleNodes[i] + 1] mod modulus;
+          w1[i] := acc1[cycleNodes[i] + 1] mod modulus;
+        end for;
+        (* Case 1: first node not selected. *)
+        prev0 := w0[1];
+        prev1 := 0;
+        for i range 2 to cycleLen do
+          cur0 := ((prev0 + prev1) mod modulus) * w0[i] mod modulus;
+          cur1 := prev0 * w1[i] mod modulus;
+          prev0 := cur0;
+          prev1 := cur1;
+        end for;
+        case1 := (prev0 + prev1) mod modulus;
+        (* Case 2: first node selected, so last node must not be. *)
+        prev0 := 0;
+        prev1 := w1[1];
+        for i range 2 to cycleLen do
+          cur0 := ((prev0 + prev1) mod modulus) * w0[i] mod modulus;
+          cur1 := prev0 * w1[i] mod modulus;
+          prev0 := cur0;
+          prev1 := cur1;
+        end for;
+        case2 := prev0;
+        answer := answer * ((case1 + case2) mod modulus) mod modulus;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(S(3, MOD) = 35, "S(3) = 35");
+    check(S(4, MOD) = 2118, "S(4) = 2118");
+    check(S(20, MOD) = 843437991, "problem 703");
+    finishTests("problem_703");
+  end func;

@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Standing on the Shoulders of Trolls                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_732      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: isqrtInt (in integer: x) is func
+  result
+    var integer: root is 0;
+  begin
+    root := sqrt(x);
+    while (root + 1) * (root + 1) <= x do
+      incr(root);
+    end while;
+    while root * root > x do
+      decr(root);
+    end while;
+  end func;
+
+(*
+ *  r_n = ((5^n mod 1e9+7) mod 101) + 50, h_n = r_3n, l_n = r_3n+1,
+ *  q_n = r_3n+2 and D_N = sum(h_n) / sqrt(2).
+ *  A troll can escape when the removed shoulder height W satisfies
+ *  W <= base + l_i with base = sum(h) - ceil(D_N), which is a
+ *  0/1 knapsack over jobs (processing time h_i, profit q_i,
+ *  deadline base + l_i + h_i).
+ *)
+const func integer: trollQ (in integer: n) is func
+  result
+    var integer: best is 0;
+  local
+    var array integer: hh is 0 times 0;
+    var array integer: ll is 0 times 0;
+    var array integer: qq is 0 times 0;
+    var integer: p is 1;
+    var integer: i is 0;
+    var integer: k is 0;
+    var integer: rval is 0;
+    var integer: totalH is 0;
+    var integer: y is 0;
+    var integer: base is 0;
+    var integer: deadline is 0;
+    var array integer: jobs is 0 times 0;
+    var integer: maxD is 0;
+    var array integer: dp is 0 times 0;
+    var integer: ptime is 0;
+    var integer: profit is 0;
+    var integer: t is 0;
+    var integer: cand is 0;
+    var integer: prev is 0;
+  begin
+    hh := n times 0;
+    ll := n times 0;
+    qq := n times 0;
+    p := 1;
+    for i range 1 to 3 * n do
+      rval := (p mod 101) + 50;
+      p := (p * 5) mod MOD;
+      k := (i - 1) div 3 + 1;
+      if i mod 3 = 1 then
+        hh[k] := rval;
+      elsif i mod 3 = 2 then
+        ll[k] := rval;
+      else
+        qq[k] := rval;
+      end if;
+    end for;
+    totalH := 0;
+    for k range 1 to n do
+      totalH +:= hh[k];
+    end for;
+    y := isqrtInt((totalH * totalH - 1) div 2) + 1;
+    base := totalH - y;
+    jobs := 0 times 0;
+    maxD := 0;
+    for k range 1 to n do
+      deadline := base + ll[k] + hh[k];
+      if hh[k] <= deadline then
+        jobs &:= deadline * 1000000 + hh[k] * 1000 + qq[k];
+        if deadline > maxD then
+          maxD := deadline;
+        end if;
+      end if;
+    end for;
+    jobs := sort(jobs);
+    dp := (maxD + 1) times -1;
+    dp[1] := 0;
+    for i range 1 to length(jobs) do
+      deadline := jobs[i] div 1000000;
+      ptime := (jobs[i] div 1000) mod 1000;
+      profit := jobs[i] mod 1000;
+      for t range deadline downto ptime do
+        prev := dp[t - ptime + 1];
+        if prev >= 0 then
+          cand := prev + profit;
+          if cand > dp[t + 1] then
+            dp[t + 1] := cand;
+          end if;
+        end if;
+      end for;
+    end for;
+    best := 0;
+    for t range 0 to maxD do
+      if dp[t + 1] > best then
+        best := dp[t + 1];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check((1 mod 101) + 50 = 51, "first troll height");
+    check(trollQ(5) = 401, "Q(5)");
+    check(trollQ(15) = 941, "Q(15)");
+    check(trollQ(1000) = 45609, "problem 732");
+    finishTests("problem_732");
+  end func;

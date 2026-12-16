@@ -1,0 +1,171 @@
+(********************************************************************)
+(*  Pseudo Square Root                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_266      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: logEntry is new struct
+    var float: logVal is 0.0;
+    var integer: mask is 0;
+  end struct;
+
+const type: logEntryArray is array logEntry;
+
+const func integer: compare (in logEntry: a, in logEntry: b) is func
+  result
+    var integer: cmp is 0;
+  begin
+    if a.logVal < b.logVal then
+      cmp := -1;
+    elsif a.logVal > b.logVal then
+      cmp := 1;
+    elsif a.mask < b.mask then
+      cmp := -1;
+    elsif a.mask > b.mask then
+      cmp := 1;
+    end if;
+  end func;
+
+ENABLE_SORT(logEntryArray);
+
+const array integer: ALL_PRIMES is [] (
+    2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59,
+    61, 67, 71, 73, 79, 83, 89, 97, 101, 103, 107, 109, 113, 127, 131,
+    137, 139, 149, 151, 157, 163, 167, 173, 179, 181);
+
+const func integer: pseudoSquareRoot (in integer: n) is func
+  result
+    var integer: best is 1;
+  local
+    var integer: limit is 0;
+    var integer: d is 1;
+  begin
+    limit := sqrt(n);
+    for d range 1 to limit do
+      if n mod d = 0 then
+        best := d;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve (in integer: maxPrime) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var array float: logPrimes is 0 times 0.0;
+    var float: logProduct is 0.0;
+    var float: logRoot is 0.0;
+    var integer: primeCount is 0;
+    var integer: half is 0;
+    var integer: totalMasks is 0;
+    var logEntryArray: right is 0 times logEntry.value;
+    var array float: leftLogs is 0 times 0.0;
+    var integer: i is 1;
+    var integer: pos is 0;
+    var integer: count is 1;
+    var integer: mask is 0;
+    var float: logAdd is 0.0;
+    var float: logLeft is 0.0;
+    var float: logRight is 0.0;
+    var float: missing is 0.0;
+    var float: best is 0.0;
+    var integer: leftMask is 0;
+    var integer: rightMask is 0;
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: chosen is 0;
+    var integer: modulo is 10000000000000000;
+  begin
+    for i range 1 to length(ALL_PRIMES) do
+      if ALL_PRIMES[i] <= maxPrime then
+        primes &:= ALL_PRIMES[i];
+        logPrimes &:= log(float(ALL_PRIMES[i]));
+        logProduct +:= log(float(ALL_PRIMES[i]));
+      end if;
+    end for;
+
+    primeCount := length(primes);
+    logRoot := logProduct / 2.0;
+    half := primeCount div 2;
+    totalMasks := 1 << half;
+
+    right := totalMasks times logEntry.value;
+    right[1].logVal := 0.0;
+    right[1].mask := 0;
+    count := 1;
+    for pos range 0 to half - 1 do
+      logAdd := logPrimes[half + pos + 1];
+      for i range 1 to count do
+        right[count + i].logVal := right[i].logVal + logAdd;
+        right[count + i].mask := right[i].mask + (1 << pos);
+      end for;
+      count := count * 2;
+    end for;
+    right := sort(right);
+
+    leftLogs := totalMasks times 0.0;
+    leftLogs[1] := 0.0;
+    count := 1;
+    for pos range 0 to half - 1 do
+      logAdd := logPrimes[pos + 1];
+      for i range 1 to count do
+        leftLogs[count + i] := leftLogs[i] + logAdd;
+      end for;
+      count := count * 2;
+    end for;
+
+    best := 0.0;
+    leftMask := 0;
+    rightMask := 0;
+    for mask range 0 to totalMasks - 1 do
+      logLeft := leftLogs[mask + 1];
+      missing := logRoot - logLeft;
+      lo := 1;
+      hi := length(right);
+      chosen := 0;
+      while lo <= hi do
+        mid := (lo + hi) div 2;
+        if right[mid].logVal <= missing then
+          chosen := mid;
+          lo := mid + 1;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+      if chosen = 0 then
+        chosen := length(right);
+      end if;
+      logRight := right[chosen].logVal;
+      if best < logLeft + logRight then
+        best := logLeft + logRight;
+        leftMask := mask;
+        rightMask := right[chosen].mask;
+      end if;
+    end for;
+
+    answer := 1;
+    for i range 1 to half do
+      if (leftMask div (1 << (i - 1))) mod 2 <> 0 then
+        answer := (answer * primes[i]) mod modulo;
+      end if;
+    end for;
+    for i range half + 1 to primeCount do
+      if (rightMask div (1 << (i - half - 1))) mod 2 <> 0 then
+        answer := (answer * primes[i]) mod modulo;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(pseudoSquareRoot(3102) = 47, "pseudo square root of 3102");
+    check(solve(190) = 1096883702440585, "problem 266");
+    finishTests("problem_266");
+  end func;

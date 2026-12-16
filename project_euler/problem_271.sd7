@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Modular Cubes, Part 1                                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const func array integer: primeFactors (in integer: n) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: value is 0;
+    var integer: d is 2;
+  begin
+    value := n;
+    while d * d <= value do
+      if value mod d = 0 then
+        factors &:= d;
+        while value mod d = 0 do
+          value := value div d;
+        end while;
+      end if;
+      incr(d);
+    end while;
+    if value > 1 then
+      factors &:= value;
+    end if;
+  end func;
+
+const func array integer: findSolutions (in integer: p) is func
+  result
+    var array integer: sols is 0 times 0;
+  local
+    var integer: x is 0;
+  begin
+    for x range 0 to p - 1 do
+      if (x * x * x) mod p = 1 then
+        sols &:= x;
+      end if;
+    end for;
+  end func;
+
+const func integer: chineseRemainder (in integer: a1,
+                                      in integer: a2,
+                                      in integer: n1,
+                                      in integer: n2) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: p is 1;
+    var integer: q is 0;
+    var integer: k is 1;
+    var bigInteger: x is 0_;
+  begin
+    k := 1;
+    while k < n2 and (n1 * k) mod n2 <> 1 do
+      incr(k);
+    end while;
+    p := k;
+
+    k := 0;
+    while (k * n1 + 1) mod n2 <> 0 do
+      incr(k);
+    end while;
+    q := (k * n1 + 1) div n2;
+
+    x := (bigInteger(a1) * bigInteger(q) * bigInteger(n2) +
+          bigInteger(a2) * bigInteger(p) * bigInteger(n1)) mod
+         bigInteger(n1 * n2);
+    res := integer(x);
+  end func;
+
+const func integer: compute (in integer: N) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var array integer: sols is 0 times 0;
+    var array integer: sol2 is 0 times 0;
+    var array integer: newSols is 0 times 0;
+    var integer: currN is 0;
+    var integer: p is 0;
+    var integer: idx is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: sum is 0;
+  begin
+    factors := primeFactors(N);
+    sols := findSolutions(factors[1]);
+    currN := factors[1];
+    for idx range 2 to length(factors) do
+      p := factors[idx];
+      sol2 := findSolutions(p);
+      newSols := 0 times 0;
+      for a range 1 to length(sols) do
+        for b range 1 to length(sol2) do
+          newSols &:= chineseRemainder(sols[a], sol2[b], currN, p);
+        end for;
+      end for;
+      currN *:= p;
+      sols := newSols;
+    end for;
+    sum := 0;
+    for a range 1 to length(sols) do
+      sum +:= sols[a];
+    end for;
+    answer := sum - 1;
+  end func;
+
+const proc: main is func
+  begin
+    check(compute(91) = 363, "S(91) = 363");
+    check(compute(13082761331670030) = 4617456485273129588, "problem 271");
+    finishTests("problem_271");
+  end func;

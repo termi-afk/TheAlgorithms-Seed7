@@ -1,0 +1,268 @@
+(********************************************************************)
+(*  Squares under a hyperbola                                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_247/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const type: square is new struct
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var integer: left is 0;
+    var integer: below is 0;
+    var float: side is 0.0;
+  end struct;
+
+const func square: makeSquare (in float: x, in float: y,
+                              in integer: left, in integer: below) is func
+  result
+    var square: result is square.value;
+  begin
+    result.x := x;
+    result.y := y;
+    result.left := left;
+    result.below := below;
+    result.side := 0.5 * (sqrt((x - y) * (x - y) + 4.0) - x - y);
+  end func;
+
+(* Max-heap of squares, compared by side.  Parallel arrays avoid
+   copying square records during heap sifting. *)
+var array float: heapSide is 500000 times 0.0;
+var array float: heapX is 500000 times 0.0;
+var array float: heapY is 500000 times 0.0;
+var array integer: heapLeft is 500000 times 0;
+var array integer: heapBelow is 500000 times 0;
+var integer: heapLen is 0;
+
+const proc: heapPush (in square: value) is func
+  local
+    var integer: pos is 0;
+    var integer: parent is 0;
+    var float: side is 0.0;
+  begin
+    incr(heapLen);
+    pos := heapLen;
+    side := value.side;
+    while pos > 1 do
+      parent := pos div 2;
+      if heapSide[parent] < side then
+        heapSide[pos] := heapSide[parent];
+        heapX[pos] := heapX[parent];
+        heapY[pos] := heapY[parent];
+        heapLeft[pos] := heapLeft[parent];
+        heapBelow[pos] := heapBelow[parent];
+        pos := parent;
+      else
+        pos := -pos;
+      end if;
+    end while;
+    if pos < 0 then
+      pos := -pos;
+    end if;
+    heapSide[pos] := side;
+    heapX[pos] := value.x;
+    heapY[pos] := value.y;
+    heapLeft[pos] := value.left;
+    heapBelow[pos] := value.below;
+  end func;
+
+const func square: heapPop is func
+  result
+    var square: top is square.value;
+  local
+    var float: lastSide is 0.0;
+    var float: lastX is 0.0;
+    var float: lastY is 0.0;
+    var integer: lastLeft is 0;
+    var integer: lastBelow is 0;
+    var integer: pos is 0;
+    var integer: child is 0;
+    var boolean: running is TRUE;
+  begin
+    top.side := heapSide[1];
+    top.x := heapX[1];
+    top.y := heapY[1];
+    top.left := heapLeft[1];
+    top.below := heapBelow[1];
+    lastSide := heapSide[heapLen];
+    lastX := heapX[heapLen];
+    lastY := heapY[heapLen];
+    lastLeft := heapLeft[heapLen];
+    lastBelow := heapBelow[heapLen];
+    decr(heapLen);
+    if heapLen > 0 then
+      pos := 1;
+      while running do
+        child := 2 * pos;
+        if child > heapLen then
+          running := FALSE;
+        else
+          if child + 1 <= heapLen and
+             heapSide[child + 1] > heapSide[child] then
+            incr(child);
+          end if;
+          if lastSide < heapSide[child] then
+            heapSide[pos] := heapSide[child];
+            heapX[pos] := heapX[child];
+            heapY[pos] := heapY[child];
+            heapLeft[pos] := heapLeft[child];
+            heapBelow[pos] := heapBelow[child];
+            pos := child;
+          else
+            running := FALSE;
+          end if;
+        end if;
+      end while;
+      heapSide[pos] := lastSide;
+      heapX[pos] := lastX;
+      heapY[pos] := lastY;
+      heapLeft[pos] := lastLeft;
+      heapBelow[pos] := lastBelow;
+    end if;
+  end func;
+
+(* Open-addressing hash set of floats.  The raw IEEE bit pattern of a
+   tiny square side has many zero low bits, which makes a plain hash map
+   degenerate, so the bits are mixed before indexing. *)
+const integer: SET_SIZE is 2097152;
+
+var array float: setKeys is SET_SIZE times 0.0;
+var array integer: setState is SET_SIZE times 0;
+
+const func integer: floatHash (in float: value) is func
+  result
+    var integer: h is 0;
+  local
+    var integer: bits is 0;
+  begin
+    bits := hashCode(value);
+    h := ((bits >> 21) + bits) mod SET_SIZE;
+    h := (h * 2654435761) mod SET_SIZE;
+  end func;
+
+const func boolean: setAdd (in float: aKey) is func
+  result
+    var boolean: added is FALSE;
+  local
+    var integer: idx is 0;
+    var integer: firstDeleted is 0;
+    var boolean: active is TRUE;
+  begin
+    idx := floatHash(aKey) + 1;
+    active := TRUE;
+    while active do
+      if setState[idx] = 0 then
+        if firstDeleted <> 0 then
+          idx := firstDeleted;
+        end if;
+        setState[idx] := 1;
+        setKeys[idx] := aKey;
+        added := TRUE;
+        active := FALSE;
+      elsif setState[idx] = 1 then
+        if setKeys[idx] = aKey then
+          active := FALSE;
+        else
+          incr(idx);
+          if idx > SET_SIZE then
+            idx := 1;
+          end if;
+        end if;
+      else
+        if firstDeleted = 0 then
+          firstDeleted := idx;
+        end if;
+        incr(idx);
+        if idx > SET_SIZE then
+          idx := 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: setDelete (in float: aKey) is func
+  local
+    var integer: idx is 0;
+    var boolean: active is TRUE;
+  begin
+    idx := floatHash(aKey) + 1;
+    active := TRUE;
+    while active do
+      if setState[idx] = 0 then
+        active := FALSE;
+      elsif setState[idx] = 1 and setKeys[idx] = aKey then
+        setState[idx] := 2;
+        active := FALSE;
+      else
+        incr(idx);
+        if idx > SET_SIZE then
+          idx := 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: solveSquares (in integer: indexLeft,
+                                  in integer: indexBelow) is func
+  result
+    var integer: result is 0;
+  local
+    var square: first is square.value;
+    var square: current is square.value;
+    var square: top is square.value;
+    var square: right is square.value;
+    var integer: candidates is 1;
+  begin
+    setState := SET_SIZE times 0;
+    heapLen := 0;
+    first := makeSquare(1.0, 0.0, 0, 0);
+    if setAdd(first.side) then
+      heapPush(first);
+    end if;
+    candidates := 1;
+    result := 0;
+    while candidates > 0 do
+      incr(result);
+      current := heapPop;
+      setDelete(current.side);
+
+      top := makeSquare(current.x, current.y + current.side,
+                        current.left, current.below + 1);
+      if setAdd(top.side) then
+        heapPush(top);
+      end if;
+      right := makeSquare(current.x + current.side, current.y,
+                          current.left + 1, current.below);
+      if setAdd(right.side) then
+        heapPush(right);
+      end if;
+
+      if top.left <= indexLeft and top.below <= indexBelow then
+        incr(candidates);
+      end if;
+      if right.left <= indexLeft and right.below <= indexBelow then
+        incr(candidates);
+      end if;
+      if current.left <= indexLeft and current.below <= indexBelow then
+        decr(candidates);
+      end if;
+    end while;
+  end func;
+
+const func integer: solution (in integer: indexLeft,
+                              in integer: indexBelow) is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := solveSquares(indexLeft, indexBelow);
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(1, 1) = 50, "example 1,1");
+    check(solution(3, 3) = 782252, "problem 247");
+    finishTests("problem_247");
+  end func;

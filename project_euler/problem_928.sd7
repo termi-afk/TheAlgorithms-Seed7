@@ -1,0 +1,495 @@
+(********************************************************************)
+(*  Cribbage                                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_928      *)
+(*                                                                  *)
+(*  Count the non-empty hands whose Hand score equals the Cribbage  *)
+(*  score.  A meet-in-the-middle split at ranks 7/8 enumerates the   *)
+(*  rank multiplicities (0..4) of both halves.  For the left half    *)
+(*  the subset sums of 5, 6, 7 and 15, the pending run segment and   *)
+(*  the "rest" value A_L = hand - pairs - internal runs are kept.    *)
+(*  For the right half, on value ranks 8, 9 and 10 only sums 0, 8,   *)
+(*  9 and 10 can occur below 15, which gives a small lookup table.   *)
+(*  A hand is good iff A_L + A_R - boundary run = 2 * fifteens.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const array integer: COMB4 is [] (1, 4, 6, 4, 1);
+const integer: LEFT_MAX is 80000;
+const integer: RIGHT_MAX is 16000;
+const integer: GROUP_MAX is 16000;
+
+var array integer: chooseTab is 0 times 0;
+var array integer: comb4Tab is 5 times 0;
+
+(*  chooseTab[c*5 + k + 1] = C(c, k) for 0 <= c <= 4.  *)
+const proc: dpUpdate (inout array integer: dp, in integer: cardValue,
+                      in integer: copies) is func
+  local
+    var array integer: nd is 0 times 0;
+    var integer: pos is 0;
+    var integer: s is 0;
+    var integer: maxk is 0;
+    var integer: tot is 0;
+    var integer: kk is 0;
+  begin
+    if copies <> 0 then
+      nd := 16 times 0;
+      for pos range 1 to 16 do
+        s := pos - 1;
+        maxk := copies;
+        if s div cardValue < maxk then
+          maxk := s div cardValue;
+        end if;
+        tot := 0;
+        for kk range 0 to maxk do
+          tot +:= dp[s - kk * cardValue + 1] * chooseTab[copies * 5 + kk + 1];
+        end for;
+        nd[pos] := tot;
+      end for;
+      dp := nd;
+    end if;
+  end func;
+
+const func integer: rankValue (in integer: rank) is func
+  result
+    var integer: value is 0;
+  begin
+    if rank >= 10 then
+      value := 10;
+    else
+      value := rank;
+    end if;
+  end func;
+
+const proc: scoreCounts (in array integer: counts, inout integer: handScore,
+                         inout integer: cribScore) is func
+  local
+    var integer: r is 0;
+    var integer: c is 0;
+    var integer: pairs is 0;
+    var integer: runScore is 0;
+    var integer: curLen is 0;
+    var integer: curProd is 1;
+    var array integer: dp is 0 times 0;
+  begin
+    handScore := 0;
+    pairs := 0;
+    for r range 1 to 13 do
+      c := counts[r];
+      handScore +:= c * rankValue(r);
+      pairs +:= c * (c - 1);
+    end for;
+    runScore := 0;
+    curLen := 0;
+    curProd := 1;
+    for r range 1 to 13 do
+      c := counts[r];
+      if c = 0 then
+        if curLen >= 3 then
+          runScore +:= curLen * curProd;
+        end if;
+        curLen := 0;
+        curProd := 1;
+      else
+        incr(curLen);
+        curProd *:= c;
+      end if;
+    end for;
+    if curLen >= 3 then
+      runScore +:= curLen * curProd;
+    end if;
+    dp := 16 times 0;
+    dp[1] := 1;
+    for r range 1 to 13 do
+      dpUpdate(dp, rankValue(r), counts[r]);
+    end for;
+    cribScore := pairs + runScore + 2 * dp[16];
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: cc is 7 times 0;
+    var array integer: ccRight is 6 times 0;
+    var array integer: dp is 0 times 0;
+    var array integer: lK5 is LEFT_MAX times 0;
+    var array integer: lK6 is LEFT_MAX times 0;
+    var array integer: lK7 is LEFT_MAX times 0;
+    var array integer: lK15 is LEFT_MAX times 0;
+    var array integer: lTL is LEFT_MAX times 0;
+    var array integer: lTP is LEFT_MAX times 0;
+    var array integer: lAL is LEFT_MAX times 0;
+    var array integer: lW is LEFT_MAX times 0;
+    var integer: leftCount is 0;
+    var array integer: entryKey is RIGHT_MAX times 0;
+    var array integer: entryAR is RIGHT_MAX times 0;
+    var array integer: entryW is RIGHT_MAX times 0;
+    var integer: entryCount is 0;
+    var array integer: groupKey is GROUP_MAX times 0;
+    var integer: groupCount is 0;
+    var array integer: groupMinAR is GROUP_MAX times 0;
+    var array integer: groupMaxAR is GROUP_MAX times 0;
+    var array integer: groupBase is GROUP_MAX times 0;
+    var array integer: groupLenA is GROUP_MAX times 0;
+    var array integer: groupOffset is GROUP_MAX times 0;
+    var array integer: dense is 0 times 0;
+    var integer: denseSize is 0;
+    var array integer: tkeyC8 is GROUP_MAX times 0;
+    var array integer: tkeyC9 is GROUP_MAX times 0;
+    var array integer: tkeyN10 is GROUP_MAX times 0;
+    var array integer: tkeyHeadStart is GROUP_MAX times 0;
+    var array integer: tkeyHeadCount is GROUP_MAX times 0;
+    var integer: tkeyCount is 0;
+    var boolean: done is FALSE;
+    var integer: pos is 0;
+    var integer: r is 0;
+    var integer: c is 0;
+    var integer: w is 0;
+    var integer: hv is 0;
+    var integer: pairs is 0;
+    var integer: runInternal is 0;
+    var integer: curLen is 0;
+    var integer: curProd is 1;
+    var integer: tailLen is 0;
+    var integer: tailProd is 0;
+    var integer: aL is 0;
+    var integer: n10 is 0;
+    var integer: headLen is 0;
+    var integer: headProd is 0;
+    var integer: segStart is 0;
+    var integer: i is 0;
+    var integer: aR is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: g is 0;
+    var integer: tk is 0;
+    var integer: li is 0;
+    var integer: hgi is 0;
+    var integer: dp15 is 0;
+    var integer: base2 is 0;
+    var integer: tl is 0;
+    var integer: tp is 0;
+    var integer: hl is 0;
+    var integer: hp is 0;
+    var integer: runLen is 0;
+    var integer: runProd is 1;
+    var integer: runb is 0;
+    var integer: need is 0;
+    var integer: off is 0;
+    var integer: wR is 0;
+    var integer: total is 0;
+    var integer: c8v is 0;
+    var integer: c9v is 0;
+    var integer: n10v is 0;
+    var integer: packedT is 0;
+    var integer: packedH is 0;
+    var array integer: sortedKeys is 0 times 0;
+  begin
+    chooseTab := 25 times 0;
+    for r range 0 to 4 do
+      chooseTab[r * 5 + 1] := 1;
+      for c range 1 to r do
+        chooseTab[r * 5 + c + 1] := chooseTab[(r - 1) * 5 + c] +
+                                     chooseTab[(r - 1) * 5 + c + 1];
+      end for;
+    end for;
+    for r range 0 to 4 do
+      comb4Tab[r + 1] := COMB4[r + 1];
+    end for;
+
+    (*  -------------------- left half: ranks 1..7 --------------------  *)
+    leftCount := 0;
+    cc := 7 times 0;
+    done := FALSE;
+    while not done do
+      w := 1;
+      hv := 0;
+      pairs := 0;
+      for r range 1 to 7 do
+        c := cc[r];
+        w *:= comb4Tab[c + 1];
+        hv +:= r * c;
+        pairs +:= c * (c - 1);
+      end for;
+      dp := 16 times 0;
+      dp[1] := 1;
+      for r range 1 to 7 do
+        dpUpdate(dp, r, cc[r]);
+      end for;
+      if dp[16] <= 170 then
+        runInternal := 0;
+        curLen := 0;
+        curProd := 1;
+        for r range 1 to 7 do
+          c := cc[r];
+          if c = 0 then
+            if curLen >= 3 then
+              runInternal +:= curLen * curProd;
+            end if;
+            curLen := 0;
+            curProd := 1;
+          else
+            incr(curLen);
+            curProd *:= c;
+          end if;
+        end for;
+        tailLen := curLen;
+        if tailLen > 0 then
+          tailProd := curProd;
+        else
+          tailProd := 1;
+        end if;
+        aL := hv - pairs - runInternal;
+        incr(leftCount);
+        lK5[leftCount] := dp[6];
+        lK6[leftCount] := dp[7];
+        lK7[leftCount] := dp[8];
+        lK15[leftCount] := dp[16];
+        lTL[leftCount] := tailLen;
+        lTP[leftCount] := tailProd;
+        lAL[leftCount] := aL;
+        lW[leftCount] := w;
+      end if;
+      pos := 1;
+      while pos <= 7 and cc[pos] = 4 do
+        cc[pos] := 0;
+        incr(pos);
+      end while;
+      if pos > 7 then
+        done := TRUE;
+      else
+        incr(cc[pos]);
+      end if;
+    end while;
+
+    (*  -------------------- right half: ranks 8..13 --------------------  *)
+    entryCount := 0;
+    ccRight := 6 times 0;
+    done := FALSE;
+    while not done do
+      w := 1;
+      hv := 0;
+      pairs := 0;
+      for r range 1 to 6 do
+        c := ccRight[r];
+        w *:= comb4Tab[c + 1];
+        hv +:= rankValue(r + 7) * c;
+        pairs +:= c * (c - 1);
+      end for;
+      n10 := ccRight[3] + ccRight[4] + ccRight[5] + ccRight[6];
+      headLen := 0;
+      headProd := 1;
+      pos := 1;
+      while pos <= 6 and ccRight[pos] <> 0 do
+        incr(headLen);
+        headProd *:= ccRight[pos];
+        incr(pos);
+      end while;
+      runInternal := 0;
+      curLen := 0;
+      curProd := 1;
+      segStart := -1;
+      for r range 1 to 6 do
+        c := ccRight[r];
+        if c = 0 then
+          if curLen >= 3 and segStart <> 0 then
+            runInternal +:= curLen * curProd;
+          end if;
+          curLen := 0;
+          curProd := 1;
+          segStart := -1;
+        else
+          if curLen = 0 then
+            segStart := r - 1;
+          end if;
+          incr(curLen);
+          curProd *:= c;
+        end if;
+      end for;
+      if curLen >= 3 and segStart <> 0 then
+        runInternal +:= curLen * curProd;
+      end if;
+      aR := hv - pairs - runInternal;
+      incr(entryCount);
+      entryKey[entryCount] := (ccRight[1] * 1000 + ccRight[2] * 100 + n10) * 100000 +
+                              headLen * 10000 + headProd;
+      entryAR[entryCount] := aR;
+      entryW[entryCount] := w;
+      pos := 1;
+      while pos <= 6 and ccRight[pos] = 4 do
+        ccRight[pos] := 0;
+        incr(pos);
+      end while;
+      if pos > 6 then
+        done := TRUE;
+      else
+        incr(ccRight[pos]);
+      end if;
+    end while;
+
+    (*  Unique (tkey, head) groups.  *)
+    sortedKeys := entryKey[1 .. entryCount];
+    sortedKeys := sort(sortedKeys);
+    groupCount := 0;
+    for i range 1 to entryCount do
+      if i = 1 or sortedKeys[i] <> sortedKeys[i - 1] then
+        incr(groupCount);
+        groupKey[groupCount] := sortedKeys[i];
+        groupMinAR[groupCount] := 1000000;
+        groupMaxAR[groupCount] := -1000000;
+      end if;
+    end for;
+    for i range 1 to entryCount do
+      lo := 1;
+      hi := groupCount;
+      g := 0;
+      while lo <= hi and g = 0 do
+        mid := (lo + hi) div 2;
+        if groupKey[mid] = entryKey[i] then
+          g := mid;
+        elsif groupKey[mid] < entryKey[i] then
+          lo := mid + 1;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+      if entryAR[i] < groupMinAR[g] then
+        groupMinAR[g] := entryAR[i];
+      end if;
+      if entryAR[i] > groupMaxAR[g] then
+        groupMaxAR[g] := entryAR[i];
+      end if;
+    end for;
+    denseSize := 0;
+    for g range 1 to groupCount do
+      groupOffset[g] := groupMinAR[g];
+      groupLenA[g] := groupMaxAR[g] - groupMinAR[g] + 1;
+      groupBase[g] := denseSize;
+      denseSize +:= groupLenA[g];
+    end for;
+    dense := denseSize times 0;
+    for i range 1 to entryCount do
+      lo := 1;
+      hi := groupCount;
+      g := 0;
+      while lo <= hi and g = 0 do
+        mid := (lo + hi) div 2;
+        if groupKey[mid] = entryKey[i] then
+          g := mid;
+        elsif groupKey[mid] < entryKey[i] then
+          lo := mid + 1;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+      dense[groupBase[g] + entryAR[i] - groupOffset[g] + 1] +:= entryW[i];
+    end for;
+
+    (*  Tkey list for the combine loop.  *)
+    tkeyCount := 0;
+    for g range 1 to groupCount do
+      tk := groupKey[g] div 100000;
+      if g = 1 or tk <> groupKey[g - 1] div 100000 then
+        incr(tkeyCount);
+        tkeyC8[tkeyCount] := tk div 1000;
+        tkeyC9[tkeyCount] := (tk div 100) mod 10;
+        tkeyN10[tkeyCount] := tk mod 100;
+        tkeyHeadStart[tkeyCount] := g;
+        tkeyHeadCount[tkeyCount] := 1;
+      else
+        tkeyHeadCount[tkeyCount] +:= 1;
+      end if;
+    end for;
+
+    (*  -------------------- combine --------------------  *)
+    total := 0;
+    for tk range 1 to tkeyCount do
+      c8v := tkeyC8[tk];
+      c9v := tkeyC9[tk];
+      n10v := tkeyN10[tk];
+      for li range 1 to leftCount do
+        dp15 := lK15[li] + lK7[li] * c8v + lK6[li] * c9v + lK5[li] * n10v;
+        if dp15 <= 170 then
+          base2 := 2 * dp15;
+          tl := lTL[li];
+          tp := lTP[li];
+          for hgi range tkeyHeadStart[tk] to tkeyHeadStart[tk] + tkeyHeadCount[tk] - 1 do
+            hl := (groupKey[hgi] mod 100000) div 10000;
+            hp := groupKey[hgi] mod 10000;
+            if tl > 0 and hl > 0 then
+              runLen := tl + hl;
+              runProd := tp * hp;
+            elsif tl > 0 then
+              runLen := tl;
+              runProd := tp;
+            elsif hl > 0 then
+              runLen := hl;
+              runProd := hp;
+            else
+              runLen := 0;
+              runProd := 1;
+            end if;
+            if runLen >= 3 then
+              runb := runLen * runProd;
+            else
+              runb := 0;
+            end if;
+            need := base2 + runb - lAL[li];
+            off := groupOffset[hgi];
+            if need >= off and need < off + groupLenA[hgi] then
+              wR := dense[groupBase[hgi] + need - off + 1];
+              if wR <> 0 then
+                total +:= lW[li] * wR;
+              end if;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+    answer := total - 1;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: cnts is 14 times 0;
+    var integer: handScore is 0;
+    var integer: cribScore is 0;
+    var integer: r is 0;
+    var integer: c is 0;
+  begin
+    chooseTab := 25 times 0;
+    for r range 0 to 4 do
+      chooseTab[r * 5 + 1] := 1;
+      for c range 1 to r do
+        chooseTab[r * 5 + c + 1] := chooseTab[(r - 1) * 5 + c] +
+                                     chooseTab[(r - 1) * 5 + c + 1];
+      end for;
+    end for;
+    for r range 0 to 4 do
+      comb4Tab[r + 1] := COMB4[r + 1];
+    end for;
+
+    cnts := 14 times 0;
+    cnts[5] := 3;
+    cnts[13] := 1;
+    scoreCounts(cnts, handScore, cribScore);
+    check(cribScore = 14, "five five five King: cribbage 14");
+
+    cnts := 14 times 0;
+    cnts[1] := 2;
+    cnts[2] := 1;
+    cnts[3] := 1;
+    cnts[4] := 1;
+    cnts[5] := 1;
+    scoreCounts(cnts, handScore, cribScore);
+    check(cribScore = 16, "A A 2 3 4 5: cribbage 16");
+    check(handScore = cribScore, "A A 2 3 4 5: hand equals cribbage");
+
+    check(solve = 81108001093, "problem 928");
+    finishTests("problem_928");
+  end func;

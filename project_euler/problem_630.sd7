@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  Crossed Lines                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_630     *)
+(*                                                                  *)
+(*  2500 pseudo-random points, all unique lines through point       *)
+(*  pairs.  Two non-parallel lines cross, so                         *)
+(*  S = M*(M-1) - sum over parallel classes c*(c-1).                 *)
+(*  Lines are packed into one integer (normal, offset) and sorted.   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: POINT_COUNT is 2500;
+const integer: NORMAL_BITS is 8388608;      (* 2 ** 23 *)
+const integer: B_OFFSET is 1999;
+const integer: D_OFFSET is 4000000;
+
+var array integer: pointX is 0 times 0;
+var array integer: pointY is 0 times 0;
+var integer: lastM is 0;
+var integer: lastS is 0;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: y is 0;
+    var integer: tmp is 0;
+  begin
+    result := a;
+    y := b;
+    while y <> 0 do
+      tmp := result mod y;
+      result := y;
+      y := tmp;
+    end while;
+  end func;
+
+const proc: generatePoints is func
+  local
+    var integer: s is 290797;
+    var integer: k is 0;
+    var integer: i is 0;
+  begin
+    pointX := POINT_COUNT times 0;
+    pointY := POINT_COUNT times 0;
+    for k range 1 to POINT_COUNT do
+      s := s * s mod 50515093;
+      i := s mod 2000 - 1000;
+      pointX[k] := i;
+      s := s * s mod 50515093;
+      i := s mod 2000 - 1000;
+      pointY[k] := i;
+    end for;
+  end func;
+
+(* Packed code of the line through points i and j. *)
+const func integer: lineCode (in integer: i, in integer: j) is func
+  result
+    var integer: code is 0;
+  local
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: g is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: normal is 0;
+    var integer: d is 0;
+  begin
+    dx := pointX[j] - pointX[i];
+    dy := pointY[j] - pointY[i];
+    g := gcdInt(abs(dx), abs(dy));
+    dx := dx div g;
+    dy := dy div g;
+    a := dy;
+    b := -dx;
+    if a < 0 or (a = 0 and b < 0) then
+      a := -a;
+      b := -b;
+    end if;
+    normal := a * 4096 + (b + B_OFFSET);
+    d := a * pointX[i] + b * pointY[i];
+    code := normal * NORMAL_BITS + (d + D_OFFSET);
+  end func;
+
+(* Compute M (unique lines) and S for the first count points. *)
+const proc: calc (in integer: count) is func
+  local
+    var integer: pairCount is 0;
+    var integer: idx is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var array integer: codes is 0 times 0;
+    var integer: m is 0;
+    var integer: parallelPairs is 0;
+    var integer: prevCode is -1;
+    var integer: prevNormal is -1;
+    var integer: normal is 0;
+    var integer: c is 0;
+  begin
+    pairCount := count * (count - 1) div 2;
+    codes := pairCount times 0;
+    idx := 1;
+    for i range 1 to count - 1 do
+      for j range i + 1 to count do
+        codes[idx] := lineCode(i, j);
+        incr(idx);
+      end for;
+    end for;
+    codes := sort(codes);
+
+    m := 0;
+    parallelPairs := 0;
+    prevCode := -1;
+    prevNormal := -1;
+    c := 0;
+    for idx range 1 to pairCount do
+      if codes[idx] <> prevCode then
+        incr(m);
+        normal := codes[idx] div NORMAL_BITS;
+        if normal <> prevNormal then
+          if prevNormal >= 0 then
+            parallelPairs +:= c * (c - 1);
+          end if;
+          prevNormal := normal;
+          c := 1;
+        else
+          incr(c);
+        end if;
+        prevCode := codes[idx];
+      end if;
+    end for;
+    if prevNormal >= 0 then
+      parallelPairs +:= c * (c - 1);
+    end if;
+
+    lastM := m;
+    lastS := m * (m - 1) - parallelPairs;
+  end func;
+
+const proc: main is func
+  begin
+    generatePoints;
+    check(pointX[1] = 527 and pointY[1] = 144, "first point");
+    check(pointX[2] = -488 and pointY[2] = 732, "second point");
+    check(pointX[3] = -454 and pointY[3] = -947, "third point");
+    calc(3);
+    check(lastM = 3 and lastS = 6, "three lines");
+    calc(100);
+    check(lastM = 4948 and lastS = 24477690, "hundred points");
+    calc(2500);
+    check(lastS = 9669182880384, "problem 630");
+    finishTests("problem_630");
+  end func;

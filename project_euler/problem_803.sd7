@@ -1,0 +1,459 @@
+(********************************************************************)
+(*  Pseudorandom Sequence                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_803      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MULT_A is 25214903917;
+const integer: INC_C is 11;
+const integer: MOD48 is 281474976710656;
+const integer: MOD24 is 16777216;
+const integer: MOD18 is 262144;
+const integer: ORDER_EXP is 46;
+
+var integer: gOrder2 is 0;
+var array integer: invPows2i is 0 times 0;
+
+(* (x * y) mod 2^48 without overflow, by splitting at 2^24. *)
+const func integer: mulMod48 (in integer: x, in integer: y) is func
+  result
+    var integer: prod is 0;
+  local
+    var integer: x0 is 0;
+    var integer: x1 is 0;
+    var integer: y0 is 0;
+    var integer: y1 is 0;
+    var integer: mid is 0;
+  begin
+    x0 := x mod MOD24;
+    x1 := x >> 24;
+    y0 := y mod MOD24;
+    y1 := y >> 24;
+    mid := (x1 * y0 + x0 * y1) mod MOD24;
+    prod := ((mid << 24) + x0 * y0) mod MOD48;
+  end func;
+
+(* Modular inverse modulo 2^48 for odd k (Newton iteration). *)
+const func integer: modInverse48 (in integer: k) is func
+  result
+    var integer: inv is 1;
+  local
+    var integer: i is 0;
+    var integer: prod is 0;
+  begin
+    for i range 1 to 6 do
+      prod := mulMod48(k, inv);
+      inv := mulMod48(inv, (2 - prod) mod MOD48);
+    end for;
+  end func;
+
+const func integer: powMod48 (in integer: base, in integer: exponent) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 1;
+    var integer: e is 0;
+  begin
+    b := base mod MOD48;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        power := mulMod48(power, b);
+      end if;
+      b := mulMod48(b, b);
+      e := e >> 1;
+    end while;
+  end func;
+
+const func integer: step48 (in integer: x) is func
+  result
+    var integer: res is 0;
+  begin
+    res := (mulMod48(MULT_A, x) + INC_C) mod MOD48;
+  end func;
+
+const func integer: chToVal (in char: ch) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: o is 0;
+  begin
+    o := ord(ch);
+    if o >= 97 and o <= 122 then
+      res := o - 97;
+    else
+      res := o - 65 + 26;
+    end if;
+  end func;
+
+const func char: valToCh (in integer: v) is func
+  result
+    var char: res is 'a';
+  begin
+    if v < 26 then
+      res := chr(97 + v);
+    else
+      res := chr(65 + (v - 26));
+    end if;
+  end func;
+
+const func integer: bFromA (in integer: a) is func
+  result
+    var integer: res is 0;
+  begin
+    res := (a >> 16) mod 52;
+  end func;
+
+const func string: prefixFromSeed (in integer: a0, in integer: wantLen) is func
+  result
+    var string: res is "";
+  local
+    var integer: a is 0;
+    var integer: i is 0;
+  begin
+    a := a0 mod MOD48;
+    for i range 1 to wantLen do
+      res &:= valToCh(bFromA(a));
+      a := step48(a);
+    end for;
+  end func;
+
+(* Brute force first occurrence position of needle, or -1. *)
+const func integer: firstOccurrence (in integer: a0, in string: needle,
+    in integer: limit) is func
+  result
+    var integer: res is -1;
+  local
+    var integer: a is 0;
+    var integer: i is 0;
+    var string: window is "";
+    var integer: wantLen is 0;
+    var boolean: found is FALSE;
+  begin
+    wantLen := length(needle);
+    a := a0 mod MOD48;
+    i := 0;
+    while i < limit and not found do
+      window &:= valToCh(bFromA(a));
+      if length(window) > wantLen then
+        window := window[2 ..];
+      end if;
+      if length(window) = wantLen and window = needle then
+        res := i - wantLen + 1;
+        found := TRUE;
+      end if;
+      a := step48(a);
+      incr(i);
+    end while;
+  end func;
+
+(* u0 in [0, 2^18) whose (u >> 16) mod 4 sequence matches the pattern. *)
+const func array integer: u0Candidates (in array integer: patternVals) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: u0 is 0;
+    var integer: u is 0;
+    var integer: i is 0;
+    var boolean: ok is TRUE;
+    var integer: wantLen is 0;
+  begin
+    wantLen := length(patternVals);
+    for u0 range 0 to MOD18 - 1 do
+      u := u0;
+      ok := TRUE;
+      i := 1;
+      while ok and i <= wantLen do
+        if ((u >> 16) mod 4) <> (patternVals[i] mod 4) then
+          ok := FALSE;
+        end if;
+        u := (MULT_A * u + INC_C) mod MOD18;
+        incr(i);
+      end while;
+      if ok then
+        res &:= u0;
+      end if;
+    end for;
+  end func;
+
+(* All y0 in [0, 2^24) with y_{n+1} = (A*y_n + carries24[n]) mod 2^24
+   and y_n mod 13 = residues13[n]. *)
+const func array integer: solveY0ForResidues (in array integer: carries24,
+    in array integer: residues13) is func
+  result
+    var array integer: sols is 0 times 0;
+  local
+    var integer: wantLen is 0;
+    var integer: r0 is 0;
+    var integer: r1 is 0;
+    var integer: r2 is 0;
+    var integer: y0 is 0;
+    var integer: y1 is 0;
+    var integer: y2 is 0;
+    var integer: delta1 is 0;
+    var integer: delta2 is 0;
+    var integer: a24 is 0;
+    var integer: y is 0;
+    var integer: i is 0;
+    var boolean: ok is TRUE;
+  begin
+    wantLen := length(residues13);
+    if wantLen > 0 then
+      r0 := residues13[1];
+      if wantLen = 1 then
+        for y0 range r0 to MOD24 - 1 step 13 do
+          sols &:= y0;
+        end for;
+      elsif wantLen = 2 then
+        r1 := residues13[2];
+        y0 := r0;
+        y1 := (MULT_A * y0 + carries24[1]) mod MOD24;
+        delta1 := (13 * (MULT_A mod MOD24)) mod MOD24;
+        while y0 < MOD24 do
+          if y1 mod 13 = r1 then
+            sols &:= y0;
+          end if;
+          y1 := (y1 + delta1) mod MOD24;
+          y0 +:= 13;
+        end while;
+      else
+        r1 := residues13[2];
+        r2 := residues13[3];
+        y0 := r0;
+        y1 := (MULT_A * y0 + carries24[1]) mod MOD24;
+        y2 := (MULT_A * y1 + carries24[2]) mod MOD24;
+        a24 := MULT_A mod MOD24;
+        delta1 := (13 * a24) mod MOD24;
+        delta2 := (delta1 * a24) mod MOD24;
+        while y0 < MOD24 do
+          if y1 mod 13 = r1 and y2 mod 13 = r2 then
+            y := y2;
+            ok := TRUE;
+            for i range 2 to wantLen - 2 do
+              y := (MULT_A * y + carries24[i + 1]) mod MOD24;
+              if y mod 13 <> residues13[i + 2] then
+                ok := FALSE;
+              end if;
+            end for;
+            if ok then
+              sols &:= y0;
+            end if;
+          end if;
+          y1 := (y1 + delta1) mod MOD24;
+          y2 := (y2 + delta2) mod MOD24;
+          y0 +:= 13;
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func array integer: solveStatesForPattern (in string: pattern) is func
+  result
+    var array integer: states is 0 times 0;
+  local
+    var array integer: patternVals is 0 times 0;
+    var array integer: us is 0 times 0;
+    var array integer: uList is 0 times 0;
+    var array integer: kList is 0 times 0;
+    var array integer: carries24 is 0 times 0;
+    var array integer: tList is 0 times 0;
+    var array integer: residues13 is 0 times 0;
+    var array integer: ys is 0 times 0;
+    var integer: wantLen is 0;
+    var integer: i is 0;
+    var integer: u is 0;
+    var integer: nxt is 0;
+    var integer: w0 is 0;
+    var integer: w is 0;
+    var integer: y0 is 0;
+    var integer: x0 is 0;
+    var integer: a0 is 0;
+    var integer: ui is 0;
+  begin
+    wantLen := length(pattern);
+    for i range 1 to wantLen do
+      patternVals &:= chToVal(pattern[i]);
+    end for;
+    us := u0Candidates(patternVals);
+    for ui range 1 to length(us) do
+      uList := wantLen times 0;
+      kList := wantLen times 0;
+      u := us[ui];
+      for i range 1 to wantLen do
+        uList[i] := u;
+        nxt := MULT_A * u + INC_C;
+        if i < wantLen then
+          kList[i] := nxt >> 18;
+        end if;
+        u := nxt mod MOD18;
+      end for;
+      for w0 range 0 to 63 do
+        w := w0;
+        carries24 := (wantLen - 1) times 0;
+        tList := wantLen times 0;
+        for i range 1 to wantLen do
+          tList[i] := ((uList[i] >> 16) mod 4) + w * 4;
+          if i < wantLen then
+            carries24[i] := (kList[i] + MULT_A * w) >> 6;
+            w := (MULT_A * w + kList[i]) mod 64;
+          end if;
+        end for;
+        residues13 := wantLen times 0;
+        for i range 1 to wantLen do
+          residues13[i] := (3 * ((patternVals[i] - (tList[i] mod 13))
+              mod 13)) mod 13;
+        end for;
+        ys := solveY0ForResidues(carries24, residues13);
+        for i range 1 to length(ys) do
+          y0 := ys[i];
+          x0 := us[ui] + (w0 << 18);
+          a0 := x0 + (y0 << 24);
+          if prefixFromSeed(a0, wantLen) = pattern then
+            states &:= a0;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func integer: findUniqueSeedForPrefix (in string: prefix) is func
+  result
+    var integer: seed is 0;
+  local
+    var array integer: seeds is 0 times 0;
+  begin
+    seeds := solveStatesForPattern(prefix);
+    if length(seeds) = 1 then
+      seed := seeds[1];
+    end if;
+  end func;
+
+(* Discrete log in the cyclic subgroup generated by A modulo 2^48. *)
+const func integer: dlogPow2BaseA (in integer: h) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: i is 0;
+    var integer: cur is 0;
+    var integer: e is 0;
+    var integer: t is 0;
+  begin
+    cur := h mod MOD48;
+    for i range 0 to ORDER_EXP - 1 do
+      e := 1 << (ORDER_EXP - 1 - i);
+      t := powMod48(cur, e);
+      if t = gOrder2 then
+        x := x + (1 << i);
+        cur := mulMod48(cur, invPows2i[i + 1]);
+      end if;
+    end for;
+  end func;
+
+(* (A^n mod 2^48, Y_n) with Y_0 = 0, Y_{k+1} = A*Y_k + 1. *)
+const proc: powASumY (in integer: n, inout integer: powv,
+    inout integer: sumv) is func
+  local
+    var integer: i is 0;
+    var integer: bitsCount is 0;
+  begin
+    if n = 0 then
+      powv := 1;
+      sumv := 0;
+    else
+      powv := 1;
+      sumv := 0;
+      bitsCount := bitLength(n);
+      for i range bitsCount - 1 downto 0 do
+        sumv := mulMod48(sumv, (1 + powv) mod MOD48);
+        powv := mulMod48(powv, powv);
+        if odd(n >> i) then
+          sumv := (sumv + powv) mod MOD48;
+          powv := mulMod48(powv, MULT_A);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* Smallest n with generator^n (starting at a0) equal to target. *)
+const func integer: indexOfState (in integer: a0In,
+    in integer: targetIn) is func
+  result
+    var integer: foundIndex is -1;
+  local
+    var integer: a0 is 0;
+    var integer: target is 0;
+    var integer: a1 is 0;
+    var integer: kDiff is 0;
+    var integer: invK is 0;
+    var integer: yTarget is 0;
+    var integer: h is 0;
+    var integer: n0 is 0;
+    var integer: stepN is 0;
+    var integer: t is 0;
+    var integer: n is 0;
+    var integer: powv is 0;
+    var integer: y is 0;
+    var boolean: done is FALSE;
+  begin
+    a0 := a0In mod MOD48;
+    target := targetIn mod MOD48;
+    if target = a0 then
+      foundIndex := 0;
+    else
+      a1 := step48(a0);
+      kDiff := (a1 - a0) mod MOD48;
+      invK := modInverse48(kDiff);
+      yTarget := mulMod48((target - a0) mod MOD48, invK);
+      h := (mulMod48(MULT_A - 1, yTarget) + 1) mod MOD48;
+      n0 := dlogPow2BaseA(h);
+      stepN := 1 << ORDER_EXP;
+      for t range 0 to 3 do
+        n := n0 + t * stepN;
+        powASumY(n, powv, y);
+        if y = yTarget and not done then
+          foundIndex := n;
+          done := TRUE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: best is -1;
+  local
+    var integer: seedA is 0;
+    var array integer: luckyStates is 0 times 0;
+    var integer: i is 0;
+    var integer: candidate is 0;
+  begin
+    seedA := findUniqueSeedForPrefix("PuzzleOne");
+    luckyStates := solveStatesForPattern("LuckyText");
+    best := -1;
+    for i range 1 to length(luckyStates) do
+      candidate := indexOfState(seedA, luckyStates[i]);
+      if best < 0 or candidate < best then
+        best := candidate;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+  begin
+    gOrder2 := powMod48(MULT_A, 1 << (ORDER_EXP - 1));
+    invPows2i := ORDER_EXP times 0;
+    for i range 0 to ORDER_EXP - 1 do
+      invPows2i[i + 1] := modInverse48(powMod48(MULT_A, 1 << i));
+    end for;
+    check(prefixFromSeed(123456, 9) = "bQYicNGCY", "seed 123456 prefix");
+    check(firstOccurrence(123456, "RxqLBfWzv", 2000) = 100,
+        "first occurrence at index 100");
+    check(findUniqueSeedForPrefix("EULERcats") = 78580612777175,
+        "EULERcats seed");
+    check(solve = 9300900470636, "problem 803");
+    finishTests("problem_803");
+  end func;

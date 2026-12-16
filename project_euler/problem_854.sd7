@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Pisano Periods 2                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_854      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const proc: fibPair (in integer: n, inout bigInteger: f, inout bigInteger: fNext) is func
+  local
+    var bigInteger: a is 0_;
+    var bigInteger: b is 1_;
+    var bigInteger: t is 0_;
+    var integer: i is 0;
+  begin
+    a := 0_;
+    b := 1_;
+    for i range 1 to n do
+      t := a + b;
+      a := b;
+      b := t;
+    end for;
+    f := a;
+    fNext := b;
+  end func;
+
+const func bigInteger: fibExact (in integer: n) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var bigInteger: nextValue is 0_;
+  begin
+    fibPair(n, value, nextValue);
+  end func;
+
+const func bigInteger: lucasExact (in integer: n) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var bigInteger: fn is 0_;
+    var bigInteger: fn1 is 0_;
+  begin
+    fibPair(n, fn, fn1);
+    value := 2_ * fn1 - fn;
+  end func;
+
+const func bigInteger: maxModulus (in integer: period) is func
+  result
+    var bigInteger: value is 1_;
+  local
+    var integer: half is 0;
+  begin
+    if period = 3 then
+      value := 2_;
+    elsif odd(period) then
+      value := 1_;
+    else
+      half := period div 2;
+      if half >= 3 then
+        if odd(half) then
+          value := lucasExact(half);
+        else
+          value := fibExact(half);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: productSmall (in integer: n) is func
+  result
+    var bigInteger: product is 1_;
+  local
+    var integer: p is 1;
+  begin
+    for p range 1 to n do
+      product *:= maxModulus(p);
+    end for;
+  end func;
+
+const func integer: solve (in integer: limitP, in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: maxM is 0;
+    var integer: fPrev is 0;
+    var integer: fCur is 1;
+    var integer: lPrev is 0;
+    var integer: lCur is 0;
+    var integer: m is 0;
+    var integer: temporary is 0;
+  begin
+    if limitP > 0 then
+      res := 1;
+      if limitP >= 3 then
+        res := 2 mod modulus;
+      end if;
+      maxM := limitP div 2;
+      fPrev := 0;
+      fCur := 1 mod modulus;
+      lPrev := 2 mod modulus;
+      lCur := 1 mod modulus;
+      for m range 2 to maxM do
+        temporary := fCur;
+        fCur := (fPrev + fCur) mod modulus;
+        fPrev := temporary;
+        temporary := lCur;
+        lCur := (lPrev + lCur) mod modulus;
+        lPrev := temporary;
+        if m >= 3 then
+          if odd(m) then
+            res := (res * lCur) mod modulus;
+          else
+            res := (res * fCur) mod modulus;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(maxModulus(18) = 76_, "M(18) = 76");
+    check(productSmall(10) = 264_, "P(10) = 264");
+    check(solve(1000000, 1234567891) = 29894398, "problem 854");
+    finishTests("problem_854");
+  end func;

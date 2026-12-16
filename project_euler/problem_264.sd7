@@ -1,0 +1,302 @@
+(********************************************************************)
+(*  Triangle Centres                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_264      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "hashsetof.s7i";
+  include "test.s7i";
+
+const integer: H_X is 5;
+const integer: H_Y is 0;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: x is abs(a);
+  local
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+  end func;
+
+const func integer: modInverse (in integer: a, in integer: m) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: t is 0;
+    var integer: newT is 1;
+    var integer: r is 0;
+    var integer: newR is 0;
+    var integer: q is 0;
+    var integer: temp is 0;
+  begin
+    r := m;
+    newR := a mod m;
+    while newR <> 0 do
+      q := r div newR;
+      temp := t - q * newT;
+      t := newT;
+      newT := temp;
+      temp := r - q * newR;
+      r := newR;
+      newR := temp;
+    end while;
+    if t < 0 then
+      t +:= m;
+    end if;
+    inverse := t mod m;
+  end func;
+
+const func integer: squareRootOrMinusOne (in integer: n) is func
+  result
+    var integer: root is -1;
+  local
+    var integer: r is 0;
+  begin
+    if n >= 0 then
+      r := sqrt(n);
+      if r * r = n then
+        root := r;
+      end if;
+    end if;
+  end func;
+
+const func float: distance (in integer: x1, in integer: y1,
+    in integer: x2, in integer: y2) is func
+  result
+    var float: d is 0.0;
+  local
+    var integer: dx is 0;
+    var integer: dy is 0;
+  begin
+    dx := x1 - x2;
+    dy := y1 - y2;
+    d := sqrt(float(dx * dx + dy * dy));
+  end func;
+
+const func string: triangleKey (in integer: ax, in integer: ay,
+    in integer: bx, in integer: by, in integer: cx, in integer: cy) is func
+  result
+    var string: triKey is "";
+  local
+    var array string: parts is 0 times "";
+  begin
+    parts := [] (str(ax) & "," & str(ay),
+                 str(bx) & "," & str(by),
+                 str(cx) & "," & str(cy));
+    parts := sort(parts);
+    triKey := parts[1] & ";" & parts[2] & ";" & parts[3];
+  end func;
+
+const func float: sumPerimeters (in integer: limitP,
+    inout integer: triCount) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: n0 is 0;
+    var integer: bx is 0;
+    var integer: byAbs is 0;
+    var integer: y2 is 0;
+    var integer: sign is 0;
+    var integer: by is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var string: triKey is "";
+    var float: per is 0.0;
+    var hashset(string): seen is hashset(string).value;
+    var float: dMax is 0.0;
+    var float: rMax is 0.0;
+    var float: r2Max is 0.0;
+    var integer: mLimit is 0;
+    var integer: pqLimit is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: qMax is 0;
+    var integer: q is 0;
+    var integer: m is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: d is 0;
+    var integer: m1 is 0;
+    var integer: a1 is 0;
+    var integer: b1 is 0;
+    var integer: g0 is 0;
+    var integer: gAbsMax is 0;
+    var integer: gAbsMin is 0;
+    var integer: kMin is 0;
+    var integer: kMax is 0;
+    var integer: k is 0;
+    var integer: g is 0;
+    var integer: M is 0;
+    var integer: t is 0;
+    var integer: ax is 0;
+    var integer: ay is 0;
+    var integer: bx2 is 0;
+    var integer: by2 is 0;
+    var integer: cx2 is 0;
+    var integer: cy2 is 0;
+    var integer: n is 0;
+    var boolean: valid is TRUE;
+  begin
+    triCount := 0;
+    n0 := H_X * H_X + H_Y * H_Y;
+
+    # Special case d = 0: a = H, b = -c on circle of radius 5.
+    for bx range -5 to 5 do
+      y2 := n0 - bx * bx;
+      if y2 >= 0 then
+        byAbs := sqrt(y2);
+        if byAbs * byAbs = y2 then
+          for sign range -1 to 1 do
+            if sign <> 0 then
+              by := sign * byAbs;
+              cx := -bx;
+              cy := -by;
+              if not ((bx = cx and by = cy) or
+                  (bx = H_X and by = H_Y) or
+                  (cx = H_X and cy = H_Y)) then
+                triKey := triangleKey(H_X, H_Y, bx, by, cx, cy);
+                if not (triKey in seen) then
+                  per := distance(H_X, H_Y, bx, by) +
+                      distance(bx, by, cx, cy) +
+                      distance(cx, cy, H_X, H_Y);
+                  if per <= float(limitP) + 1.0e-9 then
+                    incl(seen, triKey);
+                    total +:= per;
+                    triCount +:= 1;
+                  end if;
+                end if;
+              end if;
+            end if;
+          end for;
+        end if;
+      end if;
+    end for;
+
+    dMax := float(limitP) / 2.0;
+    rMax := float(limitP) / 4.0;
+    r2Max := rMax * rMax;
+    mLimit := 20 * limitP + 100;
+    pqLimit := sqrt(mLimit) + 1;
+
+    p := 0;
+    while p <= pqLimit and p * p <= mLimit do
+      p2 := p * p;
+      qMax := sqrt(mLimit - p2);
+      q := -qMax;
+      while q <= qMax do
+        valid := TRUE;
+        if p = 0 then
+          if q <> 1 then
+            valid := FALSE;
+          end if;
+        end if;
+        if valid and gcd(p, abs(q)) = 1 then
+          m := p2 + q * q;
+          if m > 0 and m <= mLimit then
+            a := (40 * p) mod m;
+            b := 100 mod m;
+            d := gcd(a, m);
+            if b mod d = 0 then
+              m1 := m div d;
+              a1 := a div d;
+              b1 := b div d;
+              if m1 = 1 then
+                g0 := 0;
+              else
+                g0 := (b1 * modInverse(a1, m1)) mod m1;
+              end if;
+
+              gAbsMax := trunc(dMax / sqrt(float(m))) + 2;
+              if gAbsMax > 0 then
+                if p = 0 then
+                  gAbsMin := 1;
+                elsif m <= 100 then
+                  gAbsMin := 1;
+                else
+                  gAbsMin := (m - 100 + 40 * p - 1) div (40 * p);
+                  if gAbsMin < 1 then
+                    gAbsMin := 1;
+                  end if;
+                end if;
+                if gAbsMin <= gAbsMax then
+                  kMin := -((gAbsMax + g0) mdiv m1);
+                  kMax := (gAbsMax - g0) mdiv m1;
+                  k := kMin;
+                  while k <= kMax do
+                    g := g0 + k * m1;
+                    if g <> 0 and abs(g) >= gAbsMin then
+                      M := 3 * g * g * m - 40 * g * p + 100;
+                      if M > 0 and M mod m = 0 then
+                        t := squareRootOrMinusOne(M div m);
+                        if t >= 0 then
+                          if ((g * p + t * q) mod 2 = 0) and
+                              ((g * q - t * p) mod 2 = 0) then
+                            ax := H_X - g * p;
+                            ay := H_Y - g * q;
+                            bx2 := (g * p + t * q) div 2;
+                            by2 := (g * q - t * p) div 2;
+                            cx2 := (g * p - t * q) div 2;
+                            cy2 := (g * q + t * p) div 2;
+                            if not ((ax = bx2 and ay = by2) or
+                                (ax = cx2 and ay = cy2) or
+                                (bx2 = cx2 and by2 = cy2)) then
+                              n := ax * ax + ay * ay;
+                              if float(n) <= r2Max + 1.0e-9 then
+                                per := distance(ax, ay, bx2, by2) +
+                                    distance(bx2, by2, cx2, cy2) +
+                                    distance(cx2, cy2, ax, ay);
+                                if per <= float(limitP) + 1.0e-9 then
+                                  triKey := triangleKey(ax, ay, bx2, by2,
+                                      cx2, cy2);
+                                  if not (triKey in seen) then
+                                    incl(seen, triKey);
+                                    total +:= per;
+                                    triCount +:= 1;
+                                  end if;
+                                end if;
+                              end if;
+                            end if;
+                          end if;
+                        end if;
+                      end if;
+                    end if;
+                    k +:= 1;
+                  end while;
+                end if;
+              end if;
+            end if;
+          end if;
+        end if;
+        q +:= 1;
+      end while;
+      p +:= 1;
+    end while;
+  end func;
+
+const func string: solution (in integer: limitP) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: count is 0;
+    var float: total is 0.0;
+  begin
+    total := sumPerimeters(limitP, count);
+    rendered := total digits 4;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(50) = "291.0089", "example sum for perimeter <= 50");
+    check(solution(100000) = "2816417.1055", "problem 264");
+    finishTests("problem_264");
+  end func;

@@ -1,0 +1,189 @@
+(********************************************************************)
+(*  Tangents to an Ellipse                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_246/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: a2 is 0;
+var integer: b2 is 0;
+var integer: ab is 0;
+var integer: directorA is 0;
+
+const func boolean: angleTanGt1 (in integer: u, in integer: v) is func
+  result
+    var boolean: result is FALSE;
+  begin
+    result := 4 * (b2 * u + a2 * v - ab) > (u + v - directorA) ** 2;
+  end func;
+
+const func integer: solveEllipse is func
+  result
+    var integer: total is 0;
+  local
+    var integer: mx is -2000;
+    var integer: my is 1500;
+    var integer: gx is 8000;
+    var integer: gy is 1500;
+    var integer: radius is 15000;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: dist2 is 0;
+    var integer: a is 0;
+    var integer: c2 is 0;
+    var integer: r2 is 0;
+    var integer: yMax1 is 0;
+    var integer: y is 0;
+    var integer: v is 0;
+    var integer: rem is 0;
+    var integer: xMax is 0;
+    var integer: xMin is 0;
+    var integer: num is 0;
+    var integer: countX is 0;
+    var integer: countY is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: k is 0;
+    var integer: disc is 0;
+    var integer: s is 0;
+    var integer: u1 is 0;
+    var integer: u2 is 0;
+    var integer: xMinGuess is 0;
+    var integer: xMaxGuess is 0;
+    var integer: t is 0;
+    var integer: xOut is 0;
+    var integer: num1 is 0;
+    var integer: num2 is 0;
+  begin
+    cx := (mx + gx) div 2;
+    cy := (my + gy) div 2;
+    dx := gx - mx;
+    dy := gy - my;
+    dist2 := dx * dx + dy * dy;
+    a := radius div 2;
+    a2 := a * a;
+    c2 := dist2 div 4;
+    b2 := a2 - c2;
+    r2 := a2 + b2;
+    ab := a2 * b2;
+    directorA := r2;
+
+    (* Region 1: inside the director circle, outside the ellipse. *)
+    total := 0;
+    yMax1 := sqrt(r2 - 1);
+    for y range 0 to yMax1 do
+      v := y * y;
+      rem := r2 - v - 1;
+      if rem >= 0 then
+        xMax := sqrt(rem);
+        if v >= b2 then
+          xMin := 0;
+        else
+          num := a2 * (b2 - v);
+          xMin := sqrt(num div b2);
+          while b2 * xMin * xMin <= num do
+            incr(xMin);
+          end while;
+        end if;
+        if xMin <= xMax then
+          if xMin = 0 then
+            countX := 1 + 2 * xMax;
+          else
+            countX := 2 * (xMax - xMin + 1);
+          end if;
+          if y > 0 then
+            countY := 2;
+          else
+            countY := 1;
+          end if;
+          total := total + countX * countY;
+        end if;
+      end if;
+    end for;
+
+    (* Region 2: outside the director circle, solve quadratic in u = x^2. *)
+    for y range 0 to 20000 do
+      v := y * y;
+      k := v - directorA;
+      p := 2 * k - 4 * b2;
+      q := k * k - 4 * a2 * v + 4 * ab;
+      disc := p * p - 4 * q;
+      if disc > 0 then
+        s := sqrt(disc);
+        num1 := -p - s;
+        num2 := -p + s;
+        if num2 >= 0 then
+          if num1 >= 0 then
+            u1 := num1 div 2;
+          else
+            u1 := -1;
+          end if;
+          u2 := num2 div 2;
+          if u1 > 0 then
+            xMinGuess := sqrt(u1);
+          else
+            xMinGuess := 0;
+          end if;
+          if xMinGuess > 3 then
+            xMinGuess := xMinGuess - 3;
+          else
+            xMinGuess := 0;
+          end if;
+          xMin := xMinGuess;
+          xMaxGuess := sqrt(u2) + 3;
+          while xMin <= xMaxGuess and not angleTanGt1(xMin * xMin, v) do
+            incr(xMin);
+          end while;
+          if xMin <= xMaxGuess then
+            xMax := xMaxGuess;
+            while angleTanGt1(xMax * xMax, v) do
+              incr(xMax);
+            end while;
+            decr(xMax);
+            while xMax >= xMin and not angleTanGt1(xMax * xMax, v) do
+              decr(xMax);
+            end while;
+            if xMax >= xMin then
+              t := r2 - v;
+              if t >= 0 then
+                xOut := sqrt(t) + 1;
+                if xOut > xMin then
+                  xMin := xOut;
+                end if;
+              end if;
+              if xMin <= xMax then
+                if xMin = 0 then
+                  countX := 1 + 2 * xMax;
+                else
+                  countX := 2 * (xMax - xMin + 1);
+                end if;
+                if y > 0 then
+                  countY := 2;
+                else
+                  countY := 1;
+                end if;
+                total := total + countX * countY;
+              end if;
+            end if;
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := solveEllipse;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution = 810834388, "problem 246");
+    finishTests("problem_246");
+  end func;

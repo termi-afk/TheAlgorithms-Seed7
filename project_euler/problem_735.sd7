@@ -1,0 +1,152 @@
+(********************************************************************)
+(*  Divisors of 2n^2                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_735      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+(*
+ *  Counting pairs (n,d) with d <= n <= N and d | 2n^2:
+ *  splitting d = 2^alpha*u (u odd) and n = m*... gives, after
+ *  removing the gcd(n,d) condition with Mobius inversion,
+ *
+ *    F(N) = sum_{d odd} mu(d) * (
+ *             sum_{k odd}  FS(N/d^2 / k, k)
+ *           + sum_{k}      sum_{m odd >= 2k} floor(N/d^2 / (k*m)) )
+ *
+ *  where FS(x,l) = sum_{m=l..x} floor(x/m).
+ *)
+
+(*  FS(x, l) = sum_{m=l..x} floor(x/m).  *)
+const func integer: floorSumFrom (in integer: x, in integer: l) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if l <= x then
+      r := sqrt(x);
+      if l > r then
+        (*  #{(i,j) : i*j <= x, i >= l} summed by the j blocks  *)
+        for j range 1 to x div l do
+          total +:= x div j - l + 1;
+        end for;
+      else
+        (*  divisor summatory D(x) minus the first l-1 terms  *)
+        total := -r * r;
+        for i range 1 to r do
+          if i < l then
+            total +:= x div i;
+          else
+            total +:= 2 * (x div i);
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+(*  sum over odd m >= l of floor(x/m).  *)
+const func integer: oddFloorSumFrom (in integer: x, in integer: l) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: m is 0;
+    var integer: q is 0;
+    var integer: hi is 0;
+  begin
+    m := l;
+    if m mod 2 = 0 then
+      incr(m);
+    end if;
+    while m <= x do
+      q := x div m;
+      hi := x div q;
+      total +:= q * ((hi - m) div 2 + 1);
+      m := hi + 1;
+      if m mod 2 = 0 then
+        incr(m);
+      end if;
+    end while;
+  end func;
+
+const func integer: divisorSum (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: limit is 0;
+    var array integer: mu is 0 times 0;
+    var array boolean: prime is 0 times FALSE;
+    var integer: d is 0;
+    var integer: sign is 0;
+    var integer: bound is 0;
+    var integer: count is 0;
+    var integer: k is 0;
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+  begin
+    limit := sqrt(n);
+    prime := (limit + 1) times TRUE;
+    prime[1] := FALSE;
+    p := 2;
+    while p * p <= limit do
+      if prime[p] then
+        m := p * p;
+        while m <= limit do
+          prime[m] := FALSE;
+          m +:= p;
+        end while;
+      end if;
+      incr(p);
+    end while;
+    mu := (limit + 1) times 1;
+    for p range 2 to limit do
+      if prime[p] then
+        m := p;
+        while m <= limit do
+          mu[m] := -mu[m];
+          m +:= p;
+        end while;
+        m := p * p;
+        while m <= limit do
+          mu[m] := 0;
+          m +:= p * p;
+        end while;
+      end if;
+    end for;
+    for d range 1 to limit step 2 do
+      sign := mu[d];
+      if sign <> 0 then
+        bound := n div (d * d);
+        count := 0;
+        k := 1;
+        while k * k <= bound do
+          count +:= floorSumFrom(bound div k, k);
+          k +:= 2;
+        end while;
+        k := 1;
+        while k * k <= bound div 2 do
+          x := bound div k;
+          count +:= oddFloorSumFrom(x, 2 * k);
+          incr(k);
+        end while;
+        if sign > 0 then
+          answer +:= count;
+        else
+          answer -:= count;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(divisorSum(15) = 63, "F(15)");
+    check(divisorSum(1000) = 15066, "F(1000)");
+    check(divisorSum(1000000000000) = 174848216767932, "problem 735");
+    finishTests("problem_735");
+  end func;

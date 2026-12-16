@@ -1,0 +1,254 @@
+(********************************************************************)
+(*  Angular Bisector and Tangent                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_296      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    result := x;
+  end func;
+
+const func integer: bruteForce (in integer: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: cEnd is 0;
+  begin
+    for a range 1 to limit div 3 do
+      for b range a to (limit - a) div 2 do
+        cEnd := min(a + b - 1, limit - a - b);
+        for c range b to cEnd do
+          if (a * c) mod (a + b) = 0 then
+            incr(count);
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func integer: pairCount (in integer: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: cMax is 0;
+    var integer: stepSize is 0;
+  begin
+    for a range 1 to limit div 3 do
+      for b range a to (limit - a) div 2 do
+        cMax := min(a + b - 1, limit - a - b);
+        stepSize := (a + b) div gcdInt(a, b);
+        count +:= cMax div stepSize - (b - 1) div stepSize;
+      end for;
+    end for;
+  end func;
+
+const func integer: floorSum (in integer: nIn, in integer: mIn,
+    in integer: aIn) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: y is 0;
+    var integer: temp is 0;
+    var boolean: done is FALSE;
+  begin
+    n := nIn;
+    m := mIn;
+    a := aIn;
+    while not done do
+      if a >= m then
+        total +:= (n - 1) * n * (a div m) div 2;
+        a := a mod m;
+      end if;
+      if b >= m then
+        total +:= n * (b div m);
+        b := b mod m;
+      end if;
+      y := a * n + b;
+      if y < m then
+        done := TRUE;
+      else
+        n := y div m;
+        b := y mod m;
+        temp := m;
+        m := a;
+        a := temp;
+      end if;
+    end while;
+  end func;
+
+const func integer: coprimeCount (in integer: x, in integer: q,
+    in array array integer: divisors, in array integer: divCount) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+    var integer: sd is 0;
+  begin
+    if x > 0 then
+      for i range 1 to divCount[q] do
+        sd := divisors[q][i];
+        if sd > 0 then
+          total +:= x div sd;
+        else
+          total -:= x div (-sd);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: coprimeFloorSum (in integer: q, in integer: g,
+    in integer: x, in array array integer: divisors,
+    in array integer: divCount) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+    var integer: sd is 0;
+    var integer: d is 0;
+    var integer: n is 0;
+    var integer: part is 0;
+  begin
+    if x > 0 then
+      for i range 1 to divCount[q] do
+        sd := divisors[q][i];
+        if sd > 0 then
+          d := sd;
+        else
+          d := -sd;
+        end if;
+        n := x div d;
+        if n <> 0 then
+          part := floorSum(n + 1, q div d, g);
+          if sd > 0 then
+            total +:= part;
+          else
+            total -:= part;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: countTriangles (in integer: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: maxQ is 0;
+    var integer: q is 0;
+    var integer: d is 0;
+    var integer: multiple is 0;
+    var integer: maxGPlusK is 0;
+    var integer: halfQ is 0;
+    var integer: reducedUpToHalf is 0;
+    var integer: reducedCount is 0;
+    var integer: floorPart is 0;
+    var integer: minH is 0;
+    var integer: before is 0;
+    var array integer: mu is 0 times 0;
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var array array integer: divisors is 0 times 0 times 0;
+    var array integer: divCount is 0 times 0;
+    var integer: n is 0;
+    var integer: p is 0;
+    var integer: value is 0;
+    var integer: idx is 1;
+    var integer: g is 0;
+  begin
+    maxQ := limit div 3;
+    mu := (maxQ + 1) times 0;
+    composite := (maxQ + 1) times FALSE;
+    mu[1] := 1;
+    for n range 2 to maxQ do
+      if not composite[n] then
+        primes &:= [] (n);
+        mu[n] := -1;
+      end if;
+      idx := 1;
+      while idx <= length(primes) do
+        p := primes[idx];
+        value := n * p;
+        if value > maxQ then
+          idx := length(primes) + 1;
+        else
+          composite[value] := TRUE;
+          if n mod p = 0 then
+            mu[value] := 0;
+            idx := length(primes) + 1;
+          else
+            mu[value] := -mu[n];
+            incr(idx);
+          end if;
+        end if;
+      end while;
+    end for;
+
+    divisors := (maxQ + 1) times 65 times 0;
+    divCount := (maxQ + 1) times 0;
+    for d range 1 to maxQ do
+      if mu[d] <> 0 then
+        for multiple range d to maxQ step d do
+          incr(divCount[multiple]);
+          if mu[d] > 0 then
+            divisors[multiple][divCount[multiple]] := d;
+          else
+            divisors[multiple][divCount[multiple]] := -d;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    for q range 2 to maxQ do
+      maxGPlusK := limit div q;
+      halfQ := q div 2;
+      reducedUpToHalf := coprimeCount(halfQ, q, divisors, divCount);
+      for g range 2 to maxGPlusK - 1 do
+        minH := 2 * g - maxGPlusK;
+        if minH < 1 then
+          minH := 1;
+        end if;
+        before := (minH * q + g - 1) div g - 1;
+        if before < halfQ then
+          reducedCount := reducedUpToHalf -
+              coprimeCount(before, q, divisors, divCount);
+          floorPart := coprimeFloorSum(q, g, halfQ, divisors, divCount) -
+              coprimeFloorSum(q, g, before, divisors, divCount);
+          count +:= floorPart - (minH - 1) * reducedCount;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(countTriangles(150) = bruteForce(150), "example limit 150");
+    check(countTriangles(300) = bruteForce(300), "example limit 300");
+    check(countTriangles(1000) = pairCount(1000), "example limit 1000");
+    check(countTriangles(100000) = 1137208419, "problem 296");
+    finishTests("problem_296");
+  end func;

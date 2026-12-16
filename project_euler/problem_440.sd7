@@ -1,0 +1,194 @@
+(********************************************************************)
+(*  GCD and Tiling                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_440     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD_440 is 987898789;
+const integer: P_440 is 10;
+const integer: TARGET_L is 2000;
+
+const type: e440Array is array [0 .. TARGET_L + 1] integer;
+
+var e440Array: mu440 is e440Array.value;
+var e440Array: f440 is e440Array.value;
+var e440Array: countN is e440Array.value;
+var e440Array: uSmall is e440Array.value;
+var e440Array: primes440 is e440Array.value;
+
+const proc: buildMobius440 (in integer: limit) is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: primeCount is 0;
+  begin
+    composite := (limit + 1) times FALSE;
+    for i range 0 to limit do
+      mu440[i] := 0;
+    end for;
+    mu440[1] := 1;
+    primeCount := 0;
+    for i range 2 to limit do
+      if not composite[i] then
+        incr(primeCount);
+        primes440[primeCount] := i;
+        mu440[i] := -1;
+      end if;
+      j := 1;
+      while j <= primeCount do
+        p := primes440[j];
+        ip := i * p;
+        if ip > limit then
+          j := primeCount + 1;
+        else
+          composite[ip] := TRUE;
+          if i mod p = 0 then
+            mu440[ip] := 0;
+            j := primeCount + 1;
+          else
+            mu440[ip] := -mu440[i];
+            incr(j);
+          end if;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const proc: mulPair440 (in integer: a0, in integer: a1,
+    in integer: b0, in integer: b1, in integer: modulus,
+    inout integer: r0, inout integer: r1) is func
+  local
+    var integer: t is 0;
+  begin
+    t := (b1 - P_440 * b0) mod modulus;
+    r0 := (a1 * b0 + a0 * t) mod modulus;
+    r1 := (a1 * b1 + a0 * b0) mod modulus;
+  end func;
+
+const proc: sqPair440 (in integer: a0, in integer: a1,
+    in integer: modulus, inout integer: r0, inout integer: r1) is func
+  local
+    var integer: v is 0;
+  begin
+    v := (2 * a1 - P_440 * a0) mod modulus;
+    r0 := a0 * v mod modulus;
+    r1 := (a1 * a1 + a0 * a0) mod modulus;
+  end func;
+
+const proc: powPair440 (in integer: base0, in integer: base1,
+    in integer: exponent, in integer: modulus,
+    inout integer: r0, inout integer: r1) is func
+  local
+    var integer: b0 is 0;
+    var integer: b1 is 0;
+    var integer: e is 0;
+    var integer: n0 is 0;
+    var integer: n1 is 0;
+  begin
+    r0 := 0;
+    r1 := 1;
+    b0 := base0;
+    b1 := base1;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        mulPair440(r0, r1, b0, b1, modulus, n0, n1);
+        r0 := n0;
+        r1 := n1;
+      end if;
+      e := e div 2;
+      if e > 0 then
+        sqPair440(b0, b1, modulus, n0, n1);
+        b0 := n0;
+        b1 := n1;
+      end if;
+    end while;
+  end func;
+
+const func integer: sMod440 (in integer: L, in integer: modulus) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: g is 0;
+    var integer: n is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: md is 0;
+    var integer: t is 0;
+    var integer: sumN is 0;
+    var integer: rest is 0;
+    var integer: restMod is 0;
+    var integer: i is 0;
+    var integer: c is 0;
+    var integer: small is 0;
+    var integer: contrib is 0;
+    var integer: p0 is 0;
+    var integer: p1 is 0;
+    var integer: n0 is 0;
+    var integer: n1 is 0;
+  begin
+    buildMobius440(L);
+
+    for n range 1 to L do
+      s := 0;
+      d := 1;
+      while d <= n do
+        md := mu440[d];
+        if md <> 0 then
+          t := (n div d + 1) div 2;
+          s +:= md * t * t;
+        end if;
+        d +:= 2;
+      end while;
+      f440[n] := s;
+    end for;
+
+    sumN := 0;
+    for g range 1 to L do
+      countN[g] := f440[L div g];
+      sumN +:= countN[g];
+    end for;
+    rest := L * L - sumN;
+    restMod := rest mod modulus;
+
+    for i range 0 to L + 1 do
+      uSmall[i] := 0;
+    end for;
+    uSmall[0] := 0;
+    uSmall[1] := 1 mod modulus;
+    for i range 2 to L + 1 do
+      uSmall[i] := (P_440 * uSmall[i - 1] + uSmall[i - 2]) mod modulus;
+    end for;
+
+    total := 0;
+    for c range 1 to L do
+      if c mod 2 = 0 then
+        small := 1 mod modulus;
+      else
+        small := uSmall[2];
+      end if;
+      contrib := restMod * small mod modulus;
+      p0 := uSmall[c];
+      p1 := uSmall[c + 1];
+      for g range 1 to L do
+        contrib := (contrib + (countN[g] mod modulus) * p1) mod modulus;
+        powPair440(p0, p1, c, modulus, n0, n1);
+        p0 := n0;
+        p1 := n1;
+      end for;
+      total := (total + contrib) mod modulus;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(sMod440(2, MOD_440) = 10444, "problem 440 S(2)");
+    check(sMod440(4, MOD_440) = 670616280, "problem 440 S(4)");
+    check(sMod440(TARGET_L, MOD_440) = 970746056, "problem 440");
+    finishTests("problem_440");
+  end func;

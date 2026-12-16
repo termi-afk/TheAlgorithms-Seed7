@@ -1,0 +1,190 @@
+(********************************************************************)
+(*  Paths to Equality                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_736      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*
+ *  r(x,y) = (x+1, 2y),  s(x,y) = (2x, y+1).
+ *  A path to equality has x <> y before the last point and x = y at
+ *  the end.  For (45,90) the unique shortest odd-length path is found
+ *  by counting, for fixed half-length t, nondecreasing positions of
+ *  the t-45 "early" r steps:  the equality condition reduces to
+ *    sum 2^p  =  sum_{j<t} 2^(#{positions <= j}).
+ *)
+
+const func integer: pathFinal (in integer: a, in integer: b,
+    in string: ops) is func
+  result
+    var integer: finalVal is -1;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: i is 1;
+    var boolean: valid is TRUE;
+  begin
+    x := a;
+    y := b;
+    if x = y then
+      valid := FALSE;
+    end if;
+    for i range 1 to length(ops) do
+      if ops[i] = 'r' then
+        x +:= 1;
+        y *:= 2;
+      else
+        x *:= 2;
+        y +:= 1;
+      end if;
+      if x = y and i < length(ops) then
+        valid := FALSE;
+      end if;
+    end for;
+    if valid and x = y then
+      finalVal := x;
+    end if;
+  end func;
+
+const func boolean: bruteExistsShorter (in integer: a, in integer: b,
+    in integer: maxSteps) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: steps is 0;
+    var integer: mask is 0;
+    var integer: i is 0;
+    var string: ops is "";
+  begin
+    while steps <= maxSteps and not found do
+      mask := 0;
+      while mask < (1 << steps) and not found do
+        ops := "";
+        for i range 1 to steps do
+          if ((mask >> (i - 1)) mod 2) = 1 then
+            ops &:= "r";
+          else
+            ops &:= "s";
+          end if;
+        end for;
+        if pathFinal(a, b, ops) <> -1 then
+          found := TRUE;
+        end if;
+        incr(mask);
+      end while;
+      incr(steps);
+    end while;
+  end func;
+
+const func integer: rhsFromPositions (in integer: t,
+    in array integer: positions) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: idx is 0;
+    var integer: j is 0;
+    var integer: s is 0;
+  begin
+    s := length(positions);
+    idx := 0;
+    for j range 0 to t - 1 do
+      while idx < s and positions[idx + 1] <= j do
+        incr(idx);
+      end while;
+      total +:= 1 << idx;
+    end for;
+  end func;
+
+var integer: searchT is 0;
+var integer: searchS is 0;
+var array integer: curPos is 0 times 0;
+var boolean: solutionFound is FALSE;
+var array integer: solutionPos is 0 times 0;
+
+const proc: enumPositions (in integer: lastChosen) is func
+  local
+    var integer: p is 0;
+    var integer: lhs is 0;
+    var integer: rhs is 0;
+    var integer: idx is 0;
+  begin
+    if length(curPos) = searchS then
+      lhs := 0;
+      for idx range 1 to length(curPos) do
+        lhs +:= 1 << curPos[idx];
+      end for;
+      rhs := rhsFromPositions(searchT, curPos);
+      if lhs = rhs then
+        solutionFound := TRUE;
+        solutionPos := curPos;
+      end if;
+    else
+      p := lastChosen;
+      while p <= searchT - 1 and not solutionFound do
+        curPos &:= p;
+        enumPositions(p);
+        curPos := curPos[1 .. length(curPos) - 1];
+        incr(p);
+      end while;
+    end if;
+  end func;
+
+const func integer: minOddPathValue is func
+  result
+    var integer: finalValue is 0;
+  local
+    var integer: t is 0;
+    var integer: foundT is 0;
+    var array integer: counts is 0 times 0;
+    var array integer: revOps is 0 times 0;
+    var string: fwdOps is "";
+    var integer: j is 0;
+    var integer: rep is 0;
+    var integer: idx is 0;
+  begin
+    t := 45;
+    while t < 200 and not solutionFound do
+      searchT := t;
+      searchS := t - 45;
+      curPos := 0 times 0;
+      enumPositions(0);
+      if not solutionFound then
+        incr(t);
+      end if;
+    end while;
+    foundT := t;
+    counts := (foundT + 1) times 0;
+    for idx range 1 to length(solutionPos) do
+      counts[solutionPos[idx] + 1] +:= 1;
+    end for;
+    counts[foundT + 1] := 45;
+    revOps := 0 times 0;
+    for j range 0 to foundT - 1 do
+      for rep range 1 to counts[j + 1] do
+        revOps &:= 1;
+      end for;
+      revOps &:= 2;
+    end for;
+    for rep range 1 to counts[foundT + 1] do
+      revOps &:= 1;
+    end for;
+    if length(revOps) = 2 * foundT then
+      for idx range length(revOps) downto 1 do
+        if revOps[idx] = 1 then
+          fwdOps &:= "r";
+        else
+          fwdOps &:= "s";
+        end if;
+      end for;
+      finalValue := pathFinal(45, 90, fwdOps);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(pathFinal(45, 90, "rssssrsrr") = 1476, "sample path final value");
+    check(not bruteExistsShorter(45, 90, 8), "no shorter path");
+    check(minOddPathValue = 25332747903959376, "problem 736");
+    finishTests("problem_736");
+  end func;

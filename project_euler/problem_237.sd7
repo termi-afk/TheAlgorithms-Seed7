@@ -1,0 +1,153 @@
+(********************************************************************)
+(*  Tours on a 4 x N Playing Board                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_237/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array string: STATES is [] (
+  "1234", "1432", "3214", "1##2", "12##", "##12", "#12#", "####");
+
+var array array boolean: neighbor is 9 times (9 times FALSE);
+var array integer: lengths is 0 times 0;
+var integer: lenCount is 0;
+var array integer: memo is 0 times 0;
+
+const proc: addNeighbor (in integer: left, in integer: right) is func
+  begin
+    neighbor[left][right] := TRUE;
+  end func;
+
+const proc: fillNeighbors is func
+  begin
+    addNeighbor(1, 1);
+    addNeighbor(2, 2);
+    addNeighbor(3, 3);
+    addNeighbor(2, 4);
+    addNeighbor(3, 4);
+    addNeighbor(4, 1);
+    addNeighbor(1, 5);
+    addNeighbor(1, 6);
+    addNeighbor(5, 2);
+    addNeighbor(6, 3);
+    addNeighbor(4, 7);
+    addNeighbor(7, 4);
+    addNeighbor(5, 4);
+    addNeighbor(4, 6);
+    addNeighbor(4, 5);
+    addNeighbor(6, 4);
+    addNeighbor(1, 8);
+    addNeighbor(4, 8);
+  end func;
+
+const proc: addLength (in integer: n) is func
+  local
+    var integer: i is 0;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to lenCount do
+      if lengths[i] = n then
+        found := TRUE;
+      end if;
+    end for;
+    if not found then
+      lengths &:= n;
+      incr(lenCount);
+    end if;
+  end func;
+
+const proc: buildLengths (in integer: limit) is func
+  local
+    var integer: idx is 1;
+    var integer: n is 0;
+    var integer: p is 0;
+  begin
+    lengths := 0 times 0;
+    lenCount := 0;
+    addLength(limit);
+    idx := 1;
+    while idx <= lenCount do
+      n := lengths[idx];
+      if n > 1 then
+        p := 1;
+        while p < (n div 2) do
+          p := p * 2;
+        end while;
+        addLength(p);
+        addLength(n - p);
+      end if;
+      incr(idx);
+    end while;
+  end func;
+
+const func integer: lengthIndex (in integer: n) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: i is 1;
+  begin
+    while i <= lenCount and lengths[i] <> n do
+      incr(i);
+    end while;
+    if i <= lenCount then
+      idx := i;
+    end if;
+  end func;
+
+const func integer: searchRec (in integer: left, in integer: right,
+                               in integer: lengthVal, in integer: modVal) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: li is 0;
+    var integer: memoKey is 0;
+    var integer: cached is 0;
+    var integer: p is 0;
+    var integer: nxt is 0;
+    var integer: lh is 0;
+    var integer: rh is 0;
+  begin
+    if lengthVal = 1 then
+      if neighbor[left][right] then
+        result := 1;
+      end if;
+    else
+      li := lengthIndex(lengthVal);
+      memoKey := (li - 1) * 64 + (left - 1) * 8 + right;
+      cached := memo[memoKey];
+      if cached >= 0 then
+        result := cached;
+      else
+        p := 1;
+        while p < (lengthVal div 2) do
+          p := p * 2;
+        end while;
+        for nxt range 1 to 8 do
+          lh := searchRec(left, nxt, p, modVal);
+          rh := searchRec(nxt, right, lengthVal - p, modVal);
+          result +:= (lh * rh) mod modVal;
+          result := result mod modVal;
+        end for;
+        memo[memoKey] := result;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  begin
+    buildLengths(limit);
+    memo := (lenCount * 64 + 1) times -1;
+    answer := searchRec(4, 8, limit, 100000000) mod 100000000;
+  end func;
+
+const proc: main is func
+  begin
+    fillNeighbors;
+    check(solve(10) = 2329, "T(10) = 2329");
+    check(solve(1000000000000) = 15836928, "problem 237");
+    finishTests("problem_237");
+  end func;

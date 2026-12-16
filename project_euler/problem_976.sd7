@@ -1,0 +1,258 @@
+(********************************************************************)
+(*  XO Game                                                         *)
+(*  Counts tuples of strip lengths where the first player (X) wins. *)
+(*  For the full case the game reduces to a 1D strip of length     *)
+(*  n = k and is counted with binomial coefficients; a brute       *)
+(*  force over the rules checks the small example P(2,4) = 7.      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD976 is 1234567891;
+
+(********************************************************************)
+(*  Brute force for small strip sets.                                *)
+(********************************************************************)
+
+(*  Cell codes: 0 = blank, otherwise (symbol * 2 + colour) + 1 with
+    symbol 0 = X, 1 = O and colour 0 = red, 1 = blue.                   *)
+var array integer: bfLengths is 0 times 0;
+var array integer: bfPow5 is 0 times 0;
+var array integer: bfMemo is 0 times 0;
+var integer: bfBase is 0;
+
+const func boolean: bfWin (in array integer: codes, in integer: turn) is func
+  result
+    var boolean: win is FALSE;
+  local
+    var integer: stateKey is 0;
+    var integer: i is 0;
+    var integer: place is 0;
+    var integer: cellVal is 0;
+    var integer: colr is 0;
+    var integer: neighbour is 0;
+    var integer: nCell is 0;
+    var integer: nSym is 0;
+    var integer: nCol is 0;
+    var boolean: ok is FALSE;
+    var boolean: anyBlank is FALSE;
+    var array integer: nextCodes is 0 times 0;
+    var integer: powAt is 0;
+  begin
+    stateKey := 0;
+    for i range 1 to length(codes) do
+      stateKey := stateKey * bfBase + codes[i];
+    end for;
+    stateKey := stateKey * 2 + turn;
+    if bfMemo[stateKey + 1] <> 0 then
+      win := bfMemo[stateKey + 1] = 1;
+    else
+      for i range 1 to length(codes) do
+        if codes[i] = 0 then
+          anyBlank := TRUE;
+        end if;
+      end for;
+      win := FALSE;
+      i := 1;
+      while i <= length(codes) and not win do
+        if not anyBlank or codes[i] = 0 then
+          place := 0;
+          while place < bfLengths[i] and not win do
+            powAt := bfPow5[place + 1];
+            cellVal := (codes[i] div powAt) mod 5;
+            if cellVal = 0 then
+              for colr range 0 to 1 do
+                if not win then
+                  ok := TRUE;
+                  for neighbour range -1 to 1 do
+                    if neighbour <> 0 and ok then
+                      if place + neighbour >= 0 and
+                         place + neighbour < bfLengths[i] then
+                        nCell := (codes[i] div bfPow5[place + neighbour + 1]) mod 5;
+                        if nCell <> 0 then
+                          nSym := (nCell - 1) div 2;
+                          nCol := (nCell - 1) mod 2;
+                          if nSym = turn or nCol = colr then
+                            ok := FALSE;
+                          end if;
+                        end if;
+                      end if;
+                    end if;
+                  end for;
+                  if ok then
+                    nextCodes := codes;
+                    nextCodes[i] +:= (turn * 2 + colr + 1) * powAt;
+                    if not bfWin(nextCodes, 1 - turn) then
+                      win := TRUE;
+                    end if;
+                  end if;
+                end if;
+              end for;
+            end if;
+            incr(place);
+          end while;
+        end if;
+        incr(i);
+      end while;
+      if win then
+        bfMemo[stateKey + 1] := 1;
+      else
+        bfMemo[stateKey + 1] := 2;
+      end if;
+    end if;
+  end func;
+
+const func integer: bruteForce (in integer: maxStrips, in integer: maxLen) is func
+  result
+    var integer: wins is 0;
+  local
+    var integer: i is 0;
+    var integer: n1 is 0;
+    var integer: n2 is 0;
+  begin
+    bfPow5 := (maxLen + 1) times 1;
+    for i range 2 to maxLen + 1 do
+      bfPow5[i] := bfPow5[i - 1] * 5;
+    end for;
+    bfBase := bfPow5[maxLen + 1];
+    if maxStrips >= 1 then
+      for n1 range 1 to maxLen do
+        bfLengths := [] (n1);
+        bfMemo := (bfBase * 2) times 0;
+        if bfWin([] (0), 0) then
+          incr(wins);
+        end if;
+      end for;
+    end if;
+    if maxStrips >= 2 then
+      for n1 range 1 to maxLen do
+        for n2 range n1 to maxLen do
+          bfLengths := [] (n1, n2);
+          bfMemo := (bfBase * bfBase * 2) times 0;
+          if bfWin([] (0, 0), 0) then
+            incr(wins);
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+(********************************************************************)
+(*  Counting formula for P(n, k) (n strips up to n, k = n).          *)
+(********************************************************************)
+
+const func integer: solveGame (in integer: n, in integer: k) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: e is 0;
+    var integer: aCnt is 0;
+    var integer: bCnt is 0;
+    var integer: d is 0;
+    var integer: maxInv is 0;
+    var array integer: inv is 0 times 0;
+    var integer: inv2 is 0;
+    var integer: totalEven is 0;
+    var integer: m is 0;
+    var integer: qmax is 0;
+    var integer: e0 is 0;
+    var integer: q is 0;
+    var integer: h is 0;
+    var integer: binQ is 1;
+    var integer: qsum is 1;
+    var integer: sumEven is 0;
+    var integer: sumOdd is 0;
+    var integer: sumOddA is 0;
+    var integer: ab is 0;
+    var integer: s is 0;
+    var integer: r is 0;
+    var integer: coeff is 0;
+    var integer: hOddA is 0;
+    var integer: e0m is 0;
+    var integer: t0 is 0;
+    var integer: t1 is 0;
+    var integer: qcur is 0;
+    var integer: i is 0;
+  begin
+    e := n div 2;
+    aCnt := (n + 3) div 4;
+    bCnt := (n + 1) div 4;
+    d := bCnt - aCnt;
+    maxInv := e + k + 2;
+    inv := (maxInv + 1) times 0;
+    inv[1] := 1;
+    for i range 2 to maxInv do
+      inv[i] := MOD976 - ((MOD976 div i) * inv[MOD976 mod i]) mod MOD976;
+    end for;
+    inv2 := (MOD976 + 1) div 2;
+    totalEven := 1;
+    for m range 0 to k - 1 do
+      totalEven := ((totalEven * (e + m)) mod MOD976 * inv[m + 1]) mod MOD976;
+    end for;
+    qmax := k div 2;
+    e0 := 1;
+    for q range 0 to qmax - 1 do
+      e0 := ((e0 * (e + q)) mod MOD976 * inv[q + 1]) mod MOD976;
+    end for;
+    h := 1;
+    ab := aCnt + bCnt;
+    for s range 0 to k do
+      if s > 0 then
+        h := ((h * (ab + s - 1)) mod MOD976 * inv[s]) mod MOD976;
+        if s mod 2 = 0 then
+          r := s div 2;
+          binQ := ((binQ * (aCnt + r - 1)) mod MOD976 * inv[r]) mod MOD976;
+          if d = 1 then
+            qsum := ((qsum * (aCnt + r)) mod MOD976 * inv[r]) mod MOD976;
+          end if;
+        end if;
+      end if;
+      if d = 0 then
+        if s mod 2 = 0 then
+          coeff := binQ;
+        else
+          coeff := 0;
+        end if;
+      elsif d = 1 then
+        coeff := qsum;
+      else
+        if s mod 2 = 0 then
+          coeff := binQ;
+        else
+          coeff := MOD976 - binQ;
+        end if;
+      end if;
+      hOddA := ((h - coeff) * inv2) mod MOD976;
+      if s mod 2 = 0 then
+        sumEven := (sumEven + h) mod MOD976;
+      else
+        sumOdd := (sumOdd + h) mod MOD976;
+      end if;
+      sumOddA := (sumOddA + hOddA) mod MOD976;
+      m := k - s;
+      if m mod 2 = 0 then
+        e0m := e0;
+        t0 := (e0m * sumOddA) mod MOD976;
+        t1 := (((totalEven - e0m) mod MOD976) * sumEven) mod MOD976;
+      else
+        t0 := 0;
+        t1 := (totalEven * sumOdd) mod MOD976;
+      end if;
+      ans := (ans + t0 + t1) mod MOD976;
+      if m > 0 then
+        totalEven := ((totalEven * m) mod MOD976 * inv[e + m - 1]) mod MOD976;
+      end if;
+      if m mod 2 = 0 and m >= 2 then
+        qcur := m div 2;
+        e0 := ((e0 * qcur) mod MOD976 * inv[e + qcur - 1]) mod MOD976;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(bruteForce(2, 4) = 7, "P(2,4) = 7");
+    check(solveGame(10000000, 10000000) = 675608326, "problem 976");
+    finishTests("problem_976");
+  end func;

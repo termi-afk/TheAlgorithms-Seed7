@@ -1,0 +1,273 @@
+(********************************************************************)
+(*  Triangles containing the origin II                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_456     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: comb3 (in integer: k) is func
+  result
+    var integer: value is 0;
+  begin
+    if k >= 3 then
+      value := ((k * (k - 1)) div 2) * (k - 2) div 3;
+    end if;
+  end func;
+
+(*  Points are packed as ((x + 32768) << 16) | (y + 32768), where both
+    x and y lie in [-32768, 32767].                                    *)
+const func integer: pointX (in integer: p) is func
+  result
+    var integer: x is 0;
+  begin
+    x := (p div 65536) - 32768;
+  end func;
+
+const func integer: pointY (in integer: p) is func
+  result
+    var integer: y is 0;
+  begin
+    y := (p mod 65536) - 32768;
+  end func;
+
+(*  Polar angle order starting at the positive x axis, counter-clockwise. *)
+const func boolean: angleLess (in integer: a, in integer: b) is func
+  result
+    var boolean: less is FALSE;
+  local
+    var integer: ax is 0;
+    var integer: ay is 0;
+    var integer: bx is 0;
+    var integer: by is 0;
+    var boolean: upperA is FALSE;
+    var boolean: upperB is FALSE;
+    var integer: cross is 0;
+  begin
+    ax := (a div 65536) - 32768;
+    ay := (a mod 65536) - 32768;
+    bx := (b div 65536) - 32768;
+    by := (b mod 65536) - 32768;
+    upperA := ay > 0 or (ay = 0 and ax > 0);
+    upperB := by > 0 or (by = 0 and bx > 0);
+    if upperA <> upperB then
+      less := upperA;
+    else
+      cross := ax * by - ay * bx;
+      if cross <> 0 then
+        less := cross > 0;
+      else
+        less := a < b;
+      end if;
+    end if;
+  end func;
+
+(*  Stable bottom-up merge sort by polar angle.  *)
+const proc: sortByAngle (inout array integer: v) is func
+  local
+    var array integer: tmp is 0 times 0;
+    var integer: n is 0;
+    var integer: width is 1;
+    var integer: left is 0;
+    var integer: mid is 0;
+    var integer: right is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+  begin
+    n := length(v);
+    tmp := n times 0;
+    width := 1;
+    while width < n do
+      left := 1;
+      while left <= n do
+        mid := left + width - 1;
+        if mid > n then
+          mid := n;
+        end if;
+        right := left + 2 * width - 1;
+        if right > n then
+          right := n;
+        end if;
+        i := left;
+        j := mid + 1;
+        k := left;
+        while i <= mid and j <= right do
+          if angleLess(v[i], v[j]) then
+            tmp[k] := v[i];
+            incr(i);
+          else
+            tmp[k] := v[j];
+            incr(j);
+          end if;
+          incr(k);
+        end while;
+        while i <= mid do
+          tmp[k] := v[i];
+          incr(i);
+          incr(k);
+        end while;
+        while j <= right do
+          tmp[k] := v[j];
+          incr(j);
+          incr(k);
+        end while;
+        left := left + 2 * width;
+      end while;
+      for k range 1 to n do
+        v[k] := tmp[k];
+      end for;
+      width := width * 2;
+    end while;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: vecs is 0 times 0;
+    var array integer: lineEntries is 0 times 0;
+    var integer: x is 1;
+    var integer: y is 1;
+    var integer: px is 0;
+    var integer: py is 0;
+    var integer: g is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: kdx is 0;
+    var integer: kdy is 0;
+    var integer: side is 0;
+    var integer: lineKey is 0;
+    var integer: m is 0;
+    var integer: totalTriples is 0;
+    var integer: openSemicircle is 0;
+    var integer: antipodal is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: idx is 0;
+    var integer: xi is 0;
+    var integer: yi is 0;
+    var integer: xj is 0;
+    var integer: yj is 0;
+    var integer: cross is 0;
+    var integer: dotProduct is 0;
+    var boolean: advance is FALSE;
+    var integer: curKey is 0;
+    var integer: countA is 0;
+    var integer: countB is 0;
+    var integer: t is 0;
+    var integer: pos is 0;
+  begin
+    vecs := n times 0;
+    lineEntries := n times 0;
+    m := 0;
+    for i range 1 to n do
+      x := (x * 1248) mod 32323;
+      y := (y * 8421) mod 30103;
+      px := x - 16161;
+      py := y - 15051;
+      if px <> 0 or py <> 0 then
+        incr(m);
+        vecs[m] := ((px + 32768) * 65536) + (py + 32768);
+        g := gcd(px, py);
+        dx := px div g;
+        dy := py div g;
+        if dx > 0 or (dx = 0 and dy > 0) then
+          kdx := dx;
+          kdy := dy;
+          side := 0;
+        else
+          kdx := -dx;
+          kdy := -dy;
+          side := 1;
+        end if;
+        lineKey := kdx * 65536 + (kdy + 32768);
+        lineEntries[m] := lineKey * 2 + side;
+      end if;
+    end for;
+
+    if m < 3 then
+      answer := 0;
+    else
+      vecs := vecs[1 .. m];
+      lineEntries := lineEntries[1 .. m];
+
+      totalTriples := comb3(m);
+
+      lineEntries := sort(lineEntries);
+      pos := 1;
+      while pos <= m do
+        curKey := lineEntries[pos] div 2;
+        countA := 0;
+        countB := 0;
+        while pos <= m and lineEntries[pos] div 2 = curKey do
+          if odd(lineEntries[pos]) then
+            incr(countB);
+          else
+            incr(countA);
+          end if;
+          incr(pos);
+        end while;
+        if countA > 0 and countB > 0 then
+          t := countA + countB;
+          antipodal +:= countA * countB * (m - t) +
+                        (comb3(t) - comb3(countA) - comb3(countB));
+        end if;
+      end while;
+
+      sortByAngle(vecs);
+      j := 2;
+      for i range 1 to m do
+        if j < i + 1 then
+          j := i + 1;
+        end if;
+        xi := pointX(vecs[i]);
+        yi := pointY(vecs[i]);
+        advance := TRUE;
+        while j < i + m and advance do
+          idx := ((j - 1) mod m) + 1;
+          xj := pointX(vecs[idx]);
+          yj := pointY(vecs[idx]);
+          cross := xi * yj - yi * xj;
+          dotProduct := xi * xj + yi * yj;
+          if cross > 0 or (cross = 0 and dotProduct > 0) then
+            incr(j);
+          else
+            advance := FALSE;
+          end if;
+        end while;
+        k := j - i - 1;
+        openSemicircle +:= (k * (k - 1)) div 2;
+      end for;
+
+      answer := totalTriples - openSemicircle - antipodal;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(8) = 20, "eight points");
+    check(solve(600) = 8950634, "600 points");
+    check(solve(40000) = 2666610948988, "40000 points");
+    check(solve(2000000) = 333333208685971546, "problem 456");
+    finishTests("problem_456");
+  end func;

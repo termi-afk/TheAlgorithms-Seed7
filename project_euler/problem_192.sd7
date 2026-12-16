@@ -1,0 +1,181 @@
+(********************************************************************)
+(*  Best Approximations                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_192/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+(**
+ *  Best rational approximation p/q to sqrt(n) with q <= bound,
+ *  using the continued-fraction convergents and a semiconvergent
+ *  check when the next denominator would exceed the bound.
+ *)
+const proc: bestApproxFractionSqrt (in integer: n, in integer: bound,
+                                    inout integer: pResult,
+                                    inout integer: qResult) is func
+  local
+    var integer: a0 is 0;
+    var integer: m is 0;
+    var integer: d is 1;
+    var integer: a is 0;
+    var integer: pM2 is 0;
+    var integer: pM1 is 1;
+    var integer: qM2 is 1;
+    var integer: qM1 is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: pC is 0;
+    var integer: qC is 0;
+    var integer: pP is 0;
+    var integer: qP is 0;
+    var integer: t is 0;
+    var integer: pS is 0;
+    var integer: qS is 0;
+    var integer: pL is 0;
+    var integer: qL is 0;
+    var integer: pH is 0;
+    var integer: qH is 0;
+    var bigInteger: nBig is 0_;
+    var bigInteger: sC is 0_;
+    var bigInteger: sS is 0_;
+    var bigInteger: num is 0_;
+    var bigInteger: den is 0_;
+    var boolean: done is FALSE;
+  begin
+    a0 := sqrt(n);
+    m := 0;
+    d := 1;
+    a := a0;
+    pM2 := 0;
+    pM1 := 1;
+    qM2 := 1;
+    qM1 := 0;
+
+    p := a * pM1 + pM2;
+    q := a * qM1 + qM2;
+    pM2 := pM1;
+    pM1 := p;
+    qM2 := qM1;
+    qM1 := q;
+
+    nBig := bigInteger(n);
+
+    while not done do
+      m := d * a - m;
+      d := (n - m * m) div d;
+      a := (a0 + m) div d;
+
+      p := a * pM1 + pM2;
+      q := a * qM1 + qM2;
+
+      if q > bound then
+        pC := pM1;
+        qC := qM1;
+        pP := pM2;
+        qP := qM2;
+
+        t := (bound - qP) div qC;
+        if t <= 0 then
+          pResult := pC;
+          qResult := qC;
+          done := TRUE;
+        else
+          pS := t * pC + pP;
+          qS := t * qC + qP;
+
+          sC := bigInteger(pC) * bigInteger(pC) -
+                nBig * bigInteger(qC) * bigInteger(qC);
+          sS := bigInteger(pS) * bigInteger(pS) -
+                nBig * bigInteger(qS) * bigInteger(qS);
+
+          if sC < 0_ and sS < 0_ then
+            if bigInteger(pS) * bigInteger(qC) >
+               bigInteger(pC) * bigInteger(qS) then
+              pResult := pS;
+              qResult := qS;
+            else
+              pResult := pC;
+              qResult := qC;
+            end if;
+            done := TRUE;
+          elsif sC > 0_ and sS > 0_ then
+            if bigInteger(pS) * bigInteger(qC) <
+               bigInteger(pC) * bigInteger(qS) then
+              pResult := pS;
+              qResult := qS;
+            else
+              pResult := pC;
+              qResult := qC;
+            end if;
+            done := TRUE;
+          else
+            if bigInteger(pC) * bigInteger(qS) <
+               bigInteger(pS) * bigInteger(qC) then
+              pL := pC;
+              qL := qC;
+              pH := pS;
+              qH := qS;
+            else
+              pL := pS;
+              qL := qS;
+              pH := pC;
+              qH := qC;
+            end if;
+
+            num := bigInteger(pL) * bigInteger(qH) +
+                   bigInteger(pH) * bigInteger(qL);
+            den := bigInteger(2) * bigInteger(qL) * bigInteger(qH);
+            if nBig * den * den <= num * num then
+              pResult := pL;
+              qResult := qL;
+            else
+              pResult := pH;
+              qResult := qH;
+            end if;
+            done := TRUE;
+          end if;
+        end if;
+      else
+        pM2 := pM1;
+        pM1 := p;
+        qM2 := qM1;
+        qM1 := q;
+      end if;
+    end while;
+  end func;
+
+const func integer: solution (in integer: limit, in integer: bound) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var integer: root is 0;
+    var integer: numerator is 0;
+    var integer: denominator is 0;
+  begin
+    for n range 2 to limit do
+      root := sqrt(n);
+      if root * root <> n then
+        bestApproxFractionSqrt(n, bound, numerator, denominator);
+        total +:= denominator;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: numerator is 0;
+    var integer: denominator is 0;
+  begin
+    bestApproxFractionSqrt(13, 20, numerator, denominator);
+    check(numerator = 18 and denominator = 5, "sqrt 13 bound 20");
+    bestApproxFractionSqrt(13, 30, numerator, denominator);
+    check(numerator = 101 and denominator = 28, "sqrt 13 bound 30");
+    check(solution(100000, 1000000000000) = 57060635927998347,
+          "problem 192");
+    finishTests("problem_192");
+  end func;

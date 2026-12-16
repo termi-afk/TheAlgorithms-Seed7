@@ -1,0 +1,208 @@
+(********************************************************************)
+(*  123-Separable                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_821      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: TARGET is 10000000000000000;
+
+var array integer: smooth is 0 times 0;
+
+(*  Count integers in [1..m] not divisible by 2 or 3.  *)
+const func integer: coprimeTo6Count (in integer: m) is func
+  result
+    var integer: res is 0;
+  begin
+    if m <= 0 then
+      res := 0;
+    else
+      res := m - m div 2 - m div 3 + m div 6;
+    end if;
+  end func;
+
+(*  All numbers 2^a * 3^b <= limitVal, sorted.  *)
+const proc: buildSmooth (in integer: limitVal) is func
+  local
+    var integer: p2 is 1;
+    var integer: p3 is 1;
+  begin
+    smooth := 0 times 0;
+    p2 := 1;
+    while p2 <= limitVal do
+      p3 := 1;
+      while p2 * p3 <= limitVal do
+        smooth &:= p2 * p3;
+        p3 *:= 3;
+      end while;
+      p2 *:= 2;
+    end while;
+    smooth := sort(smooth);
+  end func;
+
+(*  Uncovered points of the near-perfect packing of {2^a 3^b <= limitVal}.  *)
+const func array integer: holesUpto (in integer: limitVal) is func
+  result
+    var array integer: holes is 0 times 0;
+  local
+    var integer: x is 0;
+  begin
+    holes := 0 times 0;
+    if 6 <= limitVal then
+      holes &:= 6;
+    end if;
+    if 24 <= limitVal then
+      holes &:= 24;
+    end if;
+    if 54 <= limitVal then
+      holes &:= 54;
+    end if;
+    x := 384;
+    while x <= limitVal do
+      holes &:= x;
+      x *:= 8;
+    end while;
+    x := 243;
+    while x <= limitVal do
+      holes &:= x;
+      x *:= 27;
+    end while;
+    holes := sort(holes);
+  end func;
+
+(*  Exact optimum for the reduced subproblem, used for limitVal <= 48.
+    Enumerates subsets of the anchors 2^a 3^b <= limitVal.               *)
+const func integer: bestCoveredSmall (in integer: limitVal) is func
+  result
+    var integer: best is 0;
+  local
+    var array integer: vals is 0 times 0;
+    var integer: m is 0;
+    var integer: mask is 0;
+    var integer: full is 0;
+    var integer: i is 0;
+    var integer: bits is 0;
+    var integer: v is 0;
+    var integer: dv is 0;
+    var integer: tv is 0;
+    var integer: covered is 0;
+    var integer: u is 0;
+    var boolean: ok is TRUE;
+    var array boolean: inS is 0 times FALSE;
+    var array boolean: inD is 0 times FALSE;
+    var array boolean: inT is 0 times FALSE;
+  begin
+    vals := 0 times 0;
+    for i range 1 to length(smooth) do
+      if smooth[i] <= limitVal then
+        vals &:= smooth[i];
+      end if;
+    end for;
+    m := length(vals);
+    full := 2 ** m;
+    best := 0;
+    for mask range 0 to full - 1 do
+      inS := (3 * limitVal + 1) times FALSE;
+      inD := (3 * limitVal + 1) times FALSE;
+      inT := (3 * limitVal + 1) times FALSE;
+      ok := TRUE;
+      bits := mask;
+      for i range 1 to m do
+        if bits mod 2 = 1 and ok then
+          v := vals[i];
+          dv := 2 * v;
+          tv := 3 * v;
+          if inD[v] or inT[v] or inS[dv] or inT[dv] or inS[tv] or inD[tv] then
+            ok := FALSE;
+          else
+            inS[v] := TRUE;
+            inD[dv] := TRUE;
+            inT[tv] := TRUE;
+          end if;
+        end if;
+        bits := bits div 2;
+      end for;
+      if ok then
+        covered := 0;
+        for u range 1 to limitVal do
+          if inS[u] or inD[u] or inT[u] then
+            incr(covered);
+          end if;
+        end for;
+        if covered > best then
+          best := covered;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(*  F(n) = sum over k coprime to 6 of H(floor(n/k)), where H is the
+    maximum covered count inside {2^a 3^b <= N}.                        *)
+const func integer: bigF (in integer: n) is func
+  result
+    var integer: ans is 0;
+  local
+    var array integer: holes is 0 times 0;
+    var array integer: holePrefix is 0 times 0;
+    var array integer: smallH is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 1;
+    var integer: cnt is 0;
+    var integer: L is 0;
+    var integer: R is 0;
+    var integer: kLow is 0;
+    var integer: kHigh is 0;
+    var integer: countK is 0;
+    var integer: hVal is 0;
+  begin
+    buildSmooth(n);
+    holes := holesUpto(n);
+    holePrefix := length(smooth) times 0;
+    j := 1;
+    cnt := 0;
+    for i range 1 to length(smooth) do
+      while j <= length(holes) and holes[j] <= smooth[i] do
+        incr(cnt);
+        incr(j);
+      end while;
+      holePrefix[i] := cnt;
+    end for;
+    smallH := length(smooth) times 0;
+    for i range 1 to length(smooth) do
+      if smooth[i] <= 48 then
+        smallH[i] := bestCoveredSmall(smooth[i]);
+      end if;
+    end for;
+    ans := 0;
+    for i range 1 to length(smooth) do
+      L := smooth[i];
+      if i = length(smooth) then
+        R := n;
+      else
+        R := smooth[i + 1] - 1;
+        if R > n then
+          R := n;
+        end if;
+      end if;
+      kLow := n div (R + 1) + 1;
+      kHigh := n div L;
+      if kLow <= kHigh then
+        countK := coprimeTo6Count(kHigh) - coprimeTo6Count(kLow - 1);
+        if L <= 48 then
+          hVal := smallH[i];
+        else
+          hVal := i - holePrefix[i];
+        end if;
+        ans +:= hVal * countK;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(bigF(6) = 5, "F(6) = 5");
+    check(bigF(20) = 19, "F(20) = 19");
+    check(bigF(TARGET) = 9219661511328178, "problem 821");
+    finishTests("problem_821");
+  end func;

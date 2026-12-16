@@ -1,0 +1,102 @@
+(********************************************************************)
+(*  Delphi Paper                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_855      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func bigInteger: factorialBig (in integer: n) is func
+  result
+    var bigInteger: f is 1_;
+  local
+    var integer: i is 1;
+  begin
+    for i range 2 to n do
+      f *:= bigInteger(i);
+    end for;
+  end func;
+
+const func boolean: atLeastPower (in bigInteger: num, in bigInteger: den,
+    in integer: e) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    if e >= 0 then
+      ok := num >= den * 10_ ** e;
+    else
+      ok := num * 10_ ** (-e) >= den;
+    end if;
+  end func;
+
+const func boolean: belowPower (in bigInteger: num, in bigInteger: den,
+    in integer: e) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    if e >= 0 then
+      ok := num < den * 10_ ** e;
+    else
+      ok := num * 10_ ** (-e) < den;
+    end if;
+  end func;
+
+(* Format num/den as mantissa with "digits" digits after the decimal point,
+   followed by a lowercase e and the decimal exponent (round half up). *)
+const func string: formatScientific (in bigInteger: num, in bigInteger: den,
+    in integer: digits) is func
+  result
+    var string: res is "";
+  local
+    var integer: e is 0;
+    var integer: shift is 0;
+    var bigInteger: a is 0_;
+    var bigInteger: b is 0_;
+    var bigInteger: d is 0_;
+    var bigInteger: tenPow is 0_;
+    var integer: intPart is 0;
+    var integer: fracPart is 0;
+  begin
+    e := length(str(num)) - length(str(den));
+    while not atLeastPower(num, den, e) do
+      decr(e);
+    end while;
+    while not belowPower(num, den, e + 1) do
+      incr(e);
+    end while;
+    shift := digits - e;
+    if shift >= 0 then
+      a := num * 10_ ** shift;
+      b := den;
+    else
+      a := num;
+      b := den * 10_ ** (-shift);
+    end if;
+    d := (2_ * a + b) div (2_ * b);
+    tenPow := 10_ ** digits;
+    if d = tenPow * 10_ then
+      d := tenPow;
+      incr(e);
+    end if;
+    intPart := integer(d div tenPow);
+    fracPart := integer(d mod tenPow);
+    res := str(intPart) & "." & (str(fracPart) lpad0 digits) & "e" & str(e);
+  end func;
+
+const func bigInteger: sNumerator (in integer: a, in integer: b) is
+  return factorialBig(a) ** b * factorialBig(b) ** a;
+
+const func bigInteger: sDenominator (in integer: a, in integer: b) is
+  return factorialBig(a * b) ** 2;
+
+const func string: solve (in integer: a, in integer: b) is
+  return formatScientific(sNumerator(a, b), sDenominator(a, b), 10);
+
+const proc: main is func
+  begin
+    check(sNumerator(2, 2) * 36_ = sDenominator(2, 2), "S(2,2) = 1/36");
+    check(sNumerator(2, 3) * 1800_ = sDenominator(2, 3), "S(2,3) = 1/1800");
+    check(solve(5, 8) = "6.8827571976e-57", "problem 855");
+    finishTests("problem_855");
+  end func;

@@ -1,0 +1,177 @@
+(********************************************************************)
+(*  Creative Numbers                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_616      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 1000000000000;
+
+(*  base ** expo, but saturated at limit + 1 to avoid overflow.  *)
+const func integer: powLimit (in integer: base, in integer: expo,
+                              in integer: limit) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 0;
+    var boolean: tooBig is FALSE;
+  begin
+    for i range 1 to expo do
+      if not tooBig then
+        if value > limit div base then
+          tooBig := TRUE;
+          value := limit + 1;
+        else
+          value *:= base;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(*  Append value to arr (1-based, count valid elements), growing when full.  *)
+const proc: pushInt (inout array integer: arr, inout integer: count,
+                     in integer: value) is func
+  local
+    var array integer: bigger is 0 times 0;
+    var integer: i is 0;
+  begin
+    if count >= length(arr) then
+      if length(arr) = 0 then
+        bigger := 1024 times 0;
+      else
+        bigger := (2 * length(arr)) times 0;
+      end if;
+      for i range 1 to count do
+        bigger[i] := arr[i];
+      end for;
+      arr := bigger;
+    end if;
+    incr(count);
+    arr[count] := value;
+  end func;
+
+(*  Sum of the distinct values of values[1 .. count].  *)
+const func integer: distinctSum (in array integer: values,
+                                 in integer: count) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: sorted is 0 times 0;
+    var integer: i is 0;
+    var integer: prev is 0;
+  begin
+    if count > 0 then
+      sorted := sort(values[1 .. count]);
+      prev := 0;
+      for i range 1 to count do
+        if sorted[i] <> prev then
+          total +:= sorted[i];
+          prev := sorted[i];
+        end if;
+      end for;
+    end if;
+  end func;
+
+(*  Sum of all perfect powers a ** b <= limit (a >= 2, b >= 2), each once.  *)
+const func integer: allPerfectPowersSum (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: values is 0 times 0;
+    var integer: valueCount is 0;
+    var integer: expo is 0;
+    var integer: base is 0;
+    var integer: a is 0;
+  begin
+    for expo range 2 to 40 do
+      base := 1;
+      while powLimit(base + 1, expo, limit) <= limit do
+        incr(base);
+      end while;
+      for a range 2 to base do
+        pushInt(values, valueCount, powLimit(a, expo, limit));
+      end for;
+    end for;
+    total := distinctSum(values, valueCount);
+  end func;
+
+(*  Sum of all numbers p ** q <= limit with p and q prime, each once.  *)
+const func integer: primePowerPrimePowerSum (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: values is 0 times 0;
+    var integer: valueCount is 0;
+    var array boolean: isPrime is 0 times FALSE;
+    var array integer: primeBases is 0 times 0;
+    var array integer: primeExps is [] (2, 3, 5, 7, 11, 13, 17, 19, 23,
+                                       29, 31, 37);
+    var integer: root is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: q is 0;
+    var integer: maxb is 0;
+    var integer: p is 0;
+    var integer: primeCount is 0;
+    var boolean: done is FALSE;
+  begin
+    root := sqrt(limit);
+    isPrime := root times TRUE;
+    if root >= 1 then
+      isPrime[1] := FALSE;
+    end if;
+    i := 2;
+    while i * i <= root do
+      if isPrime[i] then
+        j := i * i;
+        while j <= root do
+          isPrime[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    primeBases := root times 0;
+    primeCount := 0;
+    for i range 2 to root do
+      if isPrime[i] then
+        incr(primeCount);
+        primeBases[primeCount] := i;
+      end if;
+    end for;
+    primeBases := primeBases[1 .. primeCount];
+    for j range 1 to length(primeExps) do
+      q := primeExps[j];
+      maxb := 1;
+      while powLimit(maxb + 1, q, limit) <= limit do
+        incr(maxb);
+      end while;
+      i := 1;
+      done := FALSE;
+      while i <= length(primeBases) and not done do
+        p := primeBases[i];
+        if p > maxb then
+          done := TRUE;
+        else
+          pushInt(values, valueCount, powLimit(p, q, limit));
+        end if;
+        incr(i);
+      end while;
+    end for;
+    total := distinctSum(values, valueCount);
+  end func;
+
+const proc: main is func
+  local
+    var integer: perfectPowerTotal is 0;
+    var integer: primePrimeTotal is 0;
+  begin
+    check(allPerfectPowersSum(100) = 451, "perfect powers <= 100");
+    check(primePowerPrimePowerSum(100) = 154, "prime^prime <= 100");
+    perfectPowerTotal := allPerfectPowersSum(LIMIT);
+    primePrimeTotal := primePowerPrimePowerSum(LIMIT);
+    check(perfectPowerTotal - primePrimeTotal - 16 = 310884668312456458,
+          "problem 616");
+    finishTests("problem_616");
+  end func;

@@ -1,0 +1,320 @@
+(********************************************************************)
+(*  Flexible Digit Sum                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_637      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: MAXLEN10 is 8;
+const integer: MAXLEN3 is 15;
+
+var array integer: pow10 is 0 times 0;
+var array integer: pow3 is 0 times 0;
+var array array integer: pairs10 is 0 times (0 times 0);
+var array array integer: off10 is 0 times (0 times 0);
+var array integer: ds10Low is 0 times 0;
+var array integer: ds10High is 0 times 0;
+var array integer: ds3Low is 0 times 0;
+var array integer: ds3Mid is 0 times 0;
+var array integer: goodVals3 is 0 times 0;
+var array integer: digits3 is MAXLEN3 + 1 times 0;
+var integer: len3 is 0;
+var array integer: dfsSuffixVal is MAXLEN3 + 2 times 0;
+var array integer: dfsSuffixSum is MAXLEN3 + 2 times 0;
+var boolean: dfsFound is FALSE;
+
+const func integer: bitCount (in integer: x) is func
+  result
+    var integer: c is 0;
+  local
+    var integer: y is 0;
+  begin
+    y := x;
+    while y <> 0 do
+      c +:= y mod 2;
+      y := y div 2;
+    end while;
+  end func;
+
+const func integer: ds10 (in integer: x) is func
+  result
+    var integer: total is 0;
+  begin
+    total := ds10Low[(x mod 10000) + 1] + ds10High[(x div 10000) + 1];
+  end func;
+
+const func integer: ds3 (in integer: x) is func
+  result
+    var integer: total is 0;
+  begin
+    total := ds3Low[(x mod 2187) + 1] + ds3Mid[(x div 2187) + 1];
+  end func;
+
+const proc: buildBlocks10 is func
+  local
+    var integer: blkLen is 0;
+    var integer: pc is 0;
+    var integer: mask is 0;
+    var integer: i is 0;
+    var integer: start is 0;
+    var array integer: localPairs is 0 times 0;
+    var array integer: localOff is 0 times 0;
+  begin
+    pairs10 := MAXLEN10 times (0 times 0);
+    off10 := MAXLEN10 times (0 times 0);
+    for blkLen range 2 to MAXLEN10 do
+      localPairs := 0 times 0;
+      localOff := 0 times 0;
+      for pc range blkLen - 1 downto 0 do
+        for mask range 0 to 2 ** (blkLen - 1) - 1 do
+          if bitCount(mask) = pc then
+            localOff &:= length(localPairs) + 1;
+            start := 0;
+            for i range 0 to blkLen - 2 do
+              if (mask div 2 ** (blkLen - 2 - i)) mod 2 = 1 then
+                localPairs &:= start;
+                localPairs &:= i - start + 1;
+                start := i + 1;
+              end if;
+            end for;
+            localPairs &:= start;
+            localPairs &:= blkLen - start;
+          end if;
+        end for;
+      end for;
+      localOff &:= length(localPairs) + 1;
+      pairs10[blkLen] := localPairs;
+      off10[blkLen] := localOff;
+    end for;
+  end func;
+
+const func boolean: hasGoodInRange (in integer: lo, in integer: hi) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: lowIdx is 1;
+    var integer: highIdx is 0;
+    var integer: mid is 0;
+  begin
+    highIdx := length(goodVals3);
+    while lowIdx <= highIdx do
+      mid := (lowIdx + highIdx) div 2;
+      if goodVals3[mid] < lo then
+        lowIdx := mid + 1;
+      else
+        highIdx := mid - 1;
+      end if;
+    end while;
+    if lowIdx <= length(goodVals3) and goodVals3[lowIdx] <= hi then
+      found := TRUE;
+    end if;
+  end func;
+
+(* Depth first search over the partitions of the base-3 digits.
+   i    - next digit position (least significant digit is 1)
+   p    - sum of the already completed blocks
+   v    - value of the current (still open) block
+   e    - exponent the next digit would get if it continues the block *)
+const proc: dfsBlocks (in integer: i, in integer: p, in integer: v, in integer: e) is func
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: d is 0;
+  begin
+    if not dfsFound then
+      if i > len3 then
+        if ds3(p + v) < 3 then
+          dfsFound := TRUE;
+        end if;
+      else
+        d := digits3[i];
+        lo := p + v + dfsSuffixSum[i];
+        hi := p + v + pow3[e + 2] * dfsSuffixVal[i];
+        if hasGoodInRange(lo, hi) then
+          dfsBlocks(i + 1, p + v, d, 0);
+          if not dfsFound then
+            dfsBlocks(i + 1, p, v + d * pow3[e + 2], e + 1);
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: goodBase3 is func
+  result
+    var boolean: good is FALSE;
+  begin
+    dfsFound := FALSE;
+    dfsBlocks(2, 0, digits3[1], 0);
+    good := dfsFound;
+  end func;
+
+const func integer: solveG (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var array integer: digits10 is MAXLEN10 + 1 times 0;
+    var array boolean: goodPrev is 0 times FALSE;
+    var integer: len10 is 1;
+    var integer: sum10 is 0;
+    var integer: sum3 is 0;
+    var array integer: prefix10 is MAXLEN10 + 2 times 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: pos is 0;
+    var integer: idx is 0;
+    var integer: f10 is 0;
+    var integer: f3 is 0;
+    var boolean: good is FALSE;
+    var integer: bi is 0;
+    var integer: j is 0;
+    var integer: s is 0;
+    var integer: start is 0;
+    var integer: ln is 0;
+    var integer: jEnd is 0;
+    var integer: blkCount is 0;
+  begin
+    goodPrev := (limit + 1) times FALSE;
+    len3 := 1;
+    sum3 := 0;
+    digits3 := MAXLEN3 + 1 times 0;
+    dfsSuffixVal := MAXLEN3 + 2 times 0;
+    dfsSuffixSum := MAXLEN3 + 2 times 0;
+    for n range 1 to limit do
+      i := 0;
+      while i < len10 and digits10[i + 1] = 9 do
+        sum10 -:= 9;
+        digits10[i + 1] := 0;
+        incr(i);
+      end while;
+      if i = len10 then
+        digits10[i + 1] := 1;
+        incr(len10);
+        incr(sum10);
+      else
+        incr(digits10[i + 1]);
+        incr(sum10);
+      end if;
+      i := 0;
+      while i < len3 and digits3[i + 1] = 2 do
+        sum3 -:= 2;
+        digits3[i + 1] := 0;
+        incr(i);
+      end while;
+      if i = len3 then
+        digits3[i + 1] := 1;
+        incr(len3);
+        incr(sum3);
+      else
+        incr(digits3[i + 1]);
+        incr(sum3);
+      end if;
+      for pos range i + 1 downto 1 do
+        dfsSuffixVal[pos] := digits3[pos] + 3 * dfsSuffixVal[pos + 1];
+        dfsSuffixSum[pos] := digits3[pos] + dfsSuffixSum[pos + 1];
+      end for;
+      if len10 = 1 then
+        f10 := 0;
+      elsif sum10 < 10 then
+        f10 := 1;
+      else
+        p := 0;
+        pos := 0;
+        prefix10[1] := 0;
+        for idx range len10 - 1 downto 0 do
+          p := p * 10 + digits10[idx + 1];
+          incr(pos);
+          prefix10[pos + 1] := p;
+        end for;
+        good := FALSE;
+        bi := 1;
+        blkCount := length(off10[len10]) - 1;
+        while bi <= blkCount and not good do
+          s := 0;
+          j := off10[len10][bi];
+          jEnd := off10[len10][bi + 1];
+          while j < jEnd do
+            start := pairs10[len10][j];
+            ln := pairs10[len10][j + 1];
+            s +:= prefix10[start + ln + 1] - prefix10[start + 1] * pow10[ln + 1];
+            j +:= 2;
+          end while;
+          if ds10(s) < 10 then
+            good := TRUE;
+          end if;
+          incr(bi);
+        end while;
+        if good then
+          f10 := 2;
+        else
+          f10 := 3;
+        end if;
+      end if;
+      if len3 = 1 then
+        f3 := 0;
+      elsif sum3 < 3 then
+        f3 := 1;
+      elsif n mod 3 = 0 and goodPrev[n div 3] then
+        f3 := 2;
+      elsif goodBase3 then
+        f3 := 2;
+      else
+        f3 := 3;
+      end if;
+      if f3 = 2 then
+        goodPrev[n] := TRUE;
+      end if;
+      if f10 = f3 then
+        total +:= n;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+  begin
+    pow10 := MAXLEN10 + 1 times 0;
+    pow10[1] := 1;
+    for i range 1 to MAXLEN10 do
+      pow10[i + 1] := pow10[i] * 10;
+    end for;
+    pow3 := MAXLEN3 + 1 times 0;
+    pow3[1] := 1;
+    for i range 1 to MAXLEN3 do
+      pow3[i + 1] := pow3[i] * 3;
+    end for;
+    ds10Low := 10000 times 0;
+    ds10Low[1] := 0;
+    for i range 1 to 9999 do
+      ds10Low[i + 1] := ds10Low[i div 10 + 1] + i mod 10;
+    end for;
+    ds10High := 1000 times 0;
+    ds10High[1] := 0;
+    for i range 1 to 999 do
+      ds10High[i + 1] := ds10High[i div 10 + 1] + i mod 10;
+    end for;
+    ds3Low := 2187 times 0;
+    ds3Low[1] := 0;
+    for i range 1 to 2186 do
+      ds3Low[i + 1] := ds3Low[i div 3 + 1] + i mod 3;
+    end for;
+    ds3Mid := 6561 times 0;
+    ds3Mid[1] := 0;
+    for i range 1 to 6560 do
+      ds3Mid[i + 1] := ds3Mid[i div 3 + 1] + i mod 3;
+    end for;
+    goodVals3 := 0 times 0;
+    for i range 0 to 14348906 do
+      if ds3(i) < 3 then
+        goodVals3 &:= i;
+      end if;
+    end for;
+    buildBlocks10;
+    check(solveG(100) = 3302, "g(100) = 3302");
+    check(solveG(10000000) = 49000634845039, "problem 637");
+    finishTests("problem_637");
+  end func;

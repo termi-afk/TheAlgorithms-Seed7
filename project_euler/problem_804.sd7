@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Counting Binary Quadratic Representations                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_804      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* Brute force g(n): number of (x, y) with x^2 + x*y + 41*y^2 = n. *)
+const func integer: g (in integer: n) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: yLim is 0;
+    var integer: y is 0;
+    var integer: disc is 0;
+    var integer: s is 0;
+  begin
+    yLim := sqrt(n div 41) + 2;
+    for y range -yLim to yLim do
+      disc := 4 * n - 163 * y * y;
+      if disc >= 0 then
+        s := sqrt(disc);
+        if s * s = disc then
+          if (-y + s) mod 2 = 0 then
+            incr(cnt);
+          end if;
+          if s <> 0 and (-y - s) mod 2 = 0 then
+            incr(cnt);
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* T(N) = sum_{n=1..N} g(n), counting lattice points of
+   u^2 + 163*y^2 <= 4N with u = 2x + y and u = y (mod 2). *)
+const func integer: countRepresentations (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: a4 is 0;
+    var integer: ymax is 0;
+    var integer: t0 is 0;
+    var integer: t is 0;
+    var integer: by2 is 0;
+    var integer: bdelta is 0;
+    var integer: twoB is 0;
+    var integer: y is 0;
+    var integer: c is 0;
+    var integer: rest is 0;
+    var integer: next is 0;
+  begin
+    if n > 0 then
+      a4 := 4 * n;
+      ymax := sqrt(a4 div 163);
+      t0 := sqrt(a4);
+      total := t0 + 1 - (t0 mod 2);
+      by2 := 0;
+      bdelta := 163;
+      twoB := 326;
+      t := t0;
+      for y range 1 to ymax do
+        by2 +:= bdelta;
+        bdelta +:= twoB;
+        rest := a4 - by2;
+        if rest <= 0 then
+          t := 0;
+        elsif t > 0 then
+          (* Newton iteration for sqrt(rest), warm started from the
+             previous (larger) root. *)
+          next := (t + rest div t) div 2;
+          while next < t do
+            t := next;
+            next := (t + rest div t) div 2;
+          end while;
+        end if;
+        if odd(y) then
+          c := t + (t mod 2);
+        else
+          c := t + 1 - (t mod 2);
+        end if;
+        total +:= 2 * c;
+      end for;
+      total -:= 1;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(g(53) = 4, "g(53) = 4");
+    check(countRepresentations(1000) = 474, "T(10^3) = 474");
+    check(countRepresentations(1000000) = 492128, "T(10^6) = 492128");
+    check(countRepresentations(10000000000000000) = 4921370551019052, "problem 804");
+    finishTests("problem_804");
+  end func;

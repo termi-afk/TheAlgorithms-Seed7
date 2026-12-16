@@ -1,0 +1,142 @@
+(********************************************************************)
+(*  Factorials Divisible by a Huge Integer                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_320     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: K is 1234567890;
+const integer: MODULUS is 1000000000000000000;
+
+const func array integer: buildSpf (in integer: limit) is func
+  result
+    var array integer: spf is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    spf := (limit + 1) times 0;
+    for i range 2 to limit do
+      if spf[i] = 0 then
+        spf[i] := i;
+        if i * i <= limit then
+          j := i * i;
+          while j <= limit do
+            if spf[j] = 0 then
+              spf[j] := i;
+            end if;
+            j +:= i;
+          end while;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: factorialValuation (in integer: n,
+                                        in integer: p) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: current is 0;
+  begin
+    current := n;
+    while current > 0 do
+      current := current div p;
+      total +:= current;
+    end while;
+  end func;
+
+const func integer: inverseFactorialValuation (in integer: p,
+                                               in integer: target,
+                                               in integer: lowerBound) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: stride is 0;
+  begin
+    if factorialValuation(lowerBound, p) >= target then
+      answer := lowerBound;
+    else
+      lo := lowerBound;
+      stride := p;
+      hi := lo + stride;
+      while factorialValuation(hi, p) < target do
+        lo := hi;
+        stride := stride * 2;
+        hi := hi + stride;
+      end while;
+      while hi - lo > 1 do
+        mid := (lo + hi) div 2;
+        if factorialValuation(mid, p) >= target then
+          hi := mid;
+        else
+          lo := mid;
+        end if;
+      end while;
+      answer := hi;
+    end if;
+  end func;
+
+const func integer: compute (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: targets is 0 times 0;
+    var array integer: witnesses is 0 times 0;
+    var integer: i is 0;
+    var integer: n is 0;
+    var integer: p is 0;
+    var integer: exponent is 0;
+    var integer: target is 0;
+    var integer: lower is 0;
+    var integer: witness is 0;
+    var integer: current is 0;
+  begin
+    spf := buildSpf(limit);
+    targets := (limit + 1) times 0;
+    witnesses := (limit + 1) times 0;
+    current := 0;
+    total := 0;
+
+    for i range 2 to limit do
+      n := i;
+      while n > 1 do
+        p := spf[n];
+        exponent := 0;
+        while n mod p = 0 do
+          n := n div p;
+          exponent +:= 1;
+        end while;
+
+        target := targets[p] + K * exponent;
+        targets[p] := target;
+        if factorialValuation(current, p) < target then
+          lower := target * (p - 1);
+          if witnesses[p] > lower then
+            lower := witnesses[p];
+          end if;
+          witness := inverseFactorialValuation(p, target, lower);
+          witnesses[p] := witness;
+          if witness > current then
+            current := witness;
+          end if;
+        end if;
+      end while;
+
+      if i >= 10 then
+        total := (total + current) mod MODULUS;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(compute(1000) = 614538266565663, "example S(1000)");
+    check(compute(1000000) = 278157919195482643, "problem 320");
+    finishTests("problem_320");
+  end func;

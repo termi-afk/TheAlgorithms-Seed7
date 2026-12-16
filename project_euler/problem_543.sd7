@@ -1,0 +1,246 @@
+(********************************************************************)
+(*  Prime-Sum Numbers                                               *)
+(*                                                                  *)
+(*  P(n, k) = 1 when n is a sum of k primes (repetition allowed).    *)
+(*  S(n) = sum_{k>=1} #{x <= n : P(x, k) = 1}.                       *)
+(*  Compute sum_{k=3..44} S(fib(k)).                                 *)
+(*                                                                  *)
+(*  For k = 1 the count is pi(n); for k = 2 it is the number of      *)
+(*  even x >= 4 plus odd x with x-2 prime; for k >= 3 every x >= 2k   *)
+(*  qualifies.  pi is evaluated with the Lehmer prime counting       *)
+(*  algorithm.                                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: SIEVE_LIMIT is 1000000;
+const integer: PHI_X is 100000;
+const integer: PHI_A is 40;
+const integer: HASH_SIZE is 4096;
+
+var array integer: primes is 0 times 0;
+var integer: primeCountSieve is 0;
+var array integer: piSmall is 0 times 0;      (* piSmall[v+1] = pi(v) *)
+var array array integer: phiTable is 0 times 0 times 0;
+
+var array integer: hashKey is HASH_SIZE times 0;
+var array integer: hashValue is HASH_SIZE times 0;
+var array boolean: hashUsed is HASH_SIZE times FALSE;
+
+const func integer: icbrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: cube is 0;
+  begin
+    if n <= 1 then
+      r := n;
+    else
+      r := trunc(exp(log(float(n)) / 3.0));
+      if r < 1 then
+        r := 1;
+      end if;
+      while (r + 1) * (r + 1) * (r + 1) <= n do
+        incr(r);
+      end while;
+      while r * r * r > n do
+        decr(r);
+      end while;
+    end if;
+  end func;
+
+const proc: buildSieve is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: count is 0;
+  begin
+    composite := (SIEVE_LIMIT + 1) times FALSE;
+    primes := 0 times 0;
+    for p range 2 to SIEVE_LIMIT do
+      if not composite[p] then
+        primes &:= p;
+        multiple := p * p;
+        while multiple <= SIEVE_LIMIT do
+          composite[multiple] := TRUE;
+          multiple +:= p;
+        end while;
+      end if;
+    end for;
+    primeCountSieve := length(primes);
+    piSmall := (SIEVE_LIMIT + 1) times 0;
+    count := 0;
+    p := 0;
+    for multiple range 0 to SIEVE_LIMIT do
+      while p < primeCountSieve and primes[p + 1] <= multiple do
+        incr(count);
+        incr(p);
+      end while;
+      piSmall[multiple + 1] := count;
+    end for;
+    (* phiTable[a+1][x+1] = #{m <= x : m not divisible by the first a
+       primes}, for 0 <= x < PHI_X and 0 <= a < PHI_A. *)
+    phiTable := PHI_A times PHI_X times 0;
+    for multiple range 0 to PHI_X - 1 do
+      phiTable[1][multiple + 1] := multiple;
+    end for;
+    for p range 1 to PHI_A - 1 do
+      for multiple range 0 to PHI_X - 1 do
+        phiTable[p + 1][multiple + 1] :=
+          phiTable[p][multiple + 1] -
+          phiTable[p][(multiple div primes[p]) + 1];
+      end for;
+    end for;
+  end func;
+
+const func integer: phiRec (in integer: x, in integer: a) is func
+  result
+    var integer: r is 0;
+  begin
+    if a = 0 then
+      r := x;
+    elsif a < PHI_A and x < PHI_X then
+      r := phiTable[a + 1][x + 1];
+    else
+      r := phiRec(x, a - 1) - phiRec(x div primes[a], a - 1);
+    end if;
+  end func;
+
+const func integer: hashFind (in integer: searchKey, inout boolean: found) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: slot is 0;
+  begin
+    slot := searchKey mod HASH_SIZE;
+    found := FALSE;
+    while hashUsed[slot + 1] and not found do
+      if hashKey[slot + 1] = searchKey then
+        found := TRUE;
+        value := hashValue[slot + 1];
+      else
+        slot := (slot + 1) mod HASH_SIZE;
+      end if;
+    end while;
+  end func;
+
+const proc: hashInsert (in integer: searchKey, in integer: value) is func
+  local
+    var integer: slot is 0;
+  begin
+    slot := searchKey mod HASH_SIZE;
+    while hashUsed[slot + 1] do
+      slot := (slot + 1) mod HASH_SIZE;
+    end while;
+    hashUsed[slot + 1] := TRUE;
+    hashKey[slot + 1] := searchKey;
+    hashValue[slot + 1] := value;
+  end func;
+
+const func integer: primePi (in integer: x) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: w is 0;
+    var integer: bi is 0;
+    var integer: total is 0;
+    var boolean: found is FALSE;
+  begin
+    if x < SIEVE_LIMIT then
+      r := piSmall[x + 1];
+    else
+      r := hashFind(x, found);
+      if found then
+        (* r already set *)
+      else
+        a := primePi(sqrt(sqrt(x)));
+        b := primePi(sqrt(x));
+        c := primePi(icbrt(x));
+        total := phiRec(x, a) + ((b + a - 2) * (b - a + 1)) div 2;
+        for i range a + 1 to b do
+          w := x div primes[i];
+          total -:= primePi(w);
+          if i <= c then
+            bi := primePi(sqrt(w));
+            for j range i to bi do
+              total -:= primePi(w div primes[j]) - j + 1;
+            end for;
+          end if;
+        end for;
+        r := total;
+        hashInsert(x, r);
+      end if;
+    end if;
+  end func;
+
+const func integer: S (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: half is 0;
+  begin
+    res := primePi(n);
+    if n >= 4 then
+      res +:= n div 2 - 1;
+      res +:= primePi(n - 2) - 1;
+    end if;
+    if n >= 6 then
+      half := n div 2;
+      res +:= (half - 2) * (n + 1) - (half + 1) * half + 6;
+    end if;
+  end func;
+
+const func integer: fibonacci (in integer: n) is func
+  result
+    var integer: f is 0;
+  local
+    var integer: previous is 0;
+    var integer: current is 1;
+    var integer: next is 1;
+    var integer: i is 0;
+  begin
+    if n <= 2 then
+      f := 1;
+    else
+      previous := 1;
+      current := 1;
+      for i range 3 to n do
+        next := previous + current;
+        previous := current;
+        current := next;
+      end for;
+      f := current;
+    end if;
+  end func;
+
+const func integer: compute (in integer: maxK) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+  begin
+    for k range 3 to maxK do
+      total +:= S(fibonacci(k));
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    buildSieve;
+    check(primePi(100) = 25, "pi(100) = 25");
+    check(primePi(1000000) = 78498, "pi(10^6) = 78498");
+    check(S(10) = 20, "S(10) = 20");
+    check(S(100) = 2402, "S(100) = 2402");
+    check(S(1000) = 248838, "S(1000) = 248838");
+    check(compute(44) = 199007746081234640, "problem 543");
+    finishTests("problem_543");
+  end func;

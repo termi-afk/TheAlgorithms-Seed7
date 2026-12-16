@@ -1,0 +1,145 @@
+(********************************************************************)
+(*  Problem 992: Frog journeys                                       *)
+(*  Count frog walks visiting stone i exactly k+i times for i < n,   *)
+(*  and sum over s = 0..4 of J(500, 10^s) modulo 987898789.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 987898789;
+const integer: MAX_COMB is 10500;
+
+var array integer: fact is 0 times 0;
+var array integer: invFact is 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        value := value * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e >> 1;
+    end while;
+  end func;
+
+const proc: buildCombinatorics (in integer: limit) is func
+  local
+    var integer: i is 0;
+  begin
+    fact := (limit + 1) times 0;
+    fact[1] := 1;
+    for i range 1 to limit do
+      fact[i + 1] := fact[i] * i mod MOD;
+    end for;
+
+    invFact := (limit + 1) times 0;
+    invFact[limit + 1] := powMod(fact[limit + 1], MOD - 2, MOD);
+    for i range limit downto 1 do
+      invFact[i] := invFact[i + 1] * i mod MOD;
+    end for;
+  end func;
+
+const func integer: comb (in integer: n, in integer: r) is func
+  result
+    var integer: value is 0;
+  begin
+    if r >= 0 and r <= n then
+      value := fact[n + 1] * invFact[r + 1] mod MOD *
+               invFact[n - r + 1] mod MOD;
+    end if;
+  end func;
+
+const func integer: endpointCount (in integer: n, in integer: k,
+                                   in integer: endStone) is func
+  result
+    var integer: ways is 1;
+  local
+    var array integer: rightCross is 0 times 0;
+    var integer: i is 0;
+    var integer: v is 0;
+    var integer: outDegree is 0;
+  begin
+    if n <> 0 then
+      rightCross := n times 0;
+      if endStone = 0 then
+        rightCross[1] := k - 1;
+      else
+        rightCross[1] := k;
+      end if;
+      if n >= 2 then
+        if endStone = 1 then
+          rightCross[2] := 1;
+        else
+          rightCross[2] := 2;
+        end if;
+      end if;
+      for i range 2 to n - 1 do
+        if endStone = i then
+          rightCross[i + 1] := rightCross[i - 1];
+        else
+          rightCross[i + 1] := 1 + rightCross[i - 1];
+        end if;
+      end for;
+
+      ways := 1;
+      for v range 1 to n - 1 do
+        if endStone = v then
+          outDegree := k + v - 1;
+        else
+          outDegree := k + v;
+        end if;
+        if v < endStone then
+          ways := ways * comb(outDegree - 1, rightCross[v + 1] - 1) mod MOD;
+        elsif v = endStone then
+          ways := ways * comb(outDegree, rightCross[v + 1]) mod MOD;
+        else
+          ways := ways * comb(outDegree - 1, rightCross[v + 1]) mod MOD;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: journeyCount (in integer: n, in integer: k) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: endStone is 0;
+  begin
+    for endStone range 0 to n do
+      total := (total + endpointCount(n, k, endStone)) mod MOD;
+    end for;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: n is 500;
+    var array integer: ks is [] (1, 10, 100, 1000, 10000);
+    var integer: idx is 0;
+  begin
+    buildCombinatorics(MAX_COMB);
+    for idx range 1 to length(ks) do
+      answer := (answer + journeyCount(n, ks[idx])) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    buildCombinatorics(MAX_COMB);
+    check(journeyCount(3, 2) = 17, "J(3,2)");
+    check(journeyCount(6, 1) = 1320, "J(6,1)");
+    check(journeyCount(6, 5) = 16793280, "J(6,5)");
+    check(solve() = 568021234, "problem 992");
+    finishTests("problem_992");
+  end func;

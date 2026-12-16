@@ -1,0 +1,205 @@
+(********************************************************************)
+(*  One More One                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_672      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD672 is 1117117717;
+
+(* Direct simulation of the process, for small test values. *)
+const func integer: gSlow (in integer: n) is func
+  result
+    var integer: adds is 0;
+  local
+    var integer: value is 0;
+  begin
+    value := n;
+    while value <> 1 do
+      if value mod 7 = 0 then
+        value := value div 7;
+      else
+        incr(value);
+        incr(adds);
+      end if;
+    end while;
+  end func;
+
+const proc: matMul672 (in array array bigInteger: a,
+                       in array array bigInteger: b,
+                       in bigInteger: modulus,
+                       inout array array bigInteger: res) is func
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: k is 1;
+    var integer: j is 1;
+    var bigInteger: aik is 0_;
+  begin
+    n := length(a);
+    res := n times n times 0_;
+    for i range 1 to n do
+      for k range 1 to n do
+        aik := a[i][k];
+        if aik <> 0_ then
+          for j range 1 to n do
+            res[i][j] := (res[i][j] + aik * b[k][j]) mod modulus;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: matPow672 (in array array bigInteger: base,
+                       in integer: exponent,
+                       in bigInteger: modulus,
+                       inout array array bigInteger: res) is func
+  local
+    var array array bigInteger: power is 0 times 0 times 0_;
+    var array array bigInteger: temp is 0 times 0 times 0_;
+    var integer: e is 0;
+    var integer: n is 0;
+    var integer: i is 1;
+  begin
+    n := length(base);
+    power := base;
+    res := n times n times 0_;
+    for i range 1 to n do
+      res[i][i] := 1_;
+    end for;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        matMul672(res, power, modulus, temp);
+        res := temp;
+      end if;
+      e := e div 2;
+      if e > 0 then
+        matMul672(power, power, modulus, temp);
+        power := temp;
+      end if;
+    end while;
+  end func;
+
+const proc: matVec672 (in array array bigInteger: m,
+                       in array bigInteger: v,
+                       in bigInteger: modulus,
+                       inout array bigInteger: res) is func
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var bigInteger: sum is 0_;
+  begin
+    n := length(v);
+    res := n times 0_;
+    for i range 1 to n do
+      sum := 0_;
+      for j range 1 to n do
+        sum := (sum + m[i][j] * v[j]) mod modulus;
+      end for;
+      res[i] := sum;
+    end for;
+  end func;
+
+(* Matrix for appending one base-7 digit r to a prefix m (n = 7*m + r).
+   State vector is [S(m), g(m+1), m, 1]. *)
+const proc: digitMatrix672 (in integer: r, in bigInteger: modulus,
+                            inout array array bigInteger: m) is func
+  local
+    var integer: c1Int is 0;
+    var bigInteger: c1 is 0_;
+    var bigInteger: c2 is 0_;
+  begin
+    c1Int := -6 + 7 * r - (r * (r + 1)) div 2;
+    c1 := bigInteger(c1Int) mod modulus;
+    if r = 6 then
+      c2 := 0_;
+    else
+      c2 := bigInteger(6 - r) mod modulus;
+    end if;
+    m := 4 times 4 times 0_;
+    m[1][1] := bigInteger(7) mod modulus;
+    m[1][2] := bigInteger(r) mod modulus;
+    m[1][3] := bigInteger(21) mod modulus;
+    m[1][4] := c1;
+    m[2][2] := 1_;
+    m[2][4] := c2;
+    m[3][3] := bigInteger(7) mod modulus;
+    m[3][4] := bigInteger(r) mod modulus;
+    m[4][4] := 1_;
+  end func;
+
+const func bigInteger: hOfK (in integer: kValue, in bigInteger: modulus) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var array integer: aDigits is 10 times 0;
+    var array integer: bDigits is 10 times 0;
+    var integer: den is 11;
+    var integer: numerBase is 7;
+    var integer: rem is 0;
+    var integer: i is 1;
+    var integer: totalDigits is 0;
+    var integer: fullBlocks is 0;
+    var integer: leftover is 0;
+    var array array bigInteger: blockMat is 0 times 0 times 0_;
+    var array array bigInteger: digitMat is 0 times 0 times 0_;
+    var array array bigInteger: tempMat is 0 times 0 times 0_;
+    var array array bigInteger: blockPow is 0 times 0 times 0_;
+    var array bigInteger: vec is 0 times 0_;
+    var array bigInteger: newVec is 0 times 0_;
+  begin
+    (* Repeating base-7 digits of 1/11 (period 10). *)
+    rem := 1 mod den;
+    for i range 1 to 10 do
+      rem *:= numerBase;
+      aDigits[i] := rem div den;
+      rem := rem mod den;
+    end for;
+    (* Drop the leading zero and rotate the block. *)
+    for i range 1 to 9 do
+      bDigits[i] := aDigits[i + 1];
+    end for;
+    bDigits[10] := aDigits[1];
+
+    totalDigits := kValue - 1;
+    fullBlocks := totalDigits div 10;
+    leftover := totalDigits mod 10;
+
+    blockMat := 4 times 4 times 0_;
+    for i range 1 to 4 do
+      blockMat[i][i] := 1_;
+    end for;
+    for i range 1 to 10 do
+      digitMatrix672(bDigits[i], modulus, digitMat);
+      matMul672(digitMat, blockMat, modulus, tempMat);
+      blockMat := tempMat;
+    end for;
+
+    vec := [] (0_, 0_, 0_, 1_);
+    if fullBlocks > 0 then
+      matPow672(blockMat, fullBlocks, modulus, blockPow);
+      matVec672(blockPow, vec, modulus, newVec);
+      vec := newVec;
+    end if;
+    for i range 1 to leftover do
+      digitMatrix672(bDigits[i], modulus, digitMat);
+      matVec672(digitMat, vec, modulus, newVec);
+      vec := newVec;
+    end for;
+    answer := vec[1] mod modulus;
+  end func;
+
+const proc: main is func
+  begin
+    check(gSlow(125) = 8, "g(125)");
+    check(gSlow(1000) = 9, "g(1000)");
+    check(gSlow(10000) = 21, "g(10000)");
+    check(hOfK(10, bigInteger(1000000000000000000)) = 690409338_,
+          "H(10)");
+    check(hOfK(1000000000, bigInteger(MOD672)) = 91627537_, "problem 672");
+    finishTests("problem_672");
+  end func;

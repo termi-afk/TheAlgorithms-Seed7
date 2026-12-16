@@ -1,0 +1,478 @@
+(********************************************************************)
+(*  Random Connected Area                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_701      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MAXW is 7;
+const integer: SLOTS is 50;           (* possible maximum values 0 .. 49 *)
+const integer: TABLE_SIZE is 1048576;
+const integer: KEY_SPACE is 2097152;  (* 8 ** 7 *)
+
+(* ---------------- label transition cache ---------------- *)
+var array integer: labelIdOf is KEY_SPACE times 0;
+var array integer: labelKeyOf is 0 times 0;
+var integer: labelCount is 0;
+var array integer: labelTrans is 0 times 0;
+var integer: transCount is 0;
+var array integer: trLabelsKey is 0 times 0;
+var array integer: trK2 is 0 times 0;
+var array integer: trAction is 0 times 0;
+var array integer: trA is 0 times 0;
+var array integer: trB is 0 times 0;
+var array integer: trCloseMask is 0 times 0;
+var array integer: trCanonOld is 0 times 0;
+
+(* ---------------- open addressing hash table ---------------- *)
+var array integer: tableKey is TABLE_SIZE times 0;
+var array integer: tableVal is TABLE_SIZE times 0;
+var array integer: tableStamp is TABLE_SIZE times 0;
+var integer: tableGen is 0;
+
+(* ---------------- the two DP layers ---------------- *)
+var array integer: curLabelId is 0 times 0;
+var array integer: curSizes is 0 times 0;
+var array integer: curHead is 0 times 0;
+var array integer: curMask is 0 times 0;
+var array integer: curDist is 0 times 0;
+var array integer: curK is 0 times 0;
+var integer: curEntries is 0;
+
+var array integer: nxtLabelId is 0 times 0;
+var array integer: nxtSizes is 0 times 0;
+var array integer: nxtHead is 0 times 0;
+var array integer: nxtMask is 0 times 0;
+var array integer: nxtDist is 0 times 0;
+var array integer: nxtK is 0 times 0;
+var integer: nxtEntries is 0;
+
+const func integer: hashOf (in integer: keyValue) is func
+  result
+    var integer: h is 0;
+  begin
+    h := ((keyValue mod 1048576) * 31 +
+          ((keyValue >> 20) mod 1048576) * 131 +
+          ((keyValue >> 40) mod 1048576) * 1009) mod TABLE_SIZE;
+  end func;
+
+const func integer: tableLookup (in integer: keyValue) is func
+  result
+    var integer: entryId is 0;
+  local
+    var integer: h is 0;
+    var boolean: found is FALSE;
+  begin
+    h := hashOf(keyValue);
+    while tableStamp[h + 1] = tableGen and not found do
+      if tableKey[h + 1] = keyValue then
+        entryId := tableVal[h + 1];
+        found := TRUE;
+      else
+        h := (h + 1) mod TABLE_SIZE;
+      end if;
+    end while;
+  end func;
+
+const proc: tableStore (in integer: keyValue, in integer: entryId) is func
+  local
+    var integer: h is 0;
+    var boolean: stored is FALSE;
+  begin
+    h := hashOf(keyValue);
+    while not stored do
+      if tableStamp[h + 1] <> tableGen then
+        tableStamp[h + 1] := tableGen;
+        tableKey[h + 1] := keyValue;
+        tableVal[h + 1] := entryId;
+        stored := TRUE;
+      else
+        h := (h + 1) mod TABLE_SIZE;
+      end if;
+    end while;
+  end func;
+
+(* Intern a packed labels key and return its id. *)
+const func integer: labelIdOfKey (in integer: keyValue) is func
+  result
+    var integer: id is 0;
+  begin
+    id := labelIdOf[keyValue + 1];
+    if id = 0 then
+      incr(labelCount);
+      id := labelCount;
+      labelIdOf[keyValue + 1] := id;
+      labelKeyOf &:= keyValue;
+    end if;
+  end func;
+
+(* Compute (once) the structural transition of a label pattern. *)
+const func integer: transitionId (in integer: labelId, in integer: c,
+                                  in integer: color, in integer: width) is func
+  result
+    var integer: trId is 0;
+  local
+    var integer: slot is 0;
+    var integer: labelsKey is 0;
+    var integer: rest is 0;
+    var integer: j is 0;
+    var array integer: nl is MAXW + 1 times 0;
+    var array boolean: present is MAXW + 1 times FALSE;
+    var array integer: mapping is MAXW + 1 times 0;
+    var array integer: canonOld is MAXW + 1 times 0;
+    var integer: k is 0;
+    var integer: k2 is 0;
+    var integer: leftId is 0;
+    var integer: upId is 0;
+    var integer: act is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: nextId is 0;
+    var integer: closeMask is 0;
+    var integer: newKey is 0;
+  begin
+    slot := ((labelId - 1) * width + c) * 2 + color + 1;
+    if slot > length(labelTrans) then
+      labelTrans &:= (slot - length(labelTrans)) times 0;
+    end if;
+    if labelTrans[slot] <> 0 then
+      trId := labelTrans[slot];
+    else
+      labelsKey := labelKeyOf[labelId];
+      rest := labelsKey;
+      for j range width downto 1 do
+        nl[j] := rest mod 8;
+        rest := rest div 8;
+      end for;
+      k := 0;
+      for j range 1 to width do
+        if nl[j] > k then
+          k := nl[j];
+        end if;
+      end for;
+      k2 := k;
+      leftId := 0;
+      if c > 0 then
+        leftId := nl[c];
+      end if;
+      upId := nl[c + 1];
+      act := 0;
+      a := 0;
+      b := 0;
+      if color = 0 then
+        nl[c + 1] := 0;
+      elsif leftId = 0 and upId = 0 then
+        incr(k2);
+        nl[c + 1] := k2;
+        act := 1;
+      elsif upId = 0 then
+        nl[c + 1] := leftId;
+        act := 2;
+        a := leftId;
+      elsif leftId = 0 then
+        nl[c + 1] := upId;
+        act := 2;
+        a := upId;
+      elsif leftId = upId then
+        nl[c + 1] := leftId;
+        act := 2;
+        a := leftId;
+      else
+        a := leftId;
+        b := upId;
+        for j range 1 to width do
+          if nl[j] = b then
+            nl[j] := a;
+          end if;
+        end for;
+        nl[c + 1] := a;
+        act := 3;
+      end if;
+      for j range 1 to k2 do
+        present[j] := FALSE;
+      end for;
+      for j range 1 to width do
+        if nl[j] <> 0 then
+          present[nl[j]] := TRUE;
+        end if;
+      end for;
+      closeMask := 0;
+      for j range 1 to k2 do
+        if j <> b and not present[j] then
+          closeMask +:= 1 << (j - 1);
+        end if;
+      end for;
+      for j range 1 to k2 do
+        mapping[j] := 0;
+      end for;
+      nextId := 0;
+      newKey := 0;
+      for j range 1 to width do
+        if nl[j] = 0 then
+          newKey := newKey * 8;
+        else
+          if mapping[nl[j]] = 0 then
+            incr(nextId);
+            mapping[nl[j]] := nextId;
+            canonOld[nextId] := nl[j];
+          end if;
+          newKey := newKey * 8 + mapping[nl[j]];
+        end if;
+      end for;
+      incr(transCount);
+      trId := transCount;
+      trLabelsKey &:= newKey;
+      trK2 &:= nextId;
+      trAction &:= act;
+      trA &:= a;
+      trB &:= b;
+      trCloseMask &:= closeMask;
+      for j range 1 to MAXW do
+        trCanonOld &:= canonOld[j];
+      end for;
+      labelTrans[slot] := trId;
+    end if;
+  end func;
+
+(* Process one cell: extend every state of the source layer. *)
+const proc: processLayer (in integer: width, in integer: c,
+    inout array integer: srcLabelId, inout array integer: srcSizes,
+    inout array integer: srcHead, inout array integer: srcMask,
+    inout array integer: srcDist, inout array integer: srcK,
+    inout integer: srcEntries,
+    inout array integer: dstLabelId, inout array integer: dstSizes,
+    inout array integer: dstHead, inout array integer: dstMask,
+    inout array integer: dstDist, inout array integer: dstK,
+    inout integer: dstEntries) is func
+  local
+    var integer: entryId is 0;
+    var integer: color is 0;
+    var integer: labelId is 0;
+    var integer: trId is 0;
+    var integer: k2 is 0;
+    var integer: j is 0;
+    var array integer: sz is MAXW + 1 times 0;
+    var array integer: canonSizes is MAXW + 1 times 0;
+    var integer: act is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: closeMask is 0;
+    var integer: closedMax is 0;
+    var integer: newKey is 0;
+    var integer: keyVal is 0;
+    var integer: targetId is 0;
+    var integer: mask is 0;
+    var integer: mx is 0;
+    var integer: mx2 is 0;
+    var integer: slot2 is 0;
+    var integer: cnt is 0;
+    var integer: srcBase is 0;
+  begin
+    incr(tableGen);
+    dstEntries := 0;
+    dstLabelId := 0 times 0;
+    dstSizes := 0 times 0;
+    dstHead := 0 times 0;
+    dstMask := 0 times 0;
+    dstK := 0 times 0;
+    for entryId range 1 to srcEntries do
+      labelId := srcLabelId[entryId];
+      srcBase := (entryId - 1) * SLOTS;
+      for j range 1 to MAXW do
+        sz[j] := srcSizes[(entryId - 1) * MAXW + j];
+      end for;
+      for color range 0 to 1 do
+        trId := transitionId(labelId, c, color, width);
+        k2 := trK2[trId];
+        act := trAction[trId];
+        a := trA[trId];
+        b := trB[trId];
+        closeMask := trCloseMask[trId];
+        if act = 1 then
+          sz[k2] := 1;
+        elsif act = 2 then
+          sz[a] +:= 1;
+        elsif act = 3 then
+          sz[a] +:= sz[b] + 1;
+          sz[b] := 0;
+        end if;
+        closedMax := 0;
+        j := 1;
+        while closeMask <> 0 do
+          if closeMask mod 2 = 1 then
+            if sz[j] > closedMax then
+              closedMax := sz[j];
+            end if;
+          end if;
+          closeMask := closeMask div 2;
+          incr(j);
+        end while;
+        newKey := trLabelsKey[trId];
+        keyVal := newKey;
+        for j range 1 to MAXW do
+          if j <= k2 then
+            canonSizes[j] := sz[trCanonOld[(trId - 1) * MAXW + j]];
+          else
+            canonSizes[j] := 0;
+          end if;
+          keyVal := keyVal * 64 + canonSizes[j];
+        end for;
+        targetId := tableLookup(keyVal);
+        if targetId = 0 then
+          incr(dstEntries);
+          targetId := dstEntries;
+          tableStore(keyVal, targetId);
+          dstLabelId &:= labelIdOfKey(newKey);
+          for j range 1 to MAXW do
+            dstSizes &:= canonSizes[j];
+          end for;
+          dstHead &:= 0;
+          dstMask &:= 0;
+          dstK &:= k2;
+          while length(dstDist) < dstEntries * SLOTS do
+            dstDist &:= length(dstDist) times 0;
+          end while;
+        end if;
+        mask := srcMask[entryId];
+        while mask <> 0 do
+          mx := lowestSetBit(mask);
+          mask -:= 1 << mx;
+          cnt := srcDist[srcBase + mx + 1];
+          if color = 1 then
+            srcDist[srcBase + mx + 1] := 0;
+          end if;
+          if mx >= closedMax then
+            mx2 := mx;
+          else
+            mx2 := closedMax;
+          end if;
+          slot2 := (targetId - 1) * SLOTS + mx2 + 1;
+          if dstDist[slot2] = 0 then
+            dstMask[targetId] +:= 1 << mx2;
+          end if;
+          dstDist[slot2] +:= cnt;
+        end while;
+      end for;
+    end for;
+  end func;
+
+(* Accumulate the exact numerator sum of max * count over a final layer. *)
+const proc: addFinal (in array integer: sizes, in array integer: compCount,
+                      in array integer: maskArr, in array integer: dist,
+                      in integer: entries, inout integer: numerator) is func
+  local
+    var integer: entryId is 0;
+    var integer: j is 0;
+    var integer: activeMax is 0;
+    var integer: mask is 0;
+    var integer: mx is 0;
+    var integer: cnt is 0;
+    var integer: base is 0;
+  begin
+    for entryId range 1 to entries do
+      activeMax := 0;
+      for j range 1 to compCount[entryId] do
+        if sizes[(entryId - 1) * MAXW + j] > activeMax then
+          activeMax := sizes[(entryId - 1) * MAXW + j];
+        end if;
+      end for;
+      base := (entryId - 1) * SLOTS;
+      mask := maskArr[entryId];
+      while mask <> 0 do
+        mx := lowestSetBit(mask);
+        mask -:= 1 << mx;
+        cnt := dist[base + mx + 1];
+        if mx < activeMax then
+          mx := activeMax;
+        end if;
+        numerator +:= mx * cnt;
+      end while;
+    end for;
+  end func;
+
+(* Expected maximum black component of a width x height grid, scaled by
+   10^places and rounded half up. *)
+const func integer: expectedScaled (in integer: width, in integer: height,
+                                    in integer: places) is func
+  result
+    var integer: scaled is 0;
+  local
+    var integer: idx is 0;
+    var integer: denominator is 1;
+    var integer: numerator is 0;
+    var bigInteger: scaledBig is 0_;
+    var integer: j is 0;
+  begin
+    labelIdOf := KEY_SPACE times 0;
+    labelKeyOf := 0 times 0;
+    labelCount := 0;
+    labelTrans := 0 times 0;
+    transCount := 0;
+    trLabelsKey := 0 times 0;
+    trK2 := 0 times 0;
+    trAction := 0 times 0;
+    trA := 0 times 0;
+    trB := 0 times 0;
+    trCloseMask := 0 times 0;
+    trCanonOld := 0 times 0;
+    tableStamp := TABLE_SIZE times 0;
+    tableGen := 0;
+
+    curLabelId := 0 times 0;
+    curSizes := 0 times 0;
+    curHead := 0 times 0;
+    curMask := 0 times 0;
+    curK := 0 times 0;
+    curDist := 1024 times 0;
+    curEntries := 1;
+    curLabelId &:= labelIdOfKey(0);
+    for j range 1 to MAXW do
+      curSizes &:= 0;
+    end for;
+    curHead &:= 0;
+    curMask &:= 1;
+    curK &:= 0;
+    curDist[1] := 1;
+
+    nxtLabelId := 0 times 0;
+    nxtSizes := 0 times 0;
+    nxtHead := 0 times 0;
+    nxtMask := 0 times 0;
+    nxtK := 0 times 0;
+    nxtDist := 1024 times 0;
+    nxtEntries := 0;
+
+    for idx range 0 to width * height - 1 do
+      if idx mod 2 = 0 then
+        processLayer(width, idx mod width,
+            curLabelId, curSizes, curHead, curMask, curDist, curK, curEntries,
+            nxtLabelId, nxtSizes, nxtHead, nxtMask, nxtDist, nxtK, nxtEntries);
+      else
+        processLayer(width, idx mod width,
+            nxtLabelId, nxtSizes, nxtHead, nxtMask, nxtDist, nxtK, nxtEntries,
+            curLabelId, curSizes, curHead, curMask, curDist, curK, curEntries);
+      end if;
+    end for;
+
+    denominator := 1 << (width * height);
+    if (width * height) mod 2 = 0 then
+      addFinal(curSizes, curK, curMask, curDist, curEntries, numerator);
+    else
+      addFinal(nxtSizes, nxtK, nxtMask, nxtDist, nxtEntries, numerator);
+    end if;
+    scaledBig := (bigInteger(numerator) * (bigInteger(10) ** places) * 2_ +
+                  bigInteger(denominator)) div
+                 (bigInteger(2) * bigInteger(denominator));
+    scaled := integer(scaledBig);
+  end func;
+
+const proc: main is func
+  begin
+    check(expectedScaled(2, 2, 8) = 187500000, "E(2,2) = 1.875");
+    check(expectedScaled(4, 4, 8) = 576487732, "E(4,4) = 5.76487732");
+    check(expectedScaled(7, 7, 8) = 1351099836, "problem 701");
+    finishTests("problem_701");
+  end func;

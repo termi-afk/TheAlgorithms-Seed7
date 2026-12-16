@@ -1,0 +1,223 @@
+(********************************************************************)
+(*  Total Inversion Count of Divided Sequences                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_705      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(* Number of divisors of each digit (0 is unused). *)
+const array integer: DIVCNT is [] (0, 1, 2, 2, 3, 2, 4, 2, 4, 3);
+
+(* For every base-10000 chunk x (0 .. 9999) the linear transform of the DP
+   is stored at trans[x * 20 + off + 1] with
+     off  0      : m
+     off  1 .. 9 : b[1] .. b[9]
+     off 10 .. 18: c[1] .. c[9]
+     off 19      : e                                                        *)
+var array integer: trans is 200000 times 0;
+
+(* DP state: number of divided prefixes, total inversion count and the
+   total occurrences of each digit value. *)
+var integer: dpT is 1;
+var integer: dpI is 0;
+var array integer: dpA is 10 times 0;
+
+const proc: buildTransforms is func
+  local
+    var integer: x is 0;
+    var integer: rest is 0;
+    var integer: d is 0;
+    var integer: w is 0;
+    var integer: m is 0;
+    var integer: e is 0;
+    var integer: oldM is 0;
+    var integer: suffixFromB is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: pos is 0;
+    var array integer: b is 10 times 0;
+    var array integer: c is 10 times 0;
+    var array integer: lessCount is 10 times 0;
+    var array integer: digits is 0 times 0;
+  begin
+    for x range 0 to 9999 do
+      digits := 0 times 0;
+      rest := x;
+      while rest <> 0 do
+        d := rest mod 10;
+        if d <> 0 then
+          digits &:= d;
+        end if;
+        rest := rest div 10;
+      end while;
+      m := 1;
+      e := 0;
+      b := 10 times 0;
+      c := 10 times 0;
+      for pos range length(digits) downto 1 do
+        d := digits[pos];
+        w := DIVCNT[d + 1];
+        suffixFromB := 0;
+        lessCount := 10 times 0;
+        for v range 1 to 9 do
+          if d mod v = 0 then
+            for u range v + 1 to 9 do
+              suffixFromB +:= b[u];
+              lessCount[u] +:= 1;
+            end for;
+          end if;
+        end for;
+        oldM := m;
+        m := m * w mod MOD;
+        for u range 1 to 9 do
+          c[u] := (w * c[u] + oldM * lessCount[u]) mod MOD;
+          if d mod u = 0 then
+            b[u] := (w * b[u] + oldM) mod MOD;
+          else
+            b[u] := w * b[u] mod MOD;
+          end if;
+        end for;
+        e := (w * e + suffixFromB) mod MOD;
+      end for;
+      trans[x * 20 + 1] := m;
+      for u range 1 to 9 do
+        trans[x * 20 + u + 1] := b[u];
+        trans[x * 20 + 10 + u] := c[u];
+      end for;
+      trans[x * 20 + 20] := e;
+    end for;
+  end func;
+
+(* Apply the transform of chunk x to the DP state. *)
+const proc: applyChunk (in integer: x) is func
+  local
+    var integer: base is 0;
+    var integer: m is 0;
+    var integer: acc is 0;
+    var integer: u is 0;
+  begin
+    base := x * 20 + 1;
+    m := trans[base];
+    acc := m * dpI mod MOD;
+    for u range 1 to 9 do
+      acc := (acc + trans[base + 9 + u] * dpA[u]) mod MOD;
+    end for;
+    acc := (acc + trans[base + 19] * dpT) mod MOD;
+    dpI := acc;
+    for u range 1 to 9 do
+      dpA[u] := (m * dpA[u] + trans[base + u] * dpT) mod MOD;
+    end for;
+    dpT := m * dpT mod MOD;
+  end func;
+
+const func array integer: basePrimes (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    if limit >= 2 then
+      composite := limit + 1 times FALSE;
+      for i range 2 to limit do
+        if not composite[i] then
+          primes &:= i;
+          j := i * i;
+          while j <= limit do
+            composite[j] := TRUE;
+            j +:= i;
+          end while;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* Process all primes below limit and leave the answer in dpI. *)
+const proc: computeF (in integer: limit) is func
+  local
+    const integer: segOdds is 1048576;
+    var array integer: primes is 0 times 0;
+    var array boolean: composite is 1048576 times FALSE;
+    var integer: low is 3;
+    var integer: high is 0;
+    var integer: size is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: pp is 0;
+    var integer: start is 0;
+    var integer: idx is 0;
+  begin
+    dpT := 1;
+    dpI := 0;
+    dpA := 10 times 0;
+    if limit > 2 then
+      applyChunk(2);
+    end if;
+    if limit > 3 then
+      primes := basePrimes(sqrt(limit - 1));
+      low := 3;
+      while low < limit do
+        high := low + 2 * segOdds;
+        if high > limit then
+          high := limit;
+        end if;
+        size := (high - low + 1) div 2;
+        for i range 1 to size do
+          composite[i] := FALSE;
+        end for;
+        for i range 1 to length(primes) do
+          p := primes[i];
+          if p > 2 then
+            pp := p * p;
+            if pp < high then
+              if pp > low then
+                start := pp;
+              else
+                start := ((low + p - 1) div p) * p;
+              end if;
+              if start mod 2 = 0 then
+                start +:= p;
+              end if;
+              idx := (start - low) div 2;
+              while idx < size do
+                composite[idx + 1] := TRUE;
+                idx +:= p;
+              end while;
+            end if;
+          end if;
+        end for;
+        for idx range 0 to size - 1 do
+          if not composite[idx + 1] then
+            p := low + 2 * idx;
+            if p div 10000 <> 0 then
+              applyChunk(p div 10000);
+            end if;
+            applyChunk(p mod 10000);
+          end if;
+        end for;
+        low +:= 2 * segOdds;
+      end while;
+    end if;
+  end func;
+
+const func integer: F (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  begin
+    computeF(limit);
+    answer := dpI;
+  end func;
+
+const proc: main is func
+  begin
+    buildTransforms;
+    check(F(20) = 3312, "F(20) = 3312");
+    check(F(50) = 338079744, "F(50) = 338079744");
+    check(F(100000000) = 480440153, "problem 705");
+    finishTests("problem_705");
+  end func;

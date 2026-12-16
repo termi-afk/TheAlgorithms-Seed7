@@ -1,0 +1,189 @@
+(********************************************************************)
+(*  Nontransitive Sets of Dice                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_376      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: THRESHOLD is 19;
+const integer: WIN_STATES is 20;
+const integer: WIN_SPACE is 8000;
+const integer: STATE_COUNT is 2744000;
+const integer: GOAL_KEY is 2743999;
+
+var array integer: tStart is 344 times 0;
+var array integer: tCount is 344 times 0;
+var array integer: tNextBase is 0 times 0;
+var array integer: tNa is 0 times 0;
+var array integer: tNb is 0 times 0;
+var array integer: tNc is 0 times 0;
+var array integer: tDba is 0 times 0;
+var array integer: tDcb is 0 times 0;
+var array integer: tDac is 0 times 0;
+
+const proc: addTransition (in integer: nextBase, in integer: na,
+                           in integer: nb, in integer: nc,
+                           in integer: dba, in integer: dcb,
+                           in integer: dac) is func
+  begin
+    tNextBase &:= nextBase;
+    tNa &:= na;
+    tNb &:= nb;
+    tNc &:= nc;
+    tDba &:= dba;
+    tDcb &:= dcb;
+    tDac &:= dac;
+  end func;
+
+const proc: buildTransitions is func
+  local
+    var integer: aUsed is 0;
+    var integer: bUsed is 0;
+    var integer: cUsed is 0;
+    var integer: abc is 0;
+    var integer: da is 0;
+    var integer: db is 0;
+    var integer: dc is 0;
+    var integer: na is 0;
+    var integer: nb is 0;
+    var integer: nc is 0;
+    var integer: nextBase is 0;
+    var integer: count is 0;
+  begin
+    for aUsed range 0 to 6 do
+      for bUsed range 0 to 6 do
+        for cUsed range 0 to 6 do
+          abc := (aUsed * 7 + bUsed) * 7 + cUsed;
+          tStart[abc + 1] := length(tNextBase) + 1;
+          count := 0;
+          for da range 0 to 6 - aUsed do
+            for db range 0 to 6 - bUsed do
+              for dc range 0 to 6 - cUsed do
+                na := aUsed + da;
+                nb := bUsed + db;
+                nc := cUsed + dc;
+                nextBase := ((na * 7 + nb) * 7 + nc) * WIN_SPACE;
+                addTransition(nextBase, na, nb, nc,
+                              db * aUsed, dc * bUsed, da * cUsed);
+                incr(count);
+              end for;
+            end for;
+          end for;
+          tCount[abc + 1] := count;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: processLayer (in boolean: isLast,
+                          inout array integer: src,
+                          inout array integer: dst,
+                          inout array integer: srcKeys,
+                          inout array integer: dstKeys) is func
+  local
+    var integer: idx is 0;
+    var integer: state is 0;
+    var integer: ways is 0;
+    var integer: ac is 0;
+    var integer: cb is 0;
+    var integer: ba is 0;
+    var integer: abc is 0;
+    var integer: tmp is 0;
+    var integer: ti is 0;
+    var integer: tEnd is 0;
+    var integer: nba is 0;
+    var integer: ncb is 0;
+    var integer: nac is 0;
+    var integer: na is 0;
+    var integer: nb is 0;
+    var integer: nc is 0;
+    var integer: nextKey is 0;
+    var integer: nidx is 0;
+  begin
+    for idx range 1 to length(srcKeys) do
+      state := srcKeys[idx];
+      ways := src[state + 1];
+      src[state + 1] := 0;
+
+      ac := state mod WIN_STATES;
+      tmp := state div WIN_STATES;
+      cb := tmp mod WIN_STATES;
+      tmp := tmp div WIN_STATES;
+      ba := tmp mod WIN_STATES;
+      abc := tmp div WIN_STATES;
+
+      tEnd := tStart[abc + 1] + tCount[abc + 1] - 1;
+      for ti range tStart[abc + 1] to tEnd do
+        nba := ba + tDba[ti];
+        if nba > THRESHOLD then
+          nba := THRESHOLD;
+        end if;
+        ncb := cb + tDcb[ti];
+        if ncb > THRESHOLD then
+          ncb := THRESHOLD;
+        end if;
+        nac := ac + tDac[ti];
+        if nac > THRESHOLD then
+          nac := THRESHOLD;
+        end if;
+
+        if nba + 6 * (6 - tNb[ti]) >= THRESHOLD and
+           ncb + 6 * (6 - tNc[ti]) >= THRESHOLD and
+           nac + 6 * (6 - tNa[ti]) >= THRESHOLD then
+          na := tNa[ti];
+          nb := tNb[ti];
+          nc := tNc[ti];
+          if not isLast or (na = 6 and nb = 6 and nc = 6) then
+            nextKey := tNextBase[ti] + nba * 400 + ncb * 20 + nac;
+            nidx := nextKey + 1;
+            if dst[nidx] = 0 then
+              dstKeys &:= nextKey;
+            end if;
+            dst[nidx] := dst[nidx] + ways;
+          end if;
+        end if;
+      end for;
+    end for;
+    srcKeys := 0 times 0;
+  end func;
+
+const func integer: countNontransitiveSets (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: arrA is 0 times 0;
+    var array integer: arrB is 0 times 0;
+    var array integer: keysA is 0 times 0;
+    var array integer: keysB is 0 times 0;
+    var integer: value is 1;
+    var boolean: useA is TRUE;
+  begin
+    arrA := STATE_COUNT times 0;
+    arrB := STATE_COUNT times 0;
+    arrA[1] := 1;
+    keysA &:= 0;
+
+    for value range 1 to n do
+      if useA then
+        processLayer(value = n, arrA, arrB, keysA, keysB);
+      else
+        processLayer(value = n, arrB, arrA, keysB, keysA);
+      end if;
+      useA := not useA;
+    end for;
+
+    if useA then
+      answer := arrA[GOAL_KEY + 1] div 3;
+    else
+      answer := arrB[GOAL_KEY + 1] div 3;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    buildTransitions;
+    check(countNontransitiveSets(7) = 9780, "problem statement N=7");
+    check(countNontransitiveSets(30) = 973059630185670, "problem 376");
+    finishTests("problem_376");
+  end func;

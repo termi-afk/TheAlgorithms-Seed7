@@ -1,0 +1,190 @@
+(********************************************************************)
+(*  Square Root Smooth Numbers                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_668      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array integer: sievePrimes (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    if n >= 2 then
+      isPrime := (n + 1) times TRUE;
+      isPrime[1] := FALSE;
+      i := 2;
+      while i * i <= n do
+        if isPrime[i] then
+          j := i * i;
+          while j <= n do
+            isPrime[j] := FALSE;
+            j +:= i;
+          end while;
+        end if;
+        incr(i);
+      end while;
+      for i range 2 to n do
+        if isPrime[i] then
+          primes &:= [] (i);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* Prime-counting table for the values floor(N / i) and the small tail. *)
+var integer: tableN is 0;
+var integer: root is 0;
+var integer: smallMax is 0;
+var integer: tailOffset is 0;
+var array integer: vals is 0 times 0;
+var array integer: piVals is 0 times 0;
+
+(* 1-based index of x in the strictly descending array vals. *)
+const func integer: findPos (in integer: x) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := length(vals);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if vals[mid] = x then
+        idx := mid;
+        lo := hi + 1;
+      elsif vals[mid] > x then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+  end func;
+
+const func integer: primeCount (in integer: x) is func
+  result
+    var integer: count is 0;
+  begin
+    if x <= 1 then
+      count := 0;
+    elsif x <= smallMax then
+      count := piVals[tailOffset + (smallMax - x) + 1];
+    else
+      count := piVals[findPos(x)];
+    end if;
+  end func;
+
+const proc: buildPiTable (in integer: n) is func
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: large is 0 times 0;
+    var integer: last is -1;
+    var integer: i is 1;
+    var integer: v is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: endIdx is 0;
+    var integer: piPMinus1 is 0;
+    var integer: j is 1;
+    var integer: x is 0;
+  begin
+    tableN := n;
+    root := sqrt(n);
+    primes := sievePrimes(root);
+
+    large := 0 times 0;
+    last := -1;
+    for i range 1 to root do
+      v := n div i;
+      if v <> last then
+        large &:= [] (v);
+        last := v;
+      end if;
+    end for;
+
+    if large[length(large)] <> root then
+      smallMax := root;
+    else
+      smallMax := root - 1;
+    end if;
+
+    vals := large;
+    for i range smallMax downto 1 do
+      vals &:= [] (i);
+    end for;
+    tailOffset := length(large);
+
+    piVals := length(vals) times 0;
+    for i range 1 to length(vals) do
+      piVals[i] := vals[i] - 1;
+    end for;
+
+    endIdx := length(vals);
+    for i range 1 to length(primes) do
+      p := primes[i];
+      p2 := p * p;
+      if p2 <= vals[1] then
+        while endIdx >= 1 and vals[endIdx] < p2 do
+          decr(endIdx);
+        end while;
+        piPMinus1 := piVals[tailOffset + (smallMax - (p - 1)) + 1];
+        for j range 1 to endIdx do
+          v := vals[j];
+          x := v div p;
+          if x <= smallMax then
+            piVals[j] -:= piVals[tailOffset + (smallMax - x) + 1] - piPMinus1;
+          else
+            piVals[j] -:= piVals[findPos(x)] - piPMinus1;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func integer: countSquareRootSmooth (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primesUpToRoot is 0 times 0;
+    var integer: sumSmall is 0;
+    var integer: qmax is 0;
+    var integer: sumLarge is 0;
+    var integer: q is 0;
+    var integer: hi is 0;
+    var integer: lo is 0;
+  begin
+    if n <= 0 then
+      answer := 0;
+    elsif n = 1 then
+      answer := 1;
+    else
+      buildPiTable(n);
+      primesUpToRoot := sievePrimes(root);
+      sumSmall := 0;
+      for q range primesUpToRoot do
+        sumSmall +:= q;
+      end for;
+      qmax := n div (root + 1);
+      sumLarge := 0;
+      for q range 1 to qmax do
+        hi := n div q;
+        lo := n div (q + 1);
+        sumLarge +:= q * (primeCount(hi) - primeCount(lo));
+      end for;
+      answer := n - (sumSmall + sumLarge);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countSquareRootSmooth(100) = 29, "example 100");
+    check(countSquareRootSmooth(10000000000) = 2811077773, "problem 668");
+    finishTests("problem_668");
+  end func;

@@ -1,0 +1,149 @@
+(********************************************************************)
+(*  Square Subsets                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_619      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(*  GF(2) basis of the "small prime" parity vectors, keyed by their
+    lowest set bit.  A vector is a bitset over the small primes.          *)
+var array bitset: basis is 0 times {};
+var integer: rankSmall is 0;
+
+const proc: addSmallVector (inout bitset: vector) is func
+  local
+    var integer: lowest is 0;
+  begin
+    while vector <> {} do
+      lowest := min(vector);
+      if basis[lowest] = {} then
+        basis[lowest] := vector;
+        incr(rankSmall);
+        vector := {};
+      else
+        vector := vector >< basis[lowest];
+      end if;
+    end while;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := power * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(*  C(from, to): number of non-empty subsets of {from, ..., to} whose
+    product is a perfect square, modulo MOD.
+    Each n is reduced to its squarefree kernel: a parity vector over the
+    small primes (<= sqrt(to)) plus at most one "big" prime.  The number
+    of square-product subsets is then 2^(m - rank) - 1.                     *)
+const func integer: countSquareProductSubsets (in integer: low, in integer: high) is func
+  result
+    var integer: count is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array bitset: smallBit is 0 times {};
+    var array integer: bigSlot is 0 times 0;
+    var array bitset: bigMasks is 0 times {};
+    var integer: threshold is 0;
+    var integer: n is 0;
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: parity is 0;
+    var bitset: mask is {};
+    var integer: bigPrime is 0;
+    var integer: distinctBig is 0;
+    var integer: rankTotal is 0;
+    var integer: lengthM is 0;
+    var integer: smallCount is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    lengthM := high - low + 1;
+    threshold := sqrt(high);
+    spf := (high + 1) times 0;
+    for i range 2 to high do
+      if spf[i] = 0 then
+        spf[i] := i;
+        j := i * i;
+        while j <= high do
+          if spf[j] = 0 then
+            spf[j] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+    spf[1] := 1;
+    smallBit := (threshold + 1) times {};
+    smallCount := 0;
+    for i range 2 to threshold do
+      if spf[i] = i then
+        incr(smallCount);
+        smallBit[i] := {smallCount};
+      end if;
+    end for;
+    basis := (smallCount + 1) times {};
+    rankSmall := 0;
+    bigSlot := (high + 1) times 0;
+    bigMasks := 0 times {};
+    distinctBig := 0;
+    for n range low to high do
+      x := n;
+      mask := {};
+      bigPrime := 0;
+      while x > 1 do
+        p := spf[x];
+        x := x div p;
+        parity := 1;
+        while x mod p = 0 do
+          x := x div p;
+          parity := 1 - parity;
+        end while;
+        if parity = 1 then
+          if p <= threshold then
+            mask := mask >< smallBit[p];
+          else
+            bigPrime := p;
+          end if;
+        end if;
+      end while;
+      if bigPrime = 0 then
+        addSmallVector(mask);
+      elsif bigSlot[bigPrime] = 0 then
+        bigSlot[bigPrime] := length(bigMasks) + 1;
+        bigMasks &:= mask;
+        incr(distinctBig);
+      else
+        mask := bigMasks[bigSlot[bigPrime]] >< mask;
+        addSmallVector(mask);
+      end if;
+    end for;
+    rankTotal := distinctBig + rankSmall;
+    count := (powMod(2, lengthM - rankTotal, MOD) - 1) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(countSquareProductSubsets(5, 10) = 3, "C(5,10) = 3");
+    check(countSquareProductSubsets(40, 55) = 15, "C(40,55) = 15");
+    check(countSquareProductSubsets(1000, 1234) = 975523611, "C(1000,1234) mod 1e9+7");
+    check(countSquareProductSubsets(1000000, 1234567) = 857810883, "problem 619");
+    finishTests("problem_619");
+  end func;

@@ -1,0 +1,222 @@
+(********************************************************************)
+(*  Kangaroo Hopping                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_969      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := res * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func array integer: primesUpto (in integer: bound) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    sieve := (bound + 1) times TRUE;
+    if bound >= 1 then
+      sieve[1] := FALSE;
+    end if;
+    while i * i <= bound do
+      if sieve[i] then
+        j := i * i;
+        while j <= bound do
+          sieve[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for i range 2 to bound do
+      if sieve[i] then
+        primes &:= i;
+      end if;
+    end for;
+  end func;
+
+(* sum_{t=1..T} t^k mod modulus, by Lagrange interpolation at 0..k+1. *)
+const func integer: sumPowsLagrange (in integer: T, in integer: k,
+                                     in integer: modulus) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: d is 0;
+    var array integer: ys is 0 times 0;
+    var array integer: fact is 0 times 0;
+    var array integer: invfact is 0 times 0;
+    var array integer: pre is 0 times 0;
+    var array integer: suf is 0 times 0;
+    var integer: tmod is 0;
+    var integer: i is 0;
+    var integer: num is 0;
+    var integer: denom is 0;
+    var integer: invden is 0;
+    var integer: li is 0;
+  begin
+    d := k + 1;
+    if T <= d then
+      for i range 1 to T do
+        res := (res + modPow(i, k, modulus)) mod modulus;
+      end for;
+    else
+      ys := (d + 2) times 0;
+      for i range 1 to d do
+        ys[i + 1] := (ys[i] + modPow(i, k, modulus)) mod modulus;
+      end for;
+      fact := (d + 2) times 0;
+      fact[1] := 1;
+      for i range 1 to d do
+        fact[i + 1] := fact[i] * i mod modulus;
+      end for;
+      invfact := (d + 2) times 0;
+      invfact[d + 1] := modPow(fact[d + 1], modulus - 2, modulus);
+      i := d;
+      while i >= 1 do
+        invfact[i] := invfact[i + 1] * i mod modulus;
+        decr(i);
+      end while;
+      tmod := T mod modulus;
+      pre := (d + 2) times 0;
+      pre[1] := 1;
+      for i range 1 to d do
+        pre[i + 1] := pre[i] * ((tmod - (i - 1)) mod modulus) mod modulus;
+      end for;
+      suf := (d + 3) times 0;
+      suf[d + 2] := 1;
+      i := d;
+      while i >= 0 do
+        suf[i + 1] := suf[i + 2] * ((tmod - i) mod modulus) mod modulus;
+        decr(i);
+      end while;
+      for i range 0 to d do
+        num := pre[i + 1] * suf[i + 2] mod modulus;
+        denom := fact[i + 1] * fact[d - i + 1] mod modulus;
+        if (d - i) mod 2 = 1 then
+          denom := (modulus - denom) mod modulus;
+        end if;
+        invden := modPow(denom, modulus - 2, modulus);
+        li := num * invden mod modulus;
+        res := (res + ys[i + 1] * li) mod modulus;
+      end for;
+    end if;
+  end func;
+
+(* M_k = product over p <= k of p^ceil(v_p(k!)/k). *)
+const func bigInteger: computeMk (in integer: k, in array integer: primes) is func
+  result
+    var bigInteger: m is 1_;
+  local
+    var integer: v is 0;
+    var integer: pp is 0;
+    var integer: e is 0;
+    var integer: p is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if k > 0 then
+      for i range 1 to length(primes) do
+        p := primes[i];
+        if p <= k then
+          v := 0;
+          pp := p;
+          while pp <= k do
+            v +:= k div pp;
+            if pp > k div p then
+              pp := k + 1;
+            else
+              pp *:= p;
+            end if;
+          end while;
+          e := (v + k - 1) div k;
+          for j range 1 to e do
+            m *:= bigInteger(p);
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: computeSumUptoN (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: fact is 0 times 0;
+    var integer: i is 0;
+    var integer: k is 0;
+    var bigInteger: m is 1_;
+    var integer: t is 0;
+    var integer: c is 0;
+    var integer: sumTk is 0;
+    var boolean: running is TRUE;
+    var boolean: doIt is TRUE;
+  begin
+    primes := primesUpto(1000);
+    fact := 202 times 0;
+    fact[1] := 1;
+    for i range 1 to 200 do
+      fact[i + 1] := fact[i] * i mod MOD;
+    end for;
+    k := 0;
+    while running do
+      m := computeMk(k, primes);
+      if m > bigInteger(n) or k > n then
+        running := FALSE;
+      else
+        t := 0;
+        doIt := TRUE;
+        if k = 0 then
+          t := n;
+        else
+          t := (n - k) div integer(m);
+          if t <= 0 then
+            doIt := FALSE;
+          end if;
+        end if;
+        if doIt then
+          if k = 0 then
+            c := 1;
+          else
+            c := modPow(integer(m mod bigInteger(MOD)), k, MOD) *
+                 modPow(fact[k + 1], MOD - 2, MOD) mod MOD;
+            if k mod 2 = 1 then
+              c := (MOD - c) mod MOD;
+            end if;
+          end if;
+          sumTk := sumPowsLagrange(t, k, MOD);
+          total := (total + c * sumTk) mod MOD;
+        end if;
+        incr(k);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeSumUptoN(10) = 43, "sum_{n=1..10} S(n) = 43");
+    check(computeSumUptoN(1000000000000000000) = 412543690, "problem 969");
+    finishTests("problem_969");
+  end func;

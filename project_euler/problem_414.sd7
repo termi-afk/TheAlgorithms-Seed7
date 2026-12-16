@@ -1,0 +1,176 @@
+(********************************************************************)
+(*  Kaprekar constant                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_414/sol1.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000000000000;
+
+const func integer: stateIndex (in integer: p, in integer: q) is func
+  result
+    var integer: index is 0;
+  begin
+    index := p * (p + 1) div 2 + q + 1;
+  end func;
+
+const func integer: sumBase (in integer: b) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: t is 0;
+    var integer: pStar is 0;
+    var integer: qStar is 0;
+    var integer: size is 0;
+    var integer: target is 0;
+    var array integer: nxt is 0 times 0;
+    var array integer: weight is 0 times 0;
+    var array integer: dist is 0 times 0;
+    var array integer: path is 0 times 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: bp is 0;
+    var integer: base is 0;
+    var integer: a1 is 0;
+    var integer: a2 is 0;
+    var integer: a3 is 0;
+    var integer: a4 is 0;
+    var integer: p2 is 0;
+    var integer: q2 is 0;
+    var integer: mn is 0;
+    var integer: mx is 0;
+    var integer: c is 0;
+    var integer: a is 0;
+    var integer: i is 0;
+    var integer: cur is 0;
+    var integer: node is 0;
+    var integer: d is 0;
+    var integer: j is 0;
+  begin
+    t := (b - 3) div 6;
+    pStar := 4 * t + 2;
+    qStar := 2 * t + 1;
+    size := b * (b + 1) div 2;
+    target := stateIndex(pStar, qStar);
+
+    nxt := size times 0;
+    weight := size times 0;
+
+    for p range 1 to b - 1 do
+      bp := b - p;
+      base := p * (p + 1) div 2;
+
+      c := p - 1;
+      a := bp;
+      if c > a then
+        mn := a;
+        mx := c;
+      else
+        mn := c;
+        mx := a;
+      end if;
+      p2 := b - 1 - mn;
+      q2 := b - 1 - mx;
+      nxt[base + 1] := stateIndex(p2, q2);
+      weight[base + 1] := bp * (20 * p - 10);
+
+      for q range 1 to p - 1 do
+        a1 := p;
+        a2 := bp;
+        a3 := q - 1;
+        a4 := b - q - 1;
+        if a1 > a2 then
+          a := a1; a1 := a2; a2 := a;
+        end if;
+        if a3 > a4 then
+          a := a3; a3 := a4; a4 := a;
+        end if;
+        if a1 > a3 then
+          a := a1; a1 := a3; a3 := a;
+        end if;
+        if a2 > a4 then
+          a := a2; a2 := a4; a4 := a;
+        end if;
+        if a2 > a3 then
+          a := a2; a2 := a3; a3 := a;
+        end if;
+        p2 := b - 1 - a1;
+        q2 := a4 - a2;
+        nxt[base + q + 1] := stateIndex(p2, q2);
+        weight[base + q + 1] := bp * (120 * q * (p - q) - 20);
+      end for;
+
+      q := p;
+      a1 := p;
+      a2 := bp;
+      a3 := q - 1;
+      a4 := b - q - 1;
+      if a1 > a2 then
+        a := a1; a1 := a2; a2 := a;
+      end if;
+      if a3 > a4 then
+        a := a3; a3 := a4; a4 := a;
+      end if;
+      if a1 > a3 then
+        a := a1; a1 := a3; a3 := a;
+      end if;
+      if a2 > a4 then
+        a := a2; a2 := a4; a4 := a;
+      end if;
+      if a2 > a3 then
+        a := a2; a2 := a3; a3 := a;
+      end if;
+      p2 := b - 1 - a1;
+      q2 := a4 - a2;
+      nxt[base + p + 1] := stateIndex(p2, q2);
+      weight[base + p + 1] := bp * (30 * p - 10);
+    end for;
+
+    dist := size times -1;
+    dist[1] := 0;
+    dist[target] := 0;
+
+    for i range 2 to size do
+      if dist[i] = -1 then
+        cur := i;
+        path := 0 times 0;
+        while dist[cur] = -1 do
+          path &:= cur;
+          cur := nxt[cur];
+        end while;
+        d := dist[cur];
+        for j range length(path) downto 1 do
+          node := path[j];
+          incr(d);
+          dist[node] := d;
+          total := (total + (weight[node] mod MOD) * (d + 1)) mod MOD;
+        end for;
+      end if;
+    end for;
+
+    total := (total + weight[target] mod MOD) mod MOD;
+    total := (total - 1) mod MOD;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: k is 0;
+    var integer: b is 0;
+  begin
+    for k range 2 to 300 do
+      b := 6 * k + 3;
+      answer := (answer + sumBase(b)) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(sumBase(15) = 5274369, "S(15)");
+    check(sumBase(111) = 400668930299, "S(111)");
+    check(solve = 552506775824935461, "problem 414");
+    finishTests("problem_414");
+  end func;

@@ -1,0 +1,141 @@
+(********************************************************************)
+(*  Circle Packing II                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_476     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: R (in integer: aIn, in integer: bIn, in integer: cIn) is func
+  result
+    var float: area is 0.0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: t is 0;
+    var float: sp is 0.0;
+    var float: r2 is 0.0;
+    var float: sA is 0.0;
+    var float: sB is 0.0;
+    var float: kA is 0.0;
+    var float: kA2 is 0.0;
+    var float: kB is 0.0;
+    var float: kB2 is 0.0;
+    var float: factor is 0.0;
+  begin
+    a := aIn;
+    b := bIn;
+    c := cIn;
+    if a > b then
+      t := a; a := b; b := t;
+    end if;
+    if b > c then
+      t := b; b := c; c := t;
+    end if;
+    if a > b then
+      t := a; a := b; b := t;
+    end if;
+
+    sp := 0.5 * float(a + b + c);
+    r2 := ((sp - float(a)) * (sp - float(b)) * (sp - float(c))) / sp;
+    sA := sqrt((sp - float(b)) * (sp - float(c)) / (float(b) * float(c)));
+    sB := sqrt((sp - float(a)) * (sp - float(c)) / (float(a) * float(c)));
+
+    kA := (1.0 - sA) / (1.0 + sA);
+    kA2 := kA * kA;
+    kB := (1.0 - sB) / (1.0 + sB);
+    kB2 := kB * kB;
+
+    if sB <= (2.0 * sA) / (1.0 + sA * sA) then
+      factor := 1.0 + kA2 + kB2;
+    else
+      factor := 1.0 + kA2 + kA2 * kA2;
+    end if;
+    area := PI * r2 * factor;
+  end func;
+
+const func float: S (in integer: n) is func
+  result
+    var float: average is 0.0;
+  local
+    var integer: totalCount is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: x is 0;
+    var integer: c is 0;
+    var integer: n2 is 0;
+    var integer: twoa is 0;
+    var integer: foura is 0;
+    var integer: s_ab is 0;
+    var integer: twos is 0;
+    var integer: twob is 0;
+    var integer: fourb is 0;
+    var integer: t1 is 0;
+    var integer: t2 is 0;
+    var float: total is 0.0;
+    var float: r2 is 0.0;
+    var float: sA is 0.0;
+    var float: kA is 0.0;
+    var float: kA2 is 0.0;
+    var float: sB is 0.0;
+    var float: kB is 0.0;
+    var float: kB2 is 0.0;
+    var float: factor is 0.0;
+  begin
+    if n < 2 then
+      average := 0.0;
+    else
+      n2 := n div 2;
+      for a range 1 to n2 do
+        totalCount +:= a * (n - 2 * a + 1);
+      end for;
+
+      total := 0.0;
+      for a range 1 to n2 do
+        twoa := 2 * a;
+        foura := 4 * a;
+        for b range a to n - a do
+          s_ab := a + b;
+          twos := 2 * s_ab;
+          twob := 2 * b;
+          fourb := 4 * b;
+          for x range 1 to a do
+            c := s_ab - x;
+            t1 := twoa - x;
+            t2 := twob - x;
+
+            r2 := float(x * t1 * t2) / (4.0 * float(twos - x));
+
+            sA := sqrt(float(x * t1) / float(fourb * c));
+            kA := (1.0 - sA) / (1.0 + sA);
+            kA2 := kA * kA;
+
+            sB := sqrt(float(x * t2) / float(foura * c));
+
+            if sB <= (2.0 * sA) / (1.0 + sA * sA) then
+              kB := (1.0 - sB) / (1.0 + sB);
+              kB2 := kB * kB;
+              factor := 1.0 + kA2 + kB2;
+            else
+              factor := 1.0 + kA2 + kA2 * kA2;
+            end if;
+
+            total +:= r2 * factor;
+          end for;
+        end for;
+      end for;
+      average := PI * total / float(totalCount);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check((R(1, 1, 1) digits 5) = "0.31998", "R(1,1,1) ~= 0.31998");
+    check((S(2) digits 5) = "0.31998", "S(2) ~= 0.31998");
+    check((S(5) digits 5) = "1.25899", "S(5) ~= 1.25899");
+    check((S(1803) digits 5) = "110242.87794", "problem 476");
+    finishTests("problem_476");
+  end func;

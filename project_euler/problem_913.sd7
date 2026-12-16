@@ -1,0 +1,354 @@
+(********************************************************************)
+(*  Row-major vs Column-major                                       *)
+(*                                                                  *)
+(*  S(n, m) is the minimal number of swaps that turns the n x m     *)
+(*  matrix 1..nm in row-major order into column-major order.  The   *)
+(*  permutation decomposes into cycles, so S = nm - (number of      *)
+(*  cycles).  The cycle count is                                   *)
+(*                                                                  *)
+(*    1 + sum over divisors Q of M of phi(Q) / ord_Q(m),             *)
+(*                                                                  *)
+(*  where M = nm - 1 and ord_Q(m) is the multiplicative order of m   *)
+(*  modulo Q.  The main sum uses S(n^4, m^4) for 2 <= n <= m <= 100. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: PRIME_LIMIT is 100000;
+
+var array integer: primesList is 0 times 0;
+var array boolean: composite is (PRIME_LIMIT + 1) times FALSE;
+
+var array array integer: phiTab is 60 times 60 times 0;
+var array array integer: ordTab is 60 times 60 times 0;
+var array integer: facExpsGlobal is 60 times 0;
+var integer: totalGlobal is 0;
+
+const proc: buildPrimes is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    primesList := 0 times 0;
+    composite := (PRIME_LIMIT + 1) times FALSE;
+    i := 2;
+    while i * i <= PRIME_LIMIT do
+      if not composite[i + 1] then
+        j := i * i;
+        while j <= PRIME_LIMIT do
+          composite[j + 1] := TRUE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for i range 2 to PRIME_LIMIT do
+      if not composite[i + 1] then
+        primesList &:= i;
+      end if;
+    end for;
+  end func;
+
+const func integer: gcdCalc (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: lcmCalc (in integer: a, in integer: b) is func
+  result
+    var integer: l is 0;
+  begin
+    if a = 0 or b = 0 then
+      l := 0;
+    else
+      l := (a div gcdCalc(a, b)) * b;
+    end if;
+  end func;
+
+const proc: addFactor (inout array integer: facPrimes, inout array integer: facExps,
+                       in integer: p, in integer: e) is func
+  local
+    var integer: i is 1;
+    var boolean: found is FALSE;
+  begin
+    while i <= length(facPrimes) and not found do
+      if facPrimes[i] = p then
+        facExps[i] +:= e;
+        found := TRUE;
+      end if;
+      incr(i);
+    end while;
+    if not found then
+      facPrimes &:= p;
+      facExps &:= e;
+    end if;
+  end func;
+
+const proc: factorizeSmall (in integer: n, inout array integer: facPrimes,
+                            inout array integer: facExps) is func
+  local
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: i is 1;
+  begin
+    facPrimes := 0 times 0;
+    facExps := 0 times 0;
+    x := n;
+    while i <= length(primesList) and primesList[i] * primesList[i] <= x do
+      p := primesList[i];
+      if x mod p = 0 then
+        e := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(e);
+        end while;
+        addFactor(facPrimes, facExps, p, e);
+      end if;
+      incr(i);
+    end while;
+    if x > 1 then
+      addFactor(facPrimes, facExps, x, 1);
+    end if;
+  end func;
+
+const proc: factorizeT4Minus1 (in integer: t, inout array integer: facPrimes,
+                               inout array integer: facExps) is func
+  local
+    var array integer: fp is 0 times 0;
+    var array integer: fe is 0 times 0;
+    var integer: i is 1;
+  begin
+    facPrimes := 0 times 0;
+    facExps := 0 times 0;
+    factorizeSmall(t - 1, fp, fe);
+    for i range 1 to length(fp) do
+      addFactor(facPrimes, facExps, fp[i], fe[i]);
+    end for;
+    factorizeSmall(t + 1, fp, fe);
+    for i range 1 to length(fp) do
+      addFactor(facPrimes, facExps, fp[i], fe[i]);
+    end for;
+    factorizeSmall(t * t + 1, fp, fe);
+    for i range 1 to length(fp) do
+      addFactor(facPrimes, facExps, fp[i], fe[i]);
+    end for;
+  end func;
+
+const func integer: mulMod (in integer: a, in integer: b, in integer: m) is func
+  result
+    var integer: r is 0;
+  begin
+    if m <= 3037000499 then
+      r := ((a mod m) * (b mod m)) mod m;
+    else
+      r := integer(bigInteger(a) * bigInteger(b) mod bigInteger(m));
+    end if;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: expo, in integer: m) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    if m = 1 then
+      r := 0;
+    else
+      b := base mod m;
+      e := expo;
+      while e > 0 do
+        if e mod 2 = 1 then
+          r := mulMod(r, b, m);
+        end if;
+        e := e div 2;
+        if e > 0 then
+          b := mulMod(b, b, m);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: carmichaelLambda (in integer: p, in integer: a) is func
+  result
+    var integer: lam is 1;
+  begin
+    if a <= 0 then
+      lam := 1;
+    elsif p = 2 then
+      if a = 1 then
+        lam := 1;
+      elsif a = 2 then
+        lam := 2;
+      else
+        lam := 1 << (a - 2);
+      end if;
+    else
+      lam := (p - 1) * (p ** (a - 1));
+    end if;
+  end func;
+
+const proc: lambdaPrimeFactors (in integer: p, in integer: a,
+                                inout array integer: lamPrimes) is func
+  local
+    var array integer: fp is 0 times 0;
+    var array integer: fe is 0 times 0;
+    var integer: i is 1;
+  begin
+    lamPrimes := 0 times 0;
+    if p = 2 then
+      if a >= 2 then
+        lamPrimes &:= 2;
+      end if;
+    else
+      factorizeSmall(p - 1, fp, fe);
+      for i range 1 to length(fp) do
+        lamPrimes &:= fp[i];
+      end for;
+      if a >= 2 then
+        lamPrimes &:= p;
+      end if;
+    end if;
+  end func;
+
+const func integer: multiplicativeOrder (in integer: a, in integer: modVal,
+                                         in integer: p, in integer: expo) is func
+  result
+    var integer: order is 0;
+  local
+    var array integer: lamPrimes is 0 times 0;
+    var integer: lam is 0;
+    var integer: i is 1;
+    var integer: q is 0;
+  begin
+    if modVal = 1 then
+      order := 1;
+    else
+      lam := carmichaelLambda(p, expo);
+      lambdaPrimeFactors(p, expo, lamPrimes);
+      lamPrimes := sort(lamPrimes);
+      order := lam;
+      for i range 1 to length(lamPrimes) do
+        q := lamPrimes[i];
+        while order mod q = 0 and powMod(a, order div q, modVal) = 1 do
+          order := order div q;
+        end while;
+      end for;
+    end if;
+  end func;
+
+const proc: dfsDivisors (in integer: i, in integer: curPhi, in integer: curOrd,
+                         in integer: np) is func
+  local
+    var integer: a is 0;
+  begin
+    if i > np then
+      totalGlobal +:= curPhi div curOrd;
+    else
+      for a range 0 to facExpsGlobal[i] do
+        dfsDivisors(i + 1, curPhi * phiTab[i][a + 1],
+                    lcmCalc(curOrd, ordTab[i][a + 1]), np);
+      end for;
+    end if;
+  end func;
+
+const proc: computeSum (in integer: mult, in array integer: facPrimes,
+                        in array integer: facExps) is func
+  local
+    var integer: np is 0;
+    var integer: i is 1;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: a is 0;
+    var integer: md is 0;
+  begin
+    totalGlobal := 0;
+    np := length(facPrimes);
+    for i range 1 to np do
+      p := facPrimes[i];
+      e := facExps[i];
+      facExpsGlobal[i] := e;
+      md := 1;
+      phiTab[i][1] := 1;
+      ordTab[i][1] := 1;
+      for a range 1 to e do
+        md := md * p;
+        phiTab[i][a + 1] := (p - 1) * (p ** (a - 1));
+        ordTab[i][a + 1] := multiplicativeOrder(mult mod md, md, p, a);
+      end for;
+    end for;
+    dfsDivisors(1, 1, 1, np);
+  end func;
+
+const func integer: sGeneral (in integer: n, in integer: m) is func
+  result
+    var integer: s is 0;
+  local
+    var array integer: fp is 0 times 0;
+    var array integer: fe is 0 times 0;
+    var integer: bigM is 0;
+  begin
+    bigM := n * m - 1;
+    factorizeSmall(bigM, fp, fe);
+    computeSum(m, fp, fe);
+    s := n * m - 1 - totalGlobal;
+  end func;
+
+const func integer: sPow4 (in integer: n, in integer: m) is func
+  result
+    var integer: s is 0;
+  local
+    var array integer: fp is 0 times 0;
+    var array integer: fe is 0 times 0;
+    var integer: t is 0;
+    var integer: bigN is 0;
+    var integer: mult is 0;
+  begin
+    t := n * m;
+    bigN := t * t * t * t;
+    mult := m * m * m * m;
+    factorizeT4Minus1(t, fp, fe);
+    computeSum(mult, fp, fe);
+    s := bigN - 1 - totalGlobal;
+  end func;
+
+const proc: main is func
+  local
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: totalAll is 0;
+  begin
+    buildPrimes;
+    check(sGeneral(3, 4) = 8, "S(3, 4) = 8");
+    totalAll := 0;
+    for n range 2 to 100 do
+      for m range n to 100 do
+        totalAll +:= sGeneral(n, m);
+      end for;
+    end for;
+    check(totalAll = 12578833, "sum S(n, m) for 2 <= n <= m <= 100");
+    totalAll := 0;
+    for n range 2 to 100 do
+      for m range n to 100 do
+        totalAll +:= sPow4(n, m);
+      end for;
+    end for;
+    check(totalAll = 2101925115560555020, "problem 913");
+    finishTests("problem_913");
+  end func;

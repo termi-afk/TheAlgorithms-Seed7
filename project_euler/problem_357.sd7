@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Prime generating integers                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_357     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 100000000;
+
+(*  Odd-only sieve of Eratosthenes up to maxN.
+    Index i (1-based) represents the odd number 2*i - 1.  *)
+const func array boolean: oddSieve (in integer: maxN) is func
+  result
+    var array boolean: composite is 0 times FALSE;
+  local
+    var integer: size is 0;
+    var integer: i is 2;
+    var integer: p is 3;
+    var integer: start is 0;
+    var integer: multiple is 0;
+  begin
+    size := (maxN + 1) div 2;
+    composite := (size + 1) times FALSE;
+    composite[1] := TRUE;
+    while i <= size and (2 * i - 1) * (2 * i - 1) <= maxN do
+      p := 2 * i - 1;
+      if not composite[i] then
+        start := (p * p + 1) div 2;
+        for multiple range start to size step p do
+          composite[multiple] := TRUE;
+        end for;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: isOddPrime (in integer: x,
+                                in array boolean: composite) is func
+  result
+    var boolean: prime is FALSE;
+  begin
+    if x = 2 then
+      prime := TRUE;
+    elsif x > 2 and x mod 2 = 1 then
+      prime := not composite[(x + 1) div 2];
+    end if;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: total is 1;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: x is 2;
+    var integer: d is 0;
+    var integer: root is 0;
+    var boolean: valid is TRUE;
+  begin
+    composite := oddSieve(limit + 1);
+    for x range 2 to limit step 4 do
+      if isOddPrime(x + 1, composite) then
+        valid := TRUE;
+        root := sqrt(x);
+        d := 2;
+        while d <= root and valid do
+          if x mod d = 0 then
+            if not isOddPrime(d + x div d, composite) then
+              valid := FALSE;
+            end if;
+          end if;
+          incr(d);
+        end while;
+        if valid then
+          total +:= x;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(30) = 71, "sum up to 30");
+    check(solution(100) = 401, "sum up to 100");
+    check(solution(LIMIT) = 1739023853137, "problem 357");
+    finishTests("problem_357");
+  end func;

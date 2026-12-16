@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  pi Sequences                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_609      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD_609 is 1000000007;
+
+(*  P(limit): product of all p(limit, k) that are larger than 0, where
+    p(limit, k) counts pi sequences with u0 <= limit and k non-prime
+    elements.  Every x with pi(x) = j starts its chain with x then the
+    chain of j, and gapSize[j] values x share pi(x) = j (one of them,
+    x = primes[j], is prime).                                          *)
+const func integer: piSequencesProduct (in integer: limit,
+    in integer: modulus) is func
+  result
+    var integer: answer is 1;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var array integer: piCount is 0 times 0;
+    var array boolean: isNonprime is 0 times FALSE;
+    var array integer: accA is 128 times 0;
+    var array integer: accB is 128 times 0;
+    var integer: p is 2;
+    var integer: multiple is 0;
+    var integer: m is 0;
+    var integer: capacity is 1024;
+    var array integer: zeros is 0 times 0;
+    var integer: j is 1;
+    var integer: y is 0;
+    var integer: k is 0;
+    var integer: gap is 0;
+    var integer: count is 0;
+    var integer: counted is 0;
+  begin
+    composite := (limit + 1) times FALSE;
+    primes := capacity times 0;
+    m := 0;
+    for p range 2 to limit do
+      if not composite[p] then
+        if m >= capacity then
+          capacity *:= 2;
+          zeros := (capacity div 2) times 0;
+          primes &:= zeros;
+        end if;
+        incr(m);
+        primes[m] := p;
+        if p * p <= limit then
+          multiple := p * p;
+          while multiple <= limit do
+            composite[multiple] := TRUE;
+            multiple +:= p;
+          end while;
+        end if;
+      end if;
+    end for;
+    piCount := (m + 1) times 0;
+    isNonprime := (m + 1) times FALSE;
+    counted := 0;
+    for p range 1 to m do
+      if p >= 2 and not composite[p] then
+        incr(counted);
+      end if;
+      piCount[p] := counted;
+      isNonprime[p] := p < 2 or composite[p];
+    end for;
+
+    for j range 1 to m do
+      if j < m then
+        gap := primes[j + 1] - primes[j];
+      else
+        gap := limit - primes[m] + 1;
+      end if;
+      k := 0;
+      y := j;
+      while y >= 1 do
+        if isNonprime[y] then
+          incr(k);
+        end if;
+        incr(accA[k + 1]);
+        accB[k + 1] +:= gap - 1;
+        y := piCount[y];
+      end while;
+    end for;
+
+    answer := 1;
+    for k range 0 to 127 do
+      count := accA[k + 1];
+      if k > 0 then
+        count +:= accB[k];
+      end if;
+      if count > 0 then
+        if modulus > 0 then
+          answer := answer * (count mod modulus) mod modulus;
+        else
+          answer := answer * count;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(piSequencesProduct(10, 0) = 648, "P(10) = 648");
+    check(piSequencesProduct(100, 0) = 31038676032, "P(100)");
+    check(piSequencesProduct(100000000, MOD_609) = 172023848, "problem 609");
+    finishTests("problem_609");
+  end func;

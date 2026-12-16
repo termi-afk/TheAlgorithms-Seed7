@@ -1,0 +1,184 @@
+(********************************************************************)
+(*  XOR-Primes                                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_810      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: TARGET is 5000000;
+
+const func integer: mobius (in integer: nIn) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: n is 0;
+    var integer: p is 0;
+    var boolean: square is FALSE;
+  begin
+    n := nIn;
+    p := 2;
+    while p * p <= n and not square do
+      if n mod p = 0 then
+        n := n div p;
+        if n mod p = 0 then
+          square := TRUE;
+        else
+          res := -res;
+        end if;
+      end if;
+      if p = 2 then
+        p := 3;
+      else
+        p +:= 2;
+      end if;
+    end while;
+    if square then
+      res := 0;
+    elsif n > 1 then
+      res := -res;
+    end if;
+  end func;
+
+const func integer: irreducibleCount (in integer: degree) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: d is 0;
+  begin
+    for d range 1 to degree do
+      if degree mod d = 0 then
+        total +:= mobius(d) * (1 << (degree div d));
+      end if;
+    end for;
+    total := total div degree;
+  end func;
+
+const func integer: searchBitLimit (in integer: rank) is func
+  result
+    var integer: degree is 0;
+  local
+    var integer: count is 0;
+  begin
+    count := 0;
+    while count < rank do
+      incr(degree);
+      count +:= irreducibleCount(degree);
+    end while;
+    incr(degree);
+  end func;
+
+const func integer: xorProduct (in integer: aIn, in integer: bIn) is func
+  result
+    var integer: product is 0;
+  local
+    var bin64: prod is bin64(0);
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    a := aIn;
+    b := bIn;
+    while b > 0 do
+      if odd(b) then
+        prod := prod >< bin64(a);
+      end if;
+      a := a << 1;
+      b := b >> 1;
+    end while;
+    product := integer(prod);
+  end func;
+
+const func array integer: firstXorPrimes (in integer: count) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var integer: x is 2;
+    var integer: a is 0;
+    var integer: b is 0;
+    var boolean: isPrime is TRUE;
+  begin
+    x := 2;
+    while length(primes) < count do
+      isPrime := TRUE;
+      a := 2;
+      while a < x and isPrime do
+        b := 2;
+        while b < x and isPrime do
+          if xorProduct(a, b) = x then
+            isPrime := FALSE;
+          end if;
+          incr(b);
+        end while;
+        incr(a);
+      end while;
+      if isPrime then
+        primes &:= x;
+      end if;
+      incr(x);
+    end while;
+  end func;
+
+const func integer: nthXorPrime (in integer: rank) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: bitLimit is 0;
+    var integer: limit is 0;
+    var array boolean: mark is 0 times FALSE;
+    var integer: found is 1;
+    var integer: base is 3;
+    var integer: degree is 0;
+    var integer: maxCofactorDegree is 0;
+    var integer: cofactorDegree is 0;
+    var bin64: product is bin64(0);
+    var integer: variants is 0;
+    var integer: n is 0;
+    var integer: toggled is 0;
+    var boolean: done is FALSE;
+  begin
+    if rank = 1 then
+      answer := 2;
+    else
+      bitLimit := searchBitLimit(rank);
+      limit := 1 << bitLimit;
+      mark := ((limit >> 1) + 1) times FALSE;
+      mark[1] := TRUE;
+      found := 1;
+      base := 3;
+      while base < limit and not done do
+        if not mark[(base >> 1) + 1] then
+          incr(found);
+          if found = rank then
+            answer := base;
+            done := TRUE;
+          else
+            degree := bitLength(base) - 1;
+            maxCofactorDegree := bitLimit - degree - 1;
+            for cofactorDegree range degree to maxCofactorDegree do
+              product := bin64(base << cofactorDegree) >< bin64(base);
+              mark[integer(product >> 1) + 1] := TRUE;
+              variants := 1 << (cofactorDegree - 1);
+              for n range 1 to variants - 1 do
+                toggled := lowestSetBit(n) + 1;
+                product := product >< (bin64(base) << toggled);
+                mark[integer(product >> 1) + 1] := TRUE;
+              end for;
+            end for;
+          end if;
+        end if;
+        base +:= 2;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(xorProduct(7, 3) = 9, "7 xor-product 3 = 9");
+    check(xorProduct(3, 3) = 5, "3 xor-product 3 = 5");
+    check(firstXorPrimes(10) = [] (2, 3, 7, 11, 13, 19, 25, 31, 37, 41),
+        "first 10 xor-primes");
+    check(nthXorPrime(10) = 41, "10th xor-prime is 41");
+    check(nthXorPrime(TARGET) = 124136381, "problem 810");
+    finishTests("problem_810");
+  end func;

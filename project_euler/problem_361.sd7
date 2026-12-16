@@ -1,0 +1,749 @@
+(********************************************************************)
+(*  Subsequence of Thue-Morse Sequence                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_361      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "hash.s7i";
+
+const integer: MOD is 1000000000;
+
+const type: intMap is hash [string] (integer);
+
+var array integer: xPowers is 0 times 0;
+var integer: kMax is 0;
+var integer: stride is 0;
+var integer: emptyNode is 0;
+
+var array integer: nKind is [] (0);
+var array integer: nChild is [] (0);
+var array integer: nLen is [] (0);
+var array string: nLit is [] ("");
+var array integer: firstCache is [] (-1);
+var array integer: lastCache is [] (-1);
+var array integer: dropFCache is [] (0);
+var array integer: dropLCache is [] (0);
+var array integer: evalDone is [] (0);
+var array integer: evalBuf is 0 times 0;
+
+var intMap: nodeMemo is intMap.EMPTY_HASH;
+var intMap: countMemo is intMap.EMPTY_HASH;
+var intMap: prefixMemo is intMap.EMPTY_HASH;
+var intMap: powMemo is intMap.EMPTY_HASH;
+var intMap: geomMemo is intMap.EMPTY_HASH;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: factor is 1;
+    var integer: power is 1;
+  begin
+    factor := base mod modulus;
+    power := exponent;
+    value := 1 mod modulus;
+    while power > 0 do
+      if power mod 2 = 1 then
+        value := value * factor mod modulus;
+      end if;
+      factor := factor * factor mod modulus;
+      power := power div 2;
+    end while;
+  end func;
+
+const func integer: normMod (in integer: value) is func
+  result
+    var integer: normalized is 0;
+  begin
+    normalized := value mod MOD;
+    if normalized < 0 then
+      normalized +:= MOD;
+    end if;
+  end func;
+
+const func integer: countStart1 (in integer: lengthValue) is func
+  result
+    var integer: value is 0;
+  local
+    var string: mapKey is "";
+  begin
+    if lengthValue = 1 then
+      value := 1;
+    elsif lengthValue = 2 then
+      value := 2;
+    elsif lengthValue = 3 then
+      value := 3;
+    else
+      mapKey := str(lengthValue);
+      if mapKey in countMemo then
+        value := countMemo[mapKey];
+      else
+        if lengthValue mod 2 = 0 then
+          value := countStart1(lengthValue div 2) +
+              countStart1(lengthValue div 2 + 1);
+        else
+          value := 2 * countStart1(lengthValue div 2 + 1);
+        end if;
+        countMemo @:= [mapKey] value;
+      end if;
+    end if;
+  end func;
+
+const func integer: countPrefix (in integer: lengthValue) is func
+  result
+    var integer: value is 0;
+  local
+    var string: mapKey is "";
+    var integer: half is 0;
+  begin
+    if lengthValue <= 0 then
+      value := 0;
+    elsif lengthValue = 1 then
+      value := 1;
+    elsif lengthValue = 2 then
+      value := 3;
+    elsif lengthValue = 3 then
+      value := 6;
+    else
+      mapKey := str(lengthValue);
+      if mapKey in prefixMemo then
+        value := prefixMemo[mapKey];
+      else
+        half := lengthValue div 2;
+        if lengthValue mod 2 = 0 then
+          value := 3 * countPrefix(half) + countPrefix(half + 1) - 4;
+        else
+          value := countPrefix(2 * half) + 2 * countStart1(half + 1);
+        end if;
+        prefixMemo @:= [mapKey] value;
+      end if;
+    end if;
+  end func;
+
+const func integer: findLength (in integer: index) is func
+  result
+    var integer: lengthValue is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := 1;
+    while countPrefix(hi) < index do
+      hi *:= 2;
+    end while;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if countPrefix(mid) >= index then
+        hi := mid;
+      else
+        lo := mid + 1;
+      end if;
+    end while;
+    lengthValue := lo;
+  end func;
+
+const func integer: maxDepth (in integer: lengthValue) is func
+  result
+    var integer: depth is 0;
+  local
+    var integer: current is 0;
+  begin
+    current := lengthValue;
+    depth := 0;
+    while current > 3 do
+      current := current div 2 + 1;
+      depth +:= 1;
+    end while;
+  end func;
+
+const func integer: geomSum (in integer: base, in integer: count) is func
+  result
+    var integer: value is 0;
+  local
+    var string: mapKey is "";
+    var integer: halfValue is 0;
+    var integer: powerValue is 0;
+  begin
+    if count = 0 then
+      value := 0;
+    elsif count = 1 then
+      value := 1;
+    else
+      mapKey := str(base) & ":" & str(count);
+      if mapKey in geomMemo then
+        value := geomMemo[mapKey];
+      else
+        if count mod 2 = 0 then
+          halfValue := geomSum(base, count div 2);
+          powerValue := powMod(base, count div 2, MOD);
+          value := (halfValue + powerValue * halfValue) mod MOD;
+        else
+          value := (geomSum(base, count - 1) +
+              powMod(base, count - 1, MOD)) mod MOD;
+        end if;
+        geomMemo @:= [mapKey] value;
+      end if;
+    end if;
+  end func;
+
+const func integer: powX (in integer: k, in integer: exponent) is func
+  result
+    var integer: value is 0;
+  local
+    var string: mapKey is "";
+  begin
+    mapKey := str(k) & ":" & str(exponent);
+    if mapKey in powMemo then
+      value := powMemo[mapKey];
+    else
+      value := powMod(xPowers[k + 1], exponent, MOD);
+      powMemo @:= [mapKey] value;
+    end if;
+  end func;
+
+const func integer: internNode (in integer: kind, in integer: child,
+    in integer: lengthValue, in string: lit) is func
+  result
+    var integer: id is 0;
+  local
+    var string: mapKey is "";
+  begin
+    if kind = 1 then
+      mapKey := "L" & lit;
+    elsif kind = 2 then
+      mapKey := "C" & str(child);
+    elsif kind = 3 then
+      mapKey := "E" & str(child) & ":" & str(lengthValue);
+    else
+      mapKey := "O" & str(child) & ":" & str(lengthValue);
+    end if;
+    if mapKey in nodeMemo then
+      id := nodeMemo[mapKey];
+    else
+      id := length(nKind) + 1;
+      nKind &:= [] (kind);
+      nChild &:= [] (child);
+      nLen &:= [] (lengthValue);
+      nLit &:= [] (lit);
+      firstCache &:= [] (-1);
+      lastCache &:= [] (-1);
+      dropFCache &:= [] (0);
+      dropLCache &:= [] (0);
+      evalDone &:= [] (0);
+      evalBuf &:= stride times 0;
+      nodeMemo @:= [mapKey] id;
+    end if;
+  end func;
+
+const func integer: nodeLit (in string: s) is func
+  result
+    var integer: id is 0;
+  begin
+    id := internNode(1, 0, length(s), s);
+  end func;
+
+const func integer: nodeComp (in integer: child) is func
+  result
+    var integer: id is 0;
+  begin
+    if nLen[child] = 0 then
+      id := child;
+    else
+      id := internNode(2, child, nLen[child], "");
+    end if;
+  end func;
+
+const func integer: nodeEven (in integer: child, in integer: lengthValue) is func
+  result
+    var integer: id is 0;
+  begin
+    id := internNode(3, child, lengthValue, "");
+  end func;
+
+const func integer: nodeOdd (in integer: child, in integer: lengthValue) is func
+  result
+    var integer: id is 0;
+  begin
+    id := internNode(4, child, lengthValue, "");
+  end func;
+
+const func integer: firstBit (in integer: node) is func
+  result
+    var integer: bit is 0;
+  local
+    var integer: cached is 0;
+  begin
+    cached := firstCache[node];
+    if cached >= 0 then
+      bit := cached;
+    else
+      if nKind[node] = 1 then
+        if nLit[node][1] = '1' then
+          bit := 1;
+        else
+          bit := 0;
+        end if;
+      elsif nKind[node] = 2 then
+        bit := 1 - firstBit(nChild[node]);
+      elsif nKind[node] = 3 then
+        bit := firstBit(nChild[node]);
+      else
+        bit := 1 - firstBit(nChild[node]);
+      end if;
+      firstCache[node] := bit;
+    end if;
+  end func;
+
+const func integer: lastBit (in integer: node) is func
+  result
+    var integer: bit is 0;
+  local
+    var integer: cached is 0;
+    var string: lit is "";
+  begin
+    cached := lastCache[node];
+    if cached >= 0 then
+      bit := cached;
+    else
+      if nKind[node] = 1 then
+        lit := nLit[node];
+        if lit[length(lit)] = '1' then
+          bit := 1;
+        else
+          bit := 0;
+        end if;
+      elsif nKind[node] = 2 then
+        bit := 1 - lastBit(nChild[node]);
+      elsif nKind[node] = 3 then
+        if nLen[node] mod 2 = 0 then
+          bit := 1 - lastBit(nChild[node]);
+        else
+          bit := lastBit(nChild[node]);
+        end if;
+      else
+        if nLen[node] mod 2 = 0 then
+          bit := lastBit(nChild[node]);
+        else
+          bit := 1 - lastBit(nChild[node]);
+        end if;
+      end if;
+      lastCache[node] := bit;
+    end if;
+  end func;
+
+const func integer: dropFirst (in integer: node) is func
+  result
+    var integer: resultNode is 0;
+  local
+    var string: lit is "";
+  begin
+    if nLen[node] = 0 then
+      resultNode := node;
+    elsif nLen[node] = 1 then
+      resultNode := emptyNode;
+    elsif dropFCache[node] <> 0 then
+      resultNode := dropFCache[node];
+    else
+      if nKind[node] = 1 then
+        lit := nLit[node];
+        resultNode := nodeLit(lit[2 .. length(lit)]);
+      elsif nKind[node] = 2 then
+        resultNode := nodeComp(dropFirst(nChild[node]));
+      elsif nKind[node] = 3 then
+        resultNode := nodeOdd(nChild[node], nLen[node] - 1);
+      else
+        resultNode := nodeEven(dropFirst(nChild[node]), nLen[node] - 1);
+      end if;
+      dropFCache[node] := resultNode;
+    end if;
+  end func;
+
+const func integer: dropLast (in integer: node) is func
+  result
+    var integer: resultNode is 0;
+  local
+    var string: lit is "";
+  begin
+    if nLen[node] = 0 then
+      resultNode := node;
+    elsif nLen[node] = 1 then
+      resultNode := emptyNode;
+    elsif dropLCache[node] <> 0 then
+      resultNode := dropLCache[node];
+    else
+      if nKind[node] = 1 then
+        lit := nLit[node];
+        resultNode := nodeLit(lit[1 .. length(lit) - 1]);
+      elsif nKind[node] = 2 then
+        resultNode := nodeComp(dropLast(nChild[node]));
+      elsif nKind[node] = 3 then
+        if nLen[node] mod 2 = 0 then
+          resultNode := nodeEven(nChild[node], nLen[node] - 1);
+        else
+          resultNode := nodeEven(dropLast(nChild[node]), nLen[node] - 1);
+        end if;
+      else
+        if nLen[node] mod 2 = 0 then
+          resultNode := nodeOdd(dropLast(nChild[node]), nLen[node] - 1);
+        else
+          resultNode := nodeOdd(nChild[node], nLen[node] - 1);
+        end if;
+      end if;
+      dropLCache[node] := resultNode;
+    end if;
+  end func;
+
+const func integer: muEvalOfComputed (in integer: node, in integer: k) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: baseEval is 0;
+    var integer: squared is 0;
+  begin
+    if k + 1 >= stride then
+      value := 0;
+    else
+      baseEval := evalBuf[node * stride + k + 2];
+      squared := (xPowers[k + 1] * xPowers[k + 1]) mod MOD;
+      value := normMod((xPowers[k + 1] - 1) * baseEval +
+          geomSum(squared, nLen[node]));
+    end if;
+  end func;
+
+const proc: ensureEvals (in integer: node) is func
+  local
+    var integer: base is 0;
+    var integer: child is 0;
+    var integer: childBase is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: tempValue is 0;
+    var integer: total is 0;
+    var integer: muValue is 0;
+    var integer: proto is 0;
+    var integer: protoBase is 0;
+    var integer: lengthNode is 0;
+    var integer: half is 0;
+    var integer: uFirst is 0;
+    var integer: uLast is 0;
+    var integer: squared is 0;
+    var string: lit is "";
+  begin
+    if evalDone[node] = 0 then
+      lengthNode := nLen[node];
+      base := node * stride;
+      if lengthNode = 0 then
+        (* buffer is already zero *)
+      elsif nKind[node] = 1 then
+        lit := nLit[node];
+        for k range 0 to stride - 1 do
+          tempValue := 0;
+          for i range 1 to length(lit) do
+            if lit[i] = '1' then
+              tempValue := (tempValue * xPowers[k + 1] + 1) mod MOD;
+            else
+              tempValue := (tempValue * xPowers[k + 1]) mod MOD;
+            end if;
+          end for;
+          evalBuf[base + k + 1] := tempValue;
+        end for;
+      elsif nKind[node] = 2 then
+        child := nChild[node];
+        ensureEvals(child);
+        childBase := child * stride;
+        for k range 0 to stride - 1 do
+          total := geomSum(xPowers[k + 1], lengthNode);
+          evalBuf[base + k + 1] :=
+              normMod(total - evalBuf[childBase + k + 1]);
+        end for;
+      elsif nKind[node] = 3 then
+        child := nChild[node];
+        if lengthNode mod 2 = 0 then
+          ensureEvals(child);
+          childBase := child * stride;
+          squared := 0;
+          for k range 0 to stride - 1 do
+            if k + 1 >= stride then
+              evalBuf[base + k + 1] := 0;
+            else
+              squared := (xPowers[k + 1] * xPowers[k + 1]) mod MOD;
+              tempValue := (xPowers[k + 1] - 1) *
+                  evalBuf[childBase + k + 2];
+              tempValue := (tempValue + geomSum(squared, lengthNode div 2)) mod MOD;
+              evalBuf[base + k + 1] := tempValue;
+            end if;
+          end for;
+        else
+          proto := dropLast(child);
+          ensureEvals(proto);
+          uLast := lastBit(child);
+          for k range 0 to stride - 1 do
+            muValue := muEvalOfComputed(proto, k);
+            evalBuf[base + k + 1] :=
+                normMod(muValue * xPowers[k + 1] + uLast);
+          end for;
+        end if;
+      else
+        child := nChild[node];
+        half := lengthNode div 2;
+        uFirst := firstBit(child);
+        uLast := lastBit(child);
+        if lengthNode mod 2 = 1 then
+          proto := dropFirst(child);
+          ensureEvals(proto);
+          for k range 0 to stride - 1 do
+            muValue := muEvalOfComputed(proto, k);
+            tempValue := normMod((1 - uFirst) * powX(k, 2 * half) + muValue);
+            evalBuf[base + k + 1] := tempValue;
+          end for;
+        else
+          proto := dropLast(dropFirst(child));
+          ensureEvals(proto);
+          for k range 0 to stride - 1 do
+            muValue := muEvalOfComputed(proto, k);
+            tempValue := normMod((1 - uFirst) * powX(k, 2 * half - 1) +
+                muValue * xPowers[k + 1] + uLast);
+            evalBuf[base + k + 1] := tempValue;
+          end for;
+        end if;
+      end if;
+      evalDone[node] := 1;
+    end if;
+  end func;
+
+const func string: preWord (in integer: lengthValue, in integer: rank) is func
+  result
+    var string: word is "";
+  begin
+    if lengthValue = 1 then
+      word := "1";
+    elsif lengthValue = 2 then
+      if rank = 0 then
+        word := "10";
+      else
+        word := "11";
+      end if;
+    else
+      if rank = 0 then
+        word := "100";
+      elsif rank = 1 then
+        word := "101";
+      else
+        word := "110";
+      end if;
+    end if;
+  end func;
+
+const func integer: kthWord (in integer: lengthValue, in integer: rank,
+    in integer: startBit) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: total is 0;
+    var integer: halfEven is 0;
+    var integer: countEven is 0;
+    var integer: halfOdd is 0;
+    var integer: child is 0;
+  begin
+    if startBit = 0 then
+      total := countStart1(lengthValue);
+      node := nodeComp(kthWord(lengthValue, total - 1 - rank, 1));
+    elsif lengthValue <= 3 then
+      node := nodeLit(preWord(lengthValue, rank));
+    else
+      halfEven := (lengthValue + 1) div 2;
+      countEven := countStart1(halfEven);
+      if rank < countEven then
+        child := kthWord(halfEven, rank, 1);
+        node := nodeEven(child, lengthValue);
+      else
+        halfOdd := lengthValue div 2 + 1;
+        child := kthWord(halfOdd, rank - countEven, 0);
+        node := nodeOdd(child, lengthValue);
+      end if;
+    end if;
+  end func;
+
+const func string: nodeToString (in integer: node) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: i is 0;
+    var string: u is "";
+    var string: piece is "";
+  begin
+    if nLen[node] = 0 then
+      rendered := "";
+    elsif nKind[node] = 1 then
+      rendered := nLit[node];
+    elsif nKind[node] = 2 then
+      u := nodeToString(nChild[node]);
+      rendered := "";
+      for i range 1 to length(u) do
+        if u[i] = '1' then
+          rendered &:= "0";
+        else
+          rendered &:= "1";
+        end if;
+      end for;
+    elsif nKind[node] = 3 then
+      u := nodeToString(nChild[node]);
+      rendered := "";
+      if nLen[node] mod 2 = 0 then
+        for i range 1 to length(u) do
+          rendered &:= u[i];
+          if u[i] = '1' then
+            rendered &:= "0";
+          else
+            rendered &:= "1";
+          end if;
+        end for;
+      else
+        for i range 1 to length(u) - 1 do
+          rendered &:= u[i];
+          if u[i] = '1' then
+            rendered &:= "0";
+          else
+            rendered &:= "1";
+          end if;
+        end for;
+        rendered &:= u[length(u)];
+      end if;
+    else
+      u := nodeToString(nChild[node]);
+      rendered := "";
+      if nLen[node] mod 2 = 1 then
+        if u[1] = '0' then
+          rendered &:= "1";
+        else
+          rendered &:= "0";
+        end if;
+        for i range 2 to length(u) do
+          rendered &:= u[i];
+          if u[i] = '1' then
+            rendered &:= "0";
+          else
+            rendered &:= "1";
+          end if;
+        end for;
+      else
+        if u[1] = '0' then
+          rendered &:= "1";
+        else
+          rendered &:= "0";
+        end if;
+        for i range 2 to length(u) - 1 do
+          rendered &:= u[i];
+          if u[i] = '1' then
+            rendered &:= "0";
+          else
+            rendered &:= "1";
+          end if;
+        end for;
+        rendered &:= u[length(u)];
+      end if;
+    end if;
+  end func;
+
+const func integer: binaryValue (in string: bits) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: i is 0;
+  begin
+    value := 0;
+    for i range 1 to length(bits) do
+      value := value * 2;
+      if bits[i] = '1' then
+        value +:= 1;
+      end if;
+    end for;
+  end func;
+
+const func integer: aMod (in integer: index) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: lengthValue is 0;
+    var integer: rank is 0;
+    var integer: node is 0;
+  begin
+    if index = 0 then
+      value := 0;
+    else
+      lengthValue := findLength(index);
+      rank := index - 1 - countPrefix(lengthValue - 1);
+      node := kthWord(lengthValue, rank, 1);
+      ensureEvals(node);
+      value := evalBuf[node * stride + 1];
+    end if;
+  end func;
+
+const func integer: aExact (in integer: index) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: lengthValue is 0;
+    var integer: rank is 0;
+    var integer: node is 0;
+    var string: bits is "";
+  begin
+    if index = 0 then
+      value := 0;
+    else
+      lengthValue := findLength(index);
+      rank := index - 1 - countPrefix(lengthValue - 1);
+      node := kthWord(lengthValue, rank, 1);
+      bits := nodeToString(node);
+      value := binaryValue(bits);
+    end if;
+  end func;
+
+const proc: initializeContext is func
+  local
+    var integer: maxLen is 0;
+    var integer: k is 0;
+    var integer: power is 1;
+    var integer: lengthValue is 0;
+  begin
+    maxLen := 0;
+    power := 1;
+    for k range 1 to 18 do
+      power *:= 10;
+      lengthValue := findLength(power);
+      if lengthValue > maxLen then
+        maxLen := lengthValue;
+      end if;
+    end for;
+    kMax := maxDepth(maxLen) + 2;
+    stride := kMax + 2;
+    xPowers := (stride + 1) times 0;
+    for k range 0 to stride - 1 do
+      xPowers[k + 1] := powMod(2, 2 ** k, MOD);
+    end for;
+    evalBuf := 2 * stride times 0;
+    emptyNode := nodeLit("");
+  end func;
+
+const proc: main is func
+  local
+    var integer: total is 0;
+    var integer: k is 0;
+    var integer: power is 1;
+  begin
+    initializeContext;
+    check(aExact(100) = 3251, "A(100)");
+    check(aExact(1000) = 80852364498, "A(1000)");
+    total := 0;
+    power := 1;
+    for k range 1 to 18 do
+      power *:= 10;
+      total := normMod(total + aMod(power));
+    end for;
+    check(total = 178476944, "problem 361");
+    finishTests("problem_361");
+  end func;

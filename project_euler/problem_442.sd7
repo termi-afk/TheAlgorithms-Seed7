@@ -1,0 +1,238 @@
+(********************************************************************)
+(*  Eleven-free Integers                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_442     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MAX_STATES is 512;
+const integer: MAX_MEMO is 60000;
+
+var array array integer: nxt is MAX_STATES times 10 times 0;
+var array array integer: automatonTrans is MAX_STATES times 10 times 0;
+var array integer: failLink is MAX_STATES times 1;
+var array boolean: badState is MAX_STATES times FALSE;
+var array integer: bfsQueue is MAX_STATES times 0;
+var array integer: curDigits is 32 times 0;
+var array integer: dpMemo is MAX_MEMO times -1;
+var integer: stateCount is 1;
+var integer: curD is 0;
+
+const proc: buildAutomaton (in integer: maxDigits) is func
+  local
+    var integer: s is 0;
+    var integer: i is 1;
+    var integer: d is 0;
+    var integer: v is 0;
+    var integer: u is 0;
+    var integer: f is 0;
+    var integer: t is 0;
+    var integer: head is 0;
+    var integer: tail is 0;
+    var string: pat is "";
+    var bigInteger: p is 0_;
+  begin
+    for s range 1 to MAX_STATES do
+      badState[s] := FALSE;
+      failLink[s] := 1;
+      for d range 1 to 10 do
+        nxt[s][d] := 0;
+        automatonTrans[s][d] := 0;
+      end for;
+    end for;
+
+    stateCount := 1;
+    p := bigInteger(11);
+    while length(str(p)) <= maxDigits do
+      pat := str(p);
+      v := 1;
+      for i range 1 to length(pat) do
+        d := ord(pat[i]) - ord('0') + 1;
+        if nxt[v][d] = 0 then
+          incr(stateCount);
+          nxt[v][d] := stateCount;
+        end if;
+        v := nxt[v][d];
+      end for;
+      badState[v] := TRUE;
+      p := p * 11_;
+    end while;
+
+    head := 1;
+    tail := 0;
+    for d range 1 to 10 do
+      u := nxt[1][d];
+      if u <> 0 then
+        failLink[u] := 1;
+        incr(tail);
+        bfsQueue[tail] := u;
+      end if;
+    end for;
+    while head <= tail do
+      v := bfsQueue[head];
+      incr(head);
+      for d range 1 to 10 do
+        u := nxt[v][d];
+        if u <> 0 then
+          f := failLink[v];
+          while f <> 1 and nxt[f][d] = 0 do
+            f := failLink[f];
+          end while;
+          t := nxt[f][d];
+          if t = 0 then
+            failLink[u] := 1;
+          else
+            failLink[u] := t;
+          end if;
+          if badState[failLink[u]] then
+            badState[u] := TRUE;
+          end if;
+          incr(tail);
+          bfsQueue[tail] := u;
+        end if;
+      end for;
+    end while;
+
+    for s range 1 to stateCount do
+      for d range 1 to 10 do
+        if nxt[s][d] <> 0 then
+          automatonTrans[s][d] := nxt[s][d];
+        elsif s = 1 then
+          automatonTrans[s][d] := 1;
+        else
+          f := failLink[s];
+          while f <> 1 and nxt[f][d] = 0 do
+            f := failLink[f];
+          end while;
+          t := nxt[f][d];
+          if t = 0 then
+            t := 1;
+          end if;
+          automatonTrans[s][d] := t;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: digitDp (in integer: pos, in integer: state,
+    in integer: started, in integer: tight) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: idx is 0;
+    var integer: limit is 0;
+    var integer: dig is 0;
+    var integer: ntight is 0;
+    var integer: baseState is 1;
+    var integer: nstate is 0;
+  begin
+    idx := ((pos * (MAX_STATES + 1) + state) * 4 + started * 2 + tight) + 1;
+    if dpMemo[idx] <> -1 then
+      total := dpMemo[idx];
+    else
+      if pos > curD then
+        if started = 1 then
+          total := 1;
+        else
+          total := 0;
+        end if;
+      else
+        if tight = 1 then
+          limit := curDigits[pos];
+        else
+          limit := 9;
+        end if;
+        for dig range 0 to limit do
+          if tight = 1 and dig = curDigits[pos] then
+            ntight := 1;
+          else
+            ntight := 0;
+          end if;
+          if started = 0 and dig = 0 then
+            total +:= digitDp(pos + 1, 1, 0, ntight);
+          else
+            if started = 1 then
+              baseState := state;
+            else
+              baseState := 1;
+            end if;
+            nstate := automatonTrans[baseState][dig + 1];
+            if not badState[nstate] then
+              total +:= digitDp(pos + 1, nstate, 1, ntight);
+            end if;
+          end if;
+        end for;
+      end if;
+      dpMemo[idx] := total;
+    end if;
+  end func;
+
+const func integer: countElevenFreeUpto (in integer: x) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: temp is 0;
+    var integer: i is 0;
+    var integer: memoLimit is 0;
+  begin
+    if x <= 0 then
+      total := 0;
+    else
+      curD := length(str(x));
+      temp := x;
+      i := curD;
+      while i >= 1 do
+        curDigits[i] := temp mod 10;
+        temp := temp div 10;
+        decr(i);
+      end while;
+      memoLimit := MAX_MEMO;
+      for i range 1 to memoLimit do
+        dpMemo[i] := -1;
+      end for;
+      total := digitDp(1, 1, 0, 1);
+    end if;
+  end func;
+
+const func integer: nthElevenFree (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: high is 0;
+    var integer: low is 0;
+    var integer: mid is 0;
+    var integer: maxDigits is 0;
+  begin
+    high := n;
+    maxDigits := length(str(high));
+    buildAutomaton(maxDigits);
+    while countElevenFreeUpto(high) < n do
+      high := high * 2;
+      if length(str(high)) > maxDigits then
+        maxDigits := length(str(high));
+        buildAutomaton(maxDigits);
+      end if;
+    end while;
+    low := 1;
+    while low < high do
+      mid := low + (high - low) div 2;
+      if countElevenFreeUpto(mid) >= n then
+        high := mid;
+      else
+        low := mid + 1;
+      end if;
+    end while;
+    answer := low;
+  end func;
+
+const proc: main is func
+  begin
+    check(nthElevenFree(3) = 3, "problem 442 E(3)");
+    check(nthElevenFree(200) = 213, "problem 442 E(200)");
+    check(nthElevenFree(500000) = 531563, "problem 442 E(500000)");
+    check(nthElevenFree(1000000000000000000) = 1295552661530920149,
+        "problem 442");
+    finishTests("problem_442");
+  end func;

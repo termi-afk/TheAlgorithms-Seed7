@@ -1,0 +1,148 @@
+(********************************************************************)
+(*  Idempotents                                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_407/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 10000000;
+
+var array integer: spf is 0 times 0;
+var array integer: primePowers is 20 times 0;
+var array integer: subsetSums is 256 times 0;
+
+const func integer: modInverse (in integer: a, in integer: m) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: oldR is 0;
+    var integer: r is 0;
+    var integer: oldS is 0;
+    var integer: s is 0;
+    var integer: q is 0;
+    var integer: nextValue is 0;
+  begin
+    oldR := a;
+    r := m;
+    oldS := 1;
+    s := 0;
+    while r <> 0 do
+      q := oldR div r;
+      nextValue := oldR - q * r;
+      oldR := r;
+      r := nextValue;
+      nextValue := oldS - q * s;
+      oldS := s;
+      s := nextValue;
+    end while;
+    oldS := oldS mod m;
+    if oldS < 0 then
+      oldS := oldS + m;
+    end if;
+    result := oldS;
+  end func;
+
+(**
+ *  Largest idempotent modulo n that is smaller than n.
+ *)
+const func integer: maxIdempotent (in integer: n) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: t is 0;
+    var integer: factorCount is 0;
+    var integer: p is 0;
+    var integer: pk is 0;
+    var integer: sumCount is 0;
+    var integer: minGreater is 0;
+    var integer: idx is 0;
+    var integer: q is 0;
+    var integer: nDiv is 0;
+    var integer: inv is 0;
+    var integer: e is 0;
+    var integer: si is 0;
+    var integer: v is 0;
+    var integer: oldCount is 0;
+  begin
+    if n <= 1 then
+      result := 0;
+    else
+      t := n;
+      factorCount := 0;
+      while t > 1 do
+        p := spf[t + 1];
+        pk := 1;
+        while t mod p = 0 do
+          t := t div p;
+          pk := pk * p;
+        end while;
+        incr(factorCount);
+        primePowers[factorCount] := pk;
+      end while;
+      if factorCount = 1 then
+        result := 1;
+      else
+        subsetSums[1] := 0;
+        sumCount := 1;
+        minGreater := n;
+        for idx range 1 to factorCount do
+          q := primePowers[idx];
+          nDiv := n div q;
+          inv := modInverse(nDiv mod q, q);
+          e := nDiv * inv;
+          oldCount := sumCount;
+          for si range 1 to oldCount do
+            v := subsetSums[si] + e;
+            if v >= n then
+              v := v - n;
+            end if;
+            if v > 1 and v < minGreater then
+              minGreater := v;
+            end if;
+            incr(sumCount);
+            subsetSums[sumCount] := v;
+          end for;
+        end for;
+        result := n + 1 - minGreater;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: root is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: n is 0;
+    var integer: total is 0;
+  begin
+    spf := (LIMIT + 1) times 0;
+    for n range 0 to LIMIT do
+      spf[n + 1] := n;
+    end for;
+    root := trunc(sqrt(float(LIMIT)));
+    for i range 2 to root do
+      if spf[i + 1] = i then
+        j := i * i;
+        while j <= LIMIT do
+          if spf[j + 1] = j then
+            spf[j + 1] := i;
+          end if;
+          j := j + i;
+        end while;
+      end if;
+    end for;
+
+    check(maxIdempotent(6) = 4, "M(6) = 4");
+
+    total := 0;
+    for n range 2 to LIMIT do
+      total +:= maxIdempotent(n);
+    end for;
+    check(total = 39782849136421, "problem 407");
+    finishTests("problem_407");
+  end func;

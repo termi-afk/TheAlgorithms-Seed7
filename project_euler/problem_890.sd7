@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Binary Partitions                                               *)
+(*  Ported from the Python reference solver: project_euler/problem_890 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(* Bits per packed coefficient.  Raw convolution coefficients are below
+   L * (MOD-1)^2 < 2^71, so 72-bit slots never carry into each other. *)
+const integer: SLOT is 72;
+
+var bigInteger: bigMod is 0_;
+var array integer: packBuffer is 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: factor is 1;
+    var integer: rest is 0;
+  begin
+    factor := base mod modulus;
+    rest := exponent;
+    while rest > 0 do
+      if rest mod 2 = 1 then
+        power := (power * factor) mod modulus;
+      end if;
+      factor := (factor * factor) mod modulus;
+      rest := rest div 2;
+    end while;
+  end func;
+
+(* Pack packBuffer[lo..hi] into SLOT-bit digits (packBuffer[lo] lowest). *)
+const proc: packInto (in integer: lo, in integer: hi,
+                      inout bigInteger: packed) is func
+  local
+    var integer: mid is 0;
+    var bigInteger: high is 0_;
+    var bigInteger: low is 0_;
+  begin
+    if lo > hi then
+      packed := 0_;
+    elsif lo = hi then
+      packed := bigInteger(packBuffer[lo]);
+    else
+      mid := (lo + hi) div 2;
+      packInto(mid + 1, hi, high);
+      packInto(lo, mid, low);
+      packed := (high << (SLOT * (mid - lo + 1))) + low;
+    end if;
+  end func;
+
+(* Unpack digits firstDigit..lastDigit (SLOT bits each) into digits,
+   reducing every digit modulo MOD. *)
+const proc: unpackRange (in bigInteger: packed, in integer: firstDigit,
+                         in integer: lastDigit,
+                         inout array integer: digits) is func
+  local
+    var integer: count is 0;
+    var integer: half is 0;
+    var bigInteger: high is 0_;
+    var bigInteger: low is 0_;
+    var integer: shift is 0;
+  begin
+    if firstDigit <= lastDigit then
+      if firstDigit = lastDigit then
+        digits &:= integer(packed mod bigMod);
+      else
+        count := lastDigit - firstDigit + 1;
+        half := count div 2;
+        shift := SLOT * half;
+        high := packed >> shift;
+        low := packed - (high << shift);
+        unpackRange(low, firstDigit, firstDigit + half - 1, digits);
+        unpackRange(high, firstDigit + half, lastDigit, digits);
+      end if;
+    end if;
+  end func;
+
+(* [x^m] A(x) mod MOD where A(x) = prod_{k>=0} (1 + x^(2^k))^(k+2).
+   Carry DP over the binary digits of m; the convolution with each
+   binomial row is done by packing coefficients into one big integer. *)
+const func integer: coefficientA (in bigInteger: mBig) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: l is 0;
+    var array integer: dp is 0 times 0;
+    var array integer: row is 0 times 0;
+    var array integer: digits is 0 times 0;
+    var array integer: dpNew is 0 times 0;
+    var array integer: fact is 0 times 0;
+    var array integer: invFact is 0 times 0;
+    var bigInteger: mm is 0_;
+    var integer: bit is 0;
+    var integer: top is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: k is 0;
+    var integer: newLen is 0;
+    var integer: idx0 is 0;
+    var bigInteger: dpPacked is 0_;
+    var bigInteger: rowPacked is 0_;
+    var bigInteger: product is 0_;
+  begin
+    if mBig = 0_ then
+      res := 1;
+    else
+      l := bitLength(mBig);
+      fact := (l + 3) times 0;
+      invFact := (l + 3) times 0;
+      fact[1] := 1;
+      for i range 1 to l + 2 do
+        fact[i + 1] := (fact[i] * i) mod MOD;
+      end for;
+      invFact[l + 3] := powMod(fact[l + 3], MOD - 2, MOD);
+      for i range l + 2 downto 1 do
+        invFact[i] := (invFact[i + 1] * i) mod MOD;
+      end for;
+
+      dp := 1 times 0;
+      dp[1] := 1;
+      mm := mBig;
+      for k range 0 to l - 1 do
+        bit := integer(mm mod 2_);
+        mm := mm >> 1;
+        top := k + 2;
+        row := (top + 1) times 0;
+        for j range 0 to top do
+          row[j + 1] := ((fact[top + 1] * invFact[j + 1]) mod MOD *
+                         invFact[top - j + 1]) mod MOD;
+        end for;
+
+        packBuffer := dp;
+        packInto(1, length(dp), dpPacked);
+        packBuffer := row;
+        packInto(1, length(row), rowPacked);
+        product := dpPacked * rowPacked;
+
+        digits := 0 times 0;
+        unpackRange(product, 0, length(dp) + length(row) - 2, digits);
+
+        newLen := (length(digits) - bit + 1) div 2;
+        dpNew := newLen times 0;
+        for i range 1 to newLen do
+          idx0 := bit + 2 * (i - 1);
+          dpNew[i] := digits[idx0 + 1];
+        end for;
+        dp := dpNew;
+      end for;
+      res := dp[1];
+    end if;
+  end func;
+
+(* p(n): number of partitions of n into powers of two. *)
+const func integer: binaryPartitions (in bigInteger: nBig) is func
+  result
+    var integer: value is 0;
+  begin
+    value := coefficientA(nBig >> 1);
+  end func;
+
+const proc: main is func
+  begin
+    bigMod := bigInteger(MOD);
+    check(binaryPartitions(bigInteger(7)) = 6, "p(7) = 6");
+    check(binaryPartitions(bigInteger(7) ** 7) = 144548435, "p(7^7)");
+    check(binaryPartitions(bigInteger(7) ** 777) = 820442179, "problem 890");
+    finishTests("problem_890");
+  end func;

@@ -1,0 +1,196 @@
+(********************************************************************)
+(*  Modular inverses                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_451/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 20000000;
+
+var array integer: roots is 512 times 0;
+
+const func integer: isqrt (in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if value > 0 then
+      while high <= value div high do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if middle <= value div middle then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const proc: fillSpf (inout array integer: spf, in integer: limit) is func
+  local
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: root is 0;
+  begin
+    for i range 0 to limit do
+      spf[i] := i;
+    end for;
+    root := isqrt(limit);
+    for p range 2 to root do
+      if spf[p] = p then
+        for multiple range p * p to limit step p do
+          if spf[multiple] = multiple then
+            spf[multiple] := p;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func integer: modularInverse (in integer: a, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: aa is 0;
+    var integer: b is 0;
+    var integer: x0 is 1;
+    var integer: x1 is 0;
+    var integer: q is 0;
+    var integer: next is 0;
+  begin
+    aa := a;
+    b := modulus;
+    while b <> 0 do
+      q := aa div b;
+      next := aa - q * b;
+      aa := b;
+      b := next;
+      next := x0 - q * x1;
+      x0 := x1;
+      x1 := next;
+    end while;
+    inverse := x0 mod modulus;
+  end func;
+
+const func integer: bestRoot (in integer: n, in array integer: spf) is func
+  result
+    var integer: best is 1;
+  local
+    var integer: remaining is 0;
+    var integer: p is 0;
+    var integer: primePower is 0;
+    var integer: cofactor is 0;
+    var integer: projector is 0;
+    var integer: deltaTwo is 0;
+    var integer: deltaHalf is 0;
+    var integer: deltaHalfPlusTwo is 0;
+    var integer: half is 0;
+    var integer: rootCount is 0;
+    var integer: oldCount is 0;
+    var integer: index is 0;
+    var integer: root is 0;
+    var integer: candidate is 0;
+    var boolean: hasExtraTwoRoots is FALSE;
+  begin
+    roots[1] := n - 1;
+    rootCount := 1;
+    best := 1;
+    remaining := n;
+
+    while remaining > 1 do
+      p := spf[remaining];
+      primePower := 1;
+      while remaining mod p = 0 do
+        remaining := remaining div p;
+        primePower *:= p;
+      end while;
+
+      if primePower <> 2 then
+        cofactor := n div primePower;
+        projector := (cofactor * modularInverse(cofactor mod primePower,
+                                               primePower)) mod n;
+        deltaTwo := (2 * projector) mod n;
+
+        deltaHalf := 0;
+        deltaHalfPlusTwo := 0;
+        hasExtraTwoRoots := primePower mod 2 = 0 and primePower >= 8;
+        if hasExtraTwoRoots then
+          half := primePower div 2;
+          deltaHalf := (half * projector) mod n;
+          deltaHalfPlusTwo := ((half + 2) * projector) mod n;
+        end if;
+
+        oldCount := rootCount;
+        if hasExtraTwoRoots then
+          for index range 1 to oldCount do
+            root := roots[index];
+            candidate := (root + deltaTwo) mod n;
+            rootCount +:= 1;
+            roots[rootCount] := candidate;
+            if best < candidate and candidate < n - 1 then
+              best := candidate;
+            end if;
+            candidate := (root + deltaHalf) mod n;
+            rootCount +:= 1;
+            roots[rootCount] := candidate;
+            if best < candidate and candidate < n - 1 then
+              best := candidate;
+            end if;
+            candidate := (root + deltaHalfPlusTwo) mod n;
+            rootCount +:= 1;
+            roots[rootCount] := candidate;
+            if best < candidate and candidate < n - 1 then
+              best := candidate;
+            end if;
+          end for;
+        else
+          for index range 1 to oldCount do
+            root := roots[index];
+            candidate := (root + deltaTwo) mod n;
+            rootCount +:= 1;
+            roots[rootCount] := candidate;
+            if best < candidate and candidate < n - 1 then
+              best := candidate;
+            end if;
+          end for;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var integer: n is 0;
+  begin
+    spf := [0 .. limit] times 0;
+    fillSpf(spf, limit);
+    for n range 3 to limit do
+      total +:= bestRoot(n, spf);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: spfSmall is [0 .. 100] times 0;
+  begin
+    fillSpf(spfSmall, 100);
+    check(bestRoot(7, spfSmall) = 1, "I(7) = 1");
+    check(bestRoot(15, spfSmall) = 11, "I(15) = 11");
+    check(bestRoot(100, spfSmall) = 51, "I(100) = 51");
+    check(solution(LIMIT) = 153651073760956, "problem 451");
+    finishTests("problem_451");
+  end func;

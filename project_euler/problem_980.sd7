@@ -1,0 +1,123 @@
+(********************************************************************)
+(*  The Quaternion Group I                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/980             *)
+(*                                                                  *)
+(*  A string is neutral iff the product of its letters, mapped to   *)
+(*  the quaternion group Q8 by  x -> i,  y -> j,  z -> -k, is +1.    *)
+(*  The 50-letter blocks come from a modular recurrence; we count   *)
+(*  blocks by their Q8 product and pair each block with its inverse.*)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: q8Mul (in integer: a, in integer: b) is func
+  result
+    var integer: p is 0;
+  local
+    var integer: sa is 1;
+    var integer: sb is 1;
+    var integer: ba is 0;
+    var integer: bb is 0;
+    var integer: sign is 1;
+    var integer: basis is 0;
+  begin
+    if a >= 4 then
+      sa := -1;
+      ba := a - 4;
+    else
+      ba := a;
+    end if;
+    if b >= 4 then
+      sb := -1;
+      bb := b - 4;
+    else
+      bb := b;
+    end if;
+    sign := sa * sb;
+    if ba = 0 then
+      basis := bb;
+    elsif bb = 0 then
+      basis := ba;
+    elsif ba = bb then
+      basis := 0;
+      sign := -sign;
+    elsif ba = 1 and bb = 2 then
+      basis := 3;
+    elsif ba = 2 and bb = 3 then
+      basis := 1;
+    elsif ba = 3 and bb = 1 then
+      basis := 2;
+    elsif ba = 2 and bb = 1 then
+      basis := 3;
+      sign := -sign;
+    elsif ba = 3 and bb = 2 then
+      basis := 1;
+      sign := -sign;
+    else
+      basis := 2;
+      sign := -sign;
+    end if;
+    if sign = 1 then
+      p := basis;
+    else
+      p := basis + 4;
+    end if;
+  end func;
+
+const func integer: countPairs (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: r is 24 times 0;
+    var array integer: inverse is 8 times 0;
+    var array integer: counts is 8 times 0;
+    var array integer: gen is 3 times 0;
+    var integer: a is 88888888;
+    var integer: v is 0;
+    var integer: el is 0;
+    var integer: j is 0;
+    var integer: b is 0;
+    var integer: blk is 0;
+    var boolean: found is FALSE;
+  begin
+    gen[1] := 1;
+    gen[2] := 2;
+    gen[3] := 7;
+    for el range 1 to 8 do
+      for b range 1 to 3 do
+        r[(el - 1) * 3 + b] := q8Mul(el - 1, gen[b]);
+      end for;
+    end for;
+    for el range 1 to 8 do
+      found := FALSE;
+      for b range 1 to 8 do
+        if not found and q8Mul(el - 1, b - 1) = 0 and q8Mul(b - 1, el - 1) = 0 then
+          inverse[el] := b - 1;
+          found := TRUE;
+        end if;
+      end for;
+    end for;
+    for blk range 1 to n do
+      v := 0;
+      for j range 1 to 50 do
+        v := r[v * 3 + (a mod 3) + 1];
+        a := (a * 8888) mod 888888883;
+      end for;
+      counts[v + 1] +:= 1;
+    end for;
+    for el range 1 to 8 do
+      total +:= counts[el] * counts[inverse[el] + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(q8Mul(1, 2) = 3, "i*j = k");
+    check(q8Mul(2, 1) = 7, "j*i = -k");
+    check(q8Mul(7, 7) = 4, "(-k)^2 = -1");
+    check(countPairs(10) = 13, "F(10) = 13");
+    check(countPairs(100) = 1224, "F(100) = 1224");
+    check(countPairs(1000000) = 124999683766, "problem 980");
+    finishTests("problem_980");
+  end func;

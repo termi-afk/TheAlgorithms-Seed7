@@ -1,0 +1,581 @@
+(********************************************************************)
+(*  Problem 502: Counting Castles                                   *)
+(*  Compute (F(10^12,100) + F(10000,10000) + F(100,10^12)) mod M.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 1000000007;
+const integer: INV2 is 500000004;
+
+const func array integer: polyMulSmall (in array integer: a,
+                                        in array integer: b,
+                                        in integer: limit) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: maxJ is 0;
+    var integer: idx is 0;
+    var integer: ai is 0;
+  begin
+    res := limit times 0;
+    i := 1;
+    while i <= limit do
+      ai := a[i];
+      if ai <> 0 then
+        maxJ := limit - i + 1;
+        j := 1;
+        while j <= maxJ do
+          if b[j] <> 0 then
+            idx := i + j - 1;
+            res[idx] := (res[idx] + ai * b[j]) mod MODULUS;
+          end if;
+          j +:= 1;
+        end while;
+      end if;
+      i +:= 1;
+    end while;
+  end func;
+
+const func array integer: polyAddSmall (in array integer: a,
+                                        in array integer: b,
+                                        in integer: limit) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: i is 1;
+    var integer: v is 0;
+  begin
+    res := limit times 0;
+    i := 1;
+    while i <= limit do
+      v := a[i] + b[i];
+      if v >= MODULUS then
+        v -:= MODULUS;
+      end if;
+      res[i] := v;
+      i +:= 1;
+    end while;
+  end func;
+
+const proc: matMul (in array array integer: a, in array array integer: b,
+                    in integer: limit, inout array array integer: r) is func
+  local
+    var array integer: c00 is 0 times 0;
+    var array integer: c01 is 0 times 0;
+    var array integer: c10 is 0 times 0;
+    var array integer: c11 is 0 times 0;
+  begin
+    c00 := polyAddSmall(polyMulSmall(a[1], b[1], limit),
+                        polyMulSmall(a[2], b[3], limit), limit);
+    c01 := polyAddSmall(polyMulSmall(a[1], b[2], limit),
+                        polyMulSmall(a[2], b[4], limit), limit);
+    c10 := polyAddSmall(polyMulSmall(a[3], b[1], limit),
+                        polyMulSmall(a[4], b[3], limit), limit);
+    c11 := polyAddSmall(polyMulSmall(a[3], b[2], limit),
+                        polyMulSmall(a[4], b[4], limit), limit);
+    r := 4 times (limit times 0);
+    r[1] := c00;
+    r[2] := c01;
+    r[3] := c10;
+    r[4] := c11;
+  end func;
+
+const proc: matPow (in array array integer: m, in integer: exponent,
+                    in integer: limit, inout array array integer: res) is func
+  local
+    var array array integer: base is 0 times (0 times 0);
+    var array array integer: temp is 0 times (0 times 0);
+    var array integer: one is 0 times 0;
+    var array integer: zero is 0 times 0;
+    var integer: e is 0;
+  begin
+    one := limit times 0;
+    one[1] := 1;
+    zero := limit times 0;
+    res := 4 times (limit times 0);
+    res[1] := one;
+    res[2] := zero;
+    res[3] := zero;
+    res[4] := one;
+    base := m;
+    e := exponent;
+    while e > 0 do
+      if (e mod 2) = 1 then
+        matMul(res, base, limit, temp);
+        res := temp;
+      end if;
+      matMul(base, base, limit, temp);
+      base := temp;
+      e := e div 2;
+    end while;
+  end func;
+
+const proc: applyMat (in array array integer: m, in array integer: p,
+                      in array integer: q, in integer: limit,
+                      inout array integer: pn, inout array integer: qn) is func
+  begin
+    pn := polyAddSmall(polyMulSmall(m[1], p, limit),
+                       polyMulSmall(m[2], q, limit), limit);
+    qn := polyAddSmall(polyMulSmall(m[3], p, limit),
+                       polyMulSmall(m[4], q, limit), limit);
+  end func;
+
+const proc: buildPQMod (in integer: h, in integer: y, in integer: degLimit,
+                        in boolean: needPrev, inout array integer: p,
+                        inout array integer: q, inout array integer: prevP,
+                        inout array integer: prevQ) is func
+  local
+    var integer: yMod is 0;
+    var integer: stepIdx is 0;
+    var integer: oldLen is 0;
+    var integer: newLen is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: v is 0;
+    var integer: qv is 0;
+    var integer: pI is 0;
+    var integer: qI is 0;
+    var array integer: newP is 0 times 0;
+    var array integer: newQ is 0 times 0;
+  begin
+    if y = 1 then
+      yMod := 1;
+    else
+      yMod := MODULUS - 1;
+    end if;
+    if h <= 0 then
+      p := 1 times 0;
+      q := 1 times 1;
+      prevP := 1 times 0;
+      prevQ := 1 times 1;
+    elsif h = 1 then
+      if degLimit >= 1 then
+        p := 2 times 0;
+        p[2] := yMod;
+        q := 2 times 0;
+        q[1] := 1;
+        q[2] := MODULUS - 1;
+      else
+        p := 1 times 0;
+        q := 1 times 1;
+      end if;
+      prevP := 1 times 0;
+      prevQ := 1 times 1;
+    else
+      p := 2 times 0;
+      p[2] := yMod;
+      q := 2 times 0;
+      q[1] := 1;
+      q[2] := MODULUS - 1;
+      if needPrev then
+        prevP := 1 times 0;
+        prevQ := 1 times 1;
+      end if;
+      stepIdx := 2;
+      while stepIdx <= h do
+        if needPrev and stepIdx = h then
+          prevP := p;
+          prevQ := q;
+        end if;
+        oldLen := length(p);
+        newLen := oldLen + 1;
+        if degLimit + 1 < newLen then
+          newLen := degLimit + 1;
+        end if;
+        newP := newLen times 0;
+        newQ := newLen times 0;
+        newQ[1] := q[1];
+        d := 1;
+        while d < newLen do
+          s := p[d] + q[d];
+          if s >= MODULUS then
+            s -:= MODULUS;
+          end if;
+          pI := 0;
+          if d + 1 <= oldLen then
+            pI := p[d + 1];
+          end if;
+          qI := 0;
+          if d + 1 <= oldLen then
+            qI := q[d + 1];
+          end if;
+          v := pI + s;
+          if v >= MODULUS then
+            v -:= MODULUS;
+          end if;
+          if y = 1 then
+            newP[d + 1] := v;
+          elsif v = 0 then
+            newP[d + 1] := 0;
+          else
+            newP[d + 1] := MODULUS - v;
+          end if;
+          qv := qI - s;
+          if qv < 0 then
+            qv +:= MODULUS;
+          end if;
+          newQ[d + 1] := qv;
+          d +:= 1;
+        end while;
+        p := newP;
+        q := newQ;
+        stepIdx +:= 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: seriesCoeffMod (in array integer: p, in array integer: q,
+                                    in integer: w) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: f is 0 times 0;
+    var integer: deg is 0;
+    var integer: j is 0;
+    var integer: maxJ is 0;
+    var integer: coeffVal is 0;
+    var integer: prod is 0;
+  begin
+    f := (w + 1) times 0;
+    deg := 0;
+    while deg <= w do
+      coeffVal := 0;
+      if deg + 1 <= length(p) then
+        coeffVal := p[deg + 1];
+      end if;
+      maxJ := deg;
+      if length(q) - 1 < maxJ then
+        maxJ := length(q) - 1;
+      end if;
+      j := 1;
+      while j <= maxJ do
+        prod := (q[j + 1] * f[deg - j + 1]) mod MODULUS;
+        coeffVal := coeffVal - prod;
+        if coeffVal < 0 then
+          coeffVal +:= MODULUS;
+        end if;
+        j +:= 1;
+      end while;
+      f[deg + 1] := coeffVal;
+      deg +:= 1;
+    end while;
+    answer := f[w + 1];
+  end func;
+
+const func array integer: mulReduce (in array integer: a, in array integer: b,
+                                     in array integer: coef,
+                                     in integer: d) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var array integer: tmp is 0 times 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: deg is 0;
+    var integer: t is 0;
+    var integer: idx is 0;
+  begin
+    tmp := (2 * d - 1) times 0;
+    i := 1;
+    while i <= d do
+      if a[i] <> 0 then
+        j := 1;
+        while j <= d do
+          if b[j] <> 0 then
+            idx := i + j - 1;
+            tmp[idx] := (tmp[idx] + a[i] * b[j]) mod MODULUS;
+          end if;
+          j +:= 1;
+        end while;
+      end if;
+      i +:= 1;
+    end while;
+    deg := 2 * d - 2;
+    while deg >= d do
+      t := tmp[deg + 1];
+      if t <> 0 then
+        j := 1;
+        while j <= d do
+          idx := deg - j + 1;
+          tmp[idx] := (tmp[idx] + t * coef[j]) mod MODULUS;
+          j +:= 1;
+        end while;
+      end if;
+      deg -:= 1;
+    end while;
+    res := d times 0;
+    i := 1;
+    while i <= d do
+      res[i] := tmp[i];
+      i +:= 1;
+    end while;
+  end func;
+
+const func integer: kitamasa (in array integer: init,
+                              in array integer: coef,
+                              in integer: k) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: d is 0;
+    var array integer: pol is 0 times 0;
+    var array integer: base is 0 times 0;
+    var integer: e is 0;
+    var integer: i is 1;
+  begin
+    d := length(coef);
+    if k < d then
+      answer := init[k + 1];
+    else
+      pol := d times 0;
+      pol[1] := 1;
+      base := d times 0;
+      if d > 1 then
+        base[2] := 1;
+      end if;
+      e := k;
+      while e > 0 do
+        if (e mod 2) = 1 then
+          pol := mulReduce(pol, base, coef, d);
+        end if;
+        base := mulReduce(base, base, coef, d);
+        e := e div 2;
+      end while;
+      answer := 0;
+      i := 1;
+      while i <= d do
+        answer := (answer + pol[i] * init[i]) mod MODULUS;
+        i +:= 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: coeffLargeWSmallH (in integer: w, in integer: h,
+                                       in integer: y) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: p is 0 times 0;
+    var array integer: q is 0 times 0;
+    var array integer: prevP is 0 times 0;
+    var array integer: prevQ is 0 times 0;
+    var array integer: f is 0 times 0;
+    var array integer: coef is 0 times 0;
+    var array integer: init is 0 times 0;
+    var integer: n is 0;
+    var integer: j is 0;
+    var integer: maxJ is 0;
+    var integer: coeffVal is 0;
+    var integer: prod is 0;
+  begin
+    buildPQMod(h, y, h, FALSE, p, q, prevP, prevQ);
+    f := (h + 1) times 0;
+    n := 0;
+    while n <= h do
+      coeffVal := 0;
+      if n + 1 <= length(p) then
+        coeffVal := p[n + 1];
+      end if;
+      maxJ := n;
+      if length(q) - 1 < maxJ then
+        maxJ := length(q) - 1;
+      end if;
+      j := 1;
+      while j <= maxJ do
+        prod := (q[j + 1] * f[n - j + 1]) mod MODULUS;
+        coeffVal := coeffVal - prod;
+        if coeffVal < 0 then
+          coeffVal +:= MODULUS;
+        end if;
+        j +:= 1;
+      end while;
+      f[n + 1] := coeffVal;
+      n +:= 1;
+    end while;
+    if w <= h then
+      answer := f[w + 1];
+    else
+      coef := h times 0;
+      init := h times 0;
+      n := 1;
+      while n <= h do
+        if q[n + 1] = 0 then
+          coef[n] := 0;
+        else
+          coef[n] := MODULUS - q[n + 1];
+        end if;
+        init[n] := f[n + 1];
+        n +:= 1;
+      end while;
+      answer := kitamasa(init, coef, w - 1);
+    end if;
+  end func;
+
+const func integer: coeffLargeHSmallW (in integer: w, in integer: h,
+                                       in integer: y) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: limit is 0;
+    var integer: yMod is 0;
+    var array integer: p is 0 times 0;
+    var array integer: q is 0 times 0;
+    var array integer: pn is 0 times 0;
+    var array integer: qn is 0 times 0;
+    var array integer: yOnePlusX is 0 times 0;
+    var array integer: yX is 0 times 0;
+    var array integer: minusX is 0 times 0;
+    var array integer: oneMinusX is 0 times 0;
+    var array array integer: a is 0 times (0 times 0);
+    var array array integer: mp is 0 times (0 times 0);
+  begin
+    if h <= 0 then
+      answer := 0;
+    else
+      limit := w + 1;
+      if y = 1 then
+        yMod := 1;
+      else
+        yMod := MODULUS - 1;
+      end if;
+      p := limit times 0;
+      q := limit times 0;
+      if w >= 1 then
+        p[2] := yMod;
+        q[2] := MODULUS - 1;
+      end if;
+      q[1] := 1;
+      if h = 1 then
+        answer := seriesCoeffMod(p, q, w);
+      else
+        yOnePlusX := limit times 0;
+        yX := limit times 0;
+        minusX := limit times 0;
+        oneMinusX := limit times 0;
+        yOnePlusX[1] := yMod;
+        oneMinusX[1] := 1;
+        if limit >= 2 then
+          yOnePlusX[2] := yMod;
+          yX[2] := yMod;
+          minusX[2] := MODULUS - 1;
+          oneMinusX[2] := MODULUS - 1;
+        end if;
+        a := 4 times (limit times 0);
+        a[1] := yOnePlusX;
+        a[2] := yX;
+        a[3] := minusX;
+        a[4] := oneMinusX;
+        matPow(a, h - 1, limit, mp);
+        applyMat(mp, p, q, limit, pn, qn);
+        answer := seriesCoeffMod(pn, qn, w);
+      end if;
+    end if;
+  end func;
+
+const func integer: coeffCMod (in integer: w, in integer: h,
+                               in integer: y) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: p is 0 times 0;
+    var array integer: q is 0 times 0;
+    var array integer: prevP is 0 times 0;
+    var array integer: prevQ is 0 times 0;
+  begin
+    if h <= 0 then
+      answer := 0;
+    elsif w <= 200 and h > 2000 then
+      answer := coeffLargeHSmallW(w, h, y);
+    elsif h <= 200 and w > 2000 then
+      answer := coeffLargeWSmallH(w, h, y);
+    else
+      buildPQMod(h, y, w, FALSE, p, q, prevP, prevQ);
+      answer := seriesCoeffMod(p, q, w);
+    end if;
+  end func;
+
+const func integer: eLeqMod (in integer: w, in integer: h) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: t is 0;
+    var integer: s is 0;
+    var integer: sum is 0;
+  begin
+    if h <= 0 then
+      answer := 0;
+    else
+      t := coeffCMod(w, h, 1);
+      s := coeffCMod(w, h, -1);
+      sum := t + s;
+      if sum >= MODULUS then
+        sum -:= MODULUS;
+      end if;
+      answer := (sum * INV2) mod MODULUS;
+    end if;
+  end func;
+
+const func integer: fMod (in integer: w, in integer: h) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: p is 0 times 0;
+    var array integer: q is 0 times 0;
+    var array integer: prevP is 0 times 0;
+    var array integer: prevQ is 0 times 0;
+    var integer: t is 0;
+    var integer: s is 0;
+    var integer: prevT is 0;
+    var integer: prevS is 0;
+    var integer: e1 is 0;
+    var integer: e0 is 0;
+    var integer: sum is 0;
+  begin
+    if (w <= 200 and h > 2000) or (h <= 200 and w > 2000) then
+      e1 := eLeqMod(w, h);
+      e0 := eLeqMod(w, h - 1);
+      answer := e1 - e0;
+      if answer < 0 then
+        answer +:= MODULUS;
+      end if;
+    else
+      buildPQMod(h, 1, w, TRUE, p, q, prevP, prevQ);
+      t := seriesCoeffMod(p, q, w);
+      prevT := seriesCoeffMod(prevP, prevQ, w);
+      buildPQMod(h, -1, w, TRUE, p, q, prevP, prevQ);
+      s := seriesCoeffMod(p, q, w);
+      prevS := seriesCoeffMod(prevP, prevQ, w);
+      sum := t + s;
+      if sum >= MODULUS then
+        sum -:= MODULUS;
+      end if;
+      e1 := (sum * INV2) mod MODULUS;
+      sum := prevT + prevS;
+      if sum >= MODULUS then
+        sum -:= MODULUS;
+      end if;
+      e0 := (sum * INV2) mod MODULUS;
+      answer := e1 - e0;
+      if answer < 0 then
+        answer +:= MODULUS;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: answer is 0;
+  begin
+    check(fMod(4, 2) = 10, "problem 502 example F(4,2)");
+    check(fMod(13, 10) = 50584533, "problem 502 example F(13,10)");
+    check(fMod(10, 13) = 959702255, "problem 502 example F(10,13)");
+    check(fMod(100, 100) = 841913936, "problem 502 example F(100,100)");
+    answer := (fMod(1000000000000, 100) + fMod(10000, 10000) +
+               fMod(100, 1000000000000)) mod MODULUS;
+    check(answer = 749485217, "problem 502");
+    finishTests("problem_502");
+  end func;

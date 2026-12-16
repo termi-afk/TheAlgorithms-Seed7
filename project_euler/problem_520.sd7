@@ -1,0 +1,197 @@
+(********************************************************************)
+(*  Problem 520: Simbers                                           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000123;
+
+const func integer: powMod (in integer: base, in integer: exp) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exp;
+    while e > 0 do
+      if odd(e) then
+        result := (result * b) mod MOD;
+      end if;
+      b := (b * b) mod MOD;
+      e := e >> 1;
+    end while;
+  end func;
+
+const func integer: invMod (in integer: a) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: oldR is MOD;
+    var integer: r is 0;
+    var integer: oldS is 0;
+    var integer: s is 1;
+    var integer: q is 0;
+    var integer: tmp is 0;
+  begin
+    r := a mod MOD;
+    while r <> 0 do
+      q := oldR div r;
+      tmp := oldR - q * r;
+      oldR := r;
+      r := tmp;
+      tmp := oldS - q * s;
+      oldS := s;
+      s := tmp;
+    end while;
+    res := oldS mod MOD;
+  end func;
+
+const func array integer: polyMul (in array integer: p,
+    in array integer: q) is func
+  result
+    var array integer: r is 41 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: idx is 0;
+  begin
+    for i range 1 to 41 do
+      if p[i] <> 0 then
+        for j range 1 to 41 do
+          if q[j] <> 0 then
+            idx := i + j - 21;
+            if idx >= 1 and idx <= 41 then
+              r[idx] := (r[idx] + p[i] * q[j]) mod MOD;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array integer: polyPow (in array integer: p,
+    in integer: n) is func
+  result
+    var array integer: r is 41 times 0;
+  local
+    var integer: k is 1;
+  begin
+    r[21] := 1;
+    for k range 1 to n do
+      r := polyMul(r, p);
+    end for;
+  end func;
+
+var array integer: coshPoly is 41 times 0;
+var array integer: sinhPoly is 41 times 0;
+var array integer: onePlusSinhPoly is 41 times 0;
+var array integer: fPoly is 41 times 0;
+var array integer: gPoly is 41 times 0;
+var boolean: polysReady is FALSE;
+
+const proc: ensurePolys is func
+  local
+    var integer: inv2 is 0;
+  begin
+    if not polysReady then
+      inv2 := invMod(2);
+      coshPoly[22] := inv2;
+      coshPoly[20] := inv2;
+      sinhPoly[22] := inv2;
+      sinhPoly[20] := (MOD - inv2) mod MOD;
+      onePlusSinhPoly[21] := 1;
+      onePlusSinhPoly[22] := inv2;
+      onePlusSinhPoly[20] := (MOD - inv2) mod MOD;
+      fPoly := polyMul(polyPow(coshPoly, 5), polyPow(onePlusSinhPoly, 5));
+      gPoly := polyMul(polyMul(sinhPoly, polyPow(coshPoly, 4)),
+                       polyPow(onePlusSinhPoly, 5));
+      polysReady := TRUE;
+    end if;
+  end func;
+
+const func integer: geomSumStart1 (in integer: t, in integer: n) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: tm is 0;
+    var integer: num is 0;
+  begin
+    if n > 0 then
+      tm := t mod MOD;
+      if tm = 1 then
+        s := n mod MOD;
+      elsif tm = 0 then
+        s := 0;
+      else
+        num := (powMod(tm, n + 1) - tm) mod MOD;
+        s := (num * invMod((tm - 1) mod MOD)) mod MOD;
+      end if;
+    end if;
+  end func;
+
+const func integer: geomSumStart0 (in integer: t, in integer: n) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: tm is 0;
+    var integer: num is 0;
+  begin
+    if n > 0 then
+      tm := t mod MOD;
+      if tm = 1 then
+        s := n mod MOD;
+      else
+        num := (powMod(tm, n) - 1) mod MOD;
+        s := (num * invMod((tm - 1) mod MOD)) mod MOD;
+      end if;
+    end if;
+  end func;
+
+const func integer: Q (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: sumA is 0;
+    var integer: sumC is 0;
+    var integer: i is 1;
+    var integer: coef is 0;
+  begin
+    ensurePolys;
+    for i range 1 to 41 do
+      coef := fPoly[i];
+      if coef <> 0 then
+        sumA := (sumA + coef * geomSumStart1(i - 21, n)) mod MOD;
+      end if;
+    end for;
+    for i range 1 to 41 do
+      coef := gPoly[i];
+      if coef <> 0 then
+        sumC := (sumC + coef * geomSumStart0(i - 21, n)) mod MOD;
+      end if;
+    end for;
+    answer := (sumA - sumC) mod MOD;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+  local
+    var integer: u is 0;
+    var integer: n is 2;
+  begin
+    for u range 1 to 39 do
+      total := (total + Q(n)) mod MOD;
+      n := n * 2;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(Q(7) = 287975, "Q(7) = 287975");
+    check(Q(100) = 123864868, "Q(100) mod MOD");
+    check(solve = 238413705, "problem 520");
+    finishTests("problem_520");
+  end func;

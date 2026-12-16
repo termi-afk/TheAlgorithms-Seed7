@@ -1,0 +1,188 @@
+(********************************************************************)
+(*  GCD sequence                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_443     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const array integer: SMALL_PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19,
+    23, 29, 31, 37);
+const array integer: MR_BASES is [] (2, 325, 9375, 28178, 450775,
+    9780504, 1795265022);
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 0;
+  local
+    var bigInteger: b is 0_;
+    var bigInteger: e is 0_;
+    var bigInteger: m is 0_;
+  begin
+    b := bigInteger(base mod modulus);
+    e := bigInteger(exponent);
+    m := bigInteger(modulus);
+    value := integer(modPow(b, e, m));
+  end func;
+
+const func integer: mulMod (in integer: a, in integer: b,
+    in integer: modulus) is func
+  result
+    var integer: value is 0;
+  begin
+    value := integer((bigInteger(a mod modulus) *
+        bigInteger(b mod modulus)) mod bigInteger(modulus));
+  end func;
+
+const func boolean: isPrime (in integer: value) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: i is 1;
+    var integer: p is 0;
+    var integer: d is 0;
+    var integer: shifts is 0;
+    var integer: x is 0;
+    var integer: base is 0;
+    var integer: j is 0;
+    var boolean: passed is FALSE;
+  begin
+    if value < 2 then
+      prime := FALSE;
+    else
+      i := 1;
+      while i <= length(SMALL_PRIMES) and prime do
+        p := SMALL_PRIMES[i];
+        if value = p then
+          i := length(SMALL_PRIMES) + 1;
+        elsif value mod p = 0 then
+          prime := FALSE;
+        else
+          incr(i);
+        end if;
+      end while;
+      if prime and value > 37 then
+        d := value - 1;
+        shifts := 0;
+        while d mod 2 = 0 do
+          d := d div 2;
+          incr(shifts);
+        end while;
+        i := 1;
+        while i <= length(MR_BASES) and prime do
+          base := MR_BASES[i];
+          if base mod value <> 0 then
+            x := powMod(base, d, value);
+            if x <> 1 and x <> value - 1 then
+              passed := FALSE;
+              j := 1;
+              while j <= shifts - 1 and not passed and x <> 1 do
+                x := mulMod(x, x, value);
+                if x = value - 1 then
+                  passed := TRUE;
+                end if;
+                incr(j);
+              end while;
+              if not passed then
+                prime := FALSE;
+              end if;
+            end if;
+          end if;
+          incr(i);
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func integer: smallestPrimeFactor (in integer: value) is func
+  result
+    var integer: factorResult is 0;
+  local
+    var integer: factor is 5;
+    var integer: delta is 2;
+    var boolean: found is FALSE;
+  begin
+    if isPrime(value) then
+      factorResult := value;
+    elsif value mod 3 = 0 then
+      factorResult := 3;
+    else
+      while factor * factor <= value and not found do
+        if value mod factor = 0 then
+          factorResult := factor;
+          found := TRUE;
+        else
+          factor +:= delta;
+          delta := 6 - delta;
+        end if;
+      end while;
+      if not found then
+        factorResult := value;
+      end if;
+    end if;
+  end func;
+
+const func integer: g (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: current is 13;
+    var integer: index is 0;
+    var integer: structuralIndex is 9;
+    var integer: prime is 0;
+    var integer: nextIndex is 0;
+    var boolean: done is FALSE;
+  begin
+    if n < 9 then
+      current := 13;
+      if n >= 5 then
+        for index range 5 to n do
+          current +:= gcdInt(index, current);
+        end for;
+      end if;
+      answer := current;
+    else
+      structuralIndex := 9;
+      while not done do
+        prime := smallestPrimeFactor(2 * structuralIndex - 1);
+        nextIndex := structuralIndex + (prime - 1) div 2;
+        if nextIndex > n then
+          answer := n + 2 * structuralIndex;
+          done := TRUE;
+        elsif nextIndex = n then
+          answer := 3 * n;
+          done := TRUE;
+        else
+          structuralIndex := nextIndex;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(g(1000) = 2524, "example g(1000)");
+    check(g(1000000) = 2624152, "example g(1000000)");
+    check(g(1000000000000000) = 2744233049300770, "problem 443");
+    finishTests("problem_443");
+  end func;

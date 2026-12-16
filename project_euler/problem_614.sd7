@@ -1,0 +1,140 @@
+(********************************************************************)
+(*  Special Partitions 2                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_614      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(*  The generating function is
+      F(q) = prod (1+q^(4r-3)) (1+q^(4r-1)) (1+q^(4r))
+           = A(q^4) * sum_{t in Z} q^(t(2t-1))
+    where A(x) = prod (1+x^r)/(1-x^r) and
+    A(x) * (1 + 2 sum_{m>=1} (-1)^m x^(m^2)) = 1.
+    Hence a(0) = 1 and
+      a(n) = 2 * sum_{m^2 <= n} (-1)^(m+1) a(n - m^2).
+    P(n) is the coefficient of q^n in A(q^4) * theta(q), and summing
+    P(0..N) gives sum_k a(k) * H(N - 4k), where H(T) counts the
+    generalised hexagonal numbers t(2t-1) <= T.                          *)
+const func integer: solve614 (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxK is 0;
+    var array integer: a is 0 times 0;
+    var array integer: oddOff is 0 times 0;
+    var array integer: evenOff is 0 times 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: sumVal is 0;
+    var integer: i is 0;
+    var array integer: mark is 0 times 0;
+    var array integer: pref is 0 times 0;
+    var integer: run is 0;
+    var integer: k is 0;
+    var integer: h1 is 0;
+    var integer: h2 is 0;
+    var integer: oddLen is 0;
+    var integer: evenLen is 0;
+    var integer: oddCount is 0;
+    var integer: evenCount is 0;
+  begin
+    maxK := limit div 4;
+    a := (maxK + 1) times 0;
+    a[1] := 1;
+    oddOff := 0 times 0;
+    evenOff := 0 times 0;
+    m := 1;
+    while m * m <= maxK do
+      if m mod 2 = 1 then
+        oddOff &:= m * m - 1;
+      else
+        evenOff &:= m * m - 1;
+      end if;
+      incr(m);
+    end while;
+    oddLen := length(oddOff);
+    evenLen := length(evenOff);
+    oddCount := 0;
+    evenCount := 0;
+    for n range 1 to maxK do
+      if oddCount < oddLen and oddOff[oddCount + 1] + 1 = n then
+        incr(oddCount);
+      end if;
+      if evenCount < evenLen and evenOff[evenCount + 1] + 1 = n then
+        incr(evenCount);
+      end if;
+      sumVal := 0;
+      for i range 1 to evenCount do
+        sumVal +:= a[n - oddOff[i]];
+        sumVal -:= a[n - evenOff[i]];
+      end for;
+      if oddCount > evenCount then
+        sumVal +:= a[n - oddOff[oddCount]];
+      end if;
+      a[n + 1] := (2 * sumVal) mod MOD;
+    end for;
+    mark := (limit + 1) times 0;
+    mark[1] := 1;
+    n := 1;
+    h1 := n * (2 * n - 1);
+    while h1 <= limit do
+      mark[h1 + 1] := 1;
+      h2 := n * (2 * n + 1);
+      if h2 <= limit then
+        mark[h2 + 1] := 1;
+      end if;
+      incr(n);
+      h1 := n * (2 * n - 1);
+    end while;
+    pref := (limit + 1) times 0;
+    run := 0;
+    for i range 0 to limit do
+      run +:= mark[i + 1];
+      pref[i + 1] := run;
+    end for;
+    answer := 0;
+    for k range 1 to maxK + 1 do
+      answer := (answer + a[k] * pref[limit - 4 * (k - 1) + 1]) mod MOD;
+    end for;
+    answer := (answer - 1) mod MOD;
+  end func;
+
+(*  Exact partition DP for the statement's small values.  *)
+const proc: brutePartitions (in integer: limit,
+                             inout array integer: dp) is func
+  local
+    var integer: part is 0;
+    var integer: s is 0;
+  begin
+    dp := (limit + 1) times 0;
+    dp[1] := 1;
+    for part range 1 to limit do
+      if part mod 4 <> 2 then
+        for s range limit downto part do
+          dp[s + 1] := (dp[s + 1] + dp[s - part + 1]) mod MOD;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: dp is 0 times 0;
+    var integer: bruteSum is 0;
+    var integer: i is 0;
+  begin
+    brutePartitions(1000, dp);
+    check(dp[11] = 3, "P(10) = 3");
+    check(dp[101] = 37076, "P(100) = 37076");
+    check(dp[1001] = 591419523, "P(1000) mod 1e9+7");
+    bruteSum := 0;
+    for i range 1 to 1000 do
+      bruteSum := (bruteSum + dp[i + 1]) mod MOD;
+    end for;
+    check(solve614(1000) = bruteSum, "cumulative 1..1000 matches DP");
+    check(solve614(10000000) = 130694090, "problem 614");
+    finishTests("problem_614");
+  end func;

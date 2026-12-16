@@ -1,0 +1,573 @@
+(********************************************************************)
+(*  Reflexive Position                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_305/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: maxDigits is 16;
+
+var integer: gM is 0;
+var array integer: gPat is 0 times 0;
+var array integer: gTrans is 0 times 0;
+var array integer: gPow10 is 0 times 0;
+var integer: gA is 1;
+var array integer: gBruteCounts is 0 times 0;
+var integer: gBruteA is 0;
+var array integer: gInternalLen is 0 times 0;
+var integer: gInternalA is 0;
+var integer: gBoundaryA is 0;
+
+(**
+ *  Build the KMP transition table for the current pattern.
+ *  Entry for (state, digit) is stored at state*10 + digit + 1 and
+ *  encodes nextState*2 + matchIncrement.
+ *)
+const proc: buildTrans is func
+  local
+    var array integer: pi is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: state is 0;
+    var integer: dig is 0;
+    var integer: s is 0;
+    var integer: inc is 0;
+  begin
+    pi := gM times 0;
+    j := 0;
+    for i range 2 to gM do
+      while j > 0 and gPat[i] <> gPat[j + 1] do
+        j := pi[j];
+      end while;
+      if gPat[i] = gPat[j + 1] then
+        incr(j);
+      end if;
+      pi[i] := j;
+    end for;
+
+    gTrans := gM * 10 times 0;
+    for state range 0 to gM - 1 do
+      for dig range 0 to 9 do
+        s := state;
+        while s > 0 and gPat[s + 1] <> dig do
+          s := pi[s];
+        end while;
+        if gPat[s + 1] = dig then
+          incr(s);
+        end if;
+        if s = gM then
+          inc := 1;
+          s := pi[gM];
+        else
+          inc := 0;
+        end if;
+        gTrans[state * 10 + dig + 1] := s * 2 + inc;
+      end for;
+    end for;
+  end func;
+
+const proc: buildBruteCounts is func
+  local
+    var integer: n is 0;
+    var integer: state is 0;
+    var integer: total is 0;
+    var integer: tr is 0;
+    var integer: dig is 0;
+    var integer: i is 0;
+    var string: s is "";
+  begin
+    gBruteCounts := gA + 1 times 0;
+    gBruteCounts[1] := 0;
+    state := 0;
+    total := 0;
+    for n range 1 to gA do
+      s := str(n);
+      for i range 1 to length(s) do
+        dig := ord(s[i]) - 48;
+        tr := gTrans[state * 10 + dig + 1];
+        state := tr div 2;
+        total +:= tr mod 2;
+      end for;
+      gBruteCounts[n + 1] := total;
+    end for;
+    gBruteA := gBruteCounts[gA + 1];
+  end func;
+
+(**
+ *  Total matches inside the decimal strings of all d-digit numbers,
+ *  for d = 1 .. maxDigits.
+ *)
+const proc: precomputeInternalLen is func
+  local
+    var integer: d is 0;
+    var integer: stp is 0;
+    var integer: dig is 0;
+    var integer: st is 0;
+    var integer: tr is 0;
+    var integer: ns is 0;
+    var integer: inc is 0;
+    var integer: c is 0;
+    var integer: cm is 0;
+    var integer: sumMatches is 0;
+    var array integer: dpCount is 0 times 0;
+    var array integer: dpMatch is 0 times 0;
+    var array integer: newC is 0 times 0;
+    var array integer: newM is 0 times 0;
+  begin
+    gInternalLen := maxDigits + 1 times 0;
+    for d range 1 to maxDigits do
+      dpCount := gM times 0;
+      dpMatch := gM times 0;
+      for dig range 1 to 9 do
+        tr := gTrans[dig + 1];
+        ns := tr div 2;
+        inc := tr mod 2;
+        dpCount[ns + 1] +:= 1;
+        dpMatch[ns + 1] +:= inc;
+      end for;
+      if d > 1 then
+        for stp range 2 to d do
+          newC := gM times 0;
+          newM := gM times 0;
+          for st range 0 to gM - 1 do
+            c := dpCount[st + 1];
+            if c <> 0 then
+              cm := dpMatch[st + 1];
+              for dig range 0 to 9 do
+                tr := gTrans[st * 10 + dig + 1];
+                ns := tr div 2;
+                inc := tr mod 2;
+                newC[ns + 1] +:= c;
+                newM[ns + 1] +:= cm + c * inc;
+              end for;
+            end if;
+          end for;
+          dpCount := newC;
+          dpMatch := newM;
+        end for;
+      end if;
+      sumMatches := 0;
+      for st range 0 to gM - 1 do
+        sumMatches +:= dpMatch[st + 1];
+      end for;
+      gInternalLen[d] := sumMatches;
+    end for;
+  end func;
+
+(**
+ *  Total occurrences of the pattern inside the decimal strings of
+ *  the numbers 1 .. N.
+ *)
+const func integer: internalUpto (in integer: N) is func
+  result
+    var integer: res is 0;
+  local
+    var string: sN is "";
+    var integer: D is 0;
+    var integer: d is 0;
+    var integer: pos is 0;
+    var integer: lim is 0;
+    var integer: mind is 0;
+    var integer: st is 0;
+    var integer: dig is 0;
+    var integer: tr is 0;
+    var integer: ns is 0;
+    var integer: inc is 0;
+    var integer: c is 0;
+    var integer: cm is 0;
+    var array integer: dpCt is 0 times 0;
+    var array integer: dpMt is 0 times 0;
+    var array integer: dpCl is 0 times 0;
+    var array integer: dpMl is 0 times 0;
+    var array integer: newCt is 0 times 0;
+    var array integer: newMt is 0 times 0;
+    var array integer: newCl is 0 times 0;
+    var array integer: newMl is 0 times 0;
+  begin
+    if N > 0 then
+      sN := str(N);
+      D := length(sN);
+      for d range 1 to D - 1 do
+        res +:= gInternalLen[d];
+      end for;
+
+      dpCt := gM times 0;
+      dpMt := gM times 0;
+      dpCl := gM times 0;
+      dpMl := gM times 0;
+      dpCt[1] := 1;
+
+      for pos range 1 to D do
+        lim := ord(sN[pos]) - 48;
+        newCt := gM times 0;
+        newMt := gM times 0;
+        newCl := gM times 0;
+        newMl := gM times 0;
+        if pos = 1 then
+          mind := 1;
+        else
+          mind := 0;
+        end if;
+
+        for st range 0 to gM - 1 do
+          c := dpCt[st + 1];
+          if c <> 0 then
+            cm := dpMt[st + 1];
+            for dig range mind to lim do
+              tr := gTrans[st * 10 + dig + 1];
+              ns := tr div 2;
+              inc := tr mod 2;
+              if dig = lim then
+                newCt[ns + 1] +:= c;
+                newMt[ns + 1] +:= cm + c * inc;
+              else
+                newCl[ns + 1] +:= c;
+                newMl[ns + 1] +:= cm + c * inc;
+              end if;
+            end for;
+          end if;
+        end for;
+
+        for st range 0 to gM - 1 do
+          c := dpCl[st + 1];
+          if c <> 0 then
+            cm := dpMl[st + 1];
+            for dig range mind to 9 do
+              tr := gTrans[st * 10 + dig + 1];
+              ns := tr div 2;
+              inc := tr mod 2;
+              newCl[ns + 1] +:= c;
+              newMl[ns + 1] +:= cm + c * inc;
+            end for;
+          end if;
+        end for;
+
+        dpCt := newCt;
+        dpMt := newMt;
+        dpCl := newCl;
+        dpMl := newMl;
+      end for;
+
+      for st range 0 to gM - 1 do
+        res +:= dpMt[st + 1] + dpMl[st + 1];
+      end for;
+    end if;
+  end func;
+
+const func integer: countArith (in integer: lo, in integer: hi,
+    in integer: md, in integer: rem) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: first is 0;
+    var integer: delta is 0;
+  begin
+    if hi >= lo then
+      delta := ((rem - lo) mod md + md) mod md;
+      first := lo + delta;
+      if first <= hi then
+        r := 1 + (hi - first) div md;
+      end if;
+    end if;
+  end func;
+
+(**
+ *  Total occurrences spanning exactly one boundary i|i+1 for 1 <= i < N.
+ *)
+const func integer: boundaryUpto (in integer: N) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: maxD is 0;
+    var integer: k is 0;
+    var integer: L is 0;
+    var integer: i is 0;
+    var integer: d is 0;
+    var integer: sufVal is 0;
+    var integer: preVal is 0;
+    var integer: md is 0;
+    var integer: xLo is 0;
+    var integer: xHi is 0;
+    var integer: yLo is 0;
+    var integer: yHi is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: dmax is 0;
+    var integer: dmin is 0;
+    var boolean: allNines is FALSE;
+    var boolean: ok is FALSE;
+  begin
+    if gM > 1 and N > 1 then
+      maxD := length(str(N - 1));
+      for k range 1 to gM - 1 do
+        L := gM - k;
+        if gPat[k + 1] <> 0 then
+          sufVal := 0;
+          for i range 1 to k do
+            sufVal := sufVal * 10 + gPat[i];
+          end for;
+          preVal := 0;
+          for i range k + 1 to gM do
+            preVal := preVal * 10 + gPat[i];
+          end for;
+          md := gPow10[k + 1];
+
+          for d range 1 to maxD do
+            if d >= L then
+              if d = 1 then
+                xLo := 1;
+              else
+                xLo := gPow10[d];
+              end if;
+              xHi := N - 1;
+              if gPow10[d + 1] - 2 < xHi then
+                xHi := gPow10[d + 1] - 2;
+              end if;
+              if xHi >= xLo then
+                yLo := preVal * gPow10[d - L + 1];
+                yHi := (preVal + 1) * gPow10[d - L + 1] - 1;
+                lo := xLo;
+                if yLo - 1 > lo then
+                  lo := yLo - 1;
+                end if;
+                hi := xHi;
+                if yHi - 1 < hi then
+                  hi := yHi - 1;
+                end if;
+                if hi >= lo then
+                  total +:= countArith(lo, hi, md, sufVal);
+                end if;
+              end if;
+            end if;
+          end for;
+
+          allNines := TRUE;
+          for i range 1 to k do
+            if gPat[i] <> 9 then
+              allNines := FALSE;
+            end if;
+          end for;
+          if allNines then
+            ok := (gPat[k + 1] = 1);
+            if k + 2 <= gM then
+              for i range k + 2 to gM do
+                if gPat[i] <> 0 then
+                  ok := FALSE;
+                end if;
+              end for;
+            end if;
+            if ok then
+              dmax := length(str(N)) - 1;
+              dmin := 1;
+              if L - 1 > dmin then
+                dmin := L - 1;
+              end if;
+              if dmax >= dmin then
+                total +:= dmax - dmin + 1;
+              end if;
+            end if;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: countFullConcat (in integer: N) is func
+  result
+    var integer: cnt is 0;
+  begin
+    if N > 0 then
+      if N <= gA then
+        cnt := gBruteCounts[N + 1];
+      else
+        cnt := gBruteA
+             + (internalUpto(N) - gInternalA)
+             + (boundaryUpto(N) - gBoundaryA);
+      end if;
+    end if;
+  end func;
+
+const proc: prefixToN (in integer: P, inout integer: nFull, inout integer: rem) is func
+  local
+    var integer: cum is 0;
+    var integer: d is 1;
+    var integer: start is 1;
+    var integer: blockCount is 0;
+    var integer: blockLen is 0;
+    var integer: r is 0;
+    var integer: tFull is 0;
+    var boolean: found is FALSE;
+  begin
+    nFull := 0;
+    rem := 0;
+    if P > 0 then
+      cum := 0;
+      d := 1;
+      start := 1;
+      found := FALSE;
+      while not found do
+        blockCount := 9 * start;
+        blockLen := blockCount * d;
+        if cum + blockLen < P then
+          cum +:= blockLen;
+          incr(d);
+          start *:= 10;
+        else
+          found := TRUE;
+        end if;
+      end while;
+      r := P - cum;
+      tFull := r div d;
+      rem := r - tFull * d;
+      if tFull = 0 then
+        nFull := start - 1;
+      else
+        nFull := start + tFull - 1;
+      end if;
+    end if;
+  end func;
+
+const func integer: countMatchesInPrefix (in integer: P) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: nFull is 0;
+    var integer: rem is 0;
+    var integer: need is 0;
+    var integer: x is 0;
+    var integer: tlen is 0;
+    var integer: state is 0;
+    var integer: dig is 0;
+    var integer: tr is 0;
+    var integer: add is 0;
+    var integer: i is 0;
+    var string: s is "";
+    var string: tail is "";
+    var string: ext is "";
+    var string: sNext is "";
+    var string: combined is "";
+  begin
+    if P > 0 then
+      prefixToN(P, nFull, rem);
+      cnt := countFullConcat(nFull);
+      if rem <> 0 then
+        need := gM - 1;
+        s := "";
+        if need > 0 and nFull > 0 then
+          x := nFull;
+          while length(s) < need and x >= 1 do
+            s := str(x) & s;
+            decr(x);
+          end while;
+          if length(s) > need then
+            tail := s[length(s) - need + 1 .. length(s)];
+          else
+            tail := s;
+          end if;
+        end if;
+        sNext := str(nFull + 1);
+        if rem >= length(sNext) then
+          ext := sNext;
+        else
+          ext := sNext[1 .. rem];
+        end if;
+        combined := tail & ext;
+        tlen := length(tail);
+        state := 0;
+        add := 0;
+        for i range 1 to length(combined) do
+          dig := ord(combined[i]) - 48;
+          tr := gTrans[state * 10 + dig + 1];
+          state := tr div 2;
+          if (tr mod 2) <> 0 and i > tlen then
+            incr(add);
+          end if;
+        end for;
+        cnt +:= add;
+      end if;
+    end if;
+  end func;
+
+const func integer: countStartsLeq (in integer: L) is func
+  result
+    var integer: cnt is 0;
+  begin
+    cnt := countMatchesInPrefix(L + gM - 1);
+  end func;
+
+(**
+ *  Starting position of the n-th occurrence of str(n) in S.
+ *)
+const func integer: f (in integer: n) is func
+  result
+    var integer: ans is 0;
+  local
+    var string: pattern is "";
+    var integer: i is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    pattern := str(n);
+    gM := length(pattern);
+    gPat := gM times 0;
+    for i range 1 to gM do
+      gPat[i] := ord(pattern[i]) - 48;
+    end for;
+    buildTrans;
+
+    gPow10 := 19 times 1;
+    for i range 2 to 19 do
+      gPow10[i] := gPow10[i - 1] * 10;
+    end for;
+
+    gA := 1;
+    if gM >= 2 then
+      gA := gPow10[gM - 1];
+    end if;
+    buildBruteCounts;
+    precomputeInternalLen;
+    gInternalA := internalUpto(gA);
+    gBoundaryA := boundaryUpto(gA);
+
+    lo := 1;
+    hi := 1;
+    while countStartsLeq(hi) < n do
+      hi *:= 2;
+    end while;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if countStartsLeq(mid) >= n then
+        hi := mid;
+      else
+        lo := mid + 1;
+      end if;
+    end while;
+    ans := lo;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+    var integer: n is 0;
+  begin
+    n := 1;
+    for k range 1 to 13 do
+      n *:= 3;
+      total +:= f(n);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(f(1) = 1, "f(1) = 1");
+    check(f(5) = 81, "f(5) = 81");
+    check(f(12) = 271, "f(12) = 271");
+    check(f(7780) = 111111365, "f(7780) = 111111365");
+    check(solve = 18174995535140, "problem 305");
+    finishTests("problem_305");
+  end func;

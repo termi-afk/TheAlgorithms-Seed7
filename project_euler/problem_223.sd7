@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Almost right-angled triangles I                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_223      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: limit223 is 0;
+var integer: count223 is 0;
+
+const proc: dfs223 (in integer: startA, in integer: startB, in integer: startC) is func
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: z is 0;
+    var integer: t is 0;
+    var boolean: more is TRUE;
+  begin
+    a := startA;
+    b := startB;
+    c := startC;
+    while more do
+      if a + b + c > limit223 then
+        more := FALSE;
+      else
+        incr(count223);
+
+        (* Child via matrix B *)
+        x := a + 2 * b + 2 * c;
+        y := 2 * a + b + 2 * c;
+        z := 2 * a + 2 * b + 3 * c;
+        if x > y then
+          t := x;
+          x := y;
+          y := t;
+        end if;
+        if x + y + z <= limit223 then
+          dfs223(x, y, z);
+        end if;
+
+        (* Child via matrix C; isosceles nodes duplicate the A-child *)
+        if a <> b then
+          x := -a + 2 * b + 2 * c;
+          y := -2 * a + b + 2 * c;
+          z := -2 * a + 2 * b + 3 * c;
+          if x > y then
+            t := x;
+            x := y;
+            y := t;
+          end if;
+          if x + y + z <= limit223 then
+            dfs223(x, y, z);
+          end if;
+        end if;
+
+        (* Child via matrix A, followed iteratively to avoid deep recursion *)
+        x := a - 2 * b + 2 * c;
+        y := 2 * a - b + 2 * c;
+        z := 2 * a - 2 * b + 3 * c;
+        if x > y then
+          t := x;
+          x := y;
+          y := t;
+        end if;
+        if x + y + z <= limit223 then
+          a := x;
+          b := y;
+          c := z;
+        else
+          more := FALSE;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: solve223 (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  begin
+    limit223 := limit;
+    count223 := 0;
+    dfs223(1, 1, 1);
+    dfs223(1, 2, 2);
+    answer := count223;
+  end func;
+
+const func integer: brute223 (in integer: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: a is 1;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: s is 0;
+  begin
+    for a range 1 to limit do
+      for b range a to limit do
+        s := a * a + b * b - 1;
+        c := sqrt(s);
+        if c >= b and c * c = s and a + b + c <= limit then
+          incr(count);
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve223(300) = brute223(300), "self test 300");
+    check(solve223(300) = 263, "small limit 300");
+    check(solve223(25000000) = 61614848, "problem 223");
+    finishTests("problem_223");
+  end func;

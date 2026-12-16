@@ -1,0 +1,261 @@
+(********************************************************************)
+(*  Nested Radicals                                                 *)
+(*  Ported from the Python reference solver: project_euler/problem_880 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+(* Floor integer cube root (n <= 10^15 here, so the search fits). *)
+const func integer: icbrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    if n > 0 then
+      lo := 0;
+      hi := 100000;
+      while lo < hi do
+        mid := (lo + hi + 1) div 2;
+        if mid * mid * mid <= n then
+          lo := mid;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+      root := lo;
+    end if;
+  end func;
+
+(* Floor integer fourth root. *)
+const func integer: iroot4 (in integer: n) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: nextRoot is 0;
+  begin
+    if n > 0 then
+      root := sqrt(sqrt(n));
+      nextRoot := root + 1;
+      while nextRoot * nextRoot * nextRoot * nextRoot <= n do
+        incr(root);
+        nextRoot := root + 1;
+      end while;
+      while root * root * root * root > n do
+        decr(root);
+      end while;
+    end if;
+  end func;
+
+(* cf[n+1] = product p^(v_p(n) mod 3) for 0 <= n <= limit. *)
+const func array integer: cubeFreeTable (in integer: limit) is func
+  result
+    var array integer: cf is 0 times 0;
+  local
+    var array integer: spf is 0 times 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: e is 0;
+    var integer: rem3 is 0;
+  begin
+    spf := (limit + 1) times 0;
+    for i range 0 to limit do
+      spf[i + 1] := i;
+    end for;
+    if limit >= 1 then
+      spf[2] := 1;
+    end if;
+    p := 2;
+    while p * p <= limit do
+      if spf[p + 1] = p then
+        m := p * p;
+        while m <= limit do
+          if spf[m + 1] = m then
+            spf[m + 1] := p;
+          end if;
+          m +:= p;
+        end while;
+      end if;
+      incr(p);
+    end while;
+
+    cf := (limit + 1) times 1;
+    for n range 2 to limit do
+      p := spf[n + 1];
+      m := n div p;
+      e := 1;
+      while m mod p = 0 do
+        m := m div p;
+        incr(e);
+      end while;
+      rem3 := e mod 3;
+      if rem3 = 0 then
+        cf[n + 1] := cf[m + 1];
+      elsif rem3 = 1 then
+        cf[n + 1] := cf[m + 1] * p;
+      else
+        cf[n + 1] := cf[m + 1] * p * p;
+      end if;
+    end for;
+  end func;
+
+(* 1^2 + ... + k^2 modulo modulus, without overflowing an integer. *)
+const func integer: sumsqMod (in integer: k, in integer: modulus) is func
+  result
+    var integer: sq is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    a := k;
+    b := k + 1;
+    c := 2 * k + 1;
+    if a mod 2 = 0 then
+      a := a div 2;
+    else
+      b := b div 2;
+    end if;
+    if a mod 3 = 0 then
+      a := a div 3;
+    elsif b mod 3 = 0 then
+      b := b div 3;
+    else
+      c := c div 3;
+    end if;
+    sq := ((a mod modulus) * (b mod modulus)) mod modulus;
+    sq := (sq * (c mod modulus)) mod modulus;
+  end func;
+
+const func integer: hMod (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: modulus is 0;
+    var integer: bLimit is 0;
+    var integer: maxOddA is 0;
+    var integer: maxEvenA is 0;
+    var integer: cfLimit is 0;
+    var array integer: cf is 0 times 0;
+    var array integer: cf4 is 0 times 0;
+    var integer: b is 0;
+    var integer: a is 0;
+    var integer: aLimit is 0;
+    var integer: cfB is 0;
+    var integer: xBase is 0;
+    var integer: x is 0;
+    var integer: yBase is 0;
+    var integer: yAbs is 0;
+    var integer: maxCoord is 0;
+    var integer: tMax is 0;
+    var integer: halfB is 0;
+    var integer: cf2b is 0;
+  begin
+    modulus := 1031 ** 3 + 2;
+    bLimit := iroot4(4 * limit);
+    maxOddA := (icbrt(limit) - 1) div 4;
+    if maxOddA < 0 then
+      maxOddA := 0;
+    end if;
+    maxEvenA := (icbrt(limit div 4) - 1) div 2;
+    if maxEvenA < 0 then
+      maxEvenA := 0;
+    end if;
+    cfLimit := 2 * bLimit;
+    if 4 * maxOddA > cfLimit then
+      cfLimit := 4 * maxOddA;
+    end if;
+    if maxEvenA > cfLimit then
+      cfLimit := maxEvenA;
+    end if;
+    cf := cubeFreeTable(cfLimit);
+    cf4 := (maxOddA + 1) times 0;
+    for a range 1 to maxOddA do
+      cf4[a] := cf[4 * a + 1];
+    end for;
+
+    (* Odd b *)
+    b := 1;
+    while b <= bLimit do
+      aLimit := (icbrt(limit div b) - b) div 4;
+      cfB := cf[b + 1];
+      a := 1;
+      while a <= aLimit do
+        if gcd(a, b) = 1 and cfB <> cf4[a] then
+          xBase := b + 4 * a;
+          x := b * xBase * xBase * xBase;
+          yBase := a - 2 * b;
+          yAbs := abs(4 * a * yBase * yBase * yBase);
+          maxCoord := x;
+          if yAbs > maxCoord then
+            maxCoord := yAbs;
+          end if;
+          if maxCoord <= limit then
+            tMax := sqrt(limit div maxCoord);
+            total := (total + ((x + yAbs) mod modulus) *
+                sumsqMod(tMax, modulus) mod modulus) mod modulus;
+          end if;
+        end if;
+        incr(a);
+      end while;
+      b +:= 2;
+    end while;
+
+    (* Even b; coprime a is then odd. *)
+    b := 2;
+    while b <= bLimit do
+      halfB := b div 2;
+      aLimit := (icbrt(limit div (2 * b)) - halfB) div 2;
+      cf2b := cf[2 * b + 1];
+      a := 1;
+      while a <= aLimit do
+        if gcd(a, b) = 1 and cf2b <> cf[a + 1] then
+          xBase := halfB + 2 * a;
+          x := 2 * b * xBase * xBase * xBase;
+          yBase := a - 2 * b;
+          yAbs := abs(a * yBase * yBase * yBase);
+          maxCoord := x;
+          if yAbs > maxCoord then
+            maxCoord := yAbs;
+          end if;
+          if maxCoord <= limit then
+            tMax := sqrt(limit div maxCoord);
+            total := (total + ((x + yAbs) mod modulus) *
+                sumsqMod(tMax, modulus) mod modulus) mod modulus;
+          end if;
+        end if;
+        a +:= 2;
+      end while;
+      b +:= 2;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(hMod(1000) = 2535, "H(10^3) = 2535");
+    check(hMod(1000000000000000) = 522095328, "problem 880");
+    finishTests("problem_880");
+  end func;

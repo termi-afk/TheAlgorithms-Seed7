@@ -1,0 +1,283 @@
+(********************************************************************)
+(*  Long products                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_452/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1234567891;
+const integer: SIEVE_MAX is 1000000;
+const integer: MAX_PRIMES is 80000;
+
+var array boolean: isPrime is [0 .. SIEVE_MAX] times FALSE;
+var array integer: piSmall is [0 .. SIEVE_MAX] times 0;
+var array integer: primes is MAX_PRIMES times 0;
+var integer: primeCount is 0;
+var boolean: sieveReady is FALSE;
+
+var hash [integer] integer: phiCache is (hash [integer] integer).value;
+var hash [integer] integer: piCache is (hash [integer] integer).value;
+var hash [integer] integer: sCache is (hash [integer] integer).value;
+
+var array integer: weight is [0 .. 63] times 0;
+var integer: weightOne is 0;
+var integer: maxE is 0;
+
+const func integer: isqrt (in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if value > 0 then
+      while high <= value div high do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if middle <= value div middle then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func integer: iroot (in integer: n, in integer: k) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if n < 2 then
+      root := n;
+    else
+      while (high ** k) <= n do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if (middle ** k) <= n then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exponent;
+    while e > 0 do
+      if (e mod 2) = 1 then
+        result := (result * b) mod MOD;
+      end if;
+      b := (b * b) mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+const proc: initSieve is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: c is 0;
+  begin
+    if not sieveReady then
+      for i range 2 to SIEVE_MAX do
+        isPrime[i] := TRUE;
+      end for;
+      for i range 2 to isqrt(SIEVE_MAX) do
+        if isPrime[i] then
+          for j range i * i to SIEVE_MAX step i do
+            isPrime[j] := FALSE;
+          end for;
+        end if;
+      end for;
+      c := 0;
+      for i range 0 to SIEVE_MAX do
+        if isPrime[i] then
+          c +:= 1;
+          primes[c] := i;
+        end if;
+        piSmall[i] := c;
+      end for;
+      primeCount := c;
+      sieveReady := TRUE;
+    end if;
+  end func;
+
+const func integer: phiCount (in integer: x, in integer: a) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: cacheKey is 0;
+  begin
+    if a = 0 then
+      result := x;
+    elsif a = 1 then
+      result := x - x div 2;
+    elsif a = 2 then
+      result := x - x div 2 - x div 3 + x div 6;
+    else
+      cacheKey := x * 100 + a;
+      if cacheKey in phiCache then
+        result := phiCache[cacheKey];
+      else
+        result := phiCount(x, a - 1) -
+                  phiCount(x div primes[a], a - 1);
+        phiCache @:= [cacheKey] result;
+      end if;
+    end if;
+  end func;
+
+const func integer: primePi (in integer: n) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: w is 0;
+    var integer: lim is 0;
+  begin
+    if n < SIEVE_MAX then
+      result := piSmall[n];
+    elsif n in piCache then
+      result := piCache[n];
+    else
+      a := primePi(iroot(n, 4));
+      b := primePi(isqrt(n));
+      c := primePi(iroot(n, 3));
+
+      result := phiCount(n, a) + ((b + a - 2) * (b - a + 1)) div 2;
+
+      for i range a to b - 1 do
+        p := primes[i + 1];
+        w := n div p;
+        result -:= primePi(w);
+        if i < c then
+          lim := primePi(isqrt(w));
+          for j range i to lim - 1 do
+            result -:= primePi(w div primes[j + 1]) - j;
+          end for;
+        end if;
+      end for;
+      piCache @:= [n] result;
+    end if;
+  end func;
+
+const func integer: summatory (in integer: limit, in integer: idx) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: cacheKey is 0;
+    var integer: p0 is 0;
+    var integer: cnt is 0;
+    var integer: root is 0;
+    var integer: cntLarge is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: pe is 0;
+    var integer: e is 0;
+  begin
+    if limit < 2 then
+      result := 1;
+    else
+      cacheKey := limit * 100000 + idx;
+      if cacheKey in sCache then
+        result := sCache[cacheKey];
+      else
+        if idx >= primeCount then
+          result := 1;
+        else
+          p0 := primes[idx + 1];
+          if p0 > limit then
+            result := 1;
+          elsif p0 * p0 > limit then
+            cnt := primePi(limit) - primePi(p0 - 1);
+            result := (1 + (cnt mod MOD) * weightOne) mod MOD;
+          else
+            result := 1;
+            root := isqrt(limit);
+            cntLarge := primePi(limit) - primePi(root);
+            result := (result + (cntLarge mod MOD) * weightOne) mod MOD;
+
+            i := idx;
+            while i < primeCount and primes[i + 1] <= root do
+              p := primes[i + 1];
+              pe := p;
+              e := 1;
+              while pe <= limit and e <= maxE do
+                result := (result +
+                          weight[e] * summatory(limit div pe, i + 1)) mod MOD;
+                e +:= 1;
+                if e <= maxE then
+                  pe := pe * p;
+                end if;
+              end while;
+              i +:= 1;
+            end while;
+          end if;
+        end if;
+        sCache @:= [cacheKey] result;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: e is 0;
+    var integer: cur is 0;
+    var integer: tmp is 0;
+  begin
+    initSieve();
+    sCache := (hash [integer] integer).value;
+    maxE := 0;
+    tmp := n;
+    while tmp >= 2 do
+      tmp := tmp div 2;
+      maxE +:= 1;
+    end while;
+    weight[0] := 1;
+    cur := 1;
+    for e range 1 to maxE do
+      cur := (cur * ((n + e - 1) mod MOD)) mod MOD;
+      cur := (cur * modPow(e, MOD - 2)) mod MOD;
+      weight[e] := cur;
+    end for;
+    weightOne := weight[1];
+    answer := summatory(n, 0);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10) = 571, "solve(10) = 571");
+    check(solve(1000000) = 252903833, "solve(10^6) = 252903833");
+    check(solve(1000000000) = 345558983, "problem 452");
+    finishTests("problem_452");
+  end func;

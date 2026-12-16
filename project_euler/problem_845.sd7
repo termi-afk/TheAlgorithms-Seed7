@@ -1,0 +1,168 @@
+(********************************************************************)
+(*  Prime Digit Sum - Project Euler 845                             *)
+(*                                                                  *)
+(*  D(n) is the n-th positive integer whose digit sum is prime.      *)
+(*  Digit-sum DP counts numbers of a fixed length with prime digit   *)
+(*  sum; the k-th such number of a length is then built digit by     *)
+(*  digit.                                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MAX_LEN is 25;
+const integer: MAX_SUM is 9 * MAX_LEN;
+
+var array boolean: isPrime is MAX_SUM + 1 times FALSE;
+var array array bigInteger: digitCounts is 0 times (0 times 0_);
+
+(* isPrime[s + 1] tells whether s is prime, for 0 <= s <= MAX_SUM. *)
+const proc: buildSieve is func
+  local
+    var integer: p is 0;
+    var integer: start is 0;
+  begin
+    isPrime := (MAX_SUM + 1) times TRUE;
+    isPrime[1] := FALSE;
+    isPrime[2] := FALSE;
+    for p range 2 to 15 do
+      if isPrime[p + 1] then
+        start := p * p;
+        while start <= MAX_SUM do
+          isPrime[start + 1] := FALSE;
+          start +:= p;
+        end while;
+      end if;
+    end for;
+  end func;
+
+(* digitCounts[L + 1][s + 1] = number of length-L digit strings
+   (leading zeros allowed) whose digit sum is s. *)
+const proc: buildDigitCounts is func
+  local
+    var bigInteger: total is 0_;
+    var integer: digLen is 0;
+    var integer: s is 0;
+    var integer: d is 0;
+  begin
+    digitCounts := (MAX_LEN + 1) times ((MAX_SUM + 1) times 0_);
+    digitCounts[1][1] := 1_;
+    for digLen range 1 to MAX_LEN do
+      for s range 0 to 9 * digLen do
+        total := 0_;
+        for d range 0 to 9 do
+          if s >= d then
+            total +:= digitCounts[digLen][s - d + 1];
+          end if;
+        end for;
+        digitCounts[digLen + 1][s + 1] := total;
+      end for;
+    end for;
+  end func;
+
+const func bigInteger: countLenPrimeDigitSum (in integer: digLen) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: rem is 0;
+    var integer: first is 0;
+    var integer: tailSum is 0;
+  begin
+    if digLen <= 0 then
+      total := 0_;
+    elsif digLen = 1 then
+      for first range 1 to 9 do
+        if isPrime[first + 1] then
+          total +:= 1_;
+        end if;
+      end for;
+    else
+      rem := digLen - 1;
+      for first range 1 to 9 do
+        for tailSum range 0 to 9 * rem do
+          if isPrime[first + tailSum + 1] then
+            total +:= digitCounts[rem + 1][tailSum + 1];
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func integer: kthLenNumber (in integer: digLen, in integer: k0) is func
+  result
+    var integer: number is 0;
+  local
+    var bigInteger: k is 0_;
+    var bigInteger: cnt is 0_;
+    var integer: prefixSum is 0;
+    var integer: rem is 0;
+    var integer: firstDigit is 0;
+    var integer: pos is 0;
+    var integer: d is 0;
+    var integer: tailSum is 0;
+    var integer: chosen is -1;
+  begin
+    k := bigInteger(k0);
+    prefixSum := 0;
+    number := 0;
+    for pos range 1 to digLen do
+      rem := digLen - pos;
+      if pos = 1 then
+        firstDigit := 1;
+      else
+        firstDigit := 0;
+      end if;
+      chosen := -1;
+      for d range firstDigit to 9 do
+        cnt := 0_;
+        for tailSum range 0 to 9 * rem do
+          if isPrime[prefixSum + d + tailSum + 1] then
+            cnt +:= digitCounts[rem + 1][tailSum + 1];
+          end if;
+        end for;
+        if chosen = -1 then
+          if k > cnt then
+            k := k - cnt;
+          else
+            chosen := d;
+          end if;
+        end if;
+      end for;
+      prefixSum +:= chosen;
+      number := number * 10 + chosen;
+    end for;
+  end func;
+
+const func integer: D (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: remaining is 0;
+    var integer: digLen is 0;
+    var bigInteger: cnt is 0_;
+    var boolean: found is FALSE;
+  begin
+    buildSieve;
+    buildDigitCounts;
+    remaining := n;
+    digLen := 1;
+    while digLen <= MAX_LEN and not found do
+      cnt := countLenPrimeDigitSum(digLen);
+      if bigInteger(remaining) > cnt then
+        remaining := remaining - integer(cnt);
+        incr(digLen);
+      else
+        res := kthLenNumber(digLen, remaining);
+        found := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(D(61) = 157, "D(61)");
+    check(D(100000000) = 403539364, "D(10^8)");
+    check(D(10000000000000000) = 45009328011709400, "problem 845");
+    finishTests("problem_845");
+  end func;

@@ -1,0 +1,74 @@
+(********************************************************************)
+(*  The Race                                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_232      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: WIN1 is 0.5;
+const float: LOSE1 is 0.5;
+
+const func float: twoWins (in integer: needOne, in integer: needTwo,
+                           in integer: maxScore,
+                           inout array float: cache) is func
+  result
+    var float: best is 0.0;
+  local
+    var integer: idx is 0;
+    var integer: bet is 1;
+    var integer: nextTwo is 0;
+    var float: win2 is 0.0;
+    var float: lose2 is 0.0;
+    var float: current is 0.0;
+  begin
+    if needTwo = 0 then
+      best := 1.0;
+    elsif needOne = 0 then
+      best := 0.0;
+    else
+      idx := (needOne - 1) * maxScore + (needTwo - 1) + 1;
+      if cache[idx] >= 0.0 then
+        best := cache[idx];
+      else
+        best := 0.0;
+        repeat
+          win2 := 0.5 / flt(bet);
+          lose2 := 1.0 - win2;
+          if needTwo < bet then
+            nextTwo := 0;
+          else
+            nextTwo := needTwo - bet;
+          end if;
+          current := (WIN1 * win2 * twoWins(needOne - 1, nextTwo, maxScore, cache)
+                    + LOSE1 * win2 * twoWins(needOne, nextTwo, maxScore, cache)
+                    + WIN1 * lose2 * twoWins(needOne - 1, needTwo, maxScore, cache))
+                    / (1.0 - LOSE1 * lose2);
+          if best < current then
+            best := current;
+          end if;
+          bet := bet * 2;
+        until nextTwo = 0;
+        cache[idx] := best;
+      end if;
+    end if;
+  end func;
+
+const func float: solve (in integer: maxScore) is func
+  result
+    var float: result is 0.0;
+  local
+    var array float: cache is 0 times 0.0;
+  begin
+    cache := maxScore * maxScore times -1.0;
+    result := WIN1 * twoWins(maxScore - 1, maxScore, maxScore, cache) +
+              LOSE1 * twoWins(maxScore, maxScore, maxScore, cache);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(solve(100) - 0.83648556) < 1.0e-8, "problem 232");
+    finishTests("problem_232");
+  end func;

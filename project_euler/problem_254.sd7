@@ -1,0 +1,275 @@
+(********************************************************************)
+(*  Sums of Digit Factorials                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_254      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const array integer: FACT is [] (1, 1, 2, 6, 24, 120, 720, 5040, 40320, 362880);
+const integer: FACT9 is 362880;
+const integer: LOW_LIMIT is 1000000 + 362880 - 1;
+const integer: MASK19 is 1 << 19;
+
+var array integer: lowDs is (LOW_LIMIT + 2) times 0;
+var array array integer: buckets is 9 times (0 times 0);
+
+const func integer: digitSum (in integer: n) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := n;
+    while x > 0 do
+      s +:= x mod 10;
+      x := x div 10;
+    end while;
+  end func;
+
+const func integer: digitFactorialSum (in integer: n) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := n;
+    while x > 0 do
+      s +:= FACT[(x mod 10) + 1];
+      x := x div 10;
+    end while;
+  end func;
+
+const func integer: sf (in integer: n) is func
+  result
+    var integer: s is 0;
+  begin
+    s := digitSum(digitFactorialSum(n));
+  end func;
+
+const func integer: minNumberWithDigitSum (in integer: s) is func
+  result
+    var integer: n is 0;
+  local
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: p is 0;
+  begin
+    q := s div 9;
+    r := s mod 9;
+    p := 10 ** q;
+    if r = 0 then
+      n := p - 1;
+    else
+      n := (r + 1) * p - 1;
+    end if;
+  end func;
+
+const proc: buildTables is func
+  local
+    var integer: n is 0;
+    var integer: r is 0;
+    var integer: x is 0;
+    var integer: d is 0;
+    var integer: dl is 0;
+    var integer: code is 0;
+    var integer: packed is 0;
+    var integer: m is 0;
+    var array integer: a is 9 times 0;
+  begin
+    lowDs[1] := 0;
+    for n range 1 to LOW_LIMIT do
+      lowDs[n + 1] := lowDs[(n div 10) + 1] + (n mod 10);
+    end for;
+
+    for r range 0 to FACT9 - 1 do
+      x := r;
+      for d range 8 downto 1 do
+        a[d] := x div FACT[d + 1];
+        x := x mod FACT[d + 1];
+      end for;
+      dl := 0;
+      for d range 1 to 8 do
+        dl +:= a[d];
+      end for;
+      code := dl;
+      for d range 1 to 8 do
+        code := code * 9 + (8 - a[d]);
+      end for;
+      packed := (code << 19) + r;
+      m := (r mod 9) + 1;
+      buckets[m] &:= [] (packed);
+    end for;
+
+    for m range 1 to 9 do
+      buckets[m] := sort(buckets[m]);
+      for n range 1 to length(buckets[m]) do
+        buckets[m][n] := buckets[m][n] mod MASK19;
+      end for;
+    end for;
+  end func;
+
+const func integer: solve254 (in integer: limitI) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+    var integer: kmin is 0;
+    var integer: qmin is 0;
+    var integer: delta is 0;
+    var integer: q is 0;
+    var integer: base is 0;
+    var integer: high is 0;
+    var integer: low is 0;
+    var integer: sumHigh is 0;
+    var integer: sumHigh1 is 0;
+    var integer: need0 is 0;
+    var integer: need1 is 0;
+    var integer: residue is 0;
+    var integer: foundR is 0;
+    var integer: idx is 0;
+    var integer: bLen is 0;
+    var integer: r is 0;
+    var integer: t is 0;
+    var integer: x is 0;
+    var integer: d is 0;
+    var integer: lenTotal is 0;
+    var integer: sg is 0;
+    var integer: bestLen is 0;
+    var integer: bestSG is 0;
+    var integer: bestQ is 0;
+    var boolean: better is FALSE;
+    var boolean: decided is FALSE;
+    var array integer: bucket is 0 times 0;
+    var array integer: curA is 9 times 0;
+    var array integer: bestA is 9 times 0;
+  begin
+    for i range 1 to limitI do
+      kmin := minNumberWithDigitSum(i);
+      qmin := kmin div FACT9;
+
+      bestLen := -1;
+      bestSG := 0;
+      bestQ := 0;
+      for d range 1 to 8 do
+        bestA[d] := 0;
+      end for;
+
+      residue := i mod 9;
+      bucket := buckets[residue + 1];
+      bLen := length(bucket);
+
+      for delta range 0 to 36 do
+        q := qmin + delta;
+        if not (bestLen >= 0 and q >= bestLen) then
+        base := q * FACT9;
+        high := base div 1000000;
+        low := base mod 1000000;
+        sumHigh := digitSum(high);
+        sumHigh1 := digitSum(high + 1);
+
+        need0 := i - sumHigh;
+        if need0 < 0 or need0 > 54 then
+          need0 := -1;
+        end if;
+        need1 := i - sumHigh1;
+        if need1 < 0 or need1 > 54 then
+          need1 := -1;
+        end if;
+
+        foundR := -1;
+        idx := 1;
+        while idx <= bLen and foundR < 0 do
+          r := bucket[idx];
+          t := low + r;
+          if t < 1000000 then
+            if need0 >= 0 and lowDs[t + 1] = need0 then
+              foundR := r;
+            end if;
+          else
+            if need1 >= 0 and lowDs[t - 1000000 + 1] = need1 then
+              foundR := r;
+            end if;
+          end if;
+          incr(idx);
+        end while;
+
+        if foundR >= 0 then
+          x := foundR;
+          for d range 8 downto 1 do
+            curA[d] := x div FACT[d + 1];
+            x := x mod FACT[d + 1];
+          end for;
+          lenTotal := q;
+          sg := 0;
+          for d range 1 to 8 do
+            lenTotal +:= curA[d];
+            sg +:= d * curA[d];
+          end for;
+
+          if bestLen < 0 or lenTotal < bestLen then
+            better := TRUE;
+          elsif lenTotal = bestLen then
+            decided := FALSE;
+            better := FALSE;
+            d := 1;
+            while d <= 8 and not decided do
+              if curA[d] <> bestA[d] then
+                better := curA[d] > bestA[d];
+                decided := TRUE;
+              else
+                incr(d);
+              end if;
+            end while;
+            if not decided and q <> bestQ then
+              better := q > bestQ;
+            end if;
+          else
+            better := FALSE;
+          end if;
+
+          if better then
+            bestLen := lenTotal;
+            bestSG := sg + 9 * q;
+            bestQ := q;
+            for d range 1 to 8 do
+              bestA[d] := curA[d];
+            end for;
+          end if;
+        end if;
+        end if;
+      end for;
+
+      total +:= bestSG;
+    end for;
+  end func;
+
+const func integer: findG (in integer: target, in integer: limit) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: n is 1;
+  begin
+    while n <= limit and found = 0 do
+      if sf(n) = target then
+        found := n;
+      end if;
+      incr(n);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(digitFactorialSum(342) = 32, "f(342)");
+    check(sf(342) = 5, "sf(342)");
+    check(sf(25) = 5, "sf(25)");
+    check(findG(5, 1000) = 25, "g(5)=25");
+    check(findG(20, 1000000) = 267, "g(20)=267");
+    check(digitSum(25) = 7, "sg(5)=7");
+
+    buildTables();
+    check(solve254(20) = 156, "sum sg(1..20)");
+    check(solve254(150) = 8184523820510, "problem 254");
+    finishTests("problem_254");
+  end func;

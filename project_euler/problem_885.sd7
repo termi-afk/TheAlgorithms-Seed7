@@ -1,0 +1,97 @@
+(********************************************************************)
+(*  Sorted Digits                                                   *)
+(*  Ported from the Python reference solver: project_euler/problem_885 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1123455689;
+
+(* Modular exponentiation. *)
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: factor is 1;
+    var integer: rest is 0;
+  begin
+    factor := base mod modulus;
+    rest := exponent;
+    while rest > 0 do
+      if rest mod 2 = 1 then
+        power := (power * factor) mod modulus;
+      end if;
+      factor := (factor * factor) mod modulus;
+      rest := rest div 2;
+    end while;
+  end func;
+
+(* Modular inverse via the extended Euclidean algorithm. *)
+const func integer: modInverse (in integer: a, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: oldR is 0;
+    var integer: r is 0;
+    var integer: oldS is 1;
+    var integer: s is 0;
+    var integer: quotient is 0;
+    var integer: rest is 0;
+  begin
+    oldR := a mod modulus;
+    r := modulus;
+    oldS := 1;
+    s := 0;
+    while r <> 0 do
+      quotient := oldR div r;
+      rest := oldR - quotient * r;
+      oldR := r;
+      r := rest;
+      rest := oldS - quotient * s;
+      oldS := s;
+      s := rest;
+    end while;
+    inverse := oldS mod modulus;
+  end func;
+
+(* S(n) computed exactly (only used for small n). *)
+const func integer: sExact (in integer: digits) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+  begin
+    total := 0;
+    for k range 1 to 9 do
+      total +:= (10 + 9 * k) ** digits;
+    end for;
+    total -:= 9 * (10 ** digits);
+    total := total div 9;
+  end func;
+
+(* S(n) modulo MOD using the closed form
+   S(n) = (sum_{k=1..9} (10+9k)^n - 9*10^n) / 9. *)
+const func integer: sMod (in integer: digits) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+  begin
+    total := 0;
+    for k range 1 to 9 do
+      total := (total + powMod(10 + 9 * k, digits, MOD)) mod MOD;
+    end for;
+    total := (total - 9 * powMod(10, digits, MOD)) mod MOD;
+    total := (total * modInverse(9, MOD)) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(sExact(1) = 45, "S(1) = 45");
+    check(sExact(5) = 1543545675, "S(5) = 1543545675");
+    check(sMod(1) = 45, "S(1) modulo");
+    check(sMod(18) = 827850196, "problem 885");
+    finishTests("problem_885");
+  end func;

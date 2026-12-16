@@ -1,0 +1,231 @@
+(********************************************************************)
+(*  Geoboard Shapes                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_514                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: rest is 0;
+    var integer: temp is 0;
+  begin
+    divisor := abs(a);
+    rest := abs(b);
+    while rest <> 0 do
+      temp := divisor mod rest;
+      divisor := rest;
+      rest := temp;
+    end while;
+  end func;
+
+const func float: expectedArea (in integer: n) is func
+  result
+    var float: area is 0.0;
+  local
+    var integer: m is 0;
+    var integer: totalPoints is 0;
+    var float: p is 0.0;
+    var float: q is 0.0;
+    var float: p2 is 0.0;
+    var float: totalCrossScaled is 0.0;
+    var array float: qpow is 0 times 0.0;
+    var array float: oneMinusQpow is 0 times 0.0;
+    var array float: qpowSmall is 0 times 0.0;
+    var array float: p2S is 0 times 0.0;
+    var array array integer: kyTable is 0 times 0 times 0;
+    var array array integer: kxTable is 0 times 0 times 0;
+    var array array integer: ayoffTable is 0 times 0 times 0;
+    var array integer: row is 0 times 0;
+    var array integer: dummyRow is 0 times 0;
+    var array integer: kxRow is 0 times 0;
+    var array integer: ayRow is 0 times 0;
+    var array integer: kxA is 0 times 0;
+    var array integer: ayA is 0 times 0;
+    var array integer: counts is 0 times 0;
+    var integer: idx is 0;
+    var integer: b is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: a is 0;
+    var integer: d is 0;
+    var integer: L is 0;
+    var integer: above is 0;
+    var integer: below is 0;
+    var integer: k0 is 0;
+    var integer: kValue is 0;
+    var integer: mult is 4;
+    var integer: rCount is 0;
+    var integer: x0 is 0;
+    var integer: y0 is 0;
+    var integer: ky is 0;
+    var integer: kxBase is 0;
+    var integer: bx is 0;
+    var integer: cnt is 0;
+    var integer: minT is 0;
+    var float: sValue is 0.0;
+    var float: dirSum is 0.0;
+    var float: coeffL is 0.0;
+  begin
+    if n < 0 then
+      area := 0.0;
+    else
+      m := n + 1;
+      if m = 1 then
+        area := 0.0;
+      else
+        p := 1.0 / flt(m);
+        q := 1.0 - p;
+        totalPoints := m * m;
+
+        qpow := (totalPoints + 1) times 0.0;
+        qpow[1] := 1.0;
+        for idx range 1 to totalPoints do
+          qpow[idx + 1] := qpow[idx] * q;
+        end for;
+
+        oneMinusQpow := (totalPoints + 1) times 0.0;
+        for idx range 1 to totalPoints + 1 do
+          oneMinusQpow[idx] := 1.0 - qpow[idx];
+        end for;
+
+        kyTable := (n + 1) times 0 times 0;
+        dummyRow := m times 1000000000;
+        kyTable[1] := dummyRow;
+        for b range 1 to n do
+          row := m times 0;
+          for y range 0 to n do
+            row[y + 1] := (n - y) div b;
+          end for;
+          kyTable[b + 1] := row;
+        end for;
+
+        kxTable := (n + 1) times 0 times 0;
+        ayoffTable := (n + 1) times 0 times 0;
+        for a range 1 to n do
+          kxRow := m times 0;
+          ayRow := m times 0;
+          for x range 0 to n do
+            kxRow[x + 1] := (n - x) div a;
+          end for;
+          for y range 0 to n do
+            ayRow[y + 1] := a * (n - y);
+          end for;
+          kxTable[a + 1] := kxRow;
+          ayoffTable[a + 1] := ayRow;
+        end for;
+
+        qpowSmall := (m + 1) times 0.0;
+        qpowSmall[1] := 1.0;
+        for idx range 1 to m do
+          qpowSmall[idx + 1] := qpowSmall[idx] * q;
+        end for;
+        p2 := p * p;
+        p2S := (m + 1) times 0.0;
+        for L range 2 to m do
+          sValue := 0.0;
+          for d range 1 to L - 1 do
+            sValue +:= flt(d * (L - d)) * qpowSmall[d];
+          end for;
+          p2S[L + 1] := p2 * sValue;
+        end for;
+
+        totalCrossScaled := 0.0;
+
+        for a range 1 to n do
+          kxA := kxTable[a + 1];
+          ayA := ayoffTable[a + 1];
+          for b range 0 to a do
+            if gcd(a, b) = 1 and not (b = 0 and a <> 1) then
+              if b = 0 or a = b then
+                mult := 4;
+              else
+                mult := 8;
+              end if;
+
+              if b = 0 then
+                above := 0;
+                dirSum := 0.0;
+                minT := -a * n;
+                k0 := 4 * minT - 2 * n * (b - a);
+                kValue := 4 * (n - 0) + k0;
+                L := m;
+                coeffL := p2S[L + 1];
+                for y range 0 to n do
+                  below := totalPoints - above - L;
+                  dirSum +:= qpow[above + 1] * oneMinusQpow[below + 1] *
+                              flt(kValue) * coeffL;
+                  above +:= L;
+                  kValue -:= 4;
+                end for;
+                totalCrossScaled +:= flt(mult) * dirSum;
+              else
+                rCount := n * (a + b) + 1;
+                counts := rCount times 0;
+
+                for x0 range 0 to a - 1 do
+                  kxBase := kxA[x0 + 1];
+                  bx := b * x0;
+                  for y0 range 0 to n do
+                    ky := kyTable[b + 1][y0 + 1];
+                    if ky > kxBase then
+                      L := 1 + kxBase;
+                    else
+                      L := 1 + ky;
+                    end if;
+                    counts[bx + ayA[y0 + 1] + 1] := L;
+                  end for;
+                end for;
+
+                for x0 range a to n do
+                  kxBase := kxA[x0 + 1];
+                  bx := b * x0;
+                  for y0 range 0 to b - 1 do
+                    ky := kyTable[b + 1][y0 + 1];
+                    if ky > kxBase then
+                      L := 1 + kxBase;
+                    else
+                      L := 1 + ky;
+                    end if;
+                    counts[bx + ayA[y0 + 1] + 1] := L;
+                  end for;
+                end for;
+
+                above := 0;
+                k0 := 4 * (-a * n) - 2 * n * (b - a);
+                kValue := 4 * (rCount - 1) + k0;
+                dirSum := 0.0;
+                for idx range rCount - 1 downto 0 do
+                  cnt := counts[idx + 1];
+                  if cnt <> 0 then
+                    below := totalPoints - above - cnt;
+                    dirSum +:= qpow[above + 1] * oneMinusQpow[below + 1] *
+                                flt(kValue) * p2S[cnt + 1];
+                    above +:= cnt;
+                  end if;
+                  kValue -:= 4;
+                end for;
+                totalCrossScaled +:= flt(mult) * dirSum;
+              end if;
+            end if;
+          end for;
+        end for;
+
+        area := totalCrossScaled / 8.0;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check((expectedArea(1) digits 5) = "0.18750", "expected area 1");
+    check((expectedArea(2) digits 5) = "0.94335", "expected area 2");
+    check((expectedArea(10) digits 5) = "55.03013", "expected area 10");
+    check((expectedArea(100) digits 5) = "8986.86698", "problem 514");
+    finishTests("problem_514");
+  end func;

@@ -1,0 +1,247 @@
+(********************************************************************)
+(*  Square Prime Factors II                                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_633     *)
+(*                                                                  *)
+(*  c_k^infinity is the coefficient of x^k in                        *)
+(*      prod_p ((1 - 1/p^2) + x/p^2) = (6/pi^2) * prod_p (1 + r_p x) *)
+(*  with r_p = 1/(p^2 - 1), computed by a DP over the primes.        *)
+(*  The finite-N table is verified via C_k(N) = sum over b of        *)
+(*  Q(N div b^2) for omega(b) = k (n = a * b^2, a squarefree).       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "math.s7i";
+  include "float.s7i";
+
+var array integer: muList is 0 times 0;
+var array integer: omegaList is 0 times 0;
+
+const func array integer: primesUpto (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: size is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+  begin
+    if limit >= 2 then
+      primes &:= 2;
+    end if;
+    if limit >= 3 then
+      size := (limit + 1) div 2;
+      composite := size times FALSE;
+      composite[1] := TRUE;
+      p := 3;
+      while p * p <= limit do
+        if not composite[(p + 1) div 2] then
+          m := p * p;
+          while m <= limit do
+            composite[(m + 1) div 2] := TRUE;
+            m +:= 2 * p;
+          end while;
+        end if;
+        p +:= 2;
+      end while;
+      for idx range 2 to size do
+        if not composite[idx] then
+          primes &:= 2 * idx - 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: buildMuOmega (in integer: limit) is func
+  local
+    var array integer: primes is 0 times 0;
+    var array boolean: squarefree is 0 times FALSE;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: i is 0;
+  begin
+    primes := primesUpto(limit);
+    omegaList := (limit + 1) times 0;
+    squarefree := (limit + 1) times TRUE;
+    for p range primes do
+      for m range p to limit step p do
+        incr(omegaList[m + 1]);
+      end for;
+      if p * p <= limit then
+        for m range p * p to limit step p * p do
+          squarefree[m + 1] := FALSE;
+        end for;
+      end if;
+    end for;
+    muList := (limit + 1) times 0;
+    for i range 1 to limit do
+      if squarefree[i + 1] then
+        if omegaList[i + 1] mod 2 = 0 then
+          muList[i + 1] := 1;
+        else
+          muList[i + 1] := -1;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* Number of squarefree integers <= m. *)
+const func integer: squarefreeCount (in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: r is 0;
+    var integer: i is 0;
+  begin
+    if m > 0 then
+      r := sqrt(m);
+      for i range 1 to r do
+        total +:= muList[i + 1] * (m div (i * i));
+      end for;
+    end if;
+  end func;
+
+const func array integer: CkCounts (in integer: n, in integer: maxK) is func
+  result
+    var array integer: c is 0 times 0;
+  local
+    var integer: bmax is 0;
+    var integer: b is 0;
+    var integer: w is 0;
+  begin
+    c := (maxK + 1) times 0;
+    bmax := sqrt(n);
+    for b range 1 to bmax do
+      w := omegaList[b + 1];
+      if w <= maxK then
+        c[w + 1] +:= squarefreeCount(n div (b * b));
+      end if;
+    end for;
+  end func;
+
+const proc: checkRow (in integer: n, in integer: e0, in integer: e1,
+                      in integer: e2, in integer: e3,
+                      in integer: e4) is func
+  local
+    var array integer: c is 0 times 0;
+  begin
+    c := CkCounts(n, 8);
+    check(c[1] = e0 and c[2] = e1 and c[3] = e2 and c[4] = e3 and c[5] = e4,
+          "C_k row for N = " <& str(n));
+  end func;
+
+const func array integer: squarePrimeFactors (in integer: n) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: x is 0;
+    var integer: p is 2;
+    var integer: count is 0;
+  begin
+    x := n;
+    while p * p <= x do
+      if x mod p = 0 then
+        count := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(count);
+        end while;
+        if count >= 2 then
+          factors &:= p;
+        end if;
+      end if;
+      if p = 2 then
+        p := 3;
+      else
+        p +:= 2;
+      end if;
+    end while;
+  end func;
+
+const func float: cInfty (in integer: k) is func
+  result
+    var float: value is 0.0;
+  local
+    var array float: coeff is 0 times 0.0;
+    var array integer: primes is 0 times 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var float: r is 0.0;
+  begin
+    primes := primesUpto(10000000);
+    coeff := (k + 1) times 0.0;
+    coeff[1] := 1.0;
+    for p range primes do
+      r := 1.0 / (float(p) * float(p) - 1.0);
+      for j range k downto 1 do
+        coeff[j + 1] +:= coeff[j] * r;
+      end for;
+    end for;
+    value := 6.0 / (PI * PI) * coeff[k + 1];
+  end func;
+
+const func string: formatScientific5 (in float: x) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: exponent is 0;
+    var float: lg is 0.0;
+    var float: mantissa is 0.0;
+    var float: power is 1.0;
+    var integer: scaled is 0;
+    var integer: whole is 0;
+    var integer: frac is 0;
+    var string: fracStr is "";
+    var integer: i is 0;
+  begin
+    lg := log10(x);
+    exponent := trunc(lg);
+    if float(exponent) > lg then
+      decr(exponent);
+    end if;
+    power := 1.0;
+    if exponent >= 0 then
+      for i range 1 to exponent do
+        power *:= 10.0;
+      end for;
+    else
+      for i range 1 to -exponent do
+        power /:= 10.0;
+      end for;
+    end if;
+    mantissa := x / power;
+    scaled := round(mantissa * 10000.0);
+    if scaled >= 100000 then
+      scaled := scaled div 10;
+      incr(exponent);
+    end if;
+    whole := scaled div 10000;
+    frac := scaled mod 10000;
+    fracStr := str(frac);
+    while length(fracStr) < 4 do
+      fracStr := "0" & fracStr;
+    end while;
+    rendered := str(whole) & "." & fracStr & "e" & str(exponent);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: factors is 0 times 0;
+  begin
+    factors := squarePrimeFactors(1500);
+    check(length(factors) = 2 and factors[1] = 2 and factors[2] = 5,
+          "square prime factors of 1500");
+    buildMuOmega(31623);
+    checkRow(10, 7, 3, 0, 0, 0);
+    checkRow(100, 61, 36, 3, 0, 0);
+    checkRow(1000, 608, 343, 48, 1, 0);
+    checkRow(10000, 6083, 3363, 533, 21, 0);
+    checkRow(100000, 60794, 33562, 5345, 297, 2);
+    checkRow(1000000, 607926, 335438, 53358, 3218, 60);
+    checkRow(10000000, 6079291, 3353956, 533140, 32777, 834);
+    checkRow(100000000, 60792694, 33539196, 5329747, 329028, 9257);
+    checkRow(1000000000, 607927124, 335389706, 53294365, 3291791, 95821);
+    check(formatScientific5(cInfty(7)) = "1.0012e-10", "problem 633");
+    finishTests("problem_633");
+  end func;

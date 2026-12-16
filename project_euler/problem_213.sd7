@@ -1,0 +1,131 @@
+(********************************************************************)
+(*  Flea Circus                                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_213/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: expectedEmpty (in integer: width, in integer: height,
+                                 in integer: rounds) is func
+  result
+    var float: answer is 0.0;
+  local
+    var integer: size is 0;
+    var array float: emptyGrid is 0 times 0.0;
+    var array float: current is 0 times 0.0;
+    var array float: nextGrid is 0 times 0.0;
+    var boolean: mirrorX is FALSE;
+    var boolean: mirrorY is FALSE;
+    var integer: maxX is 0;
+    var integer: maxY is 0;
+    var integer: startX is 0;
+    var integer: startY is 0;
+    var integer: idx is 0;
+    var integer: round is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: directions is 0;
+    var float: probability is 0.0;
+    var integer: xMirror is 0;
+    var integer: yMirror is 0;
+  begin
+    size := width * height;
+    emptyGrid := size times 1.0;
+    current := size times 0.0;
+    nextGrid := size times 0.0;
+
+    mirrorX := width mod 2 = 0;
+    mirrorY := height mod 2 = 0;
+    maxX := width;
+    maxY := height;
+    if mirrorX then
+      maxX := width div 2;
+    end if;
+    if mirrorY then
+      maxY := height div 2;
+    end if;
+
+    for startX range 0 to maxX - 1 do
+      for startY range 0 to maxY - 1 do
+        for idx range 1 to size do
+          current[idx] := 0.0;
+        end for;
+        current[startX * height + startY + 1] := 1.0;
+
+        for round range 1 to rounds do
+          for idx range 1 to size do
+            nextGrid[idx] := 0.0;
+          end for;
+          for x range 0 to width - 1 do
+            for y range 0 to height - 1 do
+              idx := x * height + y + 1;
+              if current[idx] <> 0.0 then
+                directions := 4;
+                if x = 0 or x = width - 1 then
+                  decr(directions);
+                end if;
+                if y = 0 or y = height - 1 then
+                  decr(directions);
+                end if;
+                probability := current[idx] / flt(directions);
+                if x > 0 then
+                  nextGrid[idx - height] :=
+                    nextGrid[idx - height] + probability;
+                end if;
+                if x < width - 1 then
+                  nextGrid[idx + height] :=
+                    nextGrid[idx + height] + probability;
+                end if;
+                if y > 0 then
+                  nextGrid[idx - 1] := nextGrid[idx - 1] + probability;
+                end if;
+                if y < height - 1 then
+                  nextGrid[idx + 1] := nextGrid[idx + 1] + probability;
+                end if;
+              end if;
+            end for;
+          end for;
+          current := nextGrid;
+        end for;
+
+        for x range 0 to width - 1 do
+          for y range 0 to height - 1 do
+            idx := x * height + y + 1;
+            emptyGrid[idx] := emptyGrid[idx] * (1.0 - current[idx]);
+            if mirrorX then
+              xMirror := (width - 1 - x) * height + y + 1;
+              emptyGrid[idx] := emptyGrid[idx] *
+                (1.0 - current[xMirror]);
+            end if;
+            if mirrorY then
+              yMirror := x * height + (height - 1 - y) + 1;
+              emptyGrid[idx] := emptyGrid[idx] *
+                (1.0 - current[yMirror]);
+            end if;
+            if mirrorX and mirrorY then
+              emptyGrid[idx] := emptyGrid[idx] *
+                (1.0 - current[(width - 1 - x) * height +
+                               (height - 1 - y) + 1]);
+            end if;
+          end for;
+        end for;
+      end for;
+    end for;
+
+    answer := 0.0;
+    for idx range 1 to size do
+      answer := answer + emptyGrid[idx];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(expectedEmpty(2, 2, 1) - 1.0) < 0.000001,
+          "2x2 after one ring");
+    check(abs(expectedEmpty(30, 30, 50) - 330.721154) < 0.000001,
+          "problem 213");
+    finishTests("problem_213");
+  end func;

@@ -1,0 +1,230 @@
+(********************************************************************)
+(*  3-Like Numbers                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_706      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: STATES is 81;
+
+(* State (a, b, c, cur) -> 1-based flatIdx, where a, b, c are the prefix
+   counts mod 3 and cur is the current prefix sum mod 3. *)
+const func integer: stateIdx (in integer: a, in integer: b, in integer: c,
+                              in integer: cur) is
+  return ((a * 3 + b) * 3 + c) * 3 + cur + 1;
+
+(* Transition matrix for one digit step.  weights[r + 1] is the number of
+   digit choices with residue r mod 3. *)
+const func array integer: buildStepMatrix (in array integer: weights) is func
+  result
+    var array integer: mat is STATES * STATES times 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: cur is 0;
+    var integer: r is 0;
+    var integer: nxt is 0;
+    var integer: a2 is 0;
+    var integer: b2 is 0;
+    var integer: c2 is 0;
+    var integer: frm is 0;
+    var integer: target is 0;
+    var integer: flatIdx is 0;
+  begin
+    for a range 0 to 2 do
+      for b range 0 to 2 do
+        for c range 0 to 2 do
+          for cur range 0 to 2 do
+            frm := stateIdx(a, b, c, cur);
+            for r range 0 to 2 do
+              nxt := (cur + r) mod 3;
+              a2 := a;
+              b2 := b;
+              c2 := c;
+              if nxt = 0 then
+                a2 := (a2 + 1) mod 3;
+              elsif nxt = 1 then
+                b2 := (b2 + 1) mod 3;
+              else
+                c2 := (c2 + 1) mod 3;
+              end if;
+              target := stateIdx(a2, b2, c2, nxt);
+              flatIdx := (target - 1) * STATES + frm;
+              mat[flatIdx] := (mat[flatIdx] + weights[r + 1]) mod MOD;
+            end for;
+          end for;
+        end for;
+      end for;
+    end for;
+  end func;
+
+(* dest := m1 * m2  (mod MOD).  dest must not alias m1 or m2. *)
+const proc: matMul (in array integer: m1, in array integer: m2,
+                    inout array integer: dest) is func
+  local
+    var integer: i is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: aik is 0;
+    var integer: flatIdx is 0;
+  begin
+    for i range 1 to STATES do
+      for k range 1 to STATES do
+        aik := m1[(i - 1) * STATES + k];
+        if aik <> 0 then
+          for j range 1 to STATES do
+            flatIdx := (i - 1) * STATES + j;
+            dest[flatIdx] := (dest[flatIdx] +
+                aik * m2[(k - 1) * STATES + j]) mod MOD;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(* resultMat := baseMat ** exponent (mod MOD). *)
+const proc: matPow (in array integer: baseMat, in integer: exponent,
+                    inout array integer: resultMat) is func
+  local
+    var array integer: a is STATES * STATES times 0;
+    var array integer: r is STATES * STATES times 0;
+    var array integer: tmp is STATES * STATES times 0;
+    var integer: e is 0;
+    var integer: i is 0;
+  begin
+    a := baseMat;
+    r := STATES * STATES times 0;
+    for i range 1 to STATES do
+      r[(i - 1) * STATES + i] := 1;
+    end for;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        tmp := STATES * STATES times 0;
+        matMul(a, r, tmp);
+        r := tmp;
+      end if;
+      e := e div 2;
+      if e > 0 then
+        tmp := STATES * STATES times 0;
+        matMul(a, a, tmp);
+        a := tmp;
+      end if;
+    end while;
+    resultMat := r;
+  end func;
+
+const func array integer: matVec (in array integer: mat,
+                                  in array integer: vec) is func
+  result
+    var array integer: res is STATES times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: sum is 0;
+    var integer: mij is 0;
+  begin
+    for i range 1 to STATES do
+      sum := 0;
+      for j range 1 to STATES do
+        mij := mat[(i - 1) * STATES + j];
+        if mij <> 0 then
+          sum := (sum + mij * vec[j]) mod MOD;
+        end if;
+      end for;
+      res[i] := sum;
+    end for;
+  end func;
+
+(* F(d): number of d-digit 3-like numbers modulo MOD. *)
+const func integer: F (in integer: d) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: lead is STATES * STATES times 0;
+    var array integer: stepMat is STATES * STATES times 0;
+    var array integer: power is STATES * STATES times 0;
+    var array integer: v is STATES times 0;
+    var array integer: good is STATES times 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: cur is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+  begin
+    if d > 0 then
+      lead := buildStepMatrix([] (3, 3, 3));
+      stepMat := buildStepMatrix([] (4, 3, 3));
+      good := STATES times 0;
+      for a range 0 to 2 do
+        for b range 0 to 2 do
+          for c range 0 to 2 do
+            k := 0;
+            if a = 2 then
+              incr(k);
+            end if;
+            if b = 2 then
+              incr(k);
+            end if;
+            if c = 2 then
+              incr(k);
+            end if;
+            if k mod 3 = 0 then
+              for cur range 0 to 2 do
+                good[stateIdx(a, b, c, cur)] := 1;
+              end for;
+            end if;
+          end for;
+        end for;
+      end for;
+      v := STATES times 0;
+      v[stateIdx(1, 0, 0, 0)] := 1;
+      v := matVec(lead, v);
+      if d > 1 then
+        power := STATES * STATES times 0;
+        matPow(stepMat, d - 1, power);
+        v := matVec(power, v);
+      end if;
+      for i range 1 to STATES do
+        if good[i] <> 0 then
+          answer := (answer + v[i]) mod MOD;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* f(n) for a small number: count substrings divisible by 3. *)
+const func integer: fOfInt (in integer: number) is func
+  result
+    var integer: total is 0;
+  local
+    var string: digits is "";
+    var array integer: cnt is 3 times 0;
+    var integer: pref is 0;
+    var integer: i is 0;
+    var integer: digit is 0;
+  begin
+    digits := str(number);
+    cnt := 3 times 0;
+    cnt[1] := 1;
+    pref := 0;
+    for i range 1 to length(digits) do
+      digit := ord(digits[i]) - ord('0');
+      pref := (pref + digit) mod 3;
+      total +:= cnt[pref + 1];
+      cnt[pref + 1] +:= 1;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(fOfInt(2573) = 3, "f(2573) = 3");
+    check(F(2) = 30, "F(2) = 30");
+    check(F(6) = 290898, "F(6) = 290898");
+    check(F(100000) = 884837055, "problem 706");
+    finishTests("problem_706");
+  end func;

@@ -1,0 +1,263 @@
+(********************************************************************)
+(*  Prime Factors of n^15 + 1                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_421      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: SMALL_BASES is
+  [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
+      59, 61, 67, 71, 73, 79, 83, 89, 97);
+
+const func integer: powMod (in integer: base, in integer: exp,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exp;
+    res := 1;
+    while e > 0 do
+      if odd(e) then
+        res := (res * b) mod modulus;
+      end if;
+      e := e div 2;
+      if e > 0 then
+        b := (b * b) mod modulus;
+      end if;
+    end while;
+  end func;
+
+const func boolean: isOrder15 (in integer: g, in integer: p) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: g2 is 0;
+    var integer: g3 is 0;
+    var integer: g4 is 0;
+    var integer: g5 is 0;
+  begin
+    if g = 1 then
+      ok := FALSE;
+    else
+      g2 := (g * g) mod p;
+      g3 := (g2 * g) mod p;
+      if g3 = 1 then
+        ok := FALSE;
+      else
+        g4 := (g2 * g2) mod p;
+        g5 := (g4 * g) mod p;
+        if g5 = 1 then
+          ok := FALSE;
+        else
+          ok := TRUE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: findGenerator (in integer: p, in integer: d) is func
+  result
+    var integer: gen is 0;
+  local
+    var integer: exp is 0;
+    var integer: i is 1;
+    var integer: a is 0;
+    var integer: g is 0;
+    var integer: upper is 0;
+    var boolean: found is FALSE;
+  begin
+    exp := (p - 1) div d;
+    while i <= length(SMALL_BASES) and not found do
+      a := SMALL_BASES[i];
+      if a >= p then
+        i := length(SMALL_BASES) + 1;
+      else
+        g := powMod(a, exp, p);
+        if d = 3 or d = 5 then
+          if g <> 1 then
+            gen := g;
+            found := TRUE;
+          end if;
+        else
+          if isOrder15(g, p) then
+            gen := g;
+            found := TRUE;
+          end if;
+        end if;
+        incr(i);
+      end if;
+    end while;
+    if not found then
+      upper := p;
+      if upper > 500 then
+        upper := 500;
+      end if;
+      a := 2;
+      while a < upper and not found do
+        g := powMod(a, exp, p);
+        if d = 3 or d = 5 then
+          if g <> 1 then
+            gen := g;
+            found := TRUE;
+          end if;
+        else
+          if isOrder15(g, p) then
+            gen := g;
+            found := TRUE;
+          end if;
+        end if;
+        incr(a);
+      end while;
+    end if;
+  end func;
+
+const func integer: orderD (in integer: p) is func
+  result
+    var integer: d is 1;
+  local
+    var integer: r is 0;
+  begin
+    r := p mod 30;
+    if r = 1 then
+      d := 15;
+    elsif r = 11 then
+      d := 5;
+    elsif r = 7 or r = 13 or r = 19 then
+      d := 3;
+    else
+      d := 1;
+    end if;
+  end func;
+
+const func array integer: smallPrimes (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if limit >= 2 then
+      sieve := (limit + 1) times TRUE;
+      sieve[1] := FALSE;
+      i := 2;
+      while i * i <= limit do
+        if sieve[i] then
+          j := i * i;
+          while j <= limit do
+            sieve[j] := FALSE;
+            j +:= i;
+          end while;
+        end if;
+        incr(i);
+      end while;
+      for i range 2 to limit do
+        if sieve[i] then
+          primes &:= i;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: sStatement (in integer: n, in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: value is 0;
+    var array integer: primes is 0 times 0;
+    var integer: p is 0;
+  begin
+    value := n ** 15 + 1;
+    primes := smallPrimes(m);
+    for p range primes do
+      if value mod p = 0 then
+        total +:= p;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve (in integer: limitL, in integer: limitM) is func
+  result
+    var integer: ans is 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: size is 0;
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: start is 0;
+    var integer: d is 0;
+    var integer: q is 0;
+    var integer: t is 0;
+    var integer: gen is 0;
+    var integer: threshold is 0;
+    var integer: u is 0;
+    var integer: extra is 0;
+    var integer: cnt is 0;
+    var integer: j is 0;
+  begin
+    ans := 0;
+    if limitM >= 2 then
+      ans +:= 2 * ((limitL + 1) div 2);
+    end if;
+    if limitM >= 3 then
+      size := (limitM + 1) div 2;
+      sieve := [0 .. size - 1] times TRUE;
+      sieve[0] := FALSE;
+      r := sqrt(limitM);
+      for i range 1 to r div 2 do
+        if sieve[i] then
+          p := 2 * i + 1;
+          start := (p * p) div 2;
+          if start < size then
+            for j range start to size - 1 step p do
+              sieve[j] := FALSE;
+            end for;
+          end if;
+        end if;
+      end for;
+      for i range 1 to size - 1 do
+        if sieve[i] then
+          p := 2 * i + 1;
+          d := orderD(p);
+          q := limitL div p;
+          t := limitL mod p;
+          if d = 1 then
+            cnt := q;
+            if t = p - 1 then
+              incr(cnt);
+            end if;
+          else
+            gen := findGenerator(p, d);
+            threshold := p - t;
+            u := 1;
+            extra := 0;
+            for j range 1 to d do
+              if u >= threshold then
+                incr(extra);
+              end if;
+              u := (u * gen) mod p;
+            end for;
+            cnt := d * q + extra;
+          end if;
+          ans +:= p * cnt;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(sStatement(2, 10) = 3, "example s(2,10)");
+    check(sStatement(2, 1000) = 345, "example s(2,1000)");
+    check(sStatement(10, 100) = 31, "example s(10,100)");
+    check(sStatement(10, 1000) = 483, "example s(10,1000)");
+    check(solve(100000000000, 100000000) = 2304215802083466198,
+          "problem 421");
+    finishTests("problem_421");
+  end func;

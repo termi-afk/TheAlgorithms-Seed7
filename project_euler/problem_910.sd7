@@ -1,0 +1,216 @@
+(********************************************************************)
+(*  L-expressions II                                                *)
+(*                                                                  *)
+(*  The nested L-expression is evaluated in Z/(10^9)Z[x] modulo     *)
+(*  the polynomial prod_{k=1}^{40} (x + k).  Every polynomial is    *)
+(*  represented by its unique remainder of degree below 40, and     *)
+(*  x^40 is replaced using the folded modulus polynomial.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: DEGREE is 40;
+const integer: MOD is 1000000000;
+
+var array integer: foldPoly is DEGREE times 0;
+
+const proc: buildFold is func
+  local
+    var array integer: coeffs is 0 times 0;
+    var array integer: nxt is 0 times 0;
+    var integer: k is 0;
+    var integer: i is 0;
+  begin
+    coeffs := [] (1);
+    for k range 1 to DEGREE do
+      nxt := (length(coeffs) + 1) times 0;
+      for i range 1 to length(coeffs) do
+        nxt[i] := (nxt[i] + coeffs[i] * k) mod MOD;
+        nxt[i + 1] := (nxt[i + 1] + coeffs[i]) mod MOD;
+      end for;
+      coeffs := nxt;
+    end for;
+    for i range 1 to DEGREE do
+      foldPoly[i] := (MOD - coeffs[i]) mod MOD;
+    end for;
+  end func;
+
+const func array integer: addPoly (in array integer: a, in array integer: b) is func
+  result
+    var array integer: r is DEGREE times 0;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to DEGREE do
+      r[i] := (a[i] + b[i]) mod MOD;
+    end for;
+  end func;
+
+const func array integer: mulX (in array integer: poly) is func
+  result
+    var array integer: r is DEGREE times 0;
+  local
+    var integer: i is 0;
+    var integer: overflow is 0;
+  begin
+    overflow := poly[DEGREE];
+    for i range 2 to DEGREE do
+      r[i] := poly[i - 1];
+    end for;
+    r[1] := 0;
+    if overflow <> 0 then
+      for i range 1 to DEGREE do
+        r[i] := (r[i] + overflow * foldPoly[i]) mod MOD;
+      end for;
+    end if;
+  end func;
+
+const func array integer: mulPoly (in array integer: a, in array integer: b) is func
+  result
+    var array integer: prod is DEGREE times 0;
+  local
+    var array integer: shifted is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: coeff is 0;
+  begin
+    shifted := b;
+    for i range 1 to DEGREE do
+      coeff := a[i];
+      if coeff <> 0 then
+        for j range 1 to DEGREE do
+          prod[j] := (prod[j] + coeff * shifted[j]) mod MOD;
+        end for;
+      end if;
+      shifted := mulX(shifted);
+    end for;
+  end func;
+
+const func array integer: powPoly (in array integer: base, in integer: exponent) is func
+  result
+    var array integer: res is DEGREE times 0;
+  local
+    var array integer: power is 0 times 0;
+    var integer: e is 0;
+  begin
+    res := DEGREE times 0;
+    res[1] := 1;
+    power := base;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := mulPoly(power, res);
+      end if;
+      e := e div 2;
+      if e > 0 then
+        power := mulPoly(power, power);
+      end if;
+    end while;
+  end func;
+
+const func array integer: compose (in array integer: outer, in array integer: inner) is func
+  result
+    var array integer: res is DEGREE times 0;
+  local
+    var integer: i is 0;
+  begin
+    res := DEGREE times 0;
+    i := DEGREE;
+    while i >= 1 do
+      res := mulPoly(res, inner);
+      res[1] := (res[1] + outer[i]) mod MOD;
+      decr(i);
+    end while;
+  end func;
+
+const func array integer: iterateComposition (in array integer: poly,
+                                             in integer: count) is func
+  result
+    var array integer: res is DEGREE times 0;
+  local
+    var array integer: power is 0 times 0;
+    var integer: c is 0;
+  begin
+    res := DEGREE times 0;
+    res[2] := 1;
+    power := poly;
+    c := count;
+    while c > 0 do
+      if c mod 2 = 1 then
+        res := compose(power, res);
+      end if;
+      c := c div 2;
+      if c > 0 then
+        power := compose(power, power);
+      end if;
+    end while;
+  end func;
+
+const func array integer: d1 (in integer: lenVal) is func
+  result
+    var array integer: r is DEGREE times 0;
+  local
+    var array integer: base is 0 times 0;
+    var array integer: xPoly is DEGREE times 0;
+  begin
+    xPoly[2] := 1;
+    base := powPoly(xPoly, lenVal);
+    r := addPoly(base, mulX(base));
+  end func;
+
+const func array integer: d2 (in integer: count, in array integer: poly) is func
+  result
+    var array integer: r is DEGREE times 0;
+  begin
+    r := compose(iterateComposition(poly, count), mulX(poly));
+  end func;
+
+const func array integer: expressionPoly (in integer: nesting,
+                                         in integer: middleCount,
+                                         in integer: lenVal) is func
+  result
+    var array integer: current is DEGREE times 0;
+  local
+    var array integer: base is 0 times 0;
+    var integer: i is 0;
+  begin
+    base := d1(lenVal);
+    current := compose(base, d2(middleCount, base));
+    for i range 1 to nesting do
+      current := d2(middleCount, current);
+    end for;
+  end func;
+
+const func integer: evaluatePoly (in array integer: poly, in integer: x) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: i is 0;
+  begin
+    i := DEGREE;
+    while i >= 1 do
+      r := (r * x + poly[i]) mod MOD;
+      decr(i);
+    end while;
+  end func;
+
+const func integer: solve (in integer: nesting, in integer: middleCount,
+                          in integer: lenVal, in integer: x,
+                          in integer: addend) is func
+  result
+    var integer: r is 0;
+  local
+    var array integer: poly is 0 times 0;
+  begin
+    poly := expressionPoly(nesting, middleCount, lenVal);
+    r := (evaluatePoly(poly, x) + addend) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    buildFold;
+    check(solve(0, 1, 1, 1, 0) = 42, "solve(0,1,1,1,0) = 42");
+    check(solve(12, 345678, 9012345, 678, 90) = 547480666, "problem 910");
+    finishTests("problem_910");
+  end func;

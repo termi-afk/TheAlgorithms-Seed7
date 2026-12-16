@@ -1,0 +1,149 @@
+(********************************************************************)
+(*  Reciprocal Games I                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_567     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: EULER_GAMMA is 0.57721566490153286060651209008240243104215933593992;
+
+const func float: harmonic (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: k is 1;
+    var float: x is 0.0;
+    var float: inv is 0.0;
+    var float: inv2 is 0.0;
+  begin
+    if n > 0 then
+      if n < 1000000 then
+        for k range 1 to n do
+          value +:= 1.0 / flt(k);
+        end for;
+      else
+        x := flt(n);
+        inv := 1.0 / x;
+        inv2 := inv * inv;
+        value := log(x) + EULER_GAMMA + 0.5 * inv - inv2 / 12.0 +
+            (inv2 * inv2) / 120.0 -
+            (inv2 * inv2 * inv2) / 252.0 +
+            (inv2 * inv2 * inv2 * inv2) / 240.0;
+      end if;
+    end if;
+  end func;
+
+const func float: pow2_over_i_sum (in integer: m) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: i is 1;
+    var float: power is 1.0;
+  begin
+    if m > 0 then
+      if m <= 60 then
+        for i range 1 to m do
+          power := power * 0.5;
+          value +:= power / flt(i);
+        end for;
+      else
+        value := log(2.0);
+      end if;
+    end if;
+  end func;
+
+const func float: j_a (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: prob is 1.0;
+    var float: h is 0.0;
+    var float: power is 1.0;
+    var integer: j is 0;
+    var integer: k is 1;
+  begin
+    if n > 0 then
+      if n <= 200 then
+        prob := 1.0;
+        for k range 1 to n do
+          prob := prob * 0.5;
+        end for;
+        for k range 1 to n do
+          prob := prob * flt(n - k + 1) / flt(k);
+          value +:= prob / flt(k);
+        end for;
+      else
+        h := harmonic(n);
+        power := 1.0;
+        for j range 0 to 80 do
+          value +:= power / flt(n - j);
+          power := power * 0.5;
+        end for;
+        if n <= 1020 then
+          prob := 1.0;
+          for k range 1 to n do
+            prob := prob * 0.5;
+          end for;
+          value -:= h * prob;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func float: j_b (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: inv_comb is 1.0;
+    var float: edge_sum is 1.0;
+    var integer: k is 1;
+    var integer: j is 1;
+    var integer: big_n is 0;
+    var integer: limit is 0;
+  begin
+    if n > 0 then
+      if n <= 200 then
+        inv_comb := 1.0;
+        for k range 1 to n do
+          inv_comb := inv_comb * flt(k) / flt(n - k + 1);
+          value +:= inv_comb / flt(k);
+        end for;
+      else
+        big_n := n - 1;
+        limit := 25;
+        inv_comb := 1.0;
+        edge_sum := 1.0;
+        for j range 1 to limit do
+          inv_comb := inv_comb * flt(j) / flt(big_n - j + 1);
+          edge_sum +:= inv_comb;
+        end for;
+        value := 2.0 * edge_sum / flt(n);
+      end if;
+    end if;
+  end func;
+
+const func float: S (in integer: m) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: h is 0.0;
+    var float: p is 0.0;
+  begin
+    if m > 0 then
+      h := harmonic(m);
+      p := pow2_over_i_sum(m);
+      value := 4.0 * h - 2.0 * p - (j_a(m) + j_b(m));
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check((j_a(6) digits 8) = "0.39505208", "J_A(6)");
+    check((j_b(6) digits 8) = "0.43333333", "J_B(6)");
+    check((S(6) digits 8) = "7.58932292", "S(6)");
+    check((S(123456789) digits 8) = "75.44817535", "problem 567");
+    finishTests("problem_567");
+  end func;

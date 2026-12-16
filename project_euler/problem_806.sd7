@@ -1,0 +1,223 @@
+(********************************************************************)
+(*  Nim on Towers of Hanoi                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_806      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 1000000007;
+const integer: INV2 is 500000004;
+
+var array integer: fact is 0 times 0;
+var array integer: invv is 0 times 0;
+var array integer: invfact is 0 times 0;
+var array integer: pow2v is 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        power := (power * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e >> 1;
+    end while;
+  end func;
+
+(* factorials, inverses, inverse factorials and powers of two modulo MOD.
+   Arrays are indexed by value + 1. *)
+const proc: precompute (in integer: nmax) is func
+  local
+    var integer: i is 1;
+  begin
+    fact := (nmax + 1) times 1;
+    invv := (nmax + 1) times 0;
+    invfact := (nmax + 1) times 1;
+    pow2v := (nmax + 1) times 1;
+    for i range 1 to nmax do
+      fact[i + 1] := (fact[i] * i) mod MODULUS;
+      pow2v[i + 1] := (pow2v[i] * 2) mod MODULUS;
+    end for;
+    invv[2] := 1;
+    for i range 2 to nmax do
+      invv[i + 1] := (MODULUS -
+          ((MODULUS div i) * invv[(MODULUS mod i) + 1]) mod MODULUS) mod MODULUS;
+    end for;
+    invfact[nmax + 1] := powMod(fact[nmax + 1], MODULUS - 2, MODULUS);
+    for i range nmax downto 1 do
+      invfact[i] := (invfact[i + 1] * i) mod MODULUS;
+    end for;
+  end func;
+
+(* Coefficient of x^a y^b z^c in 1/(1 - x^2 - y^2 - z^2 - 2xyz). *)
+const func integer: denomCoeff (in integer: a, in integer: b,
+    in integer: c) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: minabc is 0;
+    var integer: i is 0;
+    var integer: ai is 0;
+    var integer: bi is 0;
+    var integer: ci is 0;
+    var integer: m is 0;
+    var integer: term is 0;
+    var integer: ratio is 0;
+    var integer: i2 is 0;
+    var boolean: done is FALSE;
+  begin
+    if a >= 0 and b >= 0 and c >= 0 and
+        odd(a) = odd(b) and odd(a) = odd(c) then
+      minabc := a;
+      if b < minabc then
+        minabc := b;
+      end if;
+      if c < minabc then
+        minabc := c;
+      end if;
+      i := a mod 2;
+      if i <= minabc then
+        ai := (a - i) div 2;
+        bi := (b - i) div 2;
+        ci := (c - i) div 2;
+        m := (a + b + c - i) div 2;
+        term := pow2v[i + 1];
+        term := (term * fact[m + 1]) mod MODULUS;
+        term := (term * invfact[i + 1]) mod MODULUS;
+        term := (term * invfact[ai + 1]) mod MODULUS;
+        term := (term * invfact[bi + 1]) mod MODULUS;
+        term := (term * invfact[ci + 1]) mod MODULUS;
+        done := FALSE;
+        while not done do
+          ans := (ans + term) mod MODULUS;
+          i2 := i + 2;
+          if i2 > minabc then
+            done := TRUE;
+          else
+            ratio := (4 * ai) mod MODULUS;
+            ratio := (ratio * bi) mod MODULUS;
+            ratio := (ratio * ci) mod MODULUS;
+            ratio := (ratio * invv[m + 1]) mod MODULUS;
+            ratio := (ratio * invv[i + 2]) mod MODULUS;
+            ratio := (ratio * invv[i + 3]) mod MODULUS;
+            term := (term * ratio) mod MODULUS;
+            i := i2;
+            decr(ai);
+            decr(bi);
+            decr(ci);
+            decr(m);
+          end if;
+        end while;
+      end if;
+    end if;
+  end func;
+
+(* Coefficient in ((1+y)(1+x+z-y)) / (1 - x^2 - y^2 - z^2 - 2xyz). *)
+const func integer: fullCoeff (in integer: a, in integer: b,
+    in integer: c) is func
+  result
+    var integer: res is 0;
+  begin
+    res := denomCoeff(a, b, c);
+    res := (res + denomCoeff(a - 1, b, c)) mod MODULUS;
+    res := (res + denomCoeff(a, b, c - 1)) mod MODULUS;
+    res := (res + denomCoeff(a - 1, b - 1, c)) mod MODULUS;
+    res := (res + denomCoeff(a, b - 1, c - 1)) mod MODULUS;
+    res := (res - denomCoeff(a, b - 2, c)) mod MODULUS;
+  end func;
+
+(* All ordered triples with a+b+c = n and a xor b xor c = 0,
+   flattened as a, b, c, a, b, c, ... *)
+const func array integer: xorZeroTriples (in integer: n) is func
+  result
+    var array integer: triples is 0 times 0;
+  local
+    var array integer: bits is 0 times 0;
+    var array integer: nextTriples is 0 times 0;
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: v is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    if not odd(n) then
+      x := n;
+      p := 0;
+      while x <> 0 do
+        if odd(x) then
+          bits &:= p;
+        end if;
+        x := x >> 1;
+        incr(p);
+      end while;
+      triples := [] (0, 0, 0);
+      for idx range 1 to length(bits) do
+        p := bits[idx];
+        if p <> 0 then
+          v := 1 << (p - 1);
+          nextTriples := 0 times 0;
+          j := 1;
+          while j <= length(triples) do
+            a := triples[j];
+            b := triples[j + 1];
+            c := triples[j + 2];
+            nextTriples &:= a + v; nextTriples &:= b + v; nextTriples &:= c;
+            nextTriples &:= a + v; nextTriples &:= b;     nextTriples &:= c + v;
+            nextTriples &:= a;     nextTriples &:= b + v; nextTriples &:= c + v;
+            j +:= 3;
+          end while;
+          triples := nextTriples;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: countLosingPositions (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: triples is 0 times 0;
+    var integer: idx is 0;
+  begin
+    triples := xorZeroTriples(n);
+    for idx range 1 to length(triples) step 3 do
+      total := (total + fullCoeff(triples[idx], triples[idx + 1],
+          triples[idx + 2])) mod MODULUS;
+    end for;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: k is 0;
+    var integer: v is 0;
+  begin
+    if not odd(n) then
+      precompute(n + 5);
+      k := countLosingPositions(n);
+      v := (powMod(2, n, MODULUS) - 1) mod MODULUS;
+      res := (k * v) mod MODULUS;
+      res := (res * INV2) mod MODULUS;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(4) = 30, "f(4) = 30");
+    check(solve(10) = 67518, "f(10) = 67518");
+    check(solve(100000) = 94394343, "problem 806");
+    finishTests("problem_806");
+  end func;

@@ -1,0 +1,120 @@
+(********************************************************************)
+(*  Nim Square                                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_310      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: intXor (in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: bit is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a;
+    y := b;
+    while x <> 0 or y <> 0 do
+      if (x mod 2) <> (y mod 2) then
+        value +:= bit;
+      end if;
+      x := x div 2;
+      y := y div 2;
+      bit := bit * 2;
+    end while;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: grundy is 0 times 0;
+    var array integer: squares is 0 times 0;
+    var array integer: seen is 520 times 0;
+    var array integer: prefix is 0 times 0;
+    var array integer: suffix is 0 times 0;
+    var array integer: xorTable is 0 times 0;
+    var integer: maxG is 0;
+    var integer: size is 1;
+    var integer: stamp is 0;
+    var integer: i is 1;
+    var integer: s is 0;
+    var integer: idx is 0;
+    var integer: sq is 0;
+    var integer: g is 0;
+    var integer: mex is 0;
+    var integer: left is 0;
+    var integer: count is 0;
+    var integer: xorVal is 0;
+  begin
+    grundy := (limit + 1) times 0;
+    i := 1;
+    while i * i <= limit do
+      squares &:= [] (i * i);
+      incr(i);
+    end while;
+
+    for s range 1 to limit do
+      incr(stamp);
+      sq := 1;
+      while sq <= length(squares) do
+        if squares[sq] > s then
+          sq := length(squares);
+        else
+          g := grundy[s - squares[sq] + 1];
+          seen[g + 1] := stamp;
+        end if;
+        incr(sq);
+      end while;
+      mex := 0;
+      while seen[mex + 1] = stamp do
+        incr(mex);
+      end while;
+      grundy[s + 1] := mex;
+      if mex > maxG then
+        maxG := mex;
+      end if;
+    end for;
+
+    size := 1;
+    while size <= maxG do
+      size := size << 1;
+    end while;
+
+    prefix := size times 0;
+    suffix := size times 0;
+    for idx range 1 to limit + 1 do
+      g := grundy[idx];
+      suffix[g + 1] +:= 1;
+    end for;
+
+    xorTable := (size * size) times 0;
+    for left range 0 to size - 1 do
+      for g range 0 to size - 1 do
+        xorTable[left * size + g + 1] := intXor(left, g);
+      end for;
+    end for;
+
+    for idx range 1 to limit + 1 do
+      g := grundy[idx];
+      prefix[g + 1] +:= 1;
+      for left range 0 to size - 1 do
+        count := prefix[left + 1];
+        if count <> 0 then
+          xorVal := xorTable[left * size + g + 1];
+          total +:= count * suffix[xorVal + 1];
+        end if;
+      end for;
+      suffix[g + 1] -:= 1;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(4) = 12, "example limit 4");
+    check(solution(29) = 1160, "example limit 29");
+    check(solution(100000) = 2586528661783, "problem 310");
+    finishTests("problem_310");
+  end func;

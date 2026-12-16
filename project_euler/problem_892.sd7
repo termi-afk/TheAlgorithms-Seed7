@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Zebra Circles                                                   *)
+(*  Ported from the Python reference solver: project_euler/problem_892 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const integer: MODULUS is 1234567891;
+const integer: N_MAX is 10000000;
+
+(* C(2r, r) as exact bigInteger, built with the multiplicative formula. *)
+const func bigInteger: centralBinom (in integer: r) is func
+  result
+    var bigInteger: value is 1_;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to r do
+      value := value * bigInteger(r + i);
+      value := value div bigInteger(i);
+    end for;
+  end func;
+
+(* D(n) modulo MODULUS, computed exactly with bigInteger arithmetic. *)
+const func integer: dMod (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: r is 0;
+    var bigInteger: b is 1_;
+    var bigInteger: bb is 1_;
+  begin
+    if n > 0 then
+      r := n div 2;
+      b := centralBinom(r);
+      bb := b * b;
+      if n mod 2 = 1 then
+        if r > 0 then
+          value := integer((bb * bigInteger(2 * r) div bigInteger(r + 1)) mod
+                           bigInteger(MODULUS));
+        end if;
+      else
+        value := integer((bb div 2_) mod bigInteger(MODULUS));
+      end if;
+    end if;
+  end func;
+
+(* Sum_{n=1..nMax} D(n) modulo MODULUS, using the O(nMax) recurrence. *)
+const func integer: solveSum (in integer: nMax) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: rMax is 0;
+    var array integer: inverses is 0 times 0;
+    var integer: inv2 is 0;
+    var integer: b is 1;
+    var integer: bb is 0;
+    var integer: r is 0;
+  begin
+    rMax := nMax div 2;
+    inverses := (rMax + 2) times 0;
+    inverses[1] := 1;
+    for r range 2 to rMax + 1 do
+      inverses[r] := (MODULUS - (MODULUS div r) * inverses[MODULUS mod r] mod MODULUS) mod MODULUS;
+    end for;
+    inv2 := (MODULUS + 1) div 2;
+    b := 1;
+    for r range 0 to rMax do
+      bb := (b * b) mod MODULUS;
+      if r > 0 then
+        answer := (answer + bb * inv2) mod MODULUS;
+      end if;
+      if r > 0 and 2 * r + 1 <= nMax then
+        answer := (answer + ((bb * (2 * r)) mod MODULUS) * inverses[r + 1]) mod MODULUS;
+      end if;
+      if r < rMax then
+        b := (b * (2 * r + 1)) mod MODULUS;
+        b := (b * (2 * r + 2)) mod MODULUS;
+        b := (b * inverses[r + 1]) mod MODULUS;
+        b := (b * inverses[r + 1]) mod MODULUS;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(dMod(3) = 4, "D(3) = 4");
+    check(dMod(100) = 1172122931, "D(100)");
+    check(solveSum(N_MAX) = 469137427, "problem 892");
+    finishTests("problem_892");
+  end func;

@@ -1,0 +1,383 @@
+(********************************************************************)
+(*  Irrational Jumps                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_576      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func array integer: primesUpTo (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: r is 0;
+  begin
+    if n >= 2 then
+      sieve := n + 1 times TRUE;
+      sieve[1] := FALSE;
+      r := sqrt(n);
+      for i range 2 to r do
+        if sieve[i] then
+          for j range i * i to n step i do
+            sieve[j] := FALSE;
+          end for;
+        end if;
+      end for;
+      for i range 2 to n do
+        if sieve[i] then
+          primes &:= i;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func float: sSlow (in float: l, in float: g, in float: d,
+                         in integer: limit) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: x is 0.0;
+    var boolean: found is FALSE;
+    var integer: k is 1;
+  begin
+    x := 0.0;
+    for k range 1 to limit do
+      if not found then
+        x +:= l;
+        x := x - float(trunc(x));
+        if d <= x and x < d + g then
+          value := float(k) * l;
+          found := TRUE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: bisectLeftFloat (in array float: arr,
+                                     in float: target) is func
+  result
+    var integer: pos is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(arr) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if arr[mid] < target then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    pos := lo;
+  end func;
+
+const func integer: dsuFind (inout array integer: parent,
+                             in integer: idx) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: i is 0;
+  begin
+    i := idx;
+    while parent[i] <> i do
+      parent[i] := parent[parent[i]];
+      i := parent[i];
+    end while;
+    root := i;
+  end func;
+
+const proc: buildPiecewiseS (in float: l, in float: g,
+                             in float: initialFactor, in integer: maxK,
+                             inout array float: segEnds,
+                             inout array float: segVals) is func
+  local
+    var float: domainEnd is 0.0;
+    var integer: K is 0;
+    var float: x is 0.0;
+    var float: s is 0.0;
+    var float: e is 0.0;
+    var float: curr is 0.0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+    var integer: numCells is 0;
+    var integer: cell is 0;
+    var boolean: done is FALSE;
+    var array float: starts is 0 times 0.0;
+    var array float: ends is 0 times 0.0;
+    var array integer: labels is 0 times 0;
+    var array float: endpoints is 0 times 0.0;
+    var array float: pts is 0 times 0.0;
+    var array integer: parent is 0 times 0;
+    var array integer: values is 0 times 0;
+  begin
+    domainEnd := 1.0 - g;
+    K := max(10, trunc(initialFactor / g));
+    while not done do
+      starts := 0 times 0.0;
+      ends := 0 times 0.0;
+      labels := 0 times 0;
+      endpoints := [] (0.0, domainEnd);
+      x := 0.0;
+      for k range 1 to K do
+        x +:= l;
+        x := x - float(trunc(x));
+        s := x - g;
+        e := x;
+        if e > 0.0 and s < domainEnd then
+          if s < 0.0 then
+            s := 0.0;
+          end if;
+          if e > domainEnd then
+            e := domainEnd;
+          end if;
+          if s < e then
+            starts &:= s;
+            ends &:= e;
+            labels &:= k;
+            endpoints &:= s;
+            endpoints &:= e;
+          end if;
+        end if;
+      end for;
+      endpoints := sort(endpoints);
+      pts := 0 times 0.0;
+      pts &:= endpoints[1];
+      for i range 2 to length(endpoints) do
+        if endpoints[i] <> pts[length(pts)] then
+          pts &:= endpoints[i];
+        end if;
+      end for;
+      numCells := length(pts) - 1;
+      parent := 0 times 0;
+      for i range 1 to numCells + 1 do
+        parent &:= i;
+      end for;
+      values := 0 times 0;
+      for i range 1 to numCells do
+        values &:= 0;
+      end for;
+      for idx range 1 to length(starts) do
+        i := bisectLeftFloat(pts, starts[idx]);
+        j := bisectLeftFloat(pts, ends[idx]);
+        cell := dsuFind(parent, i);
+        while cell < j do
+          values[cell] := labels[idx];
+          parent[cell] := cell + 1;
+          cell := dsuFind(parent, cell);
+        end while;
+      end for;
+      if dsuFind(parent, 1) = numCells + 1 then
+        segEnds := 0 times 0.0;
+        segVals := 0 times 0.0;
+        curr := float(values[1]);
+        for i range 2 to numCells do
+          if float(values[i]) <> curr then
+            segEnds &:= pts[i];
+            segVals &:= curr * l;
+            curr := float(values[i]);
+          end if;
+        end for;
+        segEnds &:= domainEnd;
+        segVals &:= curr * l;
+        done := TRUE;
+      else
+        K := K * 2;
+        if K > maxK then
+          done := TRUE;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: heapPush (inout array float: heapVal, inout array integer: heapIdx,
+                      inout integer: heapSize,
+                      in float: value, in integer: idx) is func
+  local
+    var integer: pos is 0;
+    var integer: parent is 0;
+    var float: tv is 0.0;
+    var integer: ti is 0;
+  begin
+    heapSize +:= 1;
+    pos := heapSize;
+    heapVal[pos] := value;
+    heapIdx[pos] := idx;
+    while pos > 1 and heapVal[pos] < heapVal[pos div 2] do
+      parent := pos div 2;
+      tv := heapVal[pos];
+      heapVal[pos] := heapVal[parent];
+      heapVal[parent] := tv;
+      ti := heapIdx[pos];
+      heapIdx[pos] := heapIdx[parent];
+      heapIdx[parent] := ti;
+      pos := parent;
+    end while;
+  end func;
+
+const proc: heapPop (inout array float: heapVal, inout array integer: heapIdx,
+                     inout integer: heapSize,
+                     inout float: outVal, inout integer: outIdx) is func
+  local
+    var integer: pos is 0;
+    var integer: child is 0;
+    var boolean: finished is FALSE;
+    var float: tv is 0.0;
+    var integer: ti is 0;
+  begin
+    outVal := heapVal[1];
+    outIdx := heapIdx[1];
+    heapSize -:= 1;
+    if heapSize > 0 then
+      heapVal[1] := heapVal[heapSize + 1];
+      heapIdx[1] := heapIdx[heapSize + 1];
+      pos := 1;
+      while not finished and 2 * pos <= heapSize do
+        child := 2 * pos;
+        if child < heapSize and heapVal[child + 1] < heapVal[child] then
+          incr(child);
+        end if;
+        if heapVal[child] < heapVal[pos] then
+          tv := heapVal[pos];
+          heapVal[pos] := heapVal[child];
+          heapVal[child] := tv;
+          ti := heapIdx[pos];
+          heapIdx[pos] := heapIdx[child];
+          heapIdx[child] := ti;
+          pos := child;
+        else
+          finished := TRUE;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func float: mergeMaxSum (in array array float: segEndsList,
+                               in array array float: segValsList,
+                               in float: domainEnd) is func
+  result
+    var float: best is 0.0;
+  local
+    var integer: P is 0;
+    var array integer: segIdx is 0 times 0;
+    var array float: curVal is 0 times 0.0;
+    var array float: heapVal is 0 times 0.0;
+    var array integer: heapIdx is 0 times 0;
+    var array integer: affected is 0 times 0;
+    var integer: heapSize is 0;
+    var integer: affectedCount is 0;
+    var float: total is 0.0;
+    var float: boundary is 0.0;
+    var float: curPos is 0.0;
+    var float: oldVal is 0.0;
+    var float: newVal is 0.0;
+    var float: outVal is 0.0;
+    var integer: outIdx is 0;
+    var integer: i is 0;
+    var integer: ai is 0;
+    var float: eps is 1.0e-15;
+  begin
+    P := length(segEndsList);
+    segIdx := 0 times 0;
+    curVal := 0 times 0.0;
+    heapVal := P times 0.0;
+    heapIdx := P times 0;
+    affected := P times 0;
+    total := 0.0;
+    for i range 1 to P do
+      segIdx &:= 1;
+      curVal &:= segValsList[i][1];
+      total +:= curVal[i];
+    end for;
+    heapSize := 0;
+    for i range 1 to P do
+      heapPush(heapVal, heapIdx, heapSize, segEndsList[i][1], i);
+    end for;
+    curPos := 0.0;
+    best := total;
+    while heapSize > 0 do
+      boundary := heapVal[1];
+      if boundary > curPos + 1.0e-18 and total > best then
+        best := total;
+      end if;
+      affectedCount := 0;
+      while heapSize > 0 and abs(heapVal[1] - boundary) <= eps do
+        heapPop(heapVal, heapIdx, heapSize, outVal, outIdx);
+        affectedCount +:= 1;
+        affected[affectedCount] := outIdx;
+      end while;
+      curPos := boundary;
+      if curPos >= domainEnd - 1.0e-15 then
+        heapSize := 0;
+      else
+        for ai range 1 to affectedCount do
+          i := affected[ai];
+          oldVal := curVal[i];
+          segIdx[i] +:= 1;
+          if segIdx[i] <= length(segValsList[i]) then
+            newVal := segValsList[i][segIdx[i]];
+          else
+            newVal := oldVal;
+          end if;
+          curVal[i] := newVal;
+          total +:= newVal - oldVal;
+          if segIdx[i] <= length(segEndsList[i]) then
+            heapPush(heapVal, heapIdx, heapSize,
+                     segEndsList[i][segIdx[i]], i);
+          end if;
+        end for;
+      end if;
+    end while;
+  end func;
+
+const func float: solve576 (in integer: n, in float: g) is func
+  result
+    var float: answer is 0.0;
+  local
+    var array integer: ps is 0 times 0;
+    var array array float: segEndsList is 0 times (0 times 0.0);
+    var array array float: segValsList is 0 times (0 times 0.0);
+    var array float: ends is 0 times 0.0;
+    var array float: vals is 0 times 0.0;
+    var integer: p is 0;
+    var float: l is 0.0;
+  begin
+    ps := primesUpTo(n);
+    for p range ps do
+      l := 1.0 / sqrt(float(p));
+      buildPiecewiseS(l, g, 1.5, 4000000, ends, vals);
+      segEndsList &:= [] (ends);
+      segValsList &:= [] (vals);
+    end for;
+    answer := mergeMaxSum(segEndsList, segValsList, 1.0 - g);
+  end func;
+
+const proc: main is func
+  local
+    var float: l2 is 0.0;
+    var float: ans is 0.0;
+  begin
+    l2 := sqrt(1.0 / 2.0);
+    check(abs(sSlow(l2, 0.06, 0.7, 5000000) - l2) < 1.0e-4,
+          "S example d=0.7");
+    check(abs(sSlow(l2, 0.06, 0.3543, 5000000) - 2.0 * l2) < 1.0e-4,
+          "S example d=0.3543");
+    check(abs(sSlow(l2, 0.06, 0.2427, 5000000) - 16.2634559673) < 1.0e-4,
+          "S example d=0.2427");
+    check(abs(solve576(3, 0.06) - 29.5425121587) < 1.0e-4,
+          "M example n=3");
+    check(abs(solve576(10, 0.01) - 266.9010041160) < 1.0e-4,
+          "M example n=10");
+    ans := solve576(100, 0.00002);
+    check(abs(ans - 344457.5871) < 0.001, "problem 576");
+    finishTests("problem_576");
+  end func;

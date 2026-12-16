@@ -1,0 +1,235 @@
+(********************************************************************)
+(*  Spiral of Circles                                               *)
+(*  Ported from the Python reference solver: project_euler/problem_894 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+(* |1 - (s e^{i theta})^n|^2 / (1 + s^n)^2, using only cos. *)
+const func float: hValue (in float: s, in float: theta, in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: sn is 0.0;
+    var float: num is 0.0;
+    var float: den is 0.0;
+  begin
+    sn := s ** n;
+    num := 1.0 + sn * sn - 2.0 * sn * cos(flt(n) * theta);
+    den := (1.0 + sn) ** 2;
+    value := num / den;
+  end func;
+
+const proc: fValues (in float: s, in float: theta,
+                     inout float: f1, inout float: f2) is func
+  local
+    var float: h1 is 0.0;
+  begin
+    h1 := hValue(s, theta, 1);
+    f1 := h1 - hValue(s, theta, 7);
+    f2 := h1 - hValue(s, theta, 8);
+  end func;
+
+const func float: objective (in float: s, in float: theta) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: f1 is 0.0;
+    var float: f2 is 0.0;
+  begin
+    fValues(s, theta, f1, f2);
+    value := f1 * f1 + f2 * f2;
+  end func;
+
+const proc: findInitialGuess (inout float: bestS, inout float: bestTheta) is func
+  local
+    var float: s is 0.0;
+    var float: theta is 0.0;
+    var float: value is 0.0;
+    var float: bestVal is 0.0;
+    var boolean: haveBest is FALSE;
+  begin
+    bestS := 0.9;
+    bestTheta := 0.8;
+    bestVal := 0.0;
+    s := 0.75;
+    while s <= 0.99 + 0.000000000001 do
+      theta := 0.05;
+      while theta <= PI - 0.05 + 0.000000000001 do
+        value := objective(s, theta);
+        if not haveBest or value < bestVal then
+          bestVal := value;
+          bestS := s;
+          bestTheta := theta;
+          haveBest := TRUE;
+        end if;
+        theta +:= 0.01;
+      end while;
+      s +:= 0.002;
+    end while;
+  end func;
+
+const proc: newtonSolve (inout float: s, inout float: theta) is func
+  local
+    var integer: iter is 0;
+    var float: f1 is 0.0;
+    var float: f2 is 0.0;
+    var float: ds is 0.0;
+    var float: dt is 0.0;
+    var float: f1sp is 0.0;
+    var float: f2sp is 0.0;
+    var float: f1sm is 0.0;
+    var float: f2sm is 0.0;
+    var float: f1tp is 0.0;
+    var float: f2tp is 0.0;
+    var float: f1tm is 0.0;
+    var float: f2tm is 0.0;
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: c is 0.0;
+    var float: d is 0.0;
+    var float: det is 0.0;
+    var float: deltaS is 0.0;
+    var float: deltaT is 0.0;
+    var float: curObj is 0.0;
+    var float: scale is 0.0;
+    var float: ns is 0.0;
+    var float: nt is 0.0;
+    var float: nobj is 0.0;
+    var boolean: accepted is FALSE;
+    var boolean: done is FALSE;
+  begin
+    iter := 0;
+    while iter < 60 and not done do
+      incr(iter);
+      fValues(s, theta, f1, f2);
+      if abs(f1) < 0.000000000000001 and abs(f2) < 0.000000000000001 then
+        done := TRUE;
+      else
+        ds := 0.00000001;
+        dt := 0.00000001;
+        fValues(s + ds, theta, f1sp, f2sp);
+        fValues(s - ds, theta, f1sm, f2sm);
+        fValues(s, theta + dt, f1tp, f2tp);
+        fValues(s, theta - dt, f1tm, f2tm);
+        a := (f1sp - f1sm) / (2.0 * ds);
+        b := (f1tp - f1tm) / (2.0 * dt);
+        c := (f2sp - f2sm) / (2.0 * ds);
+        d := (f2tp - f2tm) / (2.0 * dt);
+        det := a * d - b * c;
+        if det = 0.0 or det <> det or abs(det) > 1.0e308 then
+          s *:= 0.999;
+          theta *:= 0.999;
+        else
+          deltaS := (d * f1 - b * f2) / det;
+          deltaT := (-c * f1 + a * f2) / det;
+          curObj := f1 * f1 + f2 * f2;
+          scale := 1.0;
+          accepted := FALSE;
+          while not accepted and scale > 0.0000000000000001 do
+            ns := s - scale * deltaS;
+            nt := theta - scale * deltaT;
+            if 0.0 < ns and ns < 1.0 and 0.0 < nt and nt < PI then
+              nobj := objective(ns, nt);
+              if nobj < curObj then
+                s := ns;
+                theta := nt;
+                accepted := TRUE;
+              else
+                scale *:= 0.5;
+              end if;
+            else
+              scale *:= 0.5;
+            end if;
+          end while;
+          if not accepted then
+            done := TRUE;
+          end if;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func float: clampValue (in float: x, in float: lo, in float: hi) is func
+  result
+    var float: value is 0.0;
+  begin
+    if x < lo then
+      value := lo;
+    elsif x > hi then
+      value := hi;
+    else
+      value := x;
+    end if;
+  end func;
+
+(* Area between three externally tangent circles of radii r1, r2, r3. *)
+const func float: curvilinearTriangleArea (in float: r1, in float: r2,
+                                           in float: r3) is func
+  result
+    var float: area is 0.0;
+  local
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: c is 0.0;
+    var float: p is 0.0;
+    var float: triSq is 0.0;
+    var float: triArea is 0.0;
+    var float: cos1 is 0.0;
+    var float: cos2 is 0.0;
+    var float: cos3 is 0.0;
+    var float: ang1 is 0.0;
+    var float: ang2 is 0.0;
+    var float: ang3 is 0.0;
+    var float: sectors is 0.0;
+  begin
+    a := r2 + r3;
+    b := r1 + r3;
+    c := r1 + r2;
+    p := 0.5 * (a + b + c);
+    triSq := p * (p - a) * (p - b) * (p - c);
+    if triSq < 0.0 then
+      triSq := 0.0;
+    end if;
+    triArea := sqrt(triSq);
+    cos1 := (b * b + c * c - a * a) / (2.0 * b * c);
+    cos2 := (a * a + c * c - b * b) / (2.0 * a * c);
+    cos3 := (a * a + b * b - c * c) / (2.0 * a * b);
+    ang1 := acos(clampValue(cos1, -1.0, 1.0));
+    ang2 := acos(clampValue(cos2, -1.0, 1.0));
+    ang3 := acos(clampValue(cos3, -1.0, 1.0));
+    sectors := 0.5 * (r1 * r1 * ang1 + r2 * r2 * ang2 + r3 * r3 * ang3);
+    area := triArea - sectors;
+  end func;
+
+const func float: solve is func
+  result
+    var float: total is 0.0;
+  local
+    var float: s is 0.0;
+    var float: theta is 0.0;
+    var float: s7 is 0.0;
+    var float: s8 is 0.0;
+    var float: a0 is 0.0;
+    var float: b0 is 0.0;
+  begin
+    findInitialGuess(s, theta);
+    newtonSolve(s, theta);
+    s7 := s ** 7;
+    s8 := s7 * s;
+    a0 := curvilinearTriangleArea(1.0, s, s8);
+    b0 := curvilinearTriangleArea(1.0, s7, s8);
+    total := (a0 + b0) / (1.0 - s * s);
+  end func;
+
+const proc: main is func
+  local
+    var float: total is 0.0;
+  begin
+    total := solve;
+    check(str(total digits 10) = "0.7718678168", "problem 894");
+    finishTests("problem_894");
+  end func;

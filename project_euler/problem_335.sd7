@@ -1,0 +1,87 @@
+(********************************************************************)
+(*  Gathering the beans                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_335      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: modPow (in integer: base, in integer: exponent, in integer: modulus) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: movesUntilRepeat (in integer: bowlCount) is func
+  result
+    var integer: moves is 0;
+  local
+    var array integer: bowls is 0 times 0;
+    var array integer: goal is 0 times 0;
+    var integer: curr is 0;
+    var integer: pebbles is 0;
+    var integer: x is 0;
+    var integer: idx is 0;
+    var integer: pos is 1;
+    var boolean: same is FALSE;
+  begin
+    bowls := bowlCount times 1;
+    goal := bowlCount times 1;
+    repeat
+      incr(moves);
+      pebbles := bowls[curr + 1];
+      bowls[curr + 1] := 0;
+      for x range 0 to pebbles - 1 do
+        idx := (x + curr + 1) mod bowlCount;
+        incr(bowls[idx + 1]);
+      end for;
+      curr := (pebbles + curr) mod bowlCount;
+      same := TRUE;
+      for pos range 1 to bowlCount do
+        if bowls[pos] <> goal[pos] then
+          same := FALSE;
+        end if;
+      end for;
+    until same;
+  end func;
+
+const func integer: compute (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: modulus is 40353607;
+    var integer: phi is 0;
+    var integer: inv2 is 0;
+    var integer: inv3 is 0;
+    var integer: sum2 is 0;
+    var integer: sum3 is 0;
+    var integer: sum4 is 0;
+  begin
+    phi := modulus - modulus div 7;
+    inv2 := modPow(2, phi - 1, modulus);
+    inv3 := modPow(3, phi - 1, modulus);
+    sum2 := (modPow(2, limit + 2, modulus) - 2) mod modulus;
+    sum3 := ((modPow(3, limit + 1, modulus) - 1) mod modulus) * inv2 mod modulus;
+    sum4 := ((modPow(4, limit + 1, modulus) - 1) mod modulus) * inv3 mod modulus;
+    answer := (sum2 - sum3 + sum4) mod modulus;
+  end func;
+
+const proc: main is func
+  begin
+    check(movesUntilRepeat(5) = 15, "problem statement example");
+    check(movesUntilRepeat(100) = 10920, "M(100)");
+    check(compute(1000000000000000000) = 5032316, "problem 335");
+    finishTests("problem_335");
+  end func;

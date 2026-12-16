@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  A Collective Decision                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_906/sol1.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const float: EPS_ROW is 1.0e-20;
+
+(* Probability that a Condorcet winner exists for 3 random permutations. *)
+const func float: agreementProbability (in integer: n) is func
+  result
+    var float: probability is 0.0;
+  local
+    var integer: remaining is 0;
+    var float: squareN is 0.0;
+    var float: factor is 0.0;
+    var float: sum is 0.0;
+    var float: correction is 0.0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: bMax is 0;
+    var float: term is 0.0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var float: g is 0.0;
+    var integer: numerator is 0;
+    var integer: denominator is 0;
+    var integer: rest is 0;
+    var boolean: stopRow is FALSE;
+  begin
+    if n = 1 then
+      probability := 1.0;
+    else
+      remaining := n - 1;
+      squareN := flt(n) * flt(n);
+      factor := flt(remaining + 1) / squareN;
+      sum := 0.0;
+      correction := 0.0;
+      for a range 0 to remaining do
+        bMax := remaining - a;
+        (* b = 0 term *)
+        term := 1.0 / flt(a + 1);
+        y := term - correction;
+        t := sum + y;
+        correction := (t - sum) - y;
+        sum := t;
+
+        g := 1.0;
+        numerator := remaining - a;
+        denominator := remaining;
+        b := 1;
+        stopRow := FALSE;
+        while b <= bMax and not stopRow do
+          g := g * (flt(numerator) / flt(denominator));
+          decr(numerator);
+          decr(denominator);
+          term := g / flt(a + b + 1);
+          y := term - correction;
+          t := sum + y;
+          correction := (t - sum) - y;
+          sum := t;
+          rest := bMax - b;
+          if rest <> 0 and term * flt(rest) < EPS_ROW then
+            stopRow := TRUE;
+          end if;
+          incr(b);
+        end while;
+      end for;
+      probability := factor * sum;
+    end if;
+  end func;
+
+(* Renders a probability rounded to ten places after the decimal point. *)
+const func string: formatProbability (in float: value) is func
+  result
+    var string: rendered is "";
+  local
+    var integer: scaled is 0;
+    var integer: whole is 0;
+    var integer: fraction is 0;
+    var string: fractionDigits is "";
+    var integer: scaleBase is 10000000000;
+  begin
+    scaled := round(value * flt(scaleBase));
+    whole := scaled div scaleBase;
+    fraction := scaled mod scaleBase;
+    fractionDigits := str(fraction);
+    while length(fractionDigits) < 10 do
+      fractionDigits := "0" & fractionDigits;
+    end while;
+    rendered := str(whole) & "." & fractionDigits;
+  end func;
+
+const proc: main is func
+  local
+    var float: p3 is 0.0;
+    var float: p10 is 0.0;
+    var float: p20000 is 0.0;
+  begin
+    p3 := agreementProbability(3);
+    check(abs(p3 - 17.0 / 18.0) < 1.0e-15, "P(3) = 17/18");
+    p10 := agreementProbability(10);
+    check(abs(p10 - 0.6760292265) < 2.0e-11, "P(10) ~ 0.6760292265");
+    p20000 := agreementProbability(20000);
+    check(formatProbability(p20000) = "0.0195868911", "problem 906");
+    finishTests("problem_906");
+  end func;

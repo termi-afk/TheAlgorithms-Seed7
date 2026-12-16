@@ -1,0 +1,219 @@
+(********************************************************************)
+(*  Buckets of Water                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_758      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e >> 1;
+    end while;
+  end func;
+
+(*  1 + rat + ... + rat^(m-1)  (mod MOD)  *)
+const func integer: geomSum (in integer: ratioIn, in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rat is 0;
+  begin
+    if m > 0 then
+      rat := ratioIn mod MOD;
+      if rat = 1 then
+        total := m mod MOD;
+      else
+        total := ((powMod(rat, m, MOD) - 1) mod MOD) *
+                 powMod(rat - 1, MOD - 2, MOD) mod MOD;
+      end if;
+    end if;
+  end func;
+
+(*  Continued fraction terms of (2^eLarge - 1) / (2^eSmall - 1), each mod MOD.  *)
+const func array integer: cfTermsMersenne (in integer: eSmall,
+                                           in integer: eLarge) is func
+  result
+    var array integer: termList is 0 times 0;
+  local
+    var integer: hi is 0;
+    var integer: lo is 0;
+    var integer: m is 0;
+    var integer: r is 0;
+    var integer: rat is 0;
+    var integer: sh is 0;
+    var integer: series is 0;
+    var boolean: done is FALSE;
+  begin
+    hi := eLarge;
+    lo := eSmall;
+    while not done do
+      m := hi div lo;
+      r := hi mod lo;
+      rat := powMod(2, lo, MOD);
+      sh := powMod(2, r, MOD);
+      series := geomSum(rat, m);
+      termList &:= (sh * series) mod MOD;
+      if r = 0 then
+        done := TRUE;
+      else
+        hi := lo;
+        lo := r;
+      end if;
+    end while;
+  end func;
+
+(*  Penultimate convergent p/q of the continued fraction (mod MOD).  *)
+const func array integer: penultimateMod (in array integer: termList) is func
+  result
+    var array integer: pq is 2 times 0;
+  local
+    var integer: pM2 is 0;
+    var integer: pM1 is 1;
+    var integer: qM2 is 1;
+    var integer: qM1 is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: prevP is 0;
+    var integer: prevQ is 0;
+    var integer: i is 1;
+  begin
+    for i range 1 to length(termList) do
+      p := (termList[i] * pM1 + pM2) mod MOD;
+      q := (termList[i] * qM1 + qM2) mod MOD;
+      prevP := pM1;
+      prevQ := qM1;
+      pM2 := pM1;
+      pM1 := p;
+      qM2 := qM1;
+      qM1 := q;
+    end for;
+    if length(termList) = 1 then
+      pq[1] := p;
+      pq[2] := q;
+    else
+      pq[1] := prevP;
+      pq[2] := prevQ;
+    end if;
+  end func;
+
+(*  P(2^ea - 1, 2^eb - 1) mod MOD for 1 <= ea < eb, gcd(ea, eb) = 1.  *)
+const func integer: pMersenne (in integer: ea, in integer: eb) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: termList is 0 times 0;
+    var array integer: pq is 2 times 0;
+  begin
+    termList := cfTermsMersenne(ea, eb);
+    pq := penultimateMod(termList);
+    answer := (2 * ((pq[1] + pq[2]) mod MOD) - 2) mod MOD;
+  end func;
+
+(*  Exact P(a,b) for small coprime integers a <= b.  *)
+const func integer: pInt (in integer: a, in integer: b) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: termList is 0 times 0;
+    var integer: num is 0;
+    var integer: den is 0;
+    var integer: quot is 0;
+    var integer: r is 0;
+    var integer: pM2 is 0;
+    var integer: pM1 is 1;
+    var integer: qM2 is 1;
+    var integer: qM1 is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: prevP is 0;
+    var integer: prevQ is 0;
+    var integer: i is 1;
+  begin
+    num := b;
+    den := a;
+    while den <> 0 do
+      quot := num div den;
+      termList &:= quot;
+      r := num - quot * den;
+      num := den;
+      den := r;
+    end while;
+    for i range 1 to length(termList) do
+      p := termList[i] * pM1 + pM2;
+      q := termList[i] * qM1 + qM2;
+      prevP := pM1;
+      prevQ := qM1;
+      pM2 := pM1;
+      pM1 := p;
+      qM2 := qM1;
+      qM1 := q;
+    end for;
+    if length(termList) = 1 then
+      answer := 2 * (p + q) - 2;
+    else
+      answer := 2 * (prevP + prevQ) - 2;
+    end if;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: isPrime is 1000 times FALSE;
+    var array integer: primes is 0 times 0;
+    var array integer: exponents is 0 times 0;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    for i range 2 to 999 do
+      isPrime[i] := TRUE;
+    end for;
+    i := 2;
+    while i * i < 1000 do
+      if isPrime[i] then
+        j := i * i;
+        while j < 1000 do
+          isPrime[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for i range 2 to 999 do
+      if isPrime[i] then
+        primes &:= i;
+        exponents &:= i ** 5;
+      end if;
+    end for;
+    for i range 1 to length(primes) do
+      for j range i + 1 to length(primes) do
+        total := (total + pMersenne(exponents[i], exponents[j])) mod MOD;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(pInt(3, 5) = 4, "P(3,5) = 4");
+    check(pInt(7, 31) = 20, "P(7,31) = 20");
+    check(pInt(1234, 4321) = 2780, "P(1234,4321) = 2780");
+    check(pMersenne(3, 5) = 20, "P(2^3-1,2^5-1) = 20");
+    check(solve() = 331196954, "problem 758");
+    finishTests("problem_758");
+  end func;

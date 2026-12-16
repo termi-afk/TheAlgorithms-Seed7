@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  A Lagged Fibonacci Sequence                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_258/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 20092010;
+const integer: D is 2000;
+const integer: PAD is 2048;
+const integer: KARATSUBA_THRESHOLD is 32;
+
+(**
+ *  Multiply two polynomials of length n (power of two) using Karatsuba.
+ *  Returns the convolution of length 2*n - 1 with coefficients reduced
+ *  modulo MOD.
+ *)
+const func array integer: karatsuba (in array integer: a,
+                                     in array integer: b,
+                                     in integer: n) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: n2 is 0;
+    var integer: ai is 0;
+    var array integer: a0 is 0 times 0;
+    var array integer: a1 is 0 times 0;
+    var array integer: b0 is 0 times 0;
+    var array integer: b1 is 0 times 0;
+    var array integer: sa is 0 times 0;
+    var array integer: sb is 0 times 0;
+    var array integer: z0 is 0 times 0;
+    var array integer: z1 is 0 times 0;
+    var array integer: z2 is 0 times 0;
+    var integer: value is 0;
+  begin
+    if n <= KARATSUBA_THRESHOLD then
+      res := (2 * n - 1) times 0;
+      for i range 1 to n do
+        ai := a[i];
+        if ai <> 0 then
+          for j range 1 to n do
+            if b[j] <> 0 then
+              res[i + j - 1] +:= ai * b[j];
+            end if;
+          end for;
+        end if;
+      end for;
+      for i range 1 to 2 * n - 1 do
+        res[i] := res[i] mod MOD;
+      end for;
+    else
+      n2 := n div 2;
+      a0 := a[1 .. n2];
+      a1 := a[n2 + 1 .. n];
+      b0 := b[1 .. n2];
+      b1 := b[n2 + 1 .. n];
+
+      z0 := karatsuba(a0, b0, n2);
+      z2 := karatsuba(a1, b1, n2);
+
+      sa := n2 times 0;
+      sb := n2 times 0;
+      for i range 1 to n2 do
+        sa[i] := (a0[i] + a1[i]) mod MOD;
+        sb[i] := (b0[i] + b1[i]) mod MOD;
+      end for;
+      z1 := karatsuba(sa, sb, n2);
+
+      for i range 1 to 2 * n2 - 1 do
+        value := (z1[i] - z0[i] - z2[i]) mod MOD;
+        if value < 0 then
+          value +:= MOD;
+        end if;
+        z1[i] := value;
+      end for;
+
+      res := (2 * n - 1) times 0;
+      for i range 1 to 2 * n2 - 1 do
+        res[i] := (res[i] + z0[i]) mod MOD;
+        res[i + n2] := (res[i + n2] + z1[i]) mod MOD;
+        res[i + n] := (res[i + n] + z2[i]) mod MOD;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Multiply two degree < D polynomials modulo x^D - x - 1 over Z_MOD.
+ *)
+const func array integer: mulPolyMod (in array integer: a,
+                                      in array integer: b) is func
+  result
+    var array integer: res is D times 0;
+  local
+    var array integer: pa is PAD times 0;
+    var array integer: pb is PAD times 0;
+    var array integer: conv is 0 times 0;
+    var integer: i is 0;
+    var integer: t is 0;
+  begin
+    for i range 1 to D do
+      pa[i] := a[i];
+      pb[i] := b[i];
+    end for;
+    conv := karatsuba(pa, pb, PAD);
+    (* Fold degrees >= D using x^D = x + 1. *)
+    for i range 2 * D - 2 downto D do
+      t := conv[i + 1] mod MOD;
+      if t <> 0 then
+        conv[i - D + 1] := (conv[i - D + 1] + t) mod MOD;
+        conv[i - D + 2] := (conv[i - D + 2] + t) mod MOD;
+      end if;
+    end for;
+    for i range 1 to D do
+      res[i] := conv[i] mod MOD;
+    end for;
+  end func;
+
+(**
+ *  Return coefficients of x^n modulo x^D - x - 1.
+ *)
+const func array integer: xPowMod (in integer: n) is func
+  result
+    var array integer: res is D times 0;
+  local
+    var array integer: base is D times 0;
+    var integer: e is 0;
+  begin
+    res[1] := 1;
+    base[2] := 1;
+    e := n;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := mulPolyMod(res, base);
+      end if;
+      e := e div 2;
+      if e > 0 then
+        base := mulPolyMod(base, base);
+      end if;
+    end while;
+  end func;
+
+const func integer: gMod (in integer: n) is func
+  result
+    var integer: value is 1;
+  local
+    var array integer: coeffs is 0 times 0;
+    var integer: i is 0;
+    var integer: total is 0;
+  begin
+    if n >= D then
+      coeffs := xPowMod(n);
+      total := 0;
+      for i range 1 to D do
+        total := (total + coeffs[i]) mod MOD;
+      end for;
+      value := total;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := gMod(1000000000000000000);
+  end func;
+
+const proc: main is func
+  local
+    var integer: k is 0;
+    var array integer: naive is 0 times 0;
+  begin
+    check(gMod(0) = 1, "g_0");
+    check(gMod(1999) = 1, "g_1999");
+    check(gMod(2000) = 2, "g_2000");
+    check(gMod(2001) = 2, "g_2001");
+    check(gMod(3999) = 3, "g_3999");
+
+    (* Cross-check against the direct recurrence for a prefix. *)
+    naive := 6001 times 0;
+    for k range 1 to D do
+      naive[k] := 1;
+    end for;
+    for k range D + 1 to 6001 do
+      naive[k] := (naive[k - D] + naive[k - D + 1]) mod MOD;
+    end for;
+    check(gMod(2500) = naive[2501], "g_2500 against recurrence");
+    check(gMod(3999) = naive[4000], "g_3999 against recurrence");
+    check(gMod(5432) = naive[5433], "g_5432 against recurrence");
+    check(gMod(6000) = naive[6001], "g_6000 against recurrence");
+
+    check(solution = 12747994, "problem 258");
+    finishTests("problem_258");
+  end func;

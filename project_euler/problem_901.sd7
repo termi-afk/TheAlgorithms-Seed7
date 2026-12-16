@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Well Drilling                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_901/sol1.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: MAX_DEPTH is 80.0;
+const integer: MAX_STEPS is 200;
+
+(* A drilling sequence is admissible when every new depth is positive,
+   increasing, and either leaves the bounded region or stays increasing. *)
+const func boolean: isAdmissible (in float: firstDepth) is func
+  result
+    var boolean: admissible is TRUE;
+  local
+    var float: previous is 0.0;
+    var float: current is 0.0;
+    var float: gap is 0.0;
+    var integer: steps is 0;
+  begin
+    current := firstDepth;
+    while steps < MAX_STEPS and admissible do
+      incr(steps);
+      gap := current - previous;
+      if gap <= 0.0 then
+        admissible := FALSE;
+      elsif current > MAX_DEPTH or gap > MAX_DEPTH then
+        steps := MAX_STEPS;
+      else
+        previous := current;
+        current := exp(gap);
+      end if;
+    end while;
+  end func;
+
+(* Boundary between the non-admissible and admissible upper branch. *)
+const func float: upperBranchBoundary is func
+  result
+    var float: boundary is 0.0;
+  local
+    var float: previousX is 0.6;
+    var boolean: previousOk is FALSE;
+    var float: x is 0.61;
+    var boolean: ok is FALSE;
+    var float: low is 0.0;
+    var float: high is 0.0;
+    var boolean: bracketed is FALSE;
+    var float: midpoint is 0.0;
+    var integer: iteration is 0;
+  begin
+    previousOk := isAdmissible(previousX);
+    while x <= 1.5 + 1.0e-12 and not bracketed do
+      ok := isAdmissible(x);
+      if not previousOk and ok then
+        low := previousX;
+        high := x;
+        bracketed := TRUE;
+      else
+        previousX := x;
+        previousOk := ok;
+        x +:= 0.01;
+      end if;
+    end while;
+    if bracketed then
+      for iteration range 1 to 90 do
+        midpoint := (low + high) / 2.0;
+        if isAdmissible(midpoint) then
+          high := midpoint;
+        else
+          low := midpoint;
+        end if;
+      end for;
+      boundary := high;
+    end if;
+  end func;
+
+const func float: expectedCost (in float: firstDepth) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: previous is 0.0;
+    var float: current is 0.0;
+    var float: nextValue is 0.0;
+    var integer: steps is 0;
+    var boolean: done is FALSE;
+  begin
+    current := firstDepth;
+    total := firstDepth + 1.0;
+    while steps < MAX_STEPS and not done do
+      incr(steps);
+      total +:= exp(-current);
+      if current > MAX_DEPTH then
+        done := TRUE;
+      else
+        nextValue := exp(current - previous);
+        previous := current;
+        current := nextValue;
+      end if;
+    end while;
+  end func;
+
+const func float: solve is func
+  result
+    var float: answer is 0.0;
+  begin
+    answer := expectedCost(upperBranchBoundary);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(solve - 2.364497769) < 5.0e-10, "problem 901");
+    finishTests("problem_901");
+  end func;

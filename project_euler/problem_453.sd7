@@ -1,0 +1,327 @@
+(********************************************************************)
+(*  Lattice quadrilaterals                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_453/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const integer: MOD is 135707531;
+
+var integer: curM is 0;
+var integer: curN is 0;
+var hash [integer] bigInteger: momentCache is
+  (hash [integer] bigInteger).value;
+
+const func integer: isqrt (in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if value > 0 then
+      while high <= value div high do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if middle <= value div middle then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func bigInteger: sumPows (in integer: t, in integer: k) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var bigInteger: tt is 0_;
+  begin
+    if t > 0 then
+      tt := bigInteger(t);
+      if k = 0 then
+        value := tt;
+      elsif k = 1 then
+        value := tt * (tt + 1_) div 2_;
+      elsif k = 2 then
+        value := tt * (tt + 1_) * (2_ * tt + 1_) div 6_;
+      elsif k = 3 then
+        value := tt * tt * (tt + 1_) * (tt + 1_) div 4_;
+      elsif k = 4 then
+        value := tt * (tt + 1_) * (2_ * tt + 1_) *
+                 (3_ * tt * tt + 3_ * tt - 1_) div 30_;
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: coprimeMoment (in integer: u, in integer: v,
+                                      in integer: a, in integer: b) is func
+  result
+    var bigInteger: res is 0_;
+  local
+    var integer: cacheKey is 0;
+    var integer: q is 0;
+    var integer: upper is 0;
+    var integer: k is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: lo2 is 0;
+    var integer: hi2 is 0;
+    var integer: exponent is 0;
+  begin
+    if u > 0 and v > 0 then
+      cacheKey := (((a * 4 + b) * 1000000 + u) * 1000000 + v);
+      if cacheKey in momentCache then
+        res := momentCache[cacheKey];
+      else
+        q := isqrt(u);
+        upper := min(v, u div q);
+        res := sumPows(u, a) * sumPows(v, b);
+        exponent := a + b;
+
+        for k range 2 to upper do
+          res -:= coprimeMoment(u div k, v div k, a, b) *
+                  bigInteger(k ** exponent);
+        end for;
+
+        for k range 1 to q - 1 do
+          x := v div (u div (k + 1) + 1);
+          y := v div (u div k);
+          if x = y then
+            res -:= coprimeMoment(k, x, a, b) *
+                    (sumPows(u div k, exponent) -
+                     sumPows(u div (k + 1), exponent));
+          else
+            lo := max(u div (k + 1), v div (x + 1));
+            hi := min(u div k, v div x);
+            if hi > lo then
+              res -:= coprimeMoment(k, x, a, b) *
+                      (sumPows(hi, exponent) - sumPows(lo, exponent));
+            end if;
+            if y > 0 then
+              lo2 := max(u div (k + 1), v div (y + 1));
+              hi2 := min(u div k, v div y);
+              if hi2 > lo2 then
+                res -:= coprimeMoment(k, y, a, b) *
+                        (sumPows(hi2, exponent) - sumPows(lo2, exponent));
+              end if;
+            end if;
+          end if;
+        end for;
+        momentCache @:= [cacheKey] res;
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: H (in integer: a, in integer: b, in integer: c) is func
+  result
+    var bigInteger: res is 0_;
+  local
+    var integer: q is 0;
+    var integer: upper is 0;
+    var integer: k is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: lo2 is 0;
+    var integer: hi2 is 0;
+    var integer: exponent is 0;
+  begin
+    if c = 0 then
+      res := sumPows(curM, a) * sumPows(curN, b);
+    else
+      q := isqrt(curM);
+      upper := min(curN, curM div q);
+      exponent := a + b + c;
+      res := 0_;
+      for k range 1 to upper do
+        res +:= coprimeMoment(curM div k, curN div k, a, b) *
+                bigInteger(k ** exponent);
+      end for;
+
+      for k range 1 to q - 1 do
+        x := curN div (curM div (k + 1) + 1);
+        y := curN div (curM div k);
+        if x = y then
+          res +:= coprimeMoment(k, x, a, b) *
+                  (sumPows(curM div k, exponent) -
+                   sumPows(curM div (k + 1), exponent));
+        else
+          lo := max(curM div (k + 1), curN div (x + 1));
+          hi := min(curM div k, curN div x);
+          if hi > lo then
+            res +:= coprimeMoment(k, x, a, b) *
+                    (sumPows(hi, exponent) - sumPows(lo, exponent));
+          end if;
+          if y > 0 then
+            lo2 := max(curM div (k + 1), curN div (y + 1));
+            hi2 := min(curM div k, curN div y);
+            if hi2 > lo2 then
+              res +:= coprimeMoment(k, y, a, b) *
+                      (sumPows(hi2, exponent) - sumPows(lo2, exponent));
+            end if;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func bigInteger: f (in integer: a, in integer: b, in integer: c) is func
+  result
+    var bigInteger: res is 0_;
+  begin
+    res := H(a, b, c);
+    if a = 0 then
+      res +:= sumPows(curN, b + c);
+    end if;
+    if b = 0 then
+      res +:= sumPows(curM, a + c);
+    end if;
+    if a + b + c = 0 then
+      res +:= 1_;
+    end if;
+  end func;
+
+const func bigInteger: binom (in integer: n, in integer: k) is func
+  result
+    var bigInteger: res is 1_;
+  local
+    var integer: i is 0;
+    var integer: limit is 0;
+  begin
+    limit := k;
+    if limit > n - limit then
+      limit := n - limit;
+    end if;
+    for i range 1 to limit do
+      res := res * bigInteger(n - limit + i) div bigInteger(i);
+    end for;
+    res := res;
+  end func;
+
+const func bigInteger: Q (in integer: m, in integer: n) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var integer: p is 0;
+    var bigInteger: s is 0_;
+    var bigInteger: c3 is 0_;
+    var bigInteger: c4 is 0_;
+    var bigInteger: bm is 0_;
+    var bigInteger: bn is 0_;
+    var bigInteger: s001 is 0_;
+    var bigInteger: s011 is 0_;
+    var bigInteger: s101 is 0_;
+    var bigInteger: s111 is 0_;
+    var bigInteger: s002 is 0_;
+    var bigInteger: s012 is 0_;
+    var bigInteger: s102 is 0_;
+    var bigInteger: s112 is 0_;
+    var bigInteger: s000 is 0_;
+    var bigInteger: s010 is 0_;
+    var bigInteger: s100 is 0_;
+    var bigInteger: s110 is 0_;
+    var bigInteger: s330 is 0_;
+    var bigInteger: s320 is 0_;
+    var bigInteger: s230 is 0_;
+    var bigInteger: s220 is 0_;
+    var bigInteger: s310 is 0_;
+    var bigInteger: s210 is 0_;
+    var bigInteger: s300 is 0_;
+    var bigInteger: s200 is 0_;
+    var bigInteger: s130 is 0_;
+    var bigInteger: s120 is 0_;
+    var bigInteger: s030 is 0_;
+    var bigInteger: s020 is 0_;
+  begin
+    curM := m;
+    curN := n;
+    momentCache := (hash [integer] bigInteger).value;
+    p := (m + 1) * (n + 1);
+    bm := bigInteger(m + 1);
+    bn := bigInteger(n + 1);
+
+    s001 := f(0, 0, 1);
+    s011 := f(0, 1, 1);
+    s101 := f(1, 0, 1);
+    s111 := f(1, 1, 1);
+    s002 := f(0, 0, 2);
+    s012 := f(0, 1, 2);
+    s102 := f(1, 0, 2);
+    s112 := f(1, 1, 2);
+
+    s000 := f(0, 0, 0);
+    s010 := f(0, 1, 0);
+    s100 := f(1, 0, 0);
+    s110 := f(1, 1, 0);
+
+    s330 := f(3, 3, 0);
+    s320 := f(3, 2, 0);
+    s230 := f(2, 3, 0);
+    s220 := f(2, 2, 0);
+    s310 := f(3, 1, 0);
+    s210 := f(2, 1, 0);
+    s300 := f(3, 0, 0);
+    s200 := f(2, 0, 0);
+    s130 := f(1, 3, 0);
+    s120 := f(1, 2, 0);
+    s030 := f(0, 3, 0);
+    s020 := f(0, 2, 0);
+
+    s := (s012 - 11_ * s230 - s210 - s030) * bm
+       + (s102 - 11_ * s320 - s300 - s120) * bn
+       - (s112 - 11_ * s330 - s310 - s130)
+       - (s002 - 11_ * s220 - s200 - s020) * bm * bn;
+
+    c3 := 2_ * ((s010 - s011) * bm
+              + (s100 - s101) * bn
+              - (s000 - s001) * bm * bn
+              - (s110 - s111))
+        + s020
+        - bigInteger(n + 2) * s010
+        + bn * s000
+        + s200
+        - bigInteger(m + 2) * s100
+        + bm * s000;
+
+    c4 := (s000 * 4_ - s001 * 6_ + s002 * 2_) * bm * bn
+        + (s110 * 4_ - s111 * 6_ + s112 * 2_)
+        - (s100 * 4_ - s101 * 6_ + s102 * 2_) * bn
+        - (s010 * 4_ - s011 * 6_ + s012 * 2_) * bm
+        + s030
+        - bigInteger(n + 4) * s020
+        + bigInteger(3 * n + 5) * s010
+        - 2_ * bn * s000
+        + s300
+        - bigInteger(m + 4) * s200
+        + bigInteger(3 * m + 5) * s100
+        - 2_ * bm * s000;
+
+    answer := binom(p, 4) - binom(p, 3)
+            + s div 3_
+            + bigInteger(7 - 2 * p) * c3
+            + 7_ * (c4 div 2_);
+  end func;
+
+const proc: main is func
+  begin
+    check(Q(2, 2) = 94_, "Q(2, 2) = 94");
+    check(Q(3, 7) = 39590_, "Q(3, 7) = 39590");
+    check(Q(12, 3) = 309000_, "Q(12, 3) = 309000");
+    check(Q(123, 45) = 70542215894646_, "Q(123, 45)");
+    check(Q(12345, 6789) mod bigInteger(MOD) = 104354107_, "problem 453");
+    finishTests("problem_453");
+  end func;

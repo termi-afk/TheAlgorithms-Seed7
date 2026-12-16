@@ -1,0 +1,135 @@
+(********************************************************************)
+(*  Problem 521: Smallest Prime Factor                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+const integer: TARGET_N is 1000000000000;
+
+const func integer: smpfSingle (in integer: x) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: p is 3;
+    var boolean: found is FALSE;
+  begin
+    if x mod 2 = 0 then
+      answer := 2;
+    else
+      answer := x;
+      while p * p <= x and not found do
+        if x mod p = 0 then
+          answer := p;
+          found := TRUE;
+        end if;
+        p +:= 2;
+      end while;
+    end if;
+  end func;
+
+const func integer: initialSum (in integer: x) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    if x >= 2 then
+      if x mod 2 = 0 then
+        a := (x div 2) mod MOD;
+        b := (x + 1) mod MOD;
+      else
+        a := x mod MOD;
+        b := ((x + 1) div 2) mod MOD;
+      end if;
+      s := ((a * b) mod MOD - 1) mod MOD;
+    end if;
+  end func;
+
+const func integer: filteredSmpfSum (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: root is 0;
+    var array integer: countSmall is 0 times 0;
+    var array integer: sumSmall is 0 times 0;
+    var array integer: countLarge is 0 times 0;
+    var array integer: sumLarge is 0 times 0;
+    var integer: x is 0;
+    var integer: d is 0;
+    var integer: p is 0;
+    var integer: countBefore is 0;
+    var integer: sumBefore is 0;
+    var integer: p2 is 0;
+    var integer: largeStop is 0;
+    var integer: q is 0;
+    var integer: qCount is 0;
+    var integer: qSum is 0;
+    var integer: idx is 0;
+  begin
+    if n < 2 then
+      answer := 0;
+    else
+      root := sqrt(n);
+      countSmall := root times 0;
+      sumSmall := root times 0;
+      countLarge := root times 0;
+      sumLarge := root times 0;
+      for x range 1 to root do
+        countSmall[x] := x - 1;
+        sumSmall[x] := initialSum(x);
+      end for;
+      for d range 1 to root do
+        x := n div d;
+        countLarge[d] := x - 1;
+        sumLarge[d] := initialSum(x);
+      end for;
+      answer := 0;
+      for p range 2 to root do
+        countBefore := countSmall[p - 1];
+        if countSmall[p] <> countBefore then
+          sumBefore := sumSmall[p - 1];
+          answer := (answer + p * ((countLarge[p] - countBefore) mod MOD)) mod MOD;
+          p2 := p * p;
+          largeStop := n div p2;
+          if largeStop > root then
+            largeStop := root;
+          end if;
+          for d range 1 to largeStop do
+            q := n div (d * p);
+            if q <= root then
+              qCount := countSmall[q];
+              qSum := sumSmall[q];
+            else
+              idx := n div q;
+              qCount := countLarge[idx];
+              qSum := sumLarge[idx];
+            end if;
+            countLarge[d] -:= qCount - countBefore;
+            sumLarge[d] := (sumLarge[d] -
+                p * ((qSum - sumBefore) mod MOD)) mod MOD;
+          end for;
+          if p2 <= root then
+            for x range root downto p2 do
+              q := x div p;
+              countSmall[x] -:= countSmall[q] - countBefore;
+              sumSmall[x] := (sumSmall[x] -
+                  p * ((sumSmall[q] - sumBefore) mod MOD)) mod MOD;
+            end for;
+          end if;
+        end if;
+      end for;
+      answer := (answer + sumLarge[1]) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(smpfSingle(91) = 7, "smpf(91) = 7");
+    check(smpfSingle(45) = 3, "smpf(45) = 3");
+    check(filteredSmpfSum(100) = 1257, "example S(100) = 1257");
+    check(filteredSmpfSum(TARGET_N) = 44389811, "problem 521");
+    finishTests("problem_521");
+  end func;

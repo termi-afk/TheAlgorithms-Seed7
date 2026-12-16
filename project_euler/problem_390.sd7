@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Triangles with non rational sides and integral area              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_390      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func integer: pBound (in integer: n) is func
+  result
+    var integer: bound is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    while 8 * hi * hi * hi + hi <= n do
+      hi *:= 2;
+    end while;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if 8 * mid * mid * mid + mid <= n then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+    bound := lo;
+  end func;
+
+const proc: pushState (inout array bigInteger: stP,
+                       inout array bigInteger: stQ,
+                       inout array bigInteger: stA,
+                       inout integer: top,
+                       in bigInteger: p, in bigInteger: q,
+                       in bigInteger: a) is func
+  begin
+    incr(top);
+    if top > length(stP) then
+      stP &:= 0_;
+      stQ &:= 0_;
+      stA &:= 0_;
+    end if;
+    stP[top] := p;
+    stQ[top] := q;
+    stA[top] := a;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: bound is 0;
+    var integer: p0 is 1;
+    var integer: top is 0;
+    var array bigInteger: stP is 0 times 0_;
+    var array bigInteger: stQ is 0 times 0_;
+    var array bigInteger: stA is 0 times 0_;
+    var bigInteger: p is 0_;
+    var bigInteger: q is 0_;
+    var bigInteger: area is 0_;
+    var bigInteger: coefA is 0_;
+    var bigInteger: coefB is 0_;
+    var bigInteger: coefC is 0_;
+    var bigInteger: qNew is 0_;
+    var bigInteger: aNew is 0_;
+    var bigInteger: total is 0_;
+    var bigInteger: limit is 0_;
+  begin
+    bound := pBound(n);
+    limit := bigInteger(n);
+    for p0 range 1 to bound do
+      pushState(stP, stQ, stA, top, bigInteger(p0), 0_, bigInteger(p0));
+    end for;
+
+    while top > 0 do
+      p := stP[top];
+      q := stQ[top];
+      area := stA[top];
+      decr(top);
+
+      coefA := 8_ * p * p + 1_;
+      coefB := 4_ * p;
+      coefC := 4_ * p * (4_ * p * p + 1_);
+
+      qNew := coefA * q + coefB * area;
+      aNew := coefC * q + coefA * area;
+
+      if aNew <= limit then
+        total +:= aNew;
+        pushState(stP, stQ, stA, top, p, qNew, aNew);
+        pushState(stP, stQ, stA, top, qNew, p, aNew);
+        pushState(stP, stQ, stA, top, qNew, -p, aNew);
+      end if;
+    end while;
+
+    answer := integer(total);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000000) = 18018206, "S(10^6)");
+    check(solve(10000000000) = 2919133642971, "problem 390");
+    finishTests("problem_390");
+  end func;

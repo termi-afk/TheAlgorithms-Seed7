@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  A Weird Recurrence Relation                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_463/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+
+const type: Mat2 is array integer;
+
+const func Mat2: matMul (in Mat2: x, in Mat2: y) is func
+  result
+    var Mat2: r is 4 times 0;
+  begin
+    r[1] := (x[1] * y[1] + x[2] * y[3]) mod MOD;
+    r[2] := (x[1] * y[2] + x[2] * y[4]) mod MOD;
+    r[3] := (x[3] * y[1] + x[4] * y[3]) mod MOD;
+    r[4] := (x[3] * y[2] + x[4] * y[4]) mod MOD;
+  end func;
+
+const func Mat2: matPow (in Mat2: m, in integer: exponent) is func
+  result
+    var Mat2: r is 4 times 0;
+  local
+    var Mat2: b is 4 times 0;
+    var integer: e is 0;
+  begin
+    r := [] (1, 0, 0, 1);
+    b := m;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := matMul(r, b);
+      end if;
+      b := matMul(b, b);
+      e := e div 2;
+    end while;
+  end func;
+
+const func string: binaryString (in integer: number) is func
+  result
+    var string: bits is "";
+  local
+    var integer: n is 0;
+  begin
+    n := number;
+    while n > 0 do
+      bits := str(n mod 2) & bits;
+      n := n div 2;
+    end while;
+  end func;
+
+const proc: vk (in integer: k, inout integer: a, inout integer: b) is func
+  local
+    var string: bits is "";
+    var integer: i is 2;
+    var integer: oldA is 0;
+    var integer: oldB is 0;
+  begin
+    a := 1;
+    b := 3;
+    bits := binaryString(k);
+    for i range 2 to length(bits) do
+      oldA := a;
+      oldB := b;
+      if bits[i] = '0' then
+        a := oldA;
+        b := (-oldA + 2 * oldB) mod MOD;
+      else
+        a := oldB;
+        b := (-2 * oldA + 3 * oldB) mod MOD;
+      end if;
+    end for;
+  end func;
+
+const func integer: fValue (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    vk(n, a, b);
+    value := a;
+  end func;
+
+const func integer: sumInterval (in integer: k, in integer: d) is func
+  result
+    var integer: total is 0;
+  local
+    const Mat2: A is [] (1, 1, MOD - 3, 5);
+    var Mat2: p is 4 times 0;
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    vk(k, a, b);
+    p := matPow(A, d);
+    total := (p[1] * a + p[2] * b) mod MOD;
+  end func;
+
+const func integer: S (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: pos is 1;
+    var integer: remaining is 0;
+    var integer: tz is 0;
+    var integer: tmp is 0;
+    var integer: maxD is 0;
+    var integer: size is 1;
+    var integer: d is 0;
+    var integer: k is 0;
+  begin
+    pos := 1;
+    while pos <= n do
+      remaining := n - pos + 1;
+
+      tz := 0;
+      tmp := pos;
+      while tmp mod 2 = 0 do
+        incr(tz);
+        tmp := tmp div 2;
+      end while;
+
+      maxD := 0;
+      size := 1;
+      while size <= remaining div 2 do
+        size := size * 2;
+        incr(maxD);
+      end while;
+
+      if tz < maxD then
+        d := tz;
+      else
+        d := maxD;
+      end if;
+      size := 1 << d;
+      k := pos div size;
+      res := (res + sumInterval(k, d)) mod MOD;
+      pos +:= size;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(fValue(1) = 1, "f(1)");
+    check(fValue(3) = 3, "f(3)");
+    check(S(8) = 22, "S(8)");
+    check(S(100) = 3604, "S(100)");
+    check(S(3 ** 37) = 808981553, "problem 463");
+    finishTests("problem_463");
+  end func;

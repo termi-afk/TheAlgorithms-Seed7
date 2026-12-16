@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Sum of Squares                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_745      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: intSqrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    root := trunc(sqrt(flt(n)));
+    while (root + 1) * (root + 1) <= n do
+      incr(root);
+    end while;
+    while root * root > n do
+      decr(root);
+    end while;
+  end func;
+
+(*  g(n): largest perfect square dividing n.  *)
+const func integer: g (in integer: n0) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: n is 0;
+    var integer: p is 2;
+    var integer: cnt is 0;
+  begin
+    n := n0;
+    res := 1;
+    p := 2;
+    while p * p <= n do
+      cnt := 0;
+      while n mod p = 0 do
+        n := n div p;
+        incr(cnt);
+      end while;
+      if cnt > 0 then
+        res *:= p ** (2 * (cnt div 2));
+      end if;
+      incr(p);
+    end while;
+  end func;
+
+const func integer: sSmall (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 1;
+  begin
+    res := 0;
+    for i range 1 to n do
+      res +:= g(i);
+    end for;
+  end func;
+
+(*  S(N) = sum_{n<=N} g(n) modulo MOD.
+ *  Let a[i] = #{ n <= N/i^2 : largest square dividing n is exactly i^2 }.
+ *  Then a[i] = floor(N/i^2) - sum_{j>=2} a[i*j] and S = sum i^2*a[i].   *)
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: root is 0;
+    var array integer: a is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: s is 0;
+    var integer: lim is 0;
+  begin
+    root := intSqrt(n);
+    a := root times 0;
+    for i range 1 to root do
+      a[i] := 1;
+    end for;
+    for i range root downto 1 do
+      s := n div (i * i);
+      lim := root div i;
+      for j range 2 to lim do
+        s -:= a[i * j];
+      end for;
+      a[i] := s;
+    end for;
+    answer := 0;
+    for i range 1 to root do
+      answer := (answer + ((i * i) mod MOD) * (a[i] mod MOD)) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(g(18) = 9, "g(18) = 9");
+    check(g(19) = 1, "g(19) = 1");
+    check(sSmall(10) = 24, "S(10) = 24");
+    check(sSmall(100) = 767, "S(100) = 767");
+    check(solve(10) = 24, "fast S(10) = 24");
+    check(solve(100) = 767, "fast S(100) = 767");
+    check(solve(100000000000000) = 94586478, "problem 745");
+    finishTests("problem_745");
+  end func;

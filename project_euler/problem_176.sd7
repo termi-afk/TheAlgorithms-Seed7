@@ -1,0 +1,171 @@
+(********************************************************************)
+(*  Common cathetus right-angled triangles                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_176                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
+const array integer: ODD_PRIMES is [] (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41);
+
+const func integer: powLimited (in integer: base, in integer: exponent,
+    in integer: limit) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 0;
+    var boolean: exceeded is FALSE;
+  begin
+    while i < exponent and not exceeded do
+      incr(i);
+      if value > limit div base then
+        value := limit + 1;
+        exceeded := TRUE;
+      else
+        value *:= base;
+      end if;
+    end while;
+  end func;
+
+const proc: searchMinimalM (in integer: rem, in integer: index,
+    in integer: maxExponent, in integer: current,
+    in array integer: primes, inout integer: best) is func
+  local
+    var integer: d is 0;
+    var integer: e is 0;
+    var integer: limit is 0;
+    var integer: primePower is 0;
+    var integer: nextValue is 0;
+  begin
+    if rem = 1 then
+      if current < best then
+        best := current;
+      end if;
+    elsif index <= length(primes) and current < best then
+      for d range rem downto 3 do
+        if rem mod d = 0 and d mod 2 = 1 then
+          e := (d - 1) div 2;
+          if e <= maxExponent then
+            limit := (best - 1) div current;
+            primePower := powLimited(primes[index], e, limit);
+            if primePower <= limit then
+              nextValue := current * primePower;
+              searchMinimalM(rem div d, index + 1, e, nextValue, primes, best);
+            end if;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: minimalM (in integer: target,
+    in array integer: primes) is func
+  result
+    var integer: best is 1;
+  local
+    var integer: x is 0;
+    var integer: d is 0;
+    var array integer: factors is 0 times 0;
+    var integer: j is 0;
+    var integer: factorIndex is 0;
+    var integer: e is 0;
+  begin
+    x := target;
+    d := 2;
+    while d * d <= x do
+      while x mod d = 0 do
+        factors &:= d;
+        x := x div d;
+      end while;
+      if d = 2 then
+        d := 3;
+      else
+        d +:= 2;
+      end if;
+    end while;
+    if x > 1 then
+      factors &:= x;
+    end if;
+    factorIndex := 1;
+    for j range length(factors) downto 1 do
+      e := (factors[j] - 1) div 2;
+      best *:= primes[factorIndex] ** e;
+      incr(factorIndex);
+    end for;
+    searchMinimalM(target, 1, 1000000, 1, primes, best);
+  end func;
+
+const func integer: tauOfSquare (in integer: n) is func
+  result
+    var integer: product is 1;
+  local
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+  begin
+    x := n;
+    p := 2;
+    while p * p <= x do
+      if x mod p = 0 then
+        e := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(e);
+        end while;
+        product *:= 2 * e + 1;
+      end if;
+      if p = 2 then
+        p := 3;
+      else
+        p +:= 2;
+      end if;
+    end while;
+    if x > 1 then
+      product *:= 3;
+    end if;
+  end func;
+
+const func integer: countTrianglesWithCathetus (in integer: leg) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: m is 0;
+  begin
+    if leg mod 2 = 1 then
+      m := leg;
+    else
+      m := leg div 2;
+    end if;
+    count := (tauOfSquare(m) - 1) div 2;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  local
+    const integer: k is 47547;
+    var integer: target is 0;
+    var integer: mAny is 0;
+    var integer: mOdd is 0;
+  begin
+    target := 2 * k + 1;
+    mAny := minimalM(target, PRIMES);
+    mOdd := minimalM(target, ODD_PRIMES);
+    if mAny mod 2 = 1 then
+      answer := mAny;
+    else
+      answer := 2 * mAny;
+      if mOdd < answer then
+        answer := mOdd;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countTrianglesWithCathetus(12) = 4, "example cathetus 12");
+    check(solution = 96818198400000, "problem 176");
+    finishTests("problem_176");
+  end func;

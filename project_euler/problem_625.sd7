@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Gcd Sum                                                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_625      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 998244353;
+const integer: INV2 is (MOD + 1) div 2;
+const integer: TARGET is 100000000000;
+const integer: PRECOMP is 10000000;
+
+var array integer: phiPrefix is 0 times 0;
+var array integer: phiSmall is 0 times 0;
+var array integer: phiCache is 0 times 0;
+
+const func integer: tri (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: m is 0;
+  begin
+    m := n mod MOD;
+    value := ((m * (m + 1)) mod MOD) * INV2 mod MOD;
+  end func;
+
+(*  PhiSummatory(n) = sum_{k=1..n} phi(k) (mod MOD), by the recursion
+      Phi(n) = T(n) - sum_{i=2..n} Phi(floor(n/i)).
+    All arguments are of the form TARGET div k, so the memo cache is
+    indexed directly by k = TARGET div n.                                *)
+const func integer: phiSum (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: s is 0;
+    var integer: m is 0;
+    var integer: mMax is 0;
+    var integer: coef is 0;
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: j is 0;
+    var integer: cacheIndex is 0;
+  begin
+    if n <= PRECOMP then
+      answer := phiPrefix[n];
+    else
+      cacheIndex := TARGET div n;
+      if phiCache[cacheIndex] >= 0 then
+        answer := phiCache[cacheIndex];
+      else
+        s := sqrt(n);
+        answer := tri(n);
+        mMax := n div s;
+        for m range 1 to mMax - 1 do
+          coef := n div m - n div (m + 1);
+          if coef <> 0 then
+            answer := (answer - (coef mod MOD) * phiPrefix[m]) mod MOD;
+          end if;
+        end for;
+        i := 2;
+        while i <= s do
+          q := n div i;
+          j := n div q;
+          if j > s then
+            j := s;
+          end if;
+          answer := (answer - ((j - i + 1) mod MOD) * phiSum(q)) mod MOD;
+          i := j + 1;
+        end while;
+        answer := answer mod MOD;
+        phiCache[cacheIndex] := answer;
+      end if;
+    end if;
+  end func;
+
+(*  G(n) = sum_{k<=s} k*Phi(n div k) + sum_{k<=s} phi(k)*T(n div k) - T(s)*Phi(s),
+    with s = floor(sqrt(n)).                                            *)
+const func integer: gcdSumG (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: s is 0;
+    var integer: k is 0;
+    var integer: q is 0;
+    var integer: j is 0;
+    var integer: cnt is 0;
+    var integer: sumK is 0;
+  begin
+    s := sqrt(n);
+    answer := 0;
+    k := 1;
+    while k <= s do
+      q := n div k;
+      j := n div q;
+      if j > s then
+        j := s;
+      end if;
+      cnt := j - k + 1;
+      sumK := (k + j) * cnt div 2;
+      answer := (answer + (sumK mod MOD) * phiSum(q)) mod MOD;
+      k := j + 1;
+    end while;
+    for k range 1 to s do
+      answer := (answer + phiSmall[k] * tri(n div k)) mod MOD;
+    end for;
+    answer := (answer - tri(s) * phiSum(s)) mod MOD;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: s is 0;
+    var integer: running is 0;
+  begin
+    phiPrefix := (PRECOMP + 1) times 0;
+    for i range 1 to PRECOMP do
+      phiPrefix[i] := i;
+    end for;
+    for i range 2 to PRECOMP do
+      if phiPrefix[i] = i then
+        j := i;
+        while j <= PRECOMP do
+          phiPrefix[j] -:= phiPrefix[j] div i;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+    s := sqrt(TARGET);
+    phiSmall := (s + 1) times 0;
+    for i range 1 to s do
+      phiSmall[i] := phiPrefix[i];
+    end for;
+    running := 0;
+    for i range 1 to PRECOMP do
+      running := (running + phiPrefix[i]) mod MOD;
+      phiPrefix[i] := running;
+    end for;
+    phiCache := (s + 2) times -1;
+    check(gcdSumG(10) = 122, "G(10) = 122");
+    check(gcdSumG(TARGET) = 551614306, "problem 625");
+    finishTests("problem_625");
+  end func;

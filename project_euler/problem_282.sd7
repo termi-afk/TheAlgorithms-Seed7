@@ -1,0 +1,314 @@
+(********************************************************************)
+(*  The Ackermann function                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_282     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 14 ** 8;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+  end func;
+
+const func integer: lcm (in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  begin
+    value := (a div gcd(a, b)) * b;
+  end func;
+
+const func integer: carmichaelLambda (in integer: n) is func
+  result
+    var integer: lam is 1;
+  local
+    var integer: v is 0;
+    var integer: p is 2;
+    var integer: k is 0;
+    var integer: pk is 0;
+  begin
+    if n > 1 then
+      v := n;
+      while p * p <= v do
+        if v mod p = 0 then
+          k := 0;
+          while v mod p = 0 do
+            incr(k);
+            v := v div p;
+          end while;
+          if p = 2 then
+            if k = 1 then
+              pk := 1;
+            elsif k = 2 then
+              pk := 2;
+            else
+              pk := 1 << (k - 2);
+            end if;
+          else
+            pk := (p - 1) * (p ** (k - 1));
+          end if;
+          lam := lcm(lam, pk);
+        end if;
+        if p = 2 then
+          p := 3;
+        else
+          p +:= 2;
+        end if;
+      end while;
+      if v > 1 then
+        lam := lcm(lam, v - 1);
+      end if;
+    end if;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    if modulus = 1 then
+      r := 0;
+    else
+      b := base mod modulus;
+      e := exponent;
+      r := 1 mod modulus;
+      while e > 0 do
+        if odd(e) then
+          r := (r * b) mod modulus;
+        end if;
+        b := (b * b) mod modulus;
+        e := e div 2;
+      end while;
+    end if;
+  end func;
+
+const func integer: modInverse (in integer: a, in integer: m) is func
+  result
+    var integer: inv is 0;
+  local
+    var integer: t is 0;
+    var integer: newT is 1;
+    var integer: r is 0;
+    var integer: newR is 0;
+    var integer: q is 0;
+    var integer: temp is 0;
+  begin
+    r := m;
+    newR := a mod m;
+    while newR <> 0 do
+      q := r div newR;
+      temp := t - q * newT;
+      t := newT;
+      newT := temp;
+      temp := r - q * newR;
+      r := newR;
+      newR := temp;
+    end while;
+    inv := t mod m;
+    if inv < 0 then
+      inv := inv + m;
+    end if;
+  end func;
+
+const func integer: crtPair (in integer: a1, in integer: m1,
+    in integer: a2, in integer: m2) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: inv is 0;
+    var integer: k is 0;
+  begin
+    inv := modInverse(m1 mod m2, m2);
+    k := (((a2 - a1) mod m2) * inv) mod m2;
+    value := (a1 + k * m1) mod (m1 * m2);
+  end func;
+
+const func integer: tetrationExactHeight (in integer: h) is func
+  result
+    var integer: v is 2;
+  local
+    var integer: level is 0;
+  begin
+    for level range 2 to h do
+      v := 2 ** v;
+    end for;
+  end func;
+
+const func boolean: towerGeq (in integer: h, in integer: limit) is func
+  result
+    var boolean: geq is TRUE;
+  local
+    var integer: v is 2;
+    var integer: level is 0;
+  begin
+    if limit <= 1 then
+      geq := TRUE;
+    elsif h = 1 then
+      geq := v >= limit;
+    else
+      geq := FALSE;
+      for level range 2 to h do
+        if not geq then
+          if v >= 60 then
+            geq := TRUE;
+          else
+            v := 2 ** v;
+            if v >= limit then
+              geq := TRUE;
+            end if;
+          end if;
+        end if;
+      end for;
+      if not geq then
+        geq := v >= limit;
+      end if;
+    end if;
+  end func;
+
+const func integer: tetrationMod (in integer: height,
+    in integer: mod) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: m is 0;
+    var integer: k is 0;
+    var integer: r2 is 0;
+    var integer: mod2 is 0;
+    var integer: exp is 0;
+    var integer: lam is 0;
+    var integer: rodd is 0;
+  begin
+    if mod = 1 then
+      value := 0;
+    elsif height = 1 then
+      value := 2 mod mod;
+    else
+      m := mod;
+      k := 0;
+      while (m mod 2) = 0 do
+        incr(k);
+        m := m div 2;
+      end while;
+      r2 := 0;
+      if k > 0 then
+        mod2 := 1 << k;
+        if towerGeq(height - 1, k) then
+          r2 := 0;
+        else
+          exp := tetrationExactHeight(height - 1);
+          if exp >= k then
+            r2 := 0;
+          else
+            r2 := (1 << exp) mod mod2;
+          end if;
+        end if;
+        if m = 1 then
+          value := r2;
+        end if;
+      end if;
+      if m > 1 then
+        lam := carmichaelLambda(m);
+        exp := tetrationMod(height - 1, lam);
+        rodd := powMod(2, exp, m);
+        if k = 0 then
+          value := rodd;
+        else
+          value := crtPair(r2, 1 << k, rodd, m);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: findTetrationFixedHeight (in integer: mod,
+    in integer: maxH) is func
+  result
+    var integer: fixedH is 0;
+  local
+    var integer: prev is 0;
+    var integer: cur is 0;
+    var integer: h is 0;
+    var boolean: found is FALSE;
+  begin
+    prev := tetrationMod(1, mod);
+    h := 2;
+    while h <= maxH and not found do
+      cur := tetrationMod(h, mod);
+      if cur = prev then
+        fixedH := h - 1;
+        found := TRUE;
+      else
+        prev := cur;
+        incr(h);
+      end if;
+    end while;
+    if not found then
+      fixedH := maxH;
+    end if;
+  end func;
+
+const func integer: ackermannSmall (in integer: m,
+    in integer: n) is func
+  result
+    var integer: value is 0;
+  begin
+    if m = 0 then
+      value := n + 1;
+    elsif m = 1 then
+      value := n + 2;
+    elsif m = 2 then
+      value := 2 * n + 3;
+    elsif m = 3 then
+      value := (1 << (n + 3)) - 3;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: a0 is 0;
+    var integer: a1 is 0;
+    var integer: a2 is 0;
+    var integer: a3 is 0;
+    var integer: a4 is 0;
+    var integer: a5 is 0;
+    var integer: a6 is 0;
+    var integer: fixedH is 0;
+    var integer: fixedVal is 0;
+  begin
+    a0 := 1 mod MOD;
+    a1 := 3 mod MOD;
+    a2 := 7 mod MOD;
+    a3 := 61 mod MOD;
+    a4 := (tetrationMod(7, MOD) + MOD - 3) mod MOD;
+    fixedH := findTetrationFixedHeight(MOD, 60);
+    fixedVal := (tetrationMod(fixedH, MOD) + MOD - 3) mod MOD;
+    a5 := fixedVal;
+    a6 := fixedVal;
+    answer := (a0 + a1 + a2 + a3 + a4 + a5 + a6) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(ackermannSmall(1, 0) = 2, "A(1,0)");
+    check(ackermannSmall(2, 2) = 7, "A(2,2)");
+    check(ackermannSmall(3, 4) = 125, "A(3,4)");
+    check(solution = 1098988351, "problem 282");
+    finishTests("problem_282");
+  end func;

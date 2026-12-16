@@ -1,0 +1,150 @@
+(********************************************************************)
+(*  Fortunate Triangles                                             *)
+(*  Integral triangle with a vertex V where dist(V,H) = dist(V,O)/2  *)
+(*  Equivalent to |cos(angle)| = 1/4 at some vertex.                  *)
+(*  S(P): sum of perimeters of fortunate triangles with perim <= P   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "integer.s7i";
+
+const func integer: gcdInt (in integer: x, in integer: y) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := x;
+    b := y;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+    value := a;
+  end func;
+
+const func boolean: passesFilter (in integer: m, in integer: d) is func
+  result
+    var boolean: ok is TRUE;
+  begin
+    if d = 1 then
+      ok := m mod 3 <> 0 and m mod 5 <> 0;
+    elsif d = 3 then
+      ok := m mod 5 <> 0;
+    elsif d = 5 then
+      ok := m mod 3 <> 0;
+    end if;
+  end func;
+
+const proc: processTriple (in integer: rawA, in integer: rawB,
+    in integer: rawC, in integer: limitPer, inout integer: total) is func
+  local
+    var integer: g is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: per is 0;
+    var integer: cnt is 0;
+  begin
+    g := gcdInt(rawA, rawB);
+    g := gcdInt(g, rawC);
+    a := rawA div g;
+    b := rawB div g;
+    c := rawC div g;
+    if a <= b then
+      per := a + b + c;
+      if per <= limitPer then
+        cnt := limitPer div per;
+        total +:= per * cnt * (cnt + 1) div 2;
+      end if;
+    end if;
+  end func;
+
+const func integer: S (in integer: p) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: qMax is 0;
+    var integer: q is 0;
+    var integer: qq is 0;
+    var integer: maxP is 0;
+    var array integer: ds is [] (1, 3, 5, 15);
+    var integer: di is 0;
+    var integer: d is 0;
+    var integer: pLim is 0;
+    var integer: pp is 0;
+    var integer: mm is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    qMax := 2 * sqrt(p) + 10;
+
+    # Family A: cos = +1/4
+    for q range 1 to qMax do
+      qq := q * q;
+      maxP := 5 * q - 1;
+      for di range 1 to 4 do
+        d := ds[di];
+        pLim := (p * 8 * d) div (10 * q) - 3 * q;
+        if pLim > maxP then
+          pLim := maxP;
+        end if;
+        if pLim >= d then
+          pp := d;
+          while pp <= pLim do
+            mm := pp div d;
+            if passesFilter(mm, d) and gcdInt(pp, q) = 1 then
+              a := 8 * pp * q;
+              b := 15 * qq - pp * pp + 2 * pp * q;
+              c := 15 * qq + pp * pp;
+              if b > 0 then
+                processTriple(a, b, c, p, total);
+              end if;
+            end if;
+            pp +:= d;
+          end while;
+        end if;
+      end for;
+    end for;
+
+    # Family B: cos = -1/4
+    for q range 1 to qMax do
+      qq := q * q;
+      maxP := 3 * q - 1;
+      for di range 1 to 4 do
+        d := ds[di];
+        pLim := (p * 8 * d) div (6 * q) - 5 * q;
+        if pLim > maxP then
+          pLim := maxP;
+        end if;
+        if pLim >= d then
+          pp := d;
+          while pp <= pLim do
+            mm := pp div d;
+            if passesFilter(mm, d) and gcdInt(pp, q) = 1 then
+              a := 8 * pp * q;
+              b := 15 * qq - pp * pp - 2 * pp * q;
+              c := 15 * qq + pp * pp;
+              if b > 0 then
+                processTriple(a, b, c, p, total);
+              end if;
+            end if;
+            pp +:= d;
+          end while;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(S(10) = 24, "S(10) = 24");
+    check(S(100) = 3331, "S(100) = 3331");
+    check(S(10000000) = 134222859969633, "problem 919");
+    finishTests("problem_919");
+  end func;

@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Reachable Numbers                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_259/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "rational.s7i";
+  include "hashsetof.s7i";
+
+const string: DIGITS is "123456789";
+
+var boolean: fortyTwoReachable is FALSE;
+
+const func integer: solution is func
+  result
+    var integer: total is 0;
+  local
+    var array array hashset(rational): dp is 0 times 0 times hashset(rational).value;
+    var array hashset(rational): row is 0 times hashset(rational).value;
+    var integer: width is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: split is 0;
+    var integer: number is 0;
+    var rational: left is rational.value;
+    var rational: right is rational.value;
+    var rational: value is rational.value;
+    var hashset(rational): results is hashset(rational).value;
+  begin
+    for i range 1 to 9 do
+      row := 0 times hashset(rational).value;
+      for j range 1 to 9 do
+        row &:= hashset(rational).value;
+      end for;
+      dp &:= row;
+    end for;
+    for i range 1 to 9 do
+      incl(dp[i][i], rational(ord(DIGITS[i]) - ord('0')));
+    end for;
+
+    for width range 2 to 9 do
+      for i range 1 to 10 - width do
+        j := i + width - 1;
+        results := hashset(rational).value;
+
+        (* Concatenate all digits i..j into a single number. *)
+        number := 0;
+        for k range i to j do
+          number := number * 10 + ord(DIGITS[k]) - ord('0');
+        end for;
+        incl(results, rational(number));
+
+        for split range i to j - 1 do
+          for left range dp[i][split] do
+            for right range dp[split + 1][j] do
+              incl(results, left + right);
+              incl(results, left - right);
+              incl(results, left * right);
+              if right.numerator <> 0 then
+                incl(results, left / right);
+              end if;
+            end for;
+          end for;
+        end for;
+
+        dp[i][j] := results;
+      end for;
+    end for;
+
+    for value range dp[1][9] do
+      if value.denominator = 1 and value.numerator > 0 then
+        total +:= value.numerator;
+        if value.numerator = 42 then
+          fortyTwoReachable := TRUE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution = 20101196798, "problem 259");
+    check(fortyTwoReachable, "42 is reachable");
+    finishTests("problem_259");
+  end func;

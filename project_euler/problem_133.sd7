@@ -1,0 +1,80 @@
+(********************************************************************)
+(*  Repunit Nonfactors                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_133/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulo) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulo;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := (power * b) mod modulo;
+      end if;
+      b := (b * b) mod modulo;
+      e := e div 2;
+    end while;
+  end func;
+
+const func boolean: isPrimeByList (in integer: number,
+                                   in array integer: primes) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: index is 1;
+    var integer: p is 0;
+    var boolean: stop is FALSE;
+  begin
+    while index <= length(primes) and prime and not stop do
+      p := primes[index];
+      if p * p > number then
+        stop := TRUE;
+      else
+        if number mod p = 0 then
+          prime := FALSE;
+        end if;
+        incr(index);
+      end if;
+    end while;
+  end func;
+
+const func integer: solution (in integer: maxPrime) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: candidate is 2;
+    var integer: modulo is 0;
+    var integer: remainder is 0;
+  begin
+    while candidate < maxPrime do
+      if isPrimeByList(candidate, primes) then
+        primes &:= candidate;
+        modulo := 9 * candidate;
+        (* 10^19 = 10^10 * 10^9; both exponents fit in an integer. *)
+        remainder := modPow(modPow(10, 10000000000, modulo),
+                           1000000000, modulo);
+        if remainder <> 1 then
+          total +:= candidate;
+        end if;
+      end if;
+      incr(candidate);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(100) = 918, "example primes below 100");
+    check(solution(100000) = 453647705, "problem 133");
+    finishTests("problem_133");
+  end func;

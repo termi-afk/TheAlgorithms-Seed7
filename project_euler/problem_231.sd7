@@ -1,0 +1,77 @@
+(********************************************************************)
+(*  The prime factorisation of binomial coefficients                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_231      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: primeFactorSum (in array integer: primes,
+                                    in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: index is 1;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: count is 0;
+  begin
+    while index <= length(primes) and primes[index] <= n do
+      p := primes[index];
+      multiple := p;
+      count := n div multiple;
+      while count > 0 do
+        total +:= p * count;
+        multiple := multiple * p;
+        count := n div multiple;
+      end while;
+      incr(index);
+    end while;
+  end func;
+
+const func integer: solve (in integer: n, in integer: k) is func
+  result
+    var integer: answer is 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: half is 0;
+    var integer: i is 0;
+    var integer: current is 0;
+    var integer: stride is 0;
+    var integer: value is 0;
+  begin
+    half := n >> 1;
+    sieve := (half + 1) times TRUE;
+    sieve[1] := FALSE;
+    i := 1;
+    while 2 * i * i < half do
+      if sieve[i + 1] then
+        current := 3 * i + 1;
+        stride := 2 * i + 1;
+        while current < half do
+          sieve[current + 1] := FALSE;
+          current +:= stride;
+        end while;
+      end if;
+      incr(i);
+    end while;
+
+    primes &:= 2;
+    for value range 3 to n step 2 do
+      if sieve[(value >> 1) + 1] then
+        primes &:= value;
+      end if;
+    end for;
+
+    answer := primeFactorSum(primes, n) -
+              primeFactorSum(primes, n - k) -
+              primeFactorSum(primes, k);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10, 3) = 14, "example binomial(10,3)");
+    check(solve(20000000, 15000000) = 7526965179680, "problem 231");
+    finishTests("problem_231");
+  end func;

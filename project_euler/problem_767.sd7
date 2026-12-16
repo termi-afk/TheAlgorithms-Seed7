@@ -1,0 +1,400 @@
+(********************************************************************)
+(*  Window into a Matrix II                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_767                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: P1 is 998244353;
+const integer: P2 is 1004535809;
+const integer: P3 is 469762049;
+const integer: G is 3;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: ceilPow2 (in integer: x) is func
+  result
+    var integer: n is 1;
+  begin
+    while n < x do
+      n := n << 1;
+    end while;
+  end func;
+
+const func array integer: prepareRev (in integer: n) is func
+  result
+    var array integer: rev is [0 .. n - 1] times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: bit is 0;
+  begin
+    j := 0;
+    for i range 1 to n - 1 do
+      bit := n >> 1;
+      while (j div bit) mod 2 = 1 do
+        j -:= bit;
+        bit := bit >> 1;
+      end while;
+      j +:= bit;
+      rev[i] := j;
+    end for;
+  end func;
+
+var integer: nttLen is 0;
+var array integer: nttRev is 0 times 0;
+var array integer: roots1 is 0 times 0;
+var array integer: rootsInv1 is 0 times 0;
+var array integer: roots2 is 0 times 0;
+var array integer: rootsInv2 is 0 times 0;
+var array integer: roots3 is 0 times 0;
+var array integer: rootsInv3 is 0 times 0;
+var integer: invP1ModP2 is 0;
+var integer: p1ModP3 is 0;
+var integer: p12ModP3 is 0;
+var integer: invP12ModP3 is 0;
+var integer: p1ModMod is 0;
+var integer: p12ModMod is 0;
+
+const proc: ntt (inout array integer: a, in integer: modv,
+                 in array integer: roots, in array integer: rootsInv,
+                 in boolean: invert) is func
+  local
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: t is 0;
+    var integer: lenv is 0;
+    var integer: half is 0;
+    var integer: st is 0;
+    var integer: i0 is 0;
+    var integer: idx is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: nInv is 0;
+  begin
+    n := length(a);
+    for i range 0 to n - 1 do
+      j := nttRev[i];
+      if i < j then
+        t := a[i];
+        a[i] := a[j];
+        a[j] := t;
+      end if;
+    end for;
+    lenv := 2;
+    while lenv <= n do
+      half := lenv >> 1;
+      st := n div lenv;
+      i0 := 0;
+      while i0 < n do
+        idx := 0;
+        for j range i0 to i0 + half - 1 do
+          u := a[j];
+          if invert then
+            v := (a[j + half] * rootsInv[idx]) mod modv;
+          else
+            v := (a[j + half] * roots[idx]) mod modv;
+          end if;
+          x := u + v;
+          if x >= modv then
+            x -:= modv;
+          end if;
+          y := u - v;
+          if y < 0 then
+            y +:= modv;
+          end if;
+          a[j] := x;
+          a[j + half] := y;
+          idx +:= st;
+        end for;
+        i0 +:= lenv;
+      end while;
+      lenv := lenv << 1;
+    end while;
+    if invert then
+      nInv := powMod(n, modv - 2, modv);
+      for i range 0 to n - 1 do
+        a[i] := (a[i] * nInv) mod modv;
+      end for;
+    end if;
+  end func;
+
+const proc: setupNtt is func
+  local
+    var integer: n is 0;
+    var integer: w is 0;
+    var integer: wInv is 0;
+    var integer: i is 0;
+  begin
+    n := nttLen;
+    nttRev := prepareRev(n);
+
+    roots1 := [0 .. n - 1] times 1;
+    w := powMod(G, (P1 - 1) div n, P1);
+    for i range 1 to n - 1 do
+      roots1[i] := (roots1[i - 1] * w) mod P1;
+    end for;
+    wInv := powMod(w, P1 - 2, P1);
+    rootsInv1 := [0 .. n - 1] times 1;
+    for i range 1 to n - 1 do
+      rootsInv1[i] := (rootsInv1[i - 1] * wInv) mod P1;
+    end for;
+
+    roots2 := [0 .. n - 1] times 1;
+    w := powMod(G, (P2 - 1) div n, P2);
+    for i range 1 to n - 1 do
+      roots2[i] := (roots2[i - 1] * w) mod P2;
+    end for;
+    wInv := powMod(w, P2 - 2, P2);
+    rootsInv2 := [0 .. n - 1] times 1;
+    for i range 1 to n - 1 do
+      rootsInv2[i] := (rootsInv2[i - 1] * wInv) mod P2;
+    end for;
+
+    roots3 := [0 .. n - 1] times 1;
+    w := powMod(G, (P3 - 1) div n, P3);
+    for i range 1 to n - 1 do
+      roots3[i] := (roots3[i - 1] * w) mod P3;
+    end for;
+    wInv := powMod(w, P3 - 2, P3);
+    rootsInv3 := [0 .. n - 1] times 1;
+    for i range 1 to n - 1 do
+      rootsInv3[i] := (rootsInv3[i - 1] * wInv) mod P3;
+    end for;
+
+    invP1ModP2 := powMod(P1, P2 - 2, P2);
+    p1ModP3 := P1 mod P3;
+    p12ModP3 := (P1 * P2) mod P3;
+    invP12ModP3 := powMod(p12ModP3, P3 - 2, P3);
+    p1ModMod := P1 mod MOD;
+    p12ModMod := (P1 * P2) mod MOD;
+  end func;
+
+(*  Exact convolution reduced modulo MOD (via CRT / Garner).          *)
+const proc: convolutionMod (in array integer: a, in array integer: b,
+                            in integer: need, inout array integer: res) is func
+  local
+    var array integer: fa is 0 times 0;
+    var array integer: fb is 0 times 0;
+    var array integer: c1 is 0 times 0;
+    var array integer: c2 is 0 times 0;
+    var array integer: c3 is 0 times 0;
+    var integer: i is 0;
+    var integer: r1 is 0;
+    var integer: r2 is 0;
+    var integer: r3 is 0;
+    var integer: t1 is 0;
+    var integer: t2 is 0;
+    var integer: x2 is 0;
+  begin
+    fa := [0 .. nttLen - 1] times 0;
+    fb := [0 .. nttLen - 1] times 0;
+    for i range 0 to length(a) - 1 do
+      fa[i] := a[i] mod P1;
+    end for;
+    for i range 0 to length(b) - 1 do
+      fb[i] := b[i] mod P1;
+    end for;
+    ntt(fa, P1, roots1, rootsInv1, FALSE);
+    ntt(fb, P1, roots1, rootsInv1, FALSE);
+    for i range 0 to nttLen - 1 do
+      fa[i] := (fa[i] * fb[i]) mod P1;
+    end for;
+    ntt(fa, P1, roots1, rootsInv1, TRUE);
+    c1 := [0 .. need - 1] times 0;
+    for i range 0 to need - 1 do
+      c1[i] := fa[i];
+    end for;
+
+    fa := [0 .. nttLen - 1] times 0;
+    fb := [0 .. nttLen - 1] times 0;
+    for i range 0 to length(a) - 1 do
+      fa[i] := a[i] mod P2;
+    end for;
+    for i range 0 to length(b) - 1 do
+      fb[i] := b[i] mod P2;
+    end for;
+    ntt(fa, P2, roots2, rootsInv2, FALSE);
+    ntt(fb, P2, roots2, rootsInv2, FALSE);
+    for i range 0 to nttLen - 1 do
+      fa[i] := (fa[i] * fb[i]) mod P2;
+    end for;
+    ntt(fa, P2, roots2, rootsInv2, TRUE);
+    c2 := [0 .. need - 1] times 0;
+    for i range 0 to need - 1 do
+      c2[i] := fa[i];
+    end for;
+
+    fa := [0 .. nttLen - 1] times 0;
+    fb := [0 .. nttLen - 1] times 0;
+    for i range 0 to length(a) - 1 do
+      fa[i] := a[i] mod P3;
+    end for;
+    for i range 0 to length(b) - 1 do
+      fb[i] := b[i] mod P3;
+    end for;
+    ntt(fa, P3, roots3, rootsInv3, FALSE);
+    ntt(fb, P3, roots3, rootsInv3, FALSE);
+    for i range 0 to nttLen - 1 do
+      fa[i] := (fa[i] * fb[i]) mod P3;
+    end for;
+    ntt(fa, P3, roots3, rootsInv3, TRUE);
+    c3 := [0 .. need - 1] times 0;
+    for i range 0 to need - 1 do
+      c3[i] := fa[i];
+    end for;
+
+    res := [0 .. need - 1] times 0;
+    for i range 0 to need - 1 do
+      r1 := c1[i];
+      r2 := c2[i];
+      r3 := c3[i];
+      t1 := (((r2 - r1) mod P2) * invP1ModP2) mod P2;
+      x2 := (r1 + (p1ModP3 * t1) mod P3) mod P3;
+      t2 := (((r3 - x2) mod P3) * invP12ModP3) mod P3;
+      res[i] := (r1 + (p1ModMod * (t1 mod MOD)) mod MOD
+                 + (p12ModMod * (t2 mod MOD)) mod MOD) mod MOD;
+    end for;
+  end func;
+
+const func integer: pow16 (in integer: x) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: x2 is 0;
+    var integer: x4 is 0;
+    var integer: x8 is 0;
+  begin
+    x2 := (x * x) mod MOD;
+    x4 := (x2 * x2) mod MOD;
+    x8 := (x4 * x4) mod MOD;
+    r := (x8 * x8) mod MOD;
+  end func;
+
+const func integer: countB (in integer: k, in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: m is 0;
+    var integer: aWeight is 0;
+    var array integer: fact is 0 times 0;
+    var array integer: invFact is 0 times 0;
+    var array integer: fact16 is 0 times 0;
+    var array integer: invFact16 is 0 times 0;
+    var array integer: aPoly is 0 times 0;
+    var array integer: convAa is 0 times 0;
+    var array integer: f is 0 times 0;
+    var array integer: fPrime is 0 times 0;
+    var array integer: bPoly is 0 times 0;
+    var array integer: convFb is 0 times 0;
+    var array integer: sPoly is 0 times 0;
+    var array integer: powA is 0 times 0;
+    var integer: need is 0;
+    var integer: i is 0;
+    var integer: r is 0;
+    var integer: p2 is 0;
+    var integer: neg2 is 0;
+    var integer: fk is 0;
+    var integer: comb is 0;
+  begin
+    m := n div k;
+    aWeight := powMod(2, m, MOD);
+
+    fact := [0 .. k] times 1;
+    for i range 1 to k do
+      fact[i] := (fact[i - 1] * i) mod MOD;
+    end for;
+    invFact := [0 .. k] times 1;
+    invFact[k] := powMod(fact[k], MOD - 2, MOD);
+    i := k;
+    while i >= 1 do
+      invFact[i - 1] := (invFact[i] * i) mod MOD;
+      decr(i);
+    end while;
+
+    fact16 := [0 .. k] times 0;
+    invFact16 := [0 .. k] times 0;
+    for i range 0 to k do
+      fact16[i] := pow16(fact[i]);
+      invFact16[i] := pow16(invFact[i]);
+    end for;
+
+    need := 2 * (k + 1) - 1;
+    nttLen := ceilPow2(need);
+    setupNtt();
+
+    aPoly := [0 .. k] times 0;
+    for i range 0 to k do
+      aPoly[i] := invFact16[i];
+    end for;
+    convolutionMod(aPoly, aPoly, need, convAa);
+
+    f := [0 .. k] times 0;
+    for r range 0 to k do
+      f[r] := (fact16[r] * convAa[r]) mod MOD;
+    end for;
+
+    fPrime := [0 .. k] times 0;
+    for r range 0 to k do
+      fPrime[r] := (f[r] * invFact[r]) mod MOD;
+    end for;
+
+    neg2 := MOD - 2;
+    bPoly := [0 .. k] times 0;
+    p2 := 1;
+    for i range 0 to k do
+      bPoly[i] := (p2 * invFact[i]) mod MOD;
+      p2 := (p2 * neg2) mod MOD;
+    end for;
+    convolutionMod(fPrime, bPoly, need, convFb);
+
+    sPoly := [0 .. k] times 0;
+    for i range 0 to k do
+      sPoly[i] := (convFb[i] * fact[i]) mod MOD;
+    end for;
+
+    powA := [0 .. k] times 1;
+    for i range 1 to k do
+      powA[i] := (powA[i - 1] * aWeight) mod MOD;
+    end for;
+
+    fk := fact[k];
+    answer := 0;
+    for i range 0 to k do
+      comb := (fk * invFact[i]) mod MOD;
+      comb := (comb * invFact[k - i]) mod MOD;
+      answer := (answer + (comb * powA[i]) mod MOD
+                 * sPoly[k - i]) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(countB(2, 4) = 65550, "B(2,4) = 65550");
+    check(countB(3, 9) = 87273560, "B(3,9) mod 1000000007");
+    check(countB(100000, 10000000000000000) = 783976175, "problem 767");
+    finishTests("problem_767");
+  end func;

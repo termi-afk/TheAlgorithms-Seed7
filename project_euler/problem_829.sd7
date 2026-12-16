@@ -1,0 +1,964 @@
+(********************************************************************)
+(*  Integral Fusion                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_829      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(********************************************************************)
+(*  A small open addressing map from integer keys to integer data.  *)
+(********************************************************************)
+
+const type: intMap is new struct
+    var array integer: keys is 0 times 0;
+    var array integer: payload is 0 times 0;
+    var array boolean: used is 0 times FALSE;
+    var integer: capacity is 0;
+    var integer: count is 0;
+  end struct;
+
+(* Prime capacities keep the probe sequences short for keys that share
+   small prime factors (which the values in a factor tree always do). *)
+const array integer: MAP_CAPACITIES is
+  [] (31, 67, 137, 277, 557, 1117, 2237, 4481, 8963, 17929, 35851, 71713,
+      143443, 286873, 573799, 1147607, 2295217, 4590431, 9180893);
+
+const func integer: hashOf (in integer: x, in integer: cap) is func
+  result
+    var integer: h is 0;
+  begin
+    h := ((x mod cap) * 2654435761) mod cap;
+  end func;
+
+const proc: mapInit (inout intMap: m) is func
+  begin
+    m.capacity := MAP_CAPACITIES[1];
+    m.keys := m.capacity times 0;
+    m.payload := m.capacity times 0;
+    m.used := m.capacity times FALSE;
+    m.count := 0;
+  end func;
+
+const proc: mapRehash (inout intMap: m) is func
+  local
+    var array integer: oldKeys is 0 times 0;
+    var array integer: oldPayload is 0 times 0;
+    var array boolean: oldUsed is 0 times FALSE;
+    var integer: oldCap is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: idx is 0;
+  begin
+    oldKeys := m.keys;
+    oldPayload := m.payload;
+    oldUsed := m.used;
+    oldCap := m.capacity;
+    m.capacity := 0;
+    for k range 1 to length(MAP_CAPACITIES) do
+      if MAP_CAPACITIES[k] > oldCap and m.capacity = 0 then
+        m.capacity := MAP_CAPACITIES[k];
+      end if;
+    end for;
+    if m.capacity = 0 then
+      m.capacity := 2 * oldCap + 1;
+    end if;
+    m.keys := m.capacity times 0;
+    m.payload := m.capacity times 0;
+    m.used := m.capacity times FALSE;
+    m.count := 0;
+    for i range 1 to oldCap do
+      if oldUsed[i] then
+        idx := hashOf(oldKeys[i], m.capacity) + 1;
+        while m.used[idx] do
+          incr(idx);
+          if idx > m.capacity then
+            idx := 1;
+          end if;
+        end while;
+        m.used[idx] := TRUE;
+        m.keys[idx] := oldKeys[i];
+        m.payload[idx] := oldPayload[i];
+        incr(m.count);
+      end if;
+    end for;
+  end func;
+
+const func integer: mapFind (in intMap: m, in integer: mapKey) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: idx is 0;
+    var boolean: done is FALSE;
+  begin
+    if m.capacity <> 0 then
+      idx := hashOf(mapKey, m.capacity) + 1;
+      while not done do
+        if not m.used[idx] then
+          done := TRUE;
+        elsif m.keys[idx] = mapKey then
+          found := m.payload[idx];
+          done := TRUE;
+        else
+          incr(idx);
+          if idx > m.capacity then
+            idx := 1;
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: mapPut (inout intMap: m, in integer: mapKey, in integer: data) is func
+  local
+    var integer: idx is 0;
+    var boolean: done is FALSE;
+  begin
+    if m.capacity = 0 then
+      mapInit(m);
+    end if;
+    if (m.count + 1) * 4 > m.capacity * 3 then
+      mapRehash(m);
+    end if;
+    idx := hashOf(mapKey, m.capacity) + 1;
+    while not done do
+      if not m.used[idx] then
+        m.used[idx] := TRUE;
+        m.keys[idx] := mapKey;
+        m.payload[idx] := data;
+        incr(m.count);
+        done := TRUE;
+      elsif m.keys[idx] = mapKey then
+        m.payload[idx] := data;
+        done := TRUE;
+      else
+        incr(idx);
+        if idx > m.capacity then
+          idx := 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+(********************************************************************)
+(*  64-bit arithmetic helpers.                                      *)
+(********************************************************************)
+
+const array integer: SMALL_PRIMES is
+  [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
+const array integer: MR_BASES is
+  [] (2, 325, 9375, 28178, 450775, 9780504, 1795265022);
+const integer: DIRECT_LIMIT is 3037000499;
+
+(* a*b mod m; exact 64-bit product when it cannot overflow, big integer otherwise. *)
+const func integer: mulMod (in integer: a0, in integer: b0,
+    in integer: m) is func
+  result
+    var integer: r is 0;
+  begin
+    if m <= DIRECT_LIMIT then
+      r := (a0 * b0) mod m;
+    else
+      r := integer(bigInteger(a0) * bigInteger(b0) mod bigInteger(m));
+    end if;
+  end func;
+
+const func integer: powMod (in integer: base0, in integer: exp0,
+    in integer: m) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base0 mod m;
+    e := exp0;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := mulMod(r, b, m);
+      end if;
+      b := mulMod(b, b, m);
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: gcdInt (in integer: a0, in integer: b0) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := a0;
+    b := b0;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+    g := a;
+  end func;
+
+(* Deterministic Miller-Rabin for 64-bit n. *)
+const func boolean: isPrime (in integer: n) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: k is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: a is 0;
+    var integer: x is 0;
+    var integer: r is 0;
+    var boolean: composite is FALSE;
+    var boolean: divDone is FALSE;
+  begin
+    if n < 2 then
+      prime := FALSE;
+    else
+      k := 1;
+      while k <= length(SMALL_PRIMES) and not divDone do
+        if n mod SMALL_PRIMES[k] = 0 then
+          prime := n = SMALL_PRIMES[k];
+          divDone := TRUE;
+        else
+          incr(k);
+        end if;
+      end while;
+      if prime and not divDone and n > 37 then
+        d := n - 1;
+        s := 0;
+        while d mod 2 = 0 do
+          d := d div 2;
+          incr(s);
+        end while;
+        for k range 1 to length(MR_BASES) do
+          a := MR_BASES[k] mod n;
+          if a <> 0 and not composite then
+            x := powMod(a, d, n);
+            if x <> 1 and x <> n - 1 then
+              r := 1;
+              while r < s and x <> n - 1 do
+                x := mulMod(x, x, n);
+                incr(r);
+              end while;
+              if x <> n - 1 then
+                composite := TRUE;
+              end if;
+            end if;
+          end if;
+        end for;
+        if composite then
+          prime := FALSE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(* Find a non trivial factor of the composite odd n. *)
+const func integer: pollardRho (in integer: n) is func
+  result
+    var integer: factor is 0;
+  local
+    var integer: c is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: d is 0;
+    var integer: diff is 0;
+    var boolean: done is FALSE;
+  begin
+    if n mod 2 = 0 then
+      factor := 2;
+    elsif n mod 3 = 0 then
+      factor := 3;
+    elsif n mod 5 = 0 then
+      factor := 5;
+    else
+      c := 1;
+      while not done do
+        x := 2;
+        y := 2;
+        d := 1;
+        while d = 1 do
+          x := (mulMod(x, x, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          diff := x - y;
+          if diff < 0 then
+            diff := -diff;
+          end if;
+          d := gcdInt(diff, n);
+        end while;
+        if d <> n then
+          factor := d;
+          done := TRUE;
+        else
+          c +:= 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(********************************************************************)
+(*  Cached factorization.                                           *)
+(********************************************************************)
+
+var array integer: facStart is 0 times 0;
+var array integer: facLen is 0 times 0;
+var array integer: facPrime is 0 times 0;
+var array integer: facExp is 0 times 0;
+var integer: facStartUsed is 0;
+var integer: facLenUsed is 0;
+var integer: facPrimeUsed is 0;
+var integer: facExpUsed is 0;
+var intMap: facIndex is intMap.value;
+
+(* Append with geometric growth: single element appends are expensive. *)
+const proc: appendInt (inout array integer: a, inout integer: used,
+    in integer: v) is func
+  begin
+    if used >= length(a) then
+      if length(a) = 0 then
+        a := 1024 times 0;
+      else
+        a &:= a;
+      end if;
+    end if;
+    incr(used);
+    a[used] := v;
+  end func;
+
+const proc: addFactor (inout array integer: ps, inout array integer: es,
+    in integer: p, in integer: e) is func
+  local
+    var integer: i is 0;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to length(ps) do
+      if not found and ps[i] = p then
+        es[i] +:= e;
+        found := TRUE;
+      end if;
+    end for;
+    if not found then
+      ps &:= [] (p);
+      es &:= [] (e);
+    end if;
+  end func;
+
+const proc: collectFactors (in integer: x, inout array integer: ps,
+    inout array integer: es) is func
+  local
+    var integer: d is 0;
+  begin
+    if x > 1 then
+      if isPrime(x) then
+        addFactor(ps, es, x, 1);
+      else
+        d := pollardRho(x);
+        collectFactors(d, ps, es);
+        collectFactors(x div d, ps, es);
+      end if;
+    end if;
+  end func;
+
+(* Factor v (once) and return an index into the flat factor storage. *)
+const func integer: factorValue (in integer: v) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: x is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var array integer: ps is 0 times 0;
+    var array integer: es is 0 times 0;
+  begin
+    idx := mapFind(facIndex, v);
+    if idx = 0 then
+      x := v;
+      ps := 0 times 0;
+      es := 0 times 0;
+      for k range 1 to length(SMALL_PRIMES) do
+        p := SMALL_PRIMES[k];
+        if x mod p = 0 then
+          e := 0;
+          while x mod p = 0 do
+            x := x div p;
+            incr(e);
+          end while;
+          addFactor(ps, es, p, e);
+        end if;
+      end for;
+      collectFactors(x, ps, es);
+      appendInt(facStart, facStartUsed, facPrimeUsed + 1);
+      appendInt(facLen, facLenUsed, length(ps));
+      for k range 1 to length(ps) do
+        appendInt(facPrime, facPrimeUsed, ps[k]);
+        appendInt(facExp, facExpUsed, es[k]);
+      end for;
+      idx := facStartUsed;
+      mapPut(facIndex, v, idx);
+    end if;
+  end func;
+
+(* All divisors of the odd value v, ascending. *)
+const func array integer: allDivisors (in integer: v) is func
+  result
+    var array integer: divs is 0 times 0;
+  local
+    var integer: idx is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: baseLen is 0;
+    var integer: mult is 0;
+    var integer: p is 0;
+    var integer: count is 1;
+    var integer: nDivs is 1;
+  begin
+    idx := factorValue(v);
+    for i range facStart[idx] to facStart[idx] + facLen[idx] - 1 do
+      count *:= facExp[i] + 1;
+    end for;
+    divs := count times 0;
+    divs[1] := 1;
+    nDivs := 1;
+    for i range facStart[idx] to facStart[idx] + facLen[idx] - 1 do
+      p := facPrime[i];
+      baseLen := nDivs;
+      mult := 1;
+      for j range 1 to facExp[i] do
+        mult *:= p;
+        for k range 1 to baseLen do
+          incr(nDivs);
+          divs[nDivs] := divs[k] * mult;
+        end for;
+      end for;
+    end for;
+    divs := sort(divs);
+  end func;
+
+const func integer: isqrtInt (in integer: n) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 0;
+    hi := 1;
+    while hi <= n div hi do
+      hi *:= 2;
+    end while;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if mid <= n div mid then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+    r := lo;
+  end func;
+
+(* Largest divisor of n that is <= sqrt(n). *)
+const func integer: bestDivisorLeSqrt (in integer: n) is func
+  result
+    var integer: best is 1;
+  local
+    var array integer: divs is 0 times 0;
+    var integer: root is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    divs := allDivisors(n);
+    root := isqrtInt(n);
+    lo := 1;
+    hi := length(divs) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if divs[mid] <= root then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    best := divs[lo - 1];
+  end func;
+
+(********************************************************************)
+(*  Factor tree shapes.  Shape 1 is a leaf; nodes get ids >= 2.     *)
+(********************************************************************)
+
+var array integer: shapeLeft is [] (0);
+var array integer: shapeRight is [] (0);
+var array integer: shapeLeaves is [] (1);
+var intMap: shapeCache is intMap.value;
+var intMap: nodeMap is intMap.value;
+var integer: maxValue is 0;
+
+const func integer: makeNode (in integer: leftId, in integer: rightId) is func
+  result
+    var integer: id is 0;
+  local
+    var integer: nodeKey is 0;
+  begin
+    nodeKey := leftId * 100000 + rightId;
+    id := mapFind(nodeMap, nodeKey);
+    if id = 0 then
+      shapeLeft &:= [] (leftId);
+      shapeRight &:= [] (rightId);
+      shapeLeaves &:= [] (shapeLeaves[leftId] + shapeLeaves[rightId]);
+      id := length(shapeLeft);
+      mapPut(nodeMap, nodeKey, id);
+    end if;
+  end func;
+
+const func integer: shapeOf (in integer: n) is func
+  result
+    var integer: sh is 0;
+  local
+    var integer: cached is 0;
+    var integer: d is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    cached := mapFind(shapeCache, n);
+    if cached <> 0 then
+      sh := cached;
+    elsif isPrime(n) then
+      sh := 1;
+      mapPut(shapeCache, n, sh);
+    else
+      d := bestDivisorLeSqrt(n);
+      a := d;
+      b := n div d;
+      if a > b then
+        t := a;
+        a := b;
+        b := t;
+      end if;
+      sh := makeNode(shapeOf(a), shapeOf(b));
+      mapPut(shapeCache, n, sh);
+    end if;
+  end func;
+
+(********************************************************************)
+(*  Lazy increasing sequences of numbers realizing a shape.        *)
+(********************************************************************)
+
+const type: seqType is new struct
+    var array integer: values is 0 times 0;
+    var integer: nextPrime is 2;
+    var boolean: started is FALSE;
+    var integer: nextIToAdd is 0;
+    var integer: heapSize is 0;
+    var array integer: heapProd is 0 times 0;
+    var array integer: heapI is 0 times 0;
+    var array integer: heapJ is 0 times 0;
+    var intMap: inHeap is intMap.value;
+  end struct;
+
+var array seqType: seqs is 0 times seqType.value;
+
+const func integer: nextValue (in integer: id) is forward;
+const func integer: getValue (in integer: id, in integer: idx) is forward;
+const func integer: ensureRightGe (in integer: id, in integer: x) is forward;
+const proc: pushPair (in integer: id, in integer: i, in integer: j) is forward;
+const func integer: nextCandidateProduct (in integer: id) is forward;
+
+const proc: ensureSeq (in integer: id) is func
+  begin
+    while length(seqs) < id do
+      seqs &:= [] (seqType.value);
+    end while;
+  end func;
+
+const func integer: nextPrimeFor (in integer: id) is func
+  result
+    var integer: p is 0;
+  local
+    var integer: cand is 0;
+  begin
+    cand := seqs[id].nextPrime;
+    if cand > maxValue then
+      p := 0;
+    elsif cand = 2 then
+      seqs[id].nextPrime := 3;
+      p := 2;
+    else
+      if cand mod 2 = 0 then
+        incr(cand);
+      end if;
+      while cand <= maxValue and not isPrime(cand) do
+        cand +:= 2;
+      end while;
+      if cand > maxValue then
+        p := 0;
+      else
+        seqs[id].nextPrime := cand + 2;
+        p := cand;
+      end if;
+    end if;
+  end func;
+
+const proc: heapPush (in integer: id, in integer: prod, in integer: i,
+    in integer: j) is func
+  local
+    var integer: k is 0;
+    var integer: parent is 0;
+    var integer: tp is 0;
+    var integer: ti is 0;
+    var integer: tj is 0;
+    var boolean: done is FALSE;
+  begin
+    incr(seqs[id].heapSize);
+    k := seqs[id].heapSize;
+    if k <= length(seqs[id].heapProd) then
+      seqs[id].heapProd[k] := prod;
+      seqs[id].heapI[k] := i;
+      seqs[id].heapJ[k] := j;
+    else
+      seqs[id].heapProd &:= [] (prod);
+      seqs[id].heapI &:= [] (i);
+      seqs[id].heapJ &:= [] (j);
+    end if;
+    while k > 1 and not done do
+      parent := k div 2;
+      if seqs[id].heapProd[parent] > seqs[id].heapProd[k] then
+        tp := seqs[id].heapProd[parent];
+        seqs[id].heapProd[parent] := seqs[id].heapProd[k];
+        seqs[id].heapProd[k] := tp;
+        ti := seqs[id].heapI[parent];
+        seqs[id].heapI[parent] := seqs[id].heapI[k];
+        seqs[id].heapI[k] := ti;
+        tj := seqs[id].heapJ[parent];
+        seqs[id].heapJ[parent] := seqs[id].heapJ[k];
+        seqs[id].heapJ[k] := tj;
+        k := parent;
+      else
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const proc: heapPop (in integer: id, inout integer: outProd,
+    inout integer: outI, inout integer: outJ) is func
+  local
+    var integer: k is 0;
+    var integer: child is 0;
+    var integer: lastIdx is 0;
+    var boolean: done is FALSE;
+    var integer: tp is 0;
+    var integer: ti is 0;
+    var integer: tj is 0;
+  begin
+    outProd := seqs[id].heapProd[1];
+    outI := seqs[id].heapI[1];
+    outJ := seqs[id].heapJ[1];
+    lastIdx := seqs[id].heapSize;
+    seqs[id].heapProd[1] := seqs[id].heapProd[lastIdx];
+    seqs[id].heapI[1] := seqs[id].heapI[lastIdx];
+    seqs[id].heapJ[1] := seqs[id].heapJ[lastIdx];
+    decr(seqs[id].heapSize);
+    k := 1;
+    while not done do
+      child := 2 * k;
+      if child <= seqs[id].heapSize then
+        if child + 1 <= seqs[id].heapSize and
+            seqs[id].heapProd[child + 1] < seqs[id].heapProd[child] then
+          incr(child);
+        end if;
+        if seqs[id].heapProd[child] < seqs[id].heapProd[k] then
+          tp := seqs[id].heapProd[child];
+          seqs[id].heapProd[child] := seqs[id].heapProd[k];
+          seqs[id].heapProd[k] := tp;
+          ti := seqs[id].heapI[child];
+          seqs[id].heapI[child] := seqs[id].heapI[k];
+          seqs[id].heapI[k] := ti;
+          tj := seqs[id].heapJ[child];
+          seqs[id].heapJ[child] := seqs[id].heapJ[k];
+          seqs[id].heapJ[k] := tj;
+          k := child;
+        else
+          done := TRUE;
+        end if;
+      else
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const func integer: firstGe (in array integer: values, in integer: x) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := length(values) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if values[mid] < x then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    idx := lo;
+  end func;
+
+const func integer: getValue (in integer: id, in integer: idx) is func
+  result
+    var integer: v is 0;
+  local
+    var integer: nxt is 0;
+    var boolean: done is FALSE;
+  begin
+    ensureSeq(id);
+    while not done do
+      if length(seqs[id].values) > idx then
+        v := seqs[id].values[idx + 1];
+        done := TRUE;
+      else
+        nxt := nextValue(id);
+        if nxt = 0 then
+          v := 0;
+          done := TRUE;
+        else
+          seqs[id].values &:= [] (nxt);
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: ensureRightGe (in integer: id, in integer: x) is func
+  result
+    var integer: j is 0;
+  local
+    var integer: rightId is 0;
+    var integer: nxt is 0;
+    var boolean: done is FALSE;
+  begin
+    rightId := shapeRight[id];
+    ensureSeq(rightId);
+    if length(seqs[rightId].values) = 0 then
+      nxt := nextValue(rightId);
+      if nxt <> 0 then
+        seqs[rightId].values &:= [] (nxt);
+      end if;
+    end if;
+    if length(seqs[rightId].values) > 0 then
+      while seqs[rightId].values[length(seqs[rightId].values)] < x and
+          not done do
+        nxt := nextValue(rightId);
+        if nxt = 0 or nxt > maxValue then
+          done := TRUE;
+        else
+          seqs[rightId].values &:= [] (nxt);
+        end if;
+      end while;
+      if seqs[rightId].values[length(seqs[rightId].values)] >= x then
+        j := firstGe(seqs[rightId].values, x);
+      end if;
+    end if;
+  end func;
+
+const proc: pushPair (in integer: id, in integer: i, in integer: j) is func
+  local
+    var integer: mapKey is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: prod is 0;
+  begin
+    mapKey := j * 1000000000 + i;
+    if mapFind(seqs[id].inHeap, mapKey) = 0 then
+      x := getValue(shapeLeft[id], i);
+      if x <> 0 then
+        y := getValue(shapeRight[id], j);
+        if y <> 0 and x <= y then
+          prod := x * y;
+          if prod <= maxValue then
+            mapPut(seqs[id].inHeap, mapKey, 1);
+            heapPush(id, prod, i, j);
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: startNode (in integer: id) is func
+  local
+    var integer: x0 is 0;
+    var integer: j0 is 0;
+  begin
+    if not seqs[id].started then
+      seqs[id].started := TRUE;
+      x0 := getValue(shapeLeft[id], 0);
+      if x0 <> 0 then
+        j0 := ensureRightGe(id, x0);
+        if j0 <> 0 then
+          pushPair(id, 0, j0 - 1);
+        end if;
+      end if;
+      seqs[id].nextIToAdd := 1;
+    end if;
+  end func;
+
+const proc: maybeAddMoreI (in integer: id, in integer: currentMin) is func
+  local
+    var integer: x is 0;
+    var integer: j0 is 0;
+    var boolean: done is FALSE;
+  begin
+    while not done do
+      x := getValue(shapeLeft[id], seqs[id].nextIToAdd);
+      if x = 0 then
+        done := TRUE;
+      elsif (x > DIRECT_LIMIT or x * x > currentMin) and
+          seqs[id].heapSize > 0 then
+        done := TRUE;
+      else
+        j0 := ensureRightGe(id, x);
+        if j0 <> 0 then
+          pushPair(id, seqs[id].nextIToAdd, j0 - 1);
+        end if;
+        incr(seqs[id].nextIToAdd);
+      end if;
+    end while;
+  end func;
+
+const func integer: nextCandidateProduct (in integer: id) is func
+  result
+    var integer: prod is 0;
+  local
+    var integer: x is 0;
+    var integer: j0 is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: done is FALSE;
+  begin
+    startNode(id);
+    while not done do
+      if seqs[id].heapSize = 0 then
+        x := getValue(shapeLeft[id], seqs[id].nextIToAdd);
+        if x = 0 then
+          done := TRUE;
+        else
+          j0 := ensureRightGe(id, x);
+          if j0 = 0 then
+            done := TRUE;
+          else
+            pushPair(id, seqs[id].nextIToAdd, j0 - 1);
+            incr(seqs[id].nextIToAdd);
+          end if;
+        end if;
+      else
+        heapPop(id, prod, i, j);
+        maybeAddMoreI(id, prod);
+        pushPair(id, i, j + 1);
+        done := TRUE;
+      end if;
+    end while;
+  end func;
+
+const func integer: nextValue (in integer: id) is func
+  result
+    var integer: v is 0;
+  local
+    var integer: last is 0;
+    var boolean: haveLast is FALSE;
+    var integer: cand is 0;
+    var boolean: done is FALSE;
+  begin
+    ensureSeq(id);
+    if shapeLeft[id] = 0 then
+      v := nextPrimeFor(id);
+    else
+      if length(seqs[id].values) > 0 then
+        last := seqs[id].values[length(seqs[id].values)];
+        haveLast := TRUE;
+      end if;
+      while not done do
+        cand := nextCandidateProduct(id);
+        if cand = 0 then
+          done := TRUE;
+        elsif not (haveLast and cand = last) then
+          if shapeOf(cand) = id then
+            v := cand;
+            done := TRUE;
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: doubleFactorial (in integer: n) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: k is 0;
+  begin
+    res := 1;
+    k := n;
+    while k > 1 do
+      res *:= k;
+      k -:= 2;
+    end while;
+  end func;
+
+var array boolean: collected is 0 times FALSE;
+
+const proc: collectShapes (in integer: sh) is func
+  begin
+    while length(collected) < sh do
+      collected &:= [] (FALSE);
+    end while;
+    if not collected[sh] then
+      collected[sh] := TRUE;
+      if shapeLeft[sh] <> 0 then
+        collectShapes(shapeLeft[sh]);
+        collectShapes(shapeRight[sh]);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: targets is 32 times 0;
+    var integer: n is 0;
+    var integer: sh is 0;
+    var integer: total is 0;
+    var integer: value9 is 0;
+  begin
+    maxValue := doubleFactorial(31);
+    for n range 2 to 31 do
+      targets[n] := shapeOf(doubleFactorial(n));
+    end for;
+    collected := length(shapeLeft) times FALSE;
+    for n range 2 to 31 do
+      collectShapes(targets[n]);
+    end for;
+    seqs := length(shapeLeft) times seqType.value;
+    total := 0;
+    value9 := 0;
+    for n range 2 to 31 do
+      sh := targets[n];
+      if n = 9 then
+        value9 := getValue(sh, 0);
+      end if;
+      total +:= getValue(sh, 0);
+    end for;
+    check(value9 = 72, "M(9)");
+    check(total = 41768797657018024, "problem 829");
+    finishTests("problem_829");
+  end func;

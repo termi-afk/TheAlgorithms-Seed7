@@ -1,0 +1,227 @@
+(********************************************************************)
+(*  Peerless Trees                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_936      *)
+(*                                                                  *)
+(*  A peerless tree has no edge between two vertices of the same    *)
+(*  degree.  P(n) counts peerless trees on n unlabelled vertices and *)
+(*  S(N) = sum_{n=3..N} P(n).  This program computes S(50).          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: maxN is 50;
+const integer: maxD is maxN - 1;
+
+(* g[r + 1][s + 1]: planted peerless trees with root outdegree r and size s *)
+var array array bigInteger: g is maxN times (maxN + 1) times 0_;
+var array bigInteger: total is (maxN + 1) times 0_;
+(* eSeries[t + 1][n + 1][d + 1]: [x^d] coefficient of u^n in
+   exp(sum_{k >= 1} u^k/k * A_t(x^k)) with A_t = total - g[t] *)
+var array array array bigInteger: eSeries is
+    maxN times maxN times (maxD + 1) times 0_;
+
+var array bigInteger: vertexCount is (maxN + 1) times 0_;
+var array bigInteger: edgeCount is (maxN + 1) times 0_;
+var array bigInteger: peerless is (maxN + 1) times 0_;
+
+const proc: convolve (in array bigInteger: a, in array bigInteger: b,
+                      in integer: maxDegree, inout array bigInteger: res) is func
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: lim is 0;
+  begin
+    res := (maxDegree + 1) times 0_;
+    for i range 1 to maxDegree + 1 do
+      if a[i] <> 0_ then
+        lim := maxDegree + 2 - i;
+        for j range 1 to lim do
+          if b[j] <> 0_ then
+            res[i + j - 1] +:= a[i] * b[j];
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+(* x-series of the u^m coefficient of exp(sum_{k >= 1} u^k/k * A(x^k)) *)
+const func array bigInteger: multisetUCoeff (in array bigInteger: a,
+    in integer: m, in integer: maxDegree) is func
+  result
+    var array bigInteger: coeff is (maxDegree + 1) times 0_;
+  local
+    var array array bigInteger: eCoeff is 1 times 1 times 0_;
+    var integer: d is 0;
+    var integer: n is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: dk is 0;
+    var integer: maxTerms is 0;
+    var bigInteger: acc is 0_;
+  begin
+    eCoeff := (m + 1) times (maxDegree + 1) times 0_;
+    eCoeff[1][1] := 1_;
+    for d range 1 to maxDegree do
+      maxTerms := min(m, d);
+      for n range 1 to maxTerms do
+        acc := 0_;
+        for k range 1 to n do
+          dk := d div k;
+          for j range 1 to dk do
+            if a[j + 1] <> 0_ then
+              acc +:= a[j + 1] * eCoeff[n - k + 1][d - k * j + 1];
+            end if;
+          end for;
+        end for;
+        eCoeff[n + 1][d + 1] := acc div bigInteger(n);
+      end for;
+    end for;
+    for d range 0 to maxDegree do
+      coeff[d + 1] := eCoeff[m + 1][d + 1];
+    end for;
+  end func;
+
+const proc: computePlanted is func
+  local
+    var integer: s is 0;
+    var integer: d is 0;
+    var integer: rootDegree is 0;
+    var integer: t is 0;
+    var integer: n is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: dk is 0;
+    var integer: maxChildren is 0;
+    var bigInteger: acc is 0_;
+    var bigInteger: aj is 0_;
+    var bigInteger: sumSize is 0_;
+    var bigInteger: entryValue is 0_;
+  begin
+    for rootDegree range 0 to maxN - 1 do
+      eSeries[rootDegree + 1][1][1] := 1_;
+    end for;
+
+    (* Base planted tree: single vertex with a parent edge, no children. *)
+    g[1][2] := 1_;
+    total[2] := 1_;
+
+    for s range 2 to maxN do
+      d := s - 1;
+      for t range 0 to maxN - 1 do
+        maxChildren := min(t, d);
+        for n range 1 to maxChildren do
+          acc := 0_;
+          for k range 1 to n do
+            dk := d div k;
+            for j range 1 to dk do
+              aj := total[j + 1] - g[t + 1][j + 1];
+              if aj <> 0_ then
+                acc +:= aj * eSeries[t + 1][n - k + 1][d - k * j + 1];
+              end if;
+            end for;
+          end for;
+          eSeries[t + 1][n + 1][d + 1] := acc div bigInteger(n);
+        end for;
+      end for;
+
+      sumSize := 0_;
+      for t range 1 to min(maxN, d + 1) - 1 do
+        entryValue := eSeries[t + 1][t + 1][d + 1];
+        g[t + 1][s + 1] := entryValue;
+        sumSize +:= entryValue;
+      end for;
+      total[s + 1] := sumSize;
+    end for;
+  end func;
+
+const proc: computeVertexRooted is func
+  local
+    var array bigInteger: allowed is (maxD + 1) times 0_;
+    var array bigInteger: coeff is (maxD + 1) times 0_;
+    var integer: rootDegree is 0;
+    var integer: m is 0;
+    var integer: banned is 0;
+    var integer: sz is 0;
+    var integer: childSize is 0;
+    var integer: n is 0;
+    var bigInteger: v is 0_;
+  begin
+    for m range 0 to maxN - 1 do
+      banned := m - 1;
+      allowed := (maxD + 1) times 0_;
+      for sz range 1 to maxD do
+        v := total[sz + 1];
+        if banned >= 0 then
+          v -:= g[banned + 1][sz + 1];
+        end if;
+        allowed[sz + 1] := v;
+      end for;
+      coeff := multisetUCoeff(allowed, m, maxD);
+      for childSize range 0 to maxD do
+        if coeff[childSize + 1] <> 0_ then
+          n := childSize + 1;
+          if n <= maxN then
+            vertexCount[n + 1] +:= coeff[childSize + 1];
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: computeEdgeRooted is func
+  local
+    var array bigInteger: tt is (maxN + 1) times 0_;
+    var array bigInteger: sq is (maxN + 1) times 0_;
+    var array bigInteger: sumSq is (maxN + 1) times 0_;
+    var integer: r is 0;
+    var integer: i is 0;
+  begin
+    convolve(total, total, maxN, tt);
+    sumSq := (maxN + 1) times 0_;
+    for r range 1 to maxN do
+      convolve(g[r], g[r], maxN, sq);
+      for i range 1 to maxN + 1 do
+        sumSq[i] +:= sq[i];
+      end for;
+    end for;
+    for i range 1 to maxN + 1 do
+      edgeCount[i] := (tt[i] - sumSq[i]) div 2_;
+    end for;
+  end func;
+
+const func bigInteger: peerlessSum (in integer: limit) is func
+  result
+    var bigInteger: sum is 0_;
+  local
+    var integer: n is 0;
+  begin
+    g := maxN times (maxN + 1) times 0_;
+    total := (maxN + 1) times 0_;
+    eSeries := maxN times maxN times (maxD + 1) times 0_;
+    vertexCount := (maxN + 1) times 0_;
+    edgeCount := (maxN + 1) times 0_;
+    peerless := (maxN + 1) times 0_;
+    computePlanted;
+    computeVertexRooted;
+    computeEdgeRooted;
+    for n range 0 to maxN do
+      peerless[n + 1] := vertexCount[n + 1] - edgeCount[n + 1];
+    end for;
+    for n range 3 to limit do
+      sum +:= peerless[n + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var bigInteger: s50 is 0_;
+  begin
+    s50 := peerlessSum(maxN);
+    check(peerless[8] = 6_, "P(7) = 6");
+    check(peerlessSum(10) = 74_, "S(10) = 74");
+    check(s50 = 12144907797522336_, "problem 936");
+    finishTests("problem_936");
+  end func;
+

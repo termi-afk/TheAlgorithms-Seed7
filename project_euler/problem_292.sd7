@@ -1,0 +1,190 @@
+(********************************************************************)
+(*  Pythagorean Polygons                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_292      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: solution (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: offset is 0;
+    var integer: width is 0;
+    var integer: keys is 0;
+    var integer: origin is 0;
+    var integer: maxM is 0;
+    var integer: m is 0;
+    var integer: nv is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var array integer: dxs is 0 times 0;
+    var array integer: dys is 0 times 0;
+    var array integer: cs is 0 times 0;
+    var array integer: dpVal is 0 times 0;
+    var array array integer: active is 0 times (0 times 0);
+    var array integer: baseP is 0 times 0;
+    var array integer: baseKey is 0 times 0;
+    var array integer: baseVal is 0 times 0;
+    var integer: totalActive is 0;
+    var integer: bi is 0;
+    var integer: gi is 0;
+    var integer: p is 0;
+    var integer: i is 0;
+    var integer: curKey is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: cc is 0;
+    var integer: maxScale is 0;
+    var integer: scale is 0;
+    var integer: segLen is 0;
+    var integer: delta is 0;
+    var integer: limit is 0;
+    var integer: destP is 0;
+    var integer: destKey is 0;
+    var integer: dpIdx is 0;
+    var integer: old is 0;
+    var integer: p1 is 0;
+    var integer: p2 is 0;
+    var integer: len1 is 0;
+    var integer: len2 is 0;
+    var integer: c1 is 0;
+    var integer: c2 is 0;
+  begin
+    offset := n;
+    width := 2 * n + 1;
+    keys := width * width;
+    origin := offset * width + offset;
+
+    dxs := [] (1, 0);
+    dys := [] (0, 1);
+    cs := [] (1, 1);
+
+    maxM := sqrt(n - 1) + 2;
+    for m range 2 to maxM do
+      for nv range 1 to m - 1 do
+        if ((m - nv) mod 2) <> 0 and gcdInt(m, nv) = 1 then
+          a := m * m - nv * nv;
+          b := 2 * m * nv;
+          c := m * m + nv * nv;
+          if c <= n then
+            dxs &:= a;  dys &:= b;  cs &:= c;
+            dxs &:= -a; dys &:= b;  cs &:= c;
+            dxs &:= b;  dys &:= a;  cs &:= c;
+            dxs &:= -b; dys &:= a;  cs &:= c;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    dpVal := ((n + 1) * keys) times 0;
+    active := (n + 1) times (0 times 0);
+    dpVal[origin + 1] := 1;
+    active[1] &:= origin;
+
+    for gi range 1 to length(cs) do
+      dx := dxs[gi];
+      dy := dys[gi];
+      cc := cs[gi];
+
+      totalActive := 0;
+      for p range 0 to n do
+        totalActive +:= length(active[p + 1]);
+      end for;
+      baseP := totalActive times 0;
+      baseKey := totalActive times 0;
+      baseVal := totalActive times 0;
+      bi := 0;
+      for p range 0 to n do
+        for i range 1 to length(active[p + 1]) do
+          curKey := active[p + 1][i];
+          incr(bi);
+          baseP[bi] := p;
+          baseKey[bi] := curKey;
+          baseVal[bi] := dpVal[p * keys + curKey + 1];
+        end for;
+      end for;
+
+      maxScale := n div cc;
+      for scale range 1 to maxScale do
+        segLen := cc * scale;
+        delta := dx * scale * width + dy * scale;
+        limit := n - segLen;
+        bi := 1;
+        while bi <= totalActive and baseP[bi] <= limit do
+          destP := baseP[bi] + segLen;
+          destKey := baseKey[bi] + delta;
+          dpIdx := destP * keys + destKey + 1;
+          old := dpVal[dpIdx];
+          if old = 0 then
+            active[destP + 1] &:= destKey;
+          end if;
+          dpVal[dpIdx] := old + baseVal[bi];
+          incr(bi);
+        end while;
+      end for;
+    end for;
+
+    total := 0;
+    for p1 range 0 to n do
+      len1 := length(active[p1 + 1]);
+      if len1 > 0 then
+        for p2 range 0 to n - p1 do
+          len2 := length(active[p2 + 1]);
+          if len2 > 0 then
+            if len1 <= len2 then
+              for i range 1 to len1 do
+                curKey := active[p1 + 1][i];
+                c2 := dpVal[p2 * keys + curKey + 1];
+                if c2 <> 0 then
+                  total +:= dpVal[p1 * keys + curKey + 1] * c2;
+                end if;
+              end for;
+            else
+              for i range 1 to len2 do
+                curKey := active[p2 + 1][i];
+                c1 := dpVal[p1 * keys + curKey + 1];
+                if c1 <> 0 then
+                  total +:= c1 * dpVal[p2 * keys + curKey + 1];
+                end if;
+              end for;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    decr(total);
+    for gi range 1 to length(cs) do
+      total -:= n div (2 * cs[gi]);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(4) = 1, "P(4)");
+    check(solution(30) = 3655, "P(30)");
+    check(solution(60) = 891045, "P(60)");
+    check(solution(120) = 3600060866, "problem 292");
+    finishTests("problem_292");
+  end func;

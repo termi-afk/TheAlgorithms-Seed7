@@ -1,0 +1,249 @@
+(********************************************************************)
+(*  Amoebas in a 3D Grid                                            *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_763                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*
+    D(N) is the number of arrangements after N divisions.  The
+    recurrence below compresses the boundary state of the "red path"
+    representation.  a2[m] corresponds to D(m + 1).
+
+    All operations are additions and small multiplications, so the same
+    code works exactly (large modulus) and modulo 10^9.  The modulus
+    10^18 is bigger than every intermediate value of the exact runs
+    used for the statement examples, so those checks are exact.
+*)
+
+const proc: computeA2 (in integer: M, in integer: modulus,
+                       inout array integer: a2) is func
+  local
+    var integer: nTmp is 0;
+    var integer: maxN is 0;
+    var integer: nLv is 0;
+    var array integer: offset is 0 times 0;
+    var array integer: lens is 0 times 0;
+    var array array integer: u is 0 times (0 times 0);
+    var array array integer: v is 0 times (0 times 0);
+    var array integer: f0 is 0 times 0;
+    var integer: nActive is 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: off is 0;
+    var integer: ln is 0;
+    var integer: idxCur is 0;
+    var integer: idx1 is 0;
+    var integer: idx2 is 0;
+    var integer: idx3 is 0;
+    var integer: lnp is 0;
+    var integer: lnm is 0;
+    var integer: mp1 is 0;
+    var integer: mp2 is 0;
+    var integer: mp3 is 0;
+    var integer: valU is 0;
+    var integer: valV is 0;
+    var integer: base is 0;
+    var integer: baseNext is 0;
+    var integer: baseP is 0;
+    var integer: baseM is 0;
+    var integer: uN1 is 0;
+    var integer: vN1 is 0;
+    var integer: uP1 is 0;
+    var integer: vP1 is 0;
+    var integer: kk is 0;
+    var integer: baseLast is 0;
+    var integer: valF is 0;
+    var integer: mp is 0;
+    var integer: id1 is 0;
+    var integer: valA is 0;
+  begin
+    nTmp := 0;
+    while (nTmp + 1) * (nTmp + 2) div 2 <= M do
+      incr(nTmp);
+    end while;
+    maxN := nTmp - 1;
+    nLv := maxN + 3;
+
+    offset := [0 .. nLv + 1] times 0;
+    lens := [0 .. nLv + 1] times 0;
+    for n range 0 to nLv + 1 do
+      off := (n + 1) * (n + 2) div 2;
+      offset[n] := off;
+      ln := M - off + 1;
+      if ln > 0 then
+        lens[n] := ln;
+      end if;
+    end for;
+
+    u := (nLv + 2) times (0 times 0);
+    v := (nLv + 2) times (0 times 0);
+    for n range 1 to nLv + 1 do
+      ln := lens[n];
+      if ln > 0 then
+        u[n] := [0 .. n * ln - 1] times 0;
+        v[n] := [0 .. n * ln - 1] times 0;
+      end if;
+    end for;
+
+    f0 := [0 .. M] times 0;
+    a2 := [0 .. M] times 0;
+    a2[0] := 1;
+
+    nActive := 0;
+    for m range 0 to M do
+      while nActive + 1 <= nLv + 1 and offset[nActive + 1] <= m do
+        incr(nActive);
+      end while;
+
+      for n range 1 to nActive do
+        off := offset[n];
+        ln := lens[n];
+        idxCur := m - off;
+
+        mp1 := m - n - 2;
+        idx1 := mp1 - off;
+
+        mp2 := m - n - 3;
+        idx2 := mp2 - offset[n + 1];
+        lnp := lens[n + 1];
+
+        mp3 := m - n - 1;
+        idx3 := mp3 - offset[n - 1];
+        lnm := lens[n - 1];
+
+        if n = 1 then
+          valU := 0;
+          if idx1 >= 0 then
+            valU +:= 2 * u[1][idx1] + v[1][idx1];
+          end if;
+          if idx2 >= 0 and lnp > 0 then
+            valU +:= v[2][idx2] + u[2][lnp + idx2];
+          end if;
+          if mp3 >= 0 then
+            valU +:= f0[mp3];
+          end if;
+          u[1][idxCur] := valU mod modulus;
+
+          valV := 0;
+          if idx1 >= 0 then
+            valV +:= 2 * v[1][idx1] + 2 * u[1][idx1];
+          end if;
+          if idx2 >= 0 and lnp > 0 then
+            valV +:= v[2][lnp + idx2] + 2 * u[2][idx2];
+          end if;
+          if mp3 >= 0 then
+            valV +:= f0[mp3];
+          end if;
+          v[1][idxCur] := valV mod modulus;
+        else
+          uN1 := 0;
+          vN1 := 0;
+          if idx1 >= 0 then
+            uN1 := u[n][idx1];
+            vN1 := v[n][idx1];
+          end if;
+          uP1 := 0;
+          vP1 := 0;
+          if idx2 >= 0 and lnp > 0 then
+            uP1 := u[n + 1][idx2];
+            vP1 := v[n + 1][idx2];
+          end if;
+
+          base := 0;
+          baseNext := ln;
+          baseP := lnp;
+          baseM := 0;
+
+          if idx1 < 0 then
+            for kk range 1 to n - 1 do
+              u[n][base + idxCur] := u[n - 1][baseM + idx3];
+              v[n][base + idxCur] := v[n - 1][baseM + idx3];
+              base := baseNext;
+              baseNext +:= ln;
+              baseM +:= lnm;
+            end for;
+            u[n][(n - 1) * ln + idxCur] := u[n - 1][(n - 2) * lnm + idx3];
+            v[n][(n - 1) * ln + idxCur] := v[n - 1][(n - 2) * lnm + idx3];
+          elsif idx2 >= 0 and lnp > 0 then
+            for kk range 1 to n - 1 do
+              u[n][base + idxCur] := (u[n][base + idx1] + vP1
+                  + u[n + 1][baseP + idx2] + u[n - 1][baseM + idx3]
+                  + vN1 + u[n][baseNext + idx1]) mod modulus;
+              v[n][base + idxCur] := (v[n][base + idx1]
+                  + v[n + 1][baseP + idx2] + uP1
+                  + v[n - 1][baseM + idx3] + v[n][baseNext + idx1]
+                  + uN1) mod modulus;
+              base := baseNext;
+              baseNext +:= ln;
+              baseP +:= lnp;
+              baseM +:= lnm;
+            end for;
+            baseLast := (n - 1) * ln;
+            u[n][baseLast + idxCur] := (2 * u[n][baseLast + idx1] + vN1
+                + vP1 + u[n + 1][baseP + idx2]
+                + u[n - 1][(n - 2) * lnm + idx3]) mod modulus;
+            v[n][baseLast + idxCur] := (2 * v[n][baseLast + idx1]
+                + 2 * uN1 + v[n + 1][baseP + idx2] + 2 * uP1
+                + v[n - 1][(n - 2) * lnm + idx3]) mod modulus;
+          else
+            for kk range 1 to n - 1 do
+              u[n][base + idxCur] := (u[n][base + idx1]
+                  + u[n - 1][baseM + idx3] + vN1
+                  + u[n][baseNext + idx1]) mod modulus;
+              v[n][base + idxCur] := (v[n][base + idx1]
+                  + v[n - 1][baseM + idx3] + v[n][baseNext + idx1]
+                  + uN1) mod modulus;
+              base := baseNext;
+              baseNext +:= ln;
+              baseM +:= lnm;
+            end for;
+            baseLast := (n - 1) * ln;
+            u[n][baseLast + idxCur] := (2 * u[n][baseLast + idx1] + vN1
+                + u[n - 1][(n - 2) * lnm + idx3]) mod modulus;
+            v[n][baseLast + idxCur] := (2 * v[n][baseLast + idx1]
+                + 2 * uN1 + v[n - 1][(n - 2) * lnm + idx3]) mod modulus;
+          end if;
+        end if;
+      end for;
+
+      valF := 0;
+      if m - 1 >= 0 then
+        valF +:= a2[m - 1];
+      end if;
+      if m - 2 >= 0 then
+        valF +:= 4 * f0[m - 2];
+      end if;
+      mp := m - 3;
+      if mp >= offset[1] and lens[1] > 0 then
+        id1 := mp - offset[1];
+        valF +:= 2 * u[1][id1] + v[1][id1];
+      end if;
+      f0[m] := valF mod modulus;
+
+      if m >= 1 then
+        valA := 3 * a2[m - 1];
+        if m - 2 >= 0 then
+          valA +:= 3 * f0[m - 2];
+        end if;
+        a2[m] := valA mod modulus;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: a2 is 0 times 0;
+  begin
+    computeA2(19, 1000000000000000000, a2);
+    check(a2[1] = 3, "D(2) = 3");
+    check(a2[9] = 44499, "D(10) = 44499");
+    check(a2[19] = 9204559704, "D(20) = 9204559704");
+    computeA2(99, 1000000000, a2);
+    check(a2[99] = 780166455, "last nine digits of D(100)");
+    computeA2(9999, 1000000000, a2);
+    check(a2[9999] = 798443574, "problem 763");
+    finishTests("problem_763");
+  end func;

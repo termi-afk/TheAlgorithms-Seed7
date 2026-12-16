@@ -1,0 +1,494 @@
+(********************************************************************)
+(*  Continued Fraction Fraction                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_946      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MAX_POW is 25;
+
+(* ------------------------------------------------------------------ *)
+(* Homographic continued-fraction spigot                              *)
+(* ------------------------------------------------------------------ *)
+
+(* state = (A, B, C, D) representing y = (A*x + B) / (C*x + D), x >= 1. *)
+
+const proc: normalize (inout array integer: st) is func
+  begin
+    if st[3] < 0 and st[3] + st[4] < 0 then
+      st[1] := -st[1];
+      st[2] := -st[2];
+      st[3] := -st[3];
+      st[4] := -st[4];
+    end if;
+  end func;
+
+const proc: stepTransition (inout array integer: st, in integer: inp,
+                            inout array integer: outs) is func
+  local
+    var integer: a0 is 0;
+    var integer: b0 is 0;
+    var integer: c0 is 0;
+    var integer: d0 is 0;
+    var integer: qInf is 0;
+    var integer: q1 is 0;
+    var integer: q is 0;
+    var integer: denomInf is 0;
+    var integer: denom1 is 0;
+    var integer: tmp is 0;
+    var boolean: extracting is TRUE;
+  begin
+    outs := 0 times 0;
+    a0 := st[1];
+    b0 := st[2];
+    c0 := st[3];
+    d0 := st[4];
+    if c0 < 0 and c0 + d0 < 0 then
+      a0 := -a0;
+      b0 := -b0;
+      c0 := -c0;
+      d0 := -d0;
+    end if;
+    (* Consume one continued-fraction digit of the input: [[inp, 1], [1, 0]]. *)
+    tmp := a0 * inp + b0;
+    b0 := a0;
+    a0 := tmp;
+    tmp := c0 * inp + d0;
+    d0 := c0;
+    c0 := tmp;
+
+    extracting := TRUE;
+    while extracting do
+      if c0 < 0 and c0 + d0 < 0 then
+        a0 := -a0;
+        b0 := -b0;
+        c0 := -c0;
+        d0 := -d0;
+      end if;
+      denomInf := c0;
+      denom1 := c0 + d0;
+      extracting := FALSE;
+      if denomInf <> 0 and denom1 <> 0 and ((denomInf > 0) = (denom1 > 0)) then
+        qInf := a0 mdiv denomInf;
+        q1 := (a0 + b0) mdiv denom1;
+        if qInf = q1 then
+          q := qInf;
+          outs &:= q;
+          tmp := a0 - q * c0;
+          a0 := c0;
+          c0 := tmp;
+          tmp := b0 - q * d0;
+          b0 := d0;
+          d0 := tmp;
+          extracting := TRUE;
+        end if;
+      end if;
+    end while;
+    st[1] := a0;
+    st[2] := b0;
+    st[3] := c0;
+    st[4] := d0;
+  end func;
+
+const func array integer: stableInitial is func
+  result
+    var array integer: st is 4 times 0;
+  begin
+    st[1] := 2;
+    st[2] := 3;
+    st[3] := 3;
+    st[4] := 2;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Alpha digit source: 2, then prime-run 1s, then 2, repeated          *)
+(* ------------------------------------------------------------------ *)
+
+var array integer: primes is 0 times 0;
+var integer: primeCand is 2;
+var integer: cursorStage is 0;
+var integer: cursorOnesLeft is 0;
+
+const proc: resetAlpha is func
+  begin
+    primes := 0 times 0;
+    primeCand := 2;
+    cursorStage := 0;
+    cursorOnesLeft := 0;
+  end func;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := trunc(sqrt(flt(n)));
+    while (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const func integer: nextPrime is func
+  result
+    var integer: p is 0;
+  local
+    var integer: n is 0;
+    var integer: r is 0;
+    var boolean: isP is TRUE;
+    var integer: i is 1;
+  begin
+    if length(primes) = 0 then
+      primes &:= 2;
+      primeCand := 3;
+      p := 2;
+    else
+      n := primeCand;
+      isP := FALSE;
+      while not isP do
+        r := isqrt(n);
+        isP := TRUE;
+        i := 1;
+        while i <= length(primes) and primes[i] <= r and isP do
+          if n mod primes[i] = 0 then
+            isP := FALSE;
+          end if;
+          incr(i);
+        end while;
+        if not isP then
+          n +:= 2;
+        end if;
+      end while;
+      primes &:= n;
+      primeCand := n + 2;
+      p := n;
+    end if;
+  end func;
+
+const func integer: nextDigit is func
+  result
+    var integer: digit is 0;
+  begin
+    if cursorStage = 0 then
+      cursorStage := 1;
+      cursorOnesLeft := nextPrime;
+      digit := 2;
+    elsif cursorStage = 1 then
+      decr(cursorOnesLeft);
+      if cursorOnesLeft = 0 then
+        cursorStage := 2;
+      end if;
+      digit := 1;
+    else
+      cursorStage := 1;
+      cursorOnesLeft := nextPrime;
+      digit := 2;
+    end if;
+  end func;
+
+const proc: skipOnes (in integer: k) is func
+  begin
+    cursorOnesLeft -:= k;
+    if cursorOnesLeft = 0 then
+      cursorStage := 2;
+    end if;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Finite-state transducer with binary lifting for runs of 1s         *)
+(* ------------------------------------------------------------------ *)
+
+var array array integer: states is 0 times (0 times 0);
+var integer: initId is 0;
+var array array integer: powNext is 0 times (0 times 0);
+var array array integer: powCnt is 0 times (0 times 0);
+var array array integer: powSum is 0 times (0 times 0);
+var array integer: next2 is 0 times 0;
+var array integer: cnt2 is 0 times 0;
+var array integer: sum2 is 0 times 0;
+var array array integer: emptyNested is 0 times (0 times 0);
+
+const func integer: findState (in array integer: st) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: i is 1;
+  begin
+    idx := 0;
+    i := 1;
+    while idx = 0 and i <= length(states) do
+      if states[i][1] = st[1] and states[i][2] = st[2] and
+         states[i][3] = st[3] and states[i][4] = st[4] then
+        idx := i;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: prepareTables is func
+  local
+    var array integer: init is 4 times 0;
+    var array array integer: queue is 0 times (0 times 0);
+    var integer: head is 1;
+    var array integer: st is 4 times 0;
+    var array integer: nst is 4 times 0;
+    var array integer: outs is 0 times 0;
+    var integer: sid is 1;
+    var integer: inp is 1;
+    var array integer: next1 is 0 times 0;
+    var array integer: cnt1 is 0 times 0;
+    var array integer: sum1 is 0 times 0;
+    var array integer: prevN is 0 times 0;
+    var array integer: prevC is 0 times 0;
+    var array integer: prevS is 0 times 0;
+    var array integer: curN is 0 times 0;
+    var array integer: curC is 0 times 0;
+    var array integer: curS is 0 times 0;
+    var integer: bit is 1;
+    var integer: mid is 0;
+  begin
+    init := stableInitial;
+    states := emptyNested;
+    states &:= init;
+    queue := emptyNested;
+    queue &:= init;
+    head := 1;
+    while head <= length(queue) do
+      st := queue[head];
+      incr(head);
+      for inp range 1 to 2 do
+        nst := st;
+        stepTransition(nst, inp, outs);
+        if findState(nst) = 0 then
+          states &:= nst;
+          queue &:= nst;
+        end if;
+      end for;
+    end while;
+
+    next1 := length(states) times 0;
+    cnt1 := length(states) times 0;
+    sum1 := length(states) times 0;
+    next2 := length(states) times 0;
+    cnt2 := length(states) times 0;
+    sum2 := length(states) times 0;
+
+    for sid range 1 to length(states) do
+      st := states[sid];
+      stepTransition(st, 1, outs);
+      next1[sid] := findState(st);
+      cnt1[sid] := length(outs);
+      sum1[sid] := 0;
+      for inp range 1 to length(outs) do
+        sum1[sid] +:= outs[inp];
+      end for;
+
+      st := states[sid];
+      stepTransition(st, 2, outs);
+      next2[sid] := findState(st);
+      cnt2[sid] := length(outs);
+      sum2[sid] := 0;
+      for inp range 1 to length(outs) do
+        sum2[sid] +:= outs[inp];
+      end for;
+    end for;
+
+    (* Binary lifting for repeated 1s. *)
+    powNext := emptyNested;
+    powCnt := emptyNested;
+    powSum := emptyNested;
+    powNext &:= next1;
+    powCnt &:= cnt1;
+    powSum &:= sum1;
+    for bit range 2 to MAX_POW do
+      prevN := powNext[bit - 1];
+      prevC := powCnt[bit - 1];
+      prevS := powSum[bit - 1];
+      curN := length(states) times 0;
+      curC := length(states) times 0;
+      curS := length(states) times 0;
+      for sid range 1 to length(states) do
+        mid := prevN[sid];
+        curN[sid] := prevN[mid];
+        curC[sid] := prevC[sid] + prevC[mid];
+        curS[sid] := prevS[sid] + prevS[mid];
+      end for;
+      powNext &:= curN;
+      powCnt &:= curC;
+      powSum &:= curS;
+    end for;
+
+    initId := findState(init);
+  end func;
+
+const proc: consumeOnesWithLimit (in integer: stateIdIn, in integer: maxOnes,
+                                  in integer: outLimitIn,
+                                  inout integer: consumedOut, inout integer: stateOut,
+                                  inout integer: emittedCOut, inout integer: emittedSOut) is func
+  local
+    var integer: stateId is 0;
+    var integer: outLimit is 0;
+    var integer: consumed is 0;
+    var integer: emittedC is 0;
+    var integer: emittedS is 0;
+    var integer: bit is 0;
+    var integer: stepSize is 0;
+    var integer: c is 0;
+  begin
+    stateId := stateIdIn;
+    outLimit := outLimitIn;
+    consumed := 0;
+    emittedC := 0;
+    emittedS := 0;
+    if maxOnes > 0 and outLimit > 0 then
+      bit := bitLength(maxOnes);
+      while bit >= 1 do
+        stepSize := 1 << (bit - 1);
+        if consumed + stepSize <= maxOnes then
+          c := powCnt[bit][stateId];
+          if c <= outLimit then
+            outLimit -:= c;
+            consumed +:= stepSize;
+            emittedC +:= c;
+            emittedS +:= powSum[bit][stateId];
+            stateId := powNext[bit][stateId];
+          end if;
+        end if;
+        decr(bit);
+      end while;
+    end if;
+    consumedOut := consumed;
+    stateOut := stateId;
+    emittedCOut := emittedC;
+    emittedSOut := emittedS;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Public helpers                                                     *)
+(* ------------------------------------------------------------------ *)
+
+const func array integer: firstKBetaDigits (in integer: k) is func
+  result
+    var array integer: outDigits is 0 times 0;
+  local
+    var array integer: st is 4 times 0;
+    var array integer: outs is 0 times 0;
+    var integer: a is 0;
+  begin
+    resetAlpha;
+    st := stableInitial;
+    outDigits := 0 times 0;
+    while length(outDigits) < k do
+      a := nextDigit;
+      stepTransition(st, a, outs);
+      outDigits &:= outs;
+    end while;
+    outDigits := outDigits[1 .. k];
+  end func;
+
+const func integer: sumFirstNBetaDigits (in integer: n, in integer: cutoff) is func
+  result
+    var integer: totalSum is 0;
+  local
+    var integer: totalCnt is 0;
+    var integer: safeTarget is 0;
+    var integer: stateId is 0;
+    var integer: used is 0;
+    var integer: c is 0;
+    var integer: s is 0;
+    var integer: maxOnes is 0;
+    var integer: remainingAllowed is 0;
+    var array integer: st is 4 times 0;
+    var array integer: outs is 0 times 0;
+    var integer: a is 0;
+    var integer: i is 1;
+    var integer: dummy is 0;
+    var boolean: done is FALSE;
+  begin
+    prepareTables;
+    resetAlpha;
+    stateId := initId;
+    totalSum := 0;
+    totalCnt := 0;
+    if n > cutoff then
+      safeTarget := n - cutoff;
+    else
+      safeTarget := 0;
+    end if;
+
+    done := FALSE;
+    while totalCnt < safeTarget and not done do
+      if cursorStage = 1 and cursorOnesLeft > 0 then
+        remainingAllowed := safeTarget - totalCnt;
+        maxOnes := cursorOnesLeft;
+        consumeOnesWithLimit(stateId, maxOnes, remainingAllowed, used, stateId, c, s);
+        if used = 0 then
+          done := TRUE;
+        else
+          skipOnes(used);
+          totalCnt +:= c;
+          totalSum +:= s;
+          if used < maxOnes then
+            done := TRUE;
+          end if;
+        end if;
+      else
+        c := cnt2[stateId];
+        if totalCnt + c > safeTarget then
+          done := TRUE;
+        else
+          totalSum +:= sum2[stateId];
+          totalCnt +:= c;
+          stateId := next2[stateId];
+          dummy := nextDigit;
+        end if;
+      end if;
+    end while;
+
+    (* Finish carefully, digit by digit. *)
+    st := states[stateId];
+    while totalCnt < n do
+      a := nextDigit;
+      stepTransition(st, a, outs);
+      for i range 1 to length(outs) do
+        if totalCnt < n then
+          totalSum +:= outs[i];
+          incr(totalCnt);
+        end if;
+      end for;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: digits is 0 times 0;
+    var array integer: expected is 10 times 0;
+    var integer: i is 0;
+    var integer: s is 0;
+  begin
+    expected := 10 times 0;
+    expected[1] := 0;
+    expected[2] := 1;
+    expected[3] := 5;
+    expected[4] := 6;
+    expected[5] := 16;
+    expected[6] := 9;
+    expected[7] := 1;
+    expected[8] := 10;
+    expected[9] := 16;
+    expected[10] := 11;
+    digits := firstKBetaDigits(10);
+    check(digits = expected, "first ten coefficients");
+    s := 0;
+    for i range 1 to 10 do
+      s +:= digits[i];
+    end for;
+    check(s = 75, "sum of first ten coefficients");
+    check(sumFirstNBetaDigits(100000000, 2000) = 585787007, "problem 946");
+    finishTests("problem_946");
+  end func;
+
+

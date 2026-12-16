@@ -1,0 +1,154 @@
+(********************************************************************)
+(*  n-sequences                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_427      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulo) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulo;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        res := (res * b) mod modulo;
+      end if;
+      b := (b * b) mod modulo;
+      e := e >> 1;
+    end while;
+  end func;
+
+const func integer: fViaCompositions (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: mask is 0;
+    var integer: parts is 0;
+    var integer: cur is 0;
+    var integer: mx is 0;
+    var integer: i is 0;
+  begin
+    if n <= 0 then
+      total := 0;
+    else
+      for mask range 0 to (2 ** (n - 1)) - 1 do
+        parts := 1;
+        cur := 1;
+        mx := 1;
+        for i range 0 to n - 2 do
+          if ((mask >> i) mod 2) = 1 then
+            if cur > mx then
+              mx := cur;
+            end if;
+            parts := parts + 1;
+            cur := 1;
+          else
+            cur := cur + 1;
+          end if;
+        end for;
+        if cur > mx then
+          mx := cur;
+        end if;
+        total +:= n * ((n - 1) ** (parts - 1)) * mx;
+      end for;
+    end if;
+  end func;
+
+const func integer: solve (in integer: n, in integer: modulo) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: fac is 0 times 0;
+    var array integer: aArr is 0 times 0;
+    var array integer: bArr is 0 times 0;
+    var integer: nMod is 0;
+    var integer: aMod is 0;
+    var integer: i is 0;
+    var integer: powN is 1;
+    var integer: powA is 1;
+    var integer: invFac is 0;
+    var integer: sumAk is 0;
+    var integer: k is 0;
+    var integer: q is 0;
+    var integer: km1 is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+    var integer: t is 0;
+    var integer: bt is 0;
+    var integer: res is 0;
+    var integer: tmp is 0;
+  begin
+    if n <= 0 then
+      answer := 0;
+    else
+      nMod := n mod modulo;
+      aMod := (1 - nMod) mod modulo;
+      fac := (n + 2) times 0;
+      aArr := (n + 2) times 0;
+      bArr := (n + 2) times 0;
+
+      fac[1] := 1;
+      for i range 1 to n do
+        fac[i + 1] := (fac[i] * i) mod modulo;
+      end for;
+
+      bArr[n + 1] := powMod(fac[n + 1], modulo - 2, modulo);
+      for i range n downto 1 do
+        bArr[i] := (bArr[i + 1] * i) mod modulo;
+      end for;
+
+      powN := 1;
+      powA := 1;
+      for i range 0 to n do
+        if i > 0 then
+          powN := (powN * nMod) mod modulo;
+          powA := (powA * aMod) mod modulo;
+        end if;
+        invFac := bArr[i + 1];
+        aArr[i + 1] := (powN * invFac) mod modulo;
+        bArr[i + 1] := (powA * invFac) mod modulo;
+      end for;
+
+      sumAk := 0;
+      for k range 2 to n do
+        q := n div k;
+        km1 := k - 1;
+        m := n;
+        idx := n;
+        res := 0;
+        for t range 0 to q - 1 do
+          bt := bArr[t + 1];
+          tmp := (fac[idx + 1] * aArr[m + 1]) mod modulo;
+          res := res + (tmp * bt) mod modulo;
+          tmp := (fac[idx - k + 1] * aArr[m - k + 1]) mod modulo;
+          res := res - (tmp * bt) mod modulo;
+          m := m - k;
+          idx := idx - km1;
+        end for;
+        tmp := (fac[idx + 1] * aArr[m + 1]) mod modulo;
+        res := res + (tmp * bArr[q + 1]) mod modulo;
+        sumAk := sumAk + (res mod modulo);
+        if k mod 1024 = 0 then
+          sumAk := sumAk mod modulo;
+        end if;
+      end for;
+      sumAk := sumAk mod modulo;
+      answer := (powMod(nMod, n + 1, modulo) - sumAk + modulo) mod modulo;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(fViaCompositions(3) = 45, "example n=3");
+    check(fViaCompositions(7) = 1403689, "example n=7");
+    check(fViaCompositions(11) = 481496895121, "example n=11");
+    check(solve(7500000, 1000000009) = 97138867, "problem 427");
+    finishTests("problem_427");
+  end func;

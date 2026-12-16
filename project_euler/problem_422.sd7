@@ -1,0 +1,169 @@
+(********************************************************************)
+(*  Sequence of Points on a Hyperbola                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_422      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: PHI_MOD is MOD - 1;
+
+const func array integer: fibMod (in integer: n, in integer: modulus) is func
+  result
+    var array integer: ab is 2 times 0;
+  local
+    var array integer: half is 2 times 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: twoBMinusA is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+  begin
+    if n = 0 then
+      ab[1] := 0;
+      ab[2] := 1;
+    else
+      half := fibMod(n div 2, modulus);
+      a := half[1];
+      b := half[2];
+      twoBMinusA := (2 * b - a) mod modulus;
+      c := (a * twoBMinusA) mod modulus;
+      d := (a * a + b * b) mod modulus;
+      if n mod 2 = 1 then
+        ab[1] := d;
+        ab[2] := (c + d) mod modulus;
+      else
+        ab[1] := c;
+        ab[2] := d;
+      end if;
+    end if;
+  end func;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: resultValue is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        resultValue := (resultValue * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: solveMod (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: fib is 2 times 0;
+    var integer: fn is 0;
+    var integer: fn1 is 0;
+    var integer: fnm1 is 0;
+    var integer: fnm2 is 0;
+    var array integer: parityFib is 2 times 0;
+    var integer: sign is 1;
+    var integer: eExp is 0;
+    var integer: fExp is 0;
+    var integer: nAbs is 0;
+    var integer: dVal is 0;
+    var integer: gx is 0;
+    var integer: gy is 0;
+    var integer: nSigned is 0;
+    var integer: n2 is 0;
+    var integer: d2 is 0;
+    var integer: numX is 0;
+    var integer: numY is 0;
+    var integer: den is 0;
+    var integer: invGx is 0;
+    var integer: invGy is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+  begin
+    if n = 1 then
+      answer := 79;
+    elsif n = 2 then
+      answer := (MOD - 40) mod MOD;
+    else
+      fib := fibMod(n, PHI_MOD);
+      fn := fib[1];
+      fn1 := fib[2];
+      fnm1 := (fn1 - fn) mod PHI_MOD;
+      fnm2 := (fn - fnm1) mod PHI_MOD;
+
+      parityFib := fibMod(n - 1, 2);
+      if parityFib[1] = 1 then
+        sign := -1;
+      else
+        sign := 1;
+      end if;
+
+      eExp := (fn + fnm2) mod PHI_MOD;
+      fExp := fnm1;
+
+      if n mod 2 = 1 then
+        nAbs := modPow(2, eExp, MOD);
+        dVal := modPow(3, fExp, MOD);
+        gx := 12;
+        gy := 1;
+      else
+        nAbs := modPow(3, fExp, MOD);
+        dVal := modPow(2, eExp, MOD);
+        gx := 1;
+        gy := 12;
+      end if;
+
+      if sign = 1 then
+        nSigned := nAbs;
+      else
+        nSigned := MOD - nAbs;
+      end if;
+
+      n2 := (nAbs * nAbs) mod MOD;
+      d2 := (dVal * dVal) mod MOD;
+      numX := (3 * n2 + 4 * d2) mod MOD;
+      numY := (4 * n2 - 3 * d2) mod MOD;
+      den := (nSigned * dVal) mod MOD;
+
+      if sign = -1 then
+        numX := (-numX) mod MOD;
+        numY := (-numY) mod MOD;
+        den := (-den) mod MOD;
+      end if;
+
+      invGx := modPow(gx, MOD - 2, MOD);
+      invGy := modPow(gy, MOD - 2, MOD);
+
+      a := (numX * invGx) mod MOD;
+      b := (den * invGx) mod MOD;
+      c := (numY * invGy) mod MOD;
+      d := (den * invGy) mod MOD;
+
+      answer := (a + b + c + d) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: n is 1;
+    var integer: i is 0;
+  begin
+    check(solveMod(3) = 999999785, "P3 rational sum");
+    check(solveMod(4) = 1386, "P4 rational sum");
+    check(solveMod(7) = 806236837, "statement example n=7");
+    n := 1;
+    for i range 1 to 14 do
+      n *:= 11;
+    end for;
+    check(solveMod(n) = 92060460, "problem 422");
+    finishTests("problem_422");
+  end func;

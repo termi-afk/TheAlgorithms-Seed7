@@ -1,0 +1,227 @@
+(********************************************************************)
+(*  Bezout's Game                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_787      *)
+(********************************************************************)
+(*  Count winning positions (a,b), gcd(a,b)=1, a>0, b>0, a+b<=N.      *)
+(*  If a+b is even the position is winning; if a+b is odd it is       *)
+(*  losing exactly when min(a,b) is even.  Coprime ordered pairs     *)
+(*  with a+b<=N total sum_{s=2..N} phi(s); the losing ones are        *)
+(*  counted by Moebius inversion over odd d, so both the summatory   *)
+(*  phi and the summatory mu (restricted to odd arguments) are        *)
+(*  needed at N = 10^9: a Du Jiao sieve computes them.                *)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+var integer: curN is 0;
+var integer: lim is 0;
+var array integer: preMu is 0 times 0;
+var array integer: prePhi is 0 times 0;
+var array integer: preMuOdd is 0 times 0;
+var array integer: memoMu is 0 times 0;
+var array integer: memoPhi is 0 times 0;
+var array integer: memoMuOdd is 0 times 0;
+var array boolean: doneMu is 0 times FALSE;
+var array boolean: donePhi is 0 times FALSE;
+var array boolean: doneMuOdd is 0 times FALSE;
+
+const func integer: cCount (in integer: m) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: t is 0;
+  begin
+    t := (m - 1) div 4;
+    if t > 0 then
+      res := t * ((m + 1) div 2) - t * (t + 1);
+    end if;
+  end func;
+
+const proc: precompute (in integer: n) is func
+  local
+    var integer: c is 1;
+    var integer: l is 0;
+    var array integer: mu is 0 times 0;
+    var array integer: phi is 0 times 0;
+    var array boolean: isComp is 0 times FALSE;
+    var integer: p is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: memoSize is 0;
+  begin
+    c := 1;
+    while (c + 1) * (c + 1) * (c + 1) <= n do
+      incr(c);
+    end while;
+    l := c * c + 10;
+    if l > n then
+      l := n;
+    end if;
+    lim := l;
+    mu := l + 1 times 1;
+    phi := l + 1 times 0;
+    isComp := l + 1 times FALSE;
+    for i range 1 to l do
+      phi[i] := i;
+    end for;
+    mu[1] := 1;
+    phi[1] := 1;
+    for p range 2 to l do
+      if not isComp[p] then
+        j := p;
+        while j <= l do
+          mu[j] := -mu[j];
+          phi[j] := phi[j] div p * (p - 1);
+          isComp[j] := TRUE;
+          j +:= p;
+        end while;
+        j := p * p;
+        while j <= l do
+          mu[j] := 0;
+          j +:= p * p;
+        end while;
+      end if;
+    end for;
+    preMu := l + 1 times 0;
+    prePhi := l + 1 times 0;
+    preMuOdd := l + 1 times 0;
+    preMu[1] := mu[1];
+    prePhi[1] := phi[1];
+    preMuOdd[1] := mu[1];
+    for i range 2 to l do
+      preMu[i] := preMu[i - 1] + mu[i];
+      prePhi[i] := prePhi[i - 1] + phi[i];
+      preMuOdd[i] := preMuOdd[i - 1];
+      if i mod 2 = 1 then
+        preMuOdd[i] +:= mu[i];
+      end if;
+    end for;
+    memoSize := n div l;
+    memoMu := (memoSize + 1) times 0;
+    memoPhi := (memoSize + 1) times 0;
+    memoMuOdd := (memoSize + 1) times 0;
+    doneMu := (memoSize + 1) times FALSE;
+    donePhi := (memoSize + 1) times FALSE;
+    doneMuOdd := (memoSize + 1) times FALSE;
+  end func;
+
+const func integer: S_mu (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 2;
+    var integer: q is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+  begin
+    if n <= 0 then
+      res := 0;
+    elsif n <= lim then
+      res := preMu[n];
+    else
+      idx := curN div n;
+      if doneMu[idx] then
+        res := memoMu[idx];
+      else
+        res := 1;
+        i := 2;
+        while i <= n do
+          q := n div i;
+          j := n div q;
+          res := res - (j - i + 1) * S_mu(q);
+          i := j + 1;
+        end while;
+        memoMu[idx] := res;
+        doneMu[idx] := TRUE;
+      end if;
+    end if;
+  end func;
+
+const func integer: S_phi (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 2;
+    var integer: q is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+  begin
+    if n <= 0 then
+      res := 0;
+    elsif n <= lim then
+      res := prePhi[n];
+    else
+      idx := curN div n;
+      if donePhi[idx] then
+        res := memoPhi[idx];
+      else
+        res := n * (n + 1) div 2;
+        i := 2;
+        while i <= n do
+          q := n div i;
+          j := n div q;
+          res := res - (j - i + 1) * S_phi(q);
+          i := j + 1;
+        end while;
+        memoPhi[idx] := res;
+        donePhi[idx] := TRUE;
+      end if;
+    end if;
+  end func;
+
+const func integer: S_muOdd (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: idx is 0;
+  begin
+    if n <= 0 then
+      res := 0;
+    elsif n <= lim then
+      res := preMuOdd[n];
+    else
+      idx := curN div n;
+      if doneMuOdd[idx] then
+        res := memoMuOdd[idx];
+      else
+        res := S_mu(n) + S_muOdd(n div 2);
+        memoMuOdd[idx] := res;
+        doneMuOdd[idx] := TRUE;
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: H (in integer: n) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var bigInteger: losingUnordered is 0_;
+    var integer: d is 0;
+    var integer: q is 0;
+    var integer: nd is 0;
+    var integer: muRangeOdd is 0;
+    var integer: totalPositions is 0;
+  begin
+    curN := n;
+    precompute(n);
+    losingUnordered := 0_;
+    d := 1;
+    while d <= n do
+      q := n div d;
+      nd := n div q;
+      muRangeOdd := S_muOdd(nd) - S_muOdd(d - 1);
+      losingUnordered := losingUnordered + bigInteger(muRangeOdd) * bigInteger(cCount(q));
+      d := nd + 1;
+    end while;
+    totalPositions := S_phi(n) - 1;
+    answer := bigInteger(totalPositions) - 2_ * losingUnordered;
+  end func;
+
+const proc: main is func
+  begin
+    check(H(4) = 5_, "H(4)");
+    check(H(100) = 2043_, "H(100)");
+    check(H(1000000000) = 202642367520564145_, "problem 787");
+    finishTests("problem_787");
+  end func;

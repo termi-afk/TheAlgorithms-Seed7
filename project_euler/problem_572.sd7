@@ -1,0 +1,502 @@
+(********************************************************************)
+(*  Idempotent matrices                                             *)
+(*  Count 3x3 integer matrices M with M^2 = M and entries in         *)
+(*  [-n, n].  Rank 1 and rank 2 matrices are parameterised as        *)
+(*  M = u v^T and M = I - u v^T; for each small u the possible v      *)
+(*  form a box and a linear Diophantine equation is counted.          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: ceilDiv (in integer: a, in integer: b) is func
+  result
+    var integer: quotient is 0;
+  begin
+    quotient := -((-a) mdiv b);
+  end func;
+
+const func integer: floorDiv (in integer: a, in integer: b) is func
+  result
+    var integer: quotient is 0;
+  begin
+    quotient := a mdiv b;
+  end func;
+
+const proc: divInterval (in integer: low, in integer: high,
+                         in integer: coefficient,
+                         inout integer: rangeLow,
+                         inout integer: rangeHigh) is func
+  begin
+    if coefficient > 0 then
+      rangeLow := ceilDiv(low, coefficient);
+      rangeHigh := floorDiv(high, coefficient);
+    else
+      rangeLow := ceilDiv(high, coefficient);
+      rangeHigh := floorDiv(low, coefficient);
+    end if;
+  end func;
+
+const proc: tBounds (in integer: base, in integer: stride,
+                     in integer: low, in integer: high,
+                     inout integer: tMin, inout integer: tMax) is func
+  begin
+    if stride > 0 then
+      tMin := ceilDiv(low - base, stride);
+      tMax := floorDiv(high - base, stride);
+    else
+      tMin := ceilDiv(high - base, stride);
+      tMax := floorDiv(low - base, stride);
+    end if;
+  end func;
+
+const proc: extGcd (in integer: a, in integer: b,
+                    inout integer: g, inout integer: x,
+                    inout integer: y) is func
+  local
+    var integer: oldR is 0;
+    var integer: r is 0;
+    var integer: oldS is 1;
+    var integer: s is 0;
+    var integer: oldT is 0;
+    var integer: t is 1;
+    var integer: quotient is 0;
+    var integer: temp is 0;
+  begin
+    oldR := a;
+    r := b;
+    while r <> 0 do
+      quotient := oldR mdiv r;
+      temp := oldR - quotient * r;
+      oldR := r;
+      r := temp;
+      temp := oldS - quotient * s;
+      oldS := s;
+      s := temp;
+      temp := oldT - quotient * t;
+      oldT := t;
+      t := temp;
+    end while;
+    if oldR < 0 then
+      g := -oldR;
+      x := -oldS;
+      y := -oldT;
+    else
+      g := oldR;
+      x := oldS;
+      y := oldT;
+    end if;
+  end func;
+
+(* Count A*y + B*z = C with y in [Ly,Ry], z in [Lz,Rz], gcd data given. *)
+const func integer: count2dKnownGcd (in integer: a, in integer: b,
+                                     in integer: c,
+                                     in integer: ly, in integer: ry,
+                                     in integer: lz, in integer: rz,
+                                     in integer: g, in integer: xg,
+                                     in integer: yg) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: k is 0;
+    var integer: y0 is 0;
+    var integer: z0 is 0;
+    var integer: stepY is 0;
+    var integer: stepZ is 0;
+    var integer: lo1 is 0;
+    var integer: hi1 is 0;
+    var integer: lo2 is 0;
+    var integer: hi2 is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+  begin
+    if g <> 0 and c mod g = 0 then
+      k := c mdiv g;
+      y0 := xg * k;
+      z0 := yg * k;
+      stepY := b mdiv g;
+      stepZ := (-a) mdiv g;
+      tBounds(y0, stepY, ly, ry, lo1, hi1);
+      tBounds(z0, stepZ, lz, rz, lo2, hi2);
+      lo := lo1;
+      if lo2 > lo then
+        lo := lo2;
+      end if;
+      hi := hi1;
+      if hi2 < hi then
+        hi := hi2;
+      end if;
+      if hi >= lo then
+        count := hi - lo + 1;
+      end if;
+    end if;
+  end func;
+
+const func integer: count2d (in integer: a, in integer: b, in integer: c,
+                             in integer: ly, in integer: ry,
+                             in integer: lz, in integer: rz) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: g is 0;
+    var integer: xg is 0;
+    var integer: yg is 0;
+    var integer: value is 0;
+  begin
+    if ly > ry or lz > rz then
+      count := 0;
+    elsif a = 0 then
+      if b = 0 then
+        if c = 0 then
+          count := (ry - ly + 1) * (rz - lz + 1);
+        end if;
+      elsif c mod b = 0 then
+        value := c mdiv b;
+        if value >= lz and value <= rz then
+          count := ry - ly + 1;
+        end if;
+      end if;
+    elsif b = 0 then
+      if c mod a = 0 then
+        value := c mdiv a;
+        if value >= ly and value <= ry then
+          count := rz - lz + 1;
+        end if;
+      end if;
+    else
+      extGcd(a, b, g, xg, yg);
+      count := count2dKnownGcd(a, b, c, ly, ry, lz, rz, g, xg, yg);
+    end if;
+  end func;
+
+(* Count a*x + b*y + c*z = 1 in a box; ranges[1..2] = x, [3..4] = y, [5..6] = z *)
+const func integer: count3dLinear (in integer: a, in integer: b,
+                                   in integer: c,
+                                   in array integer: ranges) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: lx is 0;
+    var integer: rx is 0;
+    var integer: ly is 0;
+    var integer: ry is 0;
+    var integer: lz is 0;
+    var integer: rz is 0;
+    var integer: nonZero is 0;
+    var integer: value is 0;
+    var integer: smallest is 0;
+    var integer: smallestIdx is 1;
+    var integer: lenX is 0;
+    var integer: lenY is 0;
+    var integer: lenZ is 0;
+    var integer: g is 0;
+    var integer: xg is 0;
+    var integer: yg is 0;
+    var integer: x is 0;
+  begin
+    lx := ranges[1];
+    rx := ranges[2];
+    ly := ranges[3];
+    ry := ranges[4];
+    lz := ranges[5];
+    rz := ranges[6];
+    if lx <= rx and ly <= ry and lz <= rz then
+      nonZero := 0;
+      if a <> 0 then
+        incr(nonZero);
+      end if;
+      if b <> 0 then
+        incr(nonZero);
+      end if;
+      if c <> 0 then
+        incr(nonZero);
+      end if;
+      if nonZero = 1 then
+        if a <> 0 then
+          if 1 mod a = 0 then
+            x := 1 div a;
+            if x >= lx and x <= rx then
+              total := (ry - ly + 1) * (rz - lz + 1);
+            end if;
+          end if;
+        elsif b <> 0 then
+          if 1 mod b = 0 then
+            x := 1 div b;
+            if x >= ly and x <= ry then
+              total := (rx - lx + 1) * (rz - lz + 1);
+            end if;
+          end if;
+        else
+          if 1 mod c = 0 then
+            x := 1 div c;
+            if x >= lz and x <= rz then
+              total := (rx - lx + 1) * (ry - ly + 1);
+            end if;
+          end if;
+        end if;
+      elsif nonZero = 2 then
+        if a = 0 then
+          total := count2d(b, c, 1, ly, ry, lz, rz) * (rx - lx + 1);
+        elsif b = 0 then
+          total := count2d(a, c, 1, lx, rx, lz, rz) * (ry - ly + 1);
+        else
+          total := count2d(a, b, 1, lx, rx, ly, ry) * (rz - lz + 1);
+        end if;
+      else
+        lenX := rx - lx + 1;
+        lenY := ry - ly + 1;
+        lenZ := rz - lz + 1;
+        smallest := lenX;
+        smallestIdx := 1;
+        if lenY < smallest then
+          smallest := lenY;
+          smallestIdx := 2;
+        end if;
+        if lenZ < smallest then
+          smallest := lenZ;
+          smallestIdx := 3;
+        end if;
+        if smallestIdx = 1 then
+          extGcd(b, c, g, xg, yg);
+          for x range lx to rx do
+            total +:= count2dKnownGcd(b, c, 1 - a * x, ly, ry, lz, rz,
+                                     g, xg, yg);
+          end for;
+        elsif smallestIdx = 2 then
+          extGcd(a, c, g, xg, yg);
+          for x range ly to ry do
+            total +:= count2dKnownGcd(a, c, 1 - b * x, lx, rx, lz, rz,
+                                     g, xg, yg);
+          end for;
+        else
+          extGcd(a, b, g, xg, yg);
+          for x range lz to rz do
+            total +:= count2dKnownGcd(a, b, 1 - c * x, lx, rx, ly, ry,
+                                     g, xg, yg);
+          end for;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    root := trunc(sqrt(float(n)));
+    while (root + 1) * (root + 1) <= n do
+      incr(root);
+    end while;
+    while root * root > n do
+      decr(root);
+    end while;
+  end func;
+
+(* All triples with max(|.|) <= t, except (0,0,0), flat: a1,b1,c1,a2,... *)
+const func array integer: triplesUpTo (in integer: t) is func
+  result
+    var array integer: triples is 0 times 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    for a range -t to t do
+      for b range -t to t do
+        for c range -t to t do
+          if a <> 0 or b <> 0 or c <> 0 then
+            triples &:= a;
+            triples &:= b;
+            triples &:= c;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func integer: countRank1 (in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: t is 0;
+    var array integer: us is 0 times 0;
+    var array integer: cubeT is 6 times 0;
+    var array integer: cubeB is 6 times 0;
+    var integer: i is 1;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: u is 0;
+    var integer: bound is 0;
+    var integer: s is 0;
+    var integer: o is 0;
+  begin
+    t := isqrt(n);
+    us := triplesUpTo(t);
+    cubeT := 6 times 0;
+    cubeT[1] := -t;
+    cubeT[2] := t;
+    cubeT[3] := -t;
+    cubeT[4] := t;
+    cubeT[5] := -t;
+    cubeT[6] := t;
+    i := 1;
+    while i < length(us) do
+      a := us[i];
+      b := us[i + 1];
+      c := us[i + 2];
+      u := abs(a);
+      if abs(b) > u then
+        u := abs(b);
+      end if;
+      if abs(c) > u then
+        u := abs(c);
+      end if;
+      bound := n div u;
+      cubeB := 6 times 0;
+      cubeB[1] := -bound;
+      cubeB[2] := bound;
+      cubeB[3] := -bound;
+      cubeB[4] := bound;
+      cubeB[5] := -bound;
+      cubeB[6] := bound;
+      s +:= count3dLinear(a, b, c, cubeB);
+      o +:= count3dLinear(a, b, c, cubeT);
+      i +:= 3;
+    end while;
+    count := (2 * s - o) div 2;
+  end func;
+
+const proc: vRangesForRank2 (in integer: a0, in integer: a1,
+                             in integer: a2, in integer: n,
+                             inout array integer: ranges) is func
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: off is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: ld is 0;
+    var integer: rd is 0;
+    var integer: uj is 0;
+    var integer: ui is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: temp is 0;
+    var array integer: uvals is 3 times 0;
+  begin
+    uvals[1] := a0;
+    uvals[2] := a1;
+    uvals[3] := a2;
+    low := 1 - n;
+    high := 1 + n;
+    for j range 1 to 3 do
+      off := n;
+      for i range 1 to 3 do
+        if i <> j then
+          ui := uvals[i];
+          if ui <> 0 then
+            if n div abs(ui) < off then
+              off := n div abs(ui);
+            end if;
+          end if;
+        end if;
+      end for;
+      l := -off;
+      r := off;
+      uj := uvals[j];
+      if uj <> 0 then
+        divInterval(low, high, uj, ld, rd);
+        if ld > rd then
+          temp := ld;
+          ld := rd;
+          rd := temp;
+        end if;
+        if ld > l then
+          l := ld;
+        end if;
+        if rd < r then
+          r := rd;
+        end if;
+      end if;
+      ranges[2 * j - 1] := l;
+      ranges[2 * j] := r;
+    end for;
+  end func;
+
+const func integer: countRank2 (in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: t is 0;
+    var array integer: us is 0 times 0;
+    var array integer: ranges is 6 times 0;
+    var array integer: ranges2 is 6 times 0;
+    var integer: i is 1;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: sa is 0;
+    var integer: overlap is 0;
+    var integer: j is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var boolean: ok is TRUE;
+  begin
+    t := isqrt(n);
+    us := triplesUpTo(t);
+    i := 1;
+    while i < length(us) do
+      a := us[i];
+      b := us[i + 1];
+      c := us[i + 2];
+      vRangesForRank2(a, b, c, n, ranges);
+      if ranges[1] <= ranges[2] and ranges[3] <= ranges[4] and
+         ranges[5] <= ranges[6] then
+        sa +:= count3dLinear(a, b, c, ranges);
+        ok := TRUE;
+        for j range 1 to 3 do
+          l := ranges[2 * j - 1];
+          r := ranges[2 * j];
+          if l < -t then
+            l := -t;
+          end if;
+          if r > t then
+            r := t;
+          end if;
+          if l > r then
+            ok := FALSE;
+          end if;
+          ranges2[2 * j - 1] := l;
+          ranges2[2 * j] := r;
+        end for;
+        if ok then
+          overlap +:= count3dLinear(a, b, c, ranges2);
+        end if;
+      end if;
+      i +:= 3;
+    end while;
+    count := (2 * sa - overlap) div 2;
+  end func;
+
+const func integer: cCount (in integer: n) is func
+  result
+    var integer: count is 0;
+  begin
+    if n = 0 then
+      count := 1;
+    else
+      count := 2 + countRank1(n) + countRank2(n);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(cCount(1) = 164, "C(1) = 164");
+    check(cCount(2) = 848, "C(2) = 848");
+    check(cCount(200) = 19737656, "problem 572");
+    finishTests("problem_572");
+  end func;
+

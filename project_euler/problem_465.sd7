@@ -1,0 +1,308 @@
+(********************************************************************)
+(*  Polar Polygons                                                  *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_465/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: MODM1 is 1000000006;
+const integer: TOT_LIMIT is 15000000;
+const integer: MAX_SMALL_X is 4000000000;
+
+var array integer: phiPrefix is 0 times 0;
+var array integer: smallCache is 0 times 0;
+var array bigInteger: bigCache is 0 times 0_;
+var integer: targetN is 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    r := 1;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := (r * b) mod modulus;
+      end if;
+      e := e div 2;
+      if e > 0 then
+        b := (b * b) mod modulus;
+      end if;
+    end while;
+  end func;
+
+const func integer: polarPolygonsExact (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: phi is 0 times 0;
+    var integer: i is 2;
+    var integer: j is 2;
+    var integer: B is 1;
+    var integer: S1 is 0;
+    var integer: S2 is 0;
+    var integer: m is 1;
+    var integer: q is 0;
+    var integer: c is 0;
+  begin
+    if n <= 0 then
+      answer := 0;
+    else
+      phi := (n + 1) times 0;
+      for i range 1 to n do
+        phi[i] := i;
+      end for;
+      for i range 2 to n do
+        if phi[i] = i then
+          for j range i to n step i do
+            phi[j] -:= phi[j] div i;
+          end for;
+        end if;
+      end for;
+      B := 1;
+      S1 := 0;
+      S2 := 0;
+      for m range 1 to n do
+        q := n div m;
+        c := 4 * phi[m];
+        B := B * ((q + 1) ** c);
+        S1 +:= c * q;
+        S2 +:= c * q * q;
+      end for;
+      answer := B * B - 2 * B * S1 + S2 - 1;
+    end if;
+  end func;
+
+const func array integer: buildTotientPrefix (in integer: limit) is func
+  result
+    var array integer: pref is 0 times 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: primeCount is 0;
+    var integer: i is 2;
+    var integer: j is 1;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var boolean: stop is FALSE;
+    var integer: sum is 0;
+  begin
+    pref := (limit + 1) times 0;
+    if limit >= 1 then
+      pref[1] := 1;
+    end if;
+    primes := (limit div 10 + 1000) times 0;
+    for i range 2 to limit do
+      if pref[i] = 0 then
+        pref[i] := i - 1;
+        incr(primeCount);
+        primes[primeCount] := i;
+      end if;
+      j := 1;
+      stop := FALSE;
+      while j <= primeCount and not stop do
+        p := primes[j];
+        ip := i * p;
+        if ip > limit then
+          stop := TRUE;
+        elsif i mod p = 0 then
+          pref[ip] := pref[i] * p;
+          stop := TRUE;
+        else
+          pref[ip] := pref[i] * (p - 1);
+          incr(j);
+        end if;
+      end while;
+    end for;
+    sum := 0;
+    for i range 1 to limit do
+      sum +:= pref[i];
+      pref[i] := sum;
+    end for;
+  end func;
+
+const proc: setupTotient (in integer: limit, in integer: n) is func
+  local
+    var integer: cacheSize is 0;
+  begin
+    phiPrefix := buildTotientPrefix(limit);
+    targetN := n;
+    cacheSize := n div (limit + 1) + 2;
+    smallCache := cacheSize times -1;
+    bigCache := cacheSize times -1_;
+  end func;
+
+const func integer: totSumInt (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: idx is 0;
+    var integer: total is 0;
+    var integer: l is 2;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: subSum is 0;
+  begin
+    if x <= TOT_LIMIT then
+      res := phiPrefix[x];
+    else
+      idx := targetN div x;
+      if smallCache[idx] < 0 then
+        if x mod 2 = 0 then
+          total := (x div 2) * (x + 1);
+        else
+          total := x * ((x + 1) div 2);
+        end if;
+        l := 2;
+        while l <= x do
+          q := x div l;
+          r := x div q;
+          if q <= TOT_LIMIT then
+            subSum := phiPrefix[q];
+          else
+            subSum := totSumInt(q);
+          end if;
+          total -:= (r - l + 1) * subSum;
+          l := r + 1;
+        end while;
+        smallCache[idx] := total;
+      end if;
+      res := smallCache[idx];
+    end if;
+  end func;
+
+const func bigInteger: totSumBig (in integer: x) is func
+  result
+    var bigInteger: res is 0_;
+  local
+    var integer: idx is 0;
+    var integer: l is 2;
+    var integer: q is 0;
+    var integer: r is 0;
+    var bigInteger: total is 0_;
+    var bigInteger: term is 0_;
+  begin
+    idx := targetN div x;
+    if bigCache[idx] < 0_ then
+      total := bigInteger(x) * bigInteger(x + 1) div 2_;
+      l := 2;
+      while l <= x do
+        q := x div l;
+        r := x div q;
+        if q <= TOT_LIMIT then
+          term := bigInteger(r - l + 1) * bigInteger(phiPrefix[q]);
+        elsif q <= MAX_SMALL_X then
+          term := bigInteger(r - l + 1) * bigInteger(totSumInt(q));
+        else
+          term := bigInteger(r - l + 1) * totSumBig(q);
+        end if;
+        total -:= term;
+        l := r + 1;
+      end while;
+      bigCache[idx] := total;
+    end if;
+    res := bigCache[idx];
+  end func;
+
+const func bigInteger: totSum (in integer: x) is func
+  result
+    var bigInteger: res is 0_;
+  begin
+    if x <= TOT_LIMIT then
+      res := bigInteger(phiPrefix[x]);
+    elsif x <= MAX_SMALL_X then
+      res := bigInteger(totSumInt(x));
+    else
+      res := totSumBig(x);
+    end if;
+  end func;
+
+const func integer: polarPolygonsMod (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: B is 1;
+    var integer: S1 is 0;
+    var integer: S2 is 0;
+    var integer: l is 1;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: qMod is 0;
+    var integer: q2Mod is 0;
+    var integer: cBlockMod is 0;
+    var integer: base is 0;
+    var integer: exp is 0;
+    var bigInteger: prevPhiSum is 0_;
+    var bigInteger: currPhiSum is 0_;
+    var bigInteger: sumPhiBlock is 0_;
+    var bigInteger: tmpBig is 0_;
+  begin
+    B := 1;
+    S1 := 0;
+    S2 := 0;
+    prevPhiSum := 0_;
+    l := 1;
+    while l <= n do
+      q := n div l;
+      r := n div q;
+
+      currPhiSum := totSum(r);
+      sumPhiBlock := currPhiSum - prevPhiSum;
+      prevPhiSum := currPhiSum;
+
+      tmpBig := ((sumPhiBlock mod bigInteger(MOD)) * 4_) mod bigInteger(MOD);
+      cBlockMod := integer(tmpBig);
+
+      qMod := q mod MOD;
+      S1 := (S1 + cBlockMod * qMod) mod MOD;
+      q2Mod := (qMod * qMod) mod MOD;
+      S2 := (S2 + cBlockMod * q2Mod) mod MOD;
+
+      if B <> 0 then
+        base := (qMod + 1) mod MOD;
+        if base = 0 then
+          B := 0;
+        else
+          tmpBig := ((sumPhiBlock mod bigInteger(MODM1)) * 4_) mod
+                    bigInteger(MODM1);
+          exp := integer(tmpBig);
+          B := (B * powMod(base, exp, MOD)) mod MOD;
+        end if;
+      end if;
+
+      l := r + 1;
+    end while;
+
+    answer := (B * B - 2 * B * S1 + S2 - 1) mod MOD;
+    if answer < 0 then
+      answer +:= MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: n is 0;
+    var integer: limit is 0;
+  begin
+    check(polarPolygonsExact(1) = 131, "P(1)");
+    check(polarPolygonsExact(2) = 1648531, "P(2)");
+    check(polarPolygonsExact(3) = 1099461296175, "P(3)");
+
+    n := 7 ** 13;
+    limit := TOT_LIMIT;
+    if limit > n then
+      limit := n;
+    end if;
+    setupTotient(limit, n);
+    check(polarPolygonsMod(343) = 937293740, "P(343) mod");
+    check(polarPolygonsMod(n) = 585965659, "problem 465");
+    finishTests("problem_465");
+  end func;

@@ -1,0 +1,238 @@
+(********************************************************************)
+(*  Group by Value                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_815      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: MOD is 998244353;
+
+var integer: cardValues is 0;
+var integer: stateTotal is 0;
+var integer: maxRem is 0;
+
+var array integer: prefixS is 0 times 0;
+var array array integer: x0Pref is 0 times 0 times 0;
+
+var array integer: next0 is 0 times 0;
+var array integer: next1 is 0 times 0;
+var array integer: next2 is 0 times 0;
+var array integer: next3 is 0 times 0;
+var array integer: num0 is 0 times 0;
+var array integer: num1 is 0 times 0;
+var array integer: num2 is 0 times 0;
+var array integer: num3 is 0 times 0;
+var array integer: activeArr is 0 times 0;
+var array integer: remArr is 0 times 0;
+var array integer: order is 0 times 0;
+var array integer: startPos is 0 times 0;
+var array float: invArr is 0 times 0.0;
+var integer: startIdx is 1;
+
+const func integer: nCk (in integer: n, in integer: k) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: kk is 0;
+    var integer: i is 0;
+  begin
+    kk := k;
+    if kk > n - kk then
+      kk := n - kk;
+    end if;
+    for i range 1 to kk do
+      res := res * (n - kk + i) div i;
+    end for;
+  end func;
+
+(*  Index of state (x0,x1,x2,x3): order by s = x0+x1+x2+x3, then
+    lexicographically by x0, x1, x2 (x3 is determined). 1-based. *)
+const func integer: stateIndex (in integer: x0, in integer: x1,
+                                 in integer: x2, in integer: x3) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: s is 0;
+    var integer: t is 0;
+    var integer: baseVal is 0;
+  begin
+    s := x0 + x1 + x2 + x3;
+    t := s - x0;
+    baseVal := prefixS[s + 1] + x0Pref[s + 1][x0 + 1];
+    baseVal +:= x1 * (t + 1) - (x1 * (x1 - 1)) div 2;
+    baseVal +:= x2;
+    res := baseVal + 1;
+  end func;
+
+const proc: buildModel (in integer: n) is func
+  local
+    var integer: s is 0;
+    var integer: x0 is 0;
+    var integer: x1 is 0;
+    var integer: x2 is 0;
+    var integer: x3 is 0;
+    var integer: t is 0;
+    var integer: u is 0;
+    var integer: running is 0;
+    var integer: i is 0;
+    var integer: remaining is 0;
+    var integer: active is 0;
+    var array integer: cursor is 0 times 0;
+    var integer: r is 0;
+    var integer: idx is 0;
+  begin
+    cardValues := n;
+    stateTotal := nCk(n + 4, 4);
+    maxRem := 4 * n;
+
+    prefixS := (n + 2) times 0;
+    for s range 0 to n do
+      prefixS[s + 2] := prefixS[s + 1] + nCk(s + 3, 3);
+    end for;
+
+    x0Pref := (n + 1) times 0 times 0;
+    for s range 0 to n do
+      x0Pref[s + 1] := (s + 2) times 0;
+      running := 0;
+      for x0 range 0 to s do
+        x0Pref[s + 1][x0 + 1] := running;
+        t := s - x0;
+        running +:= nCk(t + 2, 2);
+      end for;
+      x0Pref[s + 1][s + 2] := running;
+    end for;
+
+    next0 := stateTotal times 0;
+    next1 := stateTotal times 0;
+    next2 := stateTotal times 0;
+    next3 := stateTotal times 0;
+    num0 := stateTotal times 0;
+    num1 := stateTotal times 0;
+    num2 := stateTotal times 0;
+    num3 := stateTotal times 0;
+    activeArr := stateTotal times 0;
+    remArr := stateTotal times 0;
+    invArr := stateTotal times 0.0;
+
+    i := 0;
+    for s range 0 to n do
+      for x0 range 0 to s do
+        t := s - x0;
+        for x1 range 0 to t do
+          u := t - x1;
+          for x2 range 0 to u do
+            x3 := u - x2;
+            incr(i);
+            remaining := 4 * x0 + 3 * x1 + 2 * x2 + x3;
+            active := x1 + x2 + x3;
+            remArr[i] := remaining;
+            activeArr[i] := active;
+            if remaining = 0 then
+              invArr[i] := 0.0;
+            else
+              invArr[i] := 1.0 / float(remaining);
+            end if;
+            next0[i] := 1;
+            next1[i] := 1;
+            next2[i] := 1;
+            next3[i] := 1;
+            if x0 > 0 then
+              next0[i] := stateIndex(x0 - 1, x1 + 1, x2, x3);
+              num0[i] := 4 * x0;
+            end if;
+            if x1 > 0 then
+              next1[i] := stateIndex(x0, x1 - 1, x2 + 1, x3);
+              num1[i] := 3 * x1;
+            end if;
+            if x2 > 0 then
+              next2[i] := stateIndex(x0, x1, x2 - 1, x3 + 1);
+              num2[i] := 2 * x2;
+            end if;
+            if x3 > 0 then
+              next3[i] := stateIndex(x0, x1, x2, x3 - 1);
+              num3[i] := x3;
+            end if;
+          end for;
+        end for;
+      end for;
+    end for;
+
+    (*  Counting sort of the states by remaining cards. *)
+    startPos := (maxRem + 2) times 0;
+    for i range 1 to stateTotal do
+      incr(startPos[remArr[i] + 2]);
+    end for;
+    startPos[1] := 1;
+    for r range 0 to maxRem do
+      startPos[r + 2] +:= startPos[r + 1];
+    end for;
+    order := stateTotal times 0;
+    cursor := startPos;
+    for i range 1 to stateTotal do
+      r := remArr[i];
+      order[cursor[r + 1]] := i;
+      incr(cursor[r + 1]);
+    end for;
+    startIdx := stateIndex(n, 0, 0, 0);
+  end func;
+
+const func float: probabilityMaxLessThanK (in integer: k) is func
+  result
+    var float: probability is 0.0;
+  local
+    var array float: dp is 0 times 0.0;
+    var integer: maxActive is 0;
+    var integer: rem is 0;
+    var integer: st is 0;
+    var integer: pp is 0;
+  begin
+    dp := stateTotal times 0.0;
+    dp[1] := 1.0;
+    maxActive := k - 1;
+    if maxActive > cardValues then
+      maxActive := cardValues;
+    end if;
+    for rem range 1 to maxRem do
+      for pp range startPos[rem + 1] to startPos[rem + 2] - 1 do
+        st := order[pp];
+        if activeArr[st] <= maxActive then
+          dp[st] := (float(num0[st]) * dp[next0[st]] +
+                     float(num1[st]) * dp[next1[st]] +
+                     float(num2[st]) * dp[next2[st]] +
+                     float(num3[st]) * dp[next3[st]]) * invArr[st];
+        end if;
+      end for;
+    end for;
+    probability := dp[startIdx];
+  end func;
+
+const func float: expectedMaxPiles (in integer: n) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: comp is 0.0;
+    var float: term is 0.0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var integer: k is 0;
+  begin
+    buildModel(n);
+    total := 0.0;
+    comp := 0.0;
+    for k range 1 to n do
+      term := 1.0 - probabilityMaxLessThanK(k);
+      y := term - comp;
+      t := total + y;
+      comp := (t - total) - y;
+      total := t;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(str(expectedMaxPiles(2) digits 8) = "1.97142857", "E(2)");
+    check(str(expectedMaxPiles(60) digits 8) = "54.12691621", "problem 815");
+    finishTests("problem_815");
+  end func;

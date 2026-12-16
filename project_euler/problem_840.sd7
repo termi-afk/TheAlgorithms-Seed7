@@ -1,0 +1,332 @@
+(********************************************************************)
+(*  Sum of Products                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_840      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODOUT is 999676999;
+const integer: TARGET is 50000;
+const integer: P1 is 998244353;
+const integer: P2 is 1004535809;
+const integer: P3 is 469762049;
+const integer: THRESH is 256;
+
+var array integer: bCoeff is 0 times 0;     (* bCoeff[k+1] = b[k] *)
+var array integer: aArr is 0 times 0;       (* aArr[i+1] = G(i) *)
+var array integer: fArr is 0 times 0;       (* convolution accumulator *)
+var array integer: invArr is 0 times 0;     (* invArr[i] = inverse of i *)
+var integer: nTarget is 0;
+var integer: arrSize is 0;
+var integer: invP1ModP2 is 0;
+var integer: invP12ModP3 is 0;
+var integer: p1ModOut is 0;
+var integer: p12ModOut is 0;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := power * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(*  Forward NTT (decimation in frequency): output in bit-reversed order. *)
+const proc: nttForward (inout array integer: a, in integer: modVal) is func
+  local
+    var integer: n is 0;
+    var integer: lenV is 0;
+    var integer: half is 0;
+    var integer: wlen is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: w is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+  begin
+    n := length(a);
+    lenV := n;
+    while lenV >= 2 do
+      half := lenV div 2;
+      wlen := modPow(3, (modVal - 1) div lenV, modVal);
+      i := 1;
+      while i <= n do
+        w := 1;
+        for j range 0 to half - 1 do
+          u := a[i + j];
+          v := a[i + j + half];
+          a[i + j] := (u + v) mod modVal;
+          a[i + j + half] := (u - v) * w mod modVal;
+          w := w * wlen mod modVal;
+        end for;
+        i +:= lenV;
+      end while;
+      lenV := half;
+    end while;
+  end func;
+
+(*  Inverse NTT (decimation in time): input in bit-reversed order.      *)
+const proc: nttInverse (inout array integer: a, in integer: modVal) is func
+  local
+    var integer: n is 0;
+    var integer: lenV is 0;
+    var integer: half is 0;
+    var integer: wlen is 0;
+    var integer: invN is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: w is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+  begin
+    n := length(a);
+    lenV := 2;
+    while lenV <= n do
+      half := lenV div 2;
+      wlen := modPow(modPow(3, (modVal - 1) div lenV, modVal), modVal - 2, modVal);
+      i := 1;
+      while i <= n do
+        w := 1;
+        for j range 0 to half - 1 do
+          u := a[i + j];
+          v := a[i + j + half] * w mod modVal;
+          a[i + j] := (u + v) mod modVal;
+          a[i + j + half] := (u - v) mod modVal;
+          w := w * wlen mod modVal;
+        end for;
+        i +:= lenV;
+      end while;
+      lenV *:= 2;
+    end while;
+    invN := modPow(n, modVal - 2, modVal);
+    for i range 1 to n do
+      a[i] := a[i] * invN mod modVal;
+    end for;
+  end func;
+
+(*  Cyclic convolution of aSeg with the first lLen coefficients of b,
+    reduced modulo MODOUT, using one NTT prime.                          *)
+const func array integer: primeConv (in array integer: aSeg, in integer: lLen,
+    in integer: prime) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var array integer: fa is 0 times 0;
+    var array integer: fb is 0 times 0;
+    var integer: nfft is 0;
+    var integer: i is 0;
+  begin
+    nfft := 2 * lLen;
+    fb := nfft times 0;
+    for i range 1 to lLen do
+      fb[i] := bCoeff[i] mod prime;
+    end for;
+    nttForward(fb, prime);
+    fa := nfft times 0;
+    for i range 1 to length(aSeg) do
+      fa[i] := aSeg[i] mod prime;
+    end for;
+    nttForward(fa, prime);
+    for i range 1 to nfft do
+      fa[i] := fa[i] * fb[i] mod prime;
+    end for;
+    nttInverse(fa, prime);
+    res := fa[1 .. lLen];
+  end func;
+
+const func array integer: convolveFirstL (in array integer: aSeg,
+    in integer: lLen) is func
+  result
+    var array integer: conv is 0 times 0;
+  local
+    var array integer: r1 is 0 times 0;
+    var array integer: r2 is 0 times 0;
+    var array integer: r3 is 0 times 0;
+    var integer: i is 0;
+    var integer: a1 is 0;
+    var integer: a2 is 0;
+    var integer: a3 is 0;
+    var integer: t1 is 0;
+    var integer: t2 is 0;
+    var integer: x12 is 0;
+  begin
+    r1 := primeConv(aSeg, lLen, P1);
+    r2 := primeConv(aSeg, lLen, P2);
+    r3 := primeConv(aSeg, lLen, P3);
+    conv := lLen times 0;
+    for i range 1 to lLen do
+      a1 := r1[i];
+      a2 := r2[i];
+      a3 := r3[i];
+      t1 := (a2 - a1) mod P2;
+      t1 := t1 * invP1ModP2 mod P2;
+      x12 := a1 + P1 * t1;
+      t2 := (a3 - (x12 mod P3)) mod P3;
+      t2 := t2 * invP12ModP3 mod P3;
+      conv[i] := (a1 mod MODOUT + p1ModOut * (t1 mod MODOUT) +
+                  p12ModOut * (t2 mod MODOUT)) mod MODOUT;
+    end for;
+  end func;
+
+const proc: solveBlock (in integer: l, in integer: r) is func
+  local
+    var integer: rr is 0;
+    var integer: i is 0;
+    var integer: ai is 0;
+    var integer: maxK is 0;
+    var integer: k is 0;
+  begin
+    rr := r;
+    if nTarget + 1 < rr then
+      rr := nTarget + 1;
+    end if;
+    for i range l to rr do
+      if i = 1 then
+        ai := 1;
+      else
+        ai := fArr[i] * invArr[i - 1] mod MODOUT;
+      end if;
+      aArr[i] := ai;
+      maxK := rr - i;
+      if maxK > 0 and ai <> 0 then
+        for k range 1 to maxK do
+          fArr[i + k] := (fArr[i + k] + ai * bCoeff[k + 1]) mod MODOUT;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: cdq (in integer: l, in integer: lLen) is func
+  local
+    var integer: r is 0;
+    var integer: rr is 0;
+    var integer: half is 0;
+    var integer: mid is 0;
+    var array integer: aSeg is 0 times 0;
+    var array integer: conv is 0 times 0;
+    var integer: t is 0;
+  begin
+    if l <= nTarget + 1 then
+      r := l + lLen - 1;
+      if lLen <= THRESH then
+        solveBlock(l, r);
+      else
+        half := lLen div 2;
+        mid := l + half - 1;
+        cdq(l, half);
+        if mid < nTarget + 1 then
+          aSeg := aArr[l .. mid];
+          conv := convolveFirstL(aSeg, lLen);
+          rr := r;
+          if nTarget + 1 < rr then
+            rr := nTarget + 1;
+          end if;
+          for t range mid + 1 to rr do
+            fArr[t] := (fArr[t] + conv[t - l + 1]) mod MODOUT;
+          end for;
+        end if;
+        cdq(mid + 1, half);
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: dVal is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: n0 is 0;
+    var integer: m0 is 0;
+    var integer: wm is 0;
+    var integer: mm is 0;
+    var integer: pwr is 0;
+    var integer: total is 0;
+  begin
+    nTarget := TARGET;
+    arrSize := 1;
+    while arrSize < nTarget + 1 do
+      arrSize *:= 2;
+    end while;
+
+    (* arithmetic derivative D with D(1) = 1 *)
+    spf := (nTarget + 1) times 0;
+    for i range 1 to nTarget + 1 do
+      spf[i] := i - 1;
+    end for;
+    dVal := (nTarget + 1) times 0;
+    i := 2;
+    while i * i <= nTarget do
+      if spf[i + 1] = i then
+        j := i * i;
+        while j <= nTarget do
+          if spf[j + 1] = j then
+            spf[j + 1] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for n0 range 2 to nTarget do
+      p := spf[n0 + 1];
+      m := n0 div p;
+      dVal[n0 + 1] := m + p * dVal[m + 1];
+    end for;
+    dVal[2] := 1;  (* D(1) = 1, stored at index 2 *)
+
+    (* inverses 1..nTarget *)
+    invArr := (nTarget + 1) times 0;
+    if nTarget >= 1 then
+      invArr[1] := 1;
+    end if;
+    for i range 2 to nTarget do
+      invArr[i] := (MODOUT - (MODOUT div i) * invArr[MODOUT mod i] mod MODOUT) mod MODOUT;
+    end for;
+
+    (* bCoeff[k+1] = sum_{m | k} m * D(m)^(k/m) *)
+    bCoeff := (arrSize + 1) times 0;
+    for m0 range 1 to nTarget do
+      wm := dVal[m0 + 1] mod MODOUT;
+      mm := m0 mod MODOUT;
+      pwr := wm;
+      j := m0;
+      while j <= nTarget do
+        bCoeff[j + 1] := (bCoeff[j + 1] + mm * pwr) mod MODOUT;
+        pwr := pwr * wm mod MODOUT;
+        j +:= m0;
+      end while;
+    end for;
+
+    invP1ModP2 := modPow(P1, P2 - 2, P2);
+    invP12ModP3 := modPow((P1 * P2) mod P3, P3 - 2, P3);
+    p1ModOut := P1 mod MODOUT;
+    p12ModOut := (P1 * P2) mod MODOUT;
+
+    aArr := arrSize times 0;
+    fArr := arrSize times 0;
+    cdq(1, arrSize);
+
+    total := 0;
+    for i range 2 to nTarget + 1 do
+      total := (total + aArr[i]) mod MODOUT;
+    end for;
+
+    check(aArr[11] = 164, "G(10) = 164");
+    check(total = 194396971, "problem 840");
+    finishTests("problem_840");
+  end func;

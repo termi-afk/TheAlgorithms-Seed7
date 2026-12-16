@@ -1,0 +1,288 @@
+(********************************************************************)
+(*  Summing a Multiplicative Function                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_639      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: KMAX is 50;
+const integer: N_TARGET is 1000000000000;
+const integer: MAX_PRECOMP is 1000000;
+
+var array integer: primesArr is 0 times 0;
+var array integer: p2Arr is 0 times 0;
+var array integer: psRow is 0 times 0;
+var array integer: coeffRow is 0 times 0;
+var array integer: cArr is 0 times 0;
+var array array integer: coeffTable is 0 times (0 times 0);
+var integer: curK is 0;
+var integer: curN is 0;
+var integer: curM is 0;
+var integer: ansK is 0;
+var hash[integer] integer: bigCache is (hash[integer] integer).value;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := (power * b) mod MOD;
+      end if;
+      b := (b * b) mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    if n <= 0 then
+      root := 0;
+    else
+      root := trunc(sqrt(float(n)));
+      if root < 1 then
+        root := 1;
+      end if;
+      while root > 0 and root * root > n do
+        decr(root);
+      end while;
+      while (root + 1) * (root + 1) <= n do
+        incr(root);
+      end while;
+    end if;
+  end func;
+
+const func array boolean: primeFlags (in integer: limit) is func
+  result
+    var array boolean: isPrime is limit times TRUE;
+  local
+    var integer: p is 2;
+    var integer: mult is 0;
+  begin
+    if limit >= 1 then
+      isPrime[1] := FALSE;
+    end if;
+    while p * p <= limit do
+      if isPrime[p] then
+        mult := p * p;
+        while mult <= limit do
+          isPrime[mult] := FALSE;
+          mult +:= p;
+        end while;
+      end if;
+      incr(p);
+    end while;
+  end func;
+
+const func integer: powerSumLarge (in integer: t) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: nMod is 0;
+    var integer: prod is 0;
+    var integer: j is 0;
+  begin
+    nMod := t mod MOD;
+    prod := (nMod + 1) mod MOD;
+    res := 0;
+    for j range 1 to curK do
+      prod := (prod * ((nMod + 1 - j) mod MOD)) mod MOD;
+      res := (res + coeffRow[j] * prod) mod MOD;
+    end for;
+  end func;
+
+const func integer: powSum (in integer: t) is func
+  result
+    var integer: res is 0;
+  begin
+    if t <= MAX_PRECOMP then
+      res := psRow[t];
+    elsif t in bigCache then
+      res := bigCache[t];
+    else
+      res := powerSumLarge(t);
+      bigCache @:= [t] res;
+    end if;
+  end func;
+
+const proc: dfs (in integer: startIdx, in integer: v, in integer: w) is func
+  local
+    var integer: i is 0;
+    var integer: vv is 0;
+    var integer: ww is 0;
+    var integer: p is 0;
+    var boolean: stop is FALSE;
+  begin
+    ansK := (ansK + powSum(curN div v) * w) mod MOD;
+    i := startIdx;
+    while i <= curM and not stop do
+      if v > curN div p2Arr[i] then
+        stop := TRUE;
+      else
+        vv := v * p2Arr[i];
+        ww := (w * cArr[i]) mod MOD;
+        p := primesArr[i];
+        while vv <= curN do
+          dfs(i + 1, vv, ww);
+          if vv > curN div p then
+            vv := curN + 1;
+          else
+            vv := vv * p;
+          end if;
+        end while;
+        incr(i);
+      end if;
+    end while;
+  end func;
+
+(* Build psRow for exponent k from scratch (used for the statement checks). *)
+const proc: prepareCheckRow (in integer: k) is func
+  local
+    var integer: t is 0;
+    var integer: p is 0;
+  begin
+    psRow := MAX_PRECOMP times 0;
+    psRow[1] := 1;
+    for t range 2 to MAX_PRECOMP do
+      if k = 1 then
+        p := t;
+      else
+        p := modPow(t, k);
+      end if;
+      psRow[t] := (psRow[t - 1] + p) mod MOD;
+    end for;
+  end func;
+
+const func integer: computeSkGeneral (in integer: n, in integer: k) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: lim is 0;
+    var integer: i is 0;
+    var integer: pk is 0;
+  begin
+    lim := isqrt(n);
+    curN := n;
+    curM := 0;
+    while curM < length(primesArr) and primesArr[curM + 1] <= lim do
+      incr(curM);
+    end while;
+    cArr := curM times 0;
+    for i range 1 to curM do
+      pk := modPow(primesArr[i], k);
+      cArr[i] := (pk - (pk * pk) mod MOD) mod MOD;
+    end for;
+    curK := k;
+    coeffRow := coeffTable[k];
+    prepareCheckRow(k);
+    ansK := 0;
+    bigCache := (hash[integer] integer).value;
+    dfs(1, 1, 1);
+    res := ansK;
+  end func;
+
+const proc: buildCoeffs is func
+  local
+    var array array integer: stirling is 0 times (0 times 0);
+    var array integer: inv is 0 times 0;
+    var integer: n is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+  begin
+    stirling := (KMAX + 1) times ((KMAX + 1) times 0);
+    stirling[1][1] := 1;
+    for n range 1 to KMAX do
+      for k range 1 to n do
+        stirling[n + 1][k + 1] := (stirling[n][k] +
+            k * stirling[n][k + 1]) mod MOD;
+      end for;
+    end for;
+    inv := (KMAX + 1) times 0;
+    for i range 1 to KMAX + 1 do
+      inv[i] := modPow(i, MOD - 2);
+    end for;
+    coeffTable := (KMAX + 1) times ((KMAX + 1) times 0);
+    for n range 1 to KMAX do
+      for k range 1 to n do
+        coeffTable[n][k] := (stirling[n + 1][k + 1] * inv[k + 1]) mod MOD;
+      end for;
+    end for;
+  end func;
+
+const func integer: solveTotal is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: pk is 0 times 0;
+    var array integer: powT is 0 times 0;
+    var integer: i is 0;
+    var integer: t is 0;
+    var integer: k is 0;
+    var integer: pkv is 0;
+  begin
+    curN := N_TARGET;
+    curM := length(primesArr);
+    cArr := curM times 0;
+    pk := curM times 1;
+    powT := MAX_PRECOMP times 1;
+    psRow := MAX_PRECOMP times 0;
+    for k range 1 to KMAX do
+      for i range 1 to curM do
+        pkv := (pk[i] * primesArr[i]) mod MOD;
+        pk[i] := pkv;
+        cArr[i] := (pkv - (pkv * pkv) mod MOD) mod MOD;
+      end for;
+      psRow[1] := 1;
+      for t range 2 to MAX_PRECOMP do
+        powT[t] := (powT[t] * t) mod MOD;
+        psRow[t] := (psRow[t - 1] + powT[t]) mod MOD;
+      end for;
+      curK := k;
+      coeffRow := coeffTable[k];
+      ansK := 0;
+      bigCache := (hash[integer] integer).value;
+      dfs(1, 1, 1);
+      total := (total + ansK) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: p is 0;
+    var integer: sPartial is 0;
+    var integer: k is 0;
+  begin
+    isPrime := primeFlags(MAX_PRECOMP);
+    for p range 2 to MAX_PRECOMP do
+      if isPrime[p] then
+        primesArr &:= p;
+      end if;
+    end for;
+    for p range 1 to length(primesArr) do
+      p2Arr &:= primesArr[p] * primesArr[p];
+    end for;
+    buildCoeffs();
+    check(computeSkGeneral(10, 1) = 41, "S_1(10) = 41");
+    check(computeSkGeneral(100, 1) = 3512, "S_1(100) = 3512");
+    check(computeSkGeneral(100, 2) = 208090, "S_2(100) = 208090");
+    check(computeSkGeneral(10000, 1) = 35252550, "S_1(10000) = 35252550");
+    sPartial := 0;
+    for k range 1 to 3 do
+      sPartial := (sPartial + computeSkGeneral(100000000, k)) mod MOD;
+    end for;
+    check(sPartial = 338787512, "sum S_k(10^8) for k=1..3");
+    check(solveTotal = 797866893, "problem 639");
+    finishTests("problem_639");
+  end func;

@@ -1,0 +1,337 @@
+(********************************************************************)
+(*  Uphill Paths                                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_411/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: rest is 0;
+    var integer: temp is 0;
+  begin
+    divisor := abs(a);
+    rest := abs(b);
+    while rest <> 0 do
+      temp := divisor mod rest;
+      divisor := rest;
+      rest := temp;
+    end while;
+  end func;
+
+const func integer: lcmInt (in integer: a, in integer: b) is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := a div gcdInt(a, b) * b;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        value := (value * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: phi (in integer: n) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: tmp is 0;
+    var integer: d is 2;
+  begin
+    result := n;
+    tmp := n;
+    while d * d <= tmp do
+      if tmp mod d = 0 then
+        while tmp mod d = 0 do
+          tmp := tmp div d;
+        end while;
+        result := result div d * (d - 1);
+      end if;
+      if d = 2 then
+        d := 3;
+      else
+        d := d + 2;
+      end if;
+    end while;
+    if tmp > 1 then
+      result := result div tmp * (tmp - 1);
+    end if;
+  end func;
+
+const func integer: multiplicativeOrder (in integer: a, in integer: n) is func
+  result
+    var integer: order is 0;
+  local
+    var integer: ph is 0;
+    var integer: tmp is 0;
+    var integer: p is 2;
+  begin
+    if n = 1 then
+      order := 1;
+    else
+      ph := phi(n);
+      order := ph;
+      tmp := ph;
+      while p * p <= tmp do
+        if tmp mod p = 0 then
+          while tmp mod p = 0 do
+            tmp := tmp div p;
+          end while;
+          while order mod p = 0 and powMod(a, order div p, n) = 1 do
+            order := order div p;
+          end while;
+        end if;
+        if p = 2 then
+          p := 3;
+        else
+          p := p + 2;
+        end if;
+      end while;
+      if tmp > 1 then
+        p := tmp;
+        while order mod p = 0 and powMod(a, order div p, n) = 1 do
+          order := order div p;
+        end while;
+      end if;
+    end if;
+  end func;
+
+const proc: sortRange (inout array integer: a, in integer: left,
+    in integer: right) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: pivot is 0;
+    var integer: temp is 0;
+  begin
+    if left < right then
+      if right - left < 16 then
+        for i range left + 1 to right do
+          temp := a[i];
+          j := i - 1;
+          while j >= left and a[j] > temp do
+            a[j + 1] := a[j];
+            decr(j);
+          end while;
+          a[j + 1] := temp;
+        end for;
+      else
+        pivot := a[(left + right) div 2];
+        i := left;
+        j := right;
+        while i <= j do
+          while a[i] < pivot do
+            incr(i);
+          end while;
+          while a[j] > pivot do
+            decr(j);
+          end while;
+          if i <= j then
+            temp := a[i];
+            a[i] := a[j];
+            a[j] := temp;
+            incr(i);
+            decr(j);
+          end if;
+        end while;
+        if left < j then
+          sortRange(a, left, j);
+        end if;
+        if i < right then
+          sortRange(a, i, right);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: pushTail (inout array integer: tails, inout integer: tailLen,
+    inout integer: tailCap, in integer: value) is func
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: newCap is 0;
+    var integer: j is 0;
+    var array integer: grown is 0 times 0;
+  begin
+    if tailLen = 0 or value >= tails[tailLen] then
+      lo := tailLen + 1;
+    else
+      hi := tailLen;
+      while lo <= hi do
+        mid := (lo + hi) div 2;
+        if tails[mid] <= value then
+          lo := mid + 1;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+    end if;
+    if lo > tailLen then
+      incr(tailLen);
+      if tailLen > tailCap then
+        if tailCap = 0 then
+          newCap := 64;
+        else
+          newCap := tailCap * 2;
+        end if;
+        grown := [1 .. newCap] times 0;
+        for j range 1 to tailLen - 1 do
+          grown[j] := tails[j];
+        end for;
+        tails := grown;
+        tailCap := newCap;
+      end if;
+      tails[tailLen] := value;
+    else
+      tails[lo] := value;
+    end if;
+  end func;
+
+const func integer: computeS (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: n2 is 0;
+    var integer: n3 is 0;
+    var integer: v2 is 0;
+    var integer: v3 is 0;
+    var integer: preperiod is 0;
+    var integer: ord2 is 0;
+    var integer: ord3 is 0;
+    var integer: period is 0;
+    var integer: total is 0;
+    var array integer: counts is 0 times 0;
+    var array integer: ys is 0 times 0;
+    var array integer: tails is 0 times 0;
+    var integer: tailLen is 0;
+    var integer: tailCap is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: i is 0;
+    var integer: running is 0;
+    var integer: c is 0;
+    var integer: idx is 0;
+    var integer: startPos is 0;
+    var integer: endPos is 0;
+    var integer: pos is 0;
+  begin
+    n2 := n;
+    v2 := 0;
+    while n2 mod 2 = 0 do
+      n2 := n2 div 2;
+      incr(v2);
+    end while;
+
+    n3 := n;
+    v3 := 0;
+    while n3 mod 3 = 0 do
+      n3 := n3 div 3;
+      incr(v3);
+    end while;
+
+    if v2 > v3 then
+      preperiod := v2;
+    else
+      preperiod := v3;
+    end if;
+    if n2 = 1 then
+      ord2 := 1;
+    else
+      ord2 := multiplicativeOrder(2, n2);
+    end if;
+    if n3 = 1 then
+      ord3 := 1;
+    else
+      ord3 := multiplicativeOrder(3, n3);
+    end if;
+    period := lcmInt(ord2, ord3);
+    total := preperiod + period;
+
+    counts := [0 .. n] times 0;
+    x := 1 mod n;
+    for i range 1 to total do
+      counts[x] +:= 1;
+      x := (x * 2) mod n;
+    end for;
+
+    running := 0;
+    for i range 0 to n - 1 do
+      c := counts[i];
+      counts[i] := running;
+      running +:= c;
+    end for;
+    counts[n] := running;
+
+    ys := [0 .. total - 1] times 0;
+    x := 1 mod n;
+    y := 1 mod n;
+    for i range 1 to total do
+      idx := counts[x + 1] - 1;
+      ys[idx] := y;
+      counts[x + 1] := idx;
+      x := (x * 2) mod n;
+      y := (y * 3) mod n;
+    end for;
+
+    tails := 0 times 0;
+    tailLen := 0;
+    tailCap := 0;
+    for x range 0 to n - 1 do
+      startPos := counts[x + 1];
+      if x < n - 1 then
+        endPos := counts[x + 2];
+      else
+        endPos := total;
+      end if;
+      if startPos < endPos then
+        if endPos - startPos = 1 then
+          pushTail(tails, tailLen, tailCap, ys[startPos]);
+        else
+          sortRange(ys, startPos, endPos - 1);
+          for i range startPos to endPos - 1 do
+            pushTail(tails, tailLen, tailCap, ys[i]);
+          end for;
+        end if;
+      end if;
+    end for;
+    answer := tailLen;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+  begin
+    for k range 1 to 30 do
+      total +:= computeS(k ** 5);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeS(22) = 5, "S(22) = 5");
+    check(computeS(123) = 14, "S(123) = 14");
+    check(computeS(10000) = 48, "S(10000) = 48");
+    check(solution = 9936352, "problem 411");
+    finishTests("problem_411");
+  end func;

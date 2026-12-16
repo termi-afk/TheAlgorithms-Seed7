@@ -1,0 +1,317 @@
+(********************************************************************)
+(*  Permuted Matrices                                               *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_559/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "bigint.s7i";
+  include "bytedata.s7i";
+  include "test.s7i";
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 <> 0 then
+        value := (value * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func bigInteger: packPoly (in array integer: a) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var string: stri is "";
+    var integer: i is 1;
+  begin
+    for i range 1 to length(a) do
+      stri &:= bytes(a[i], UNSIGNED, LE, 10);
+    end for;
+    if length(stri) <> 0 then
+      value := bytes2BigInt(stri, UNSIGNED, LE);
+    end if;
+  end func;
+
+const func integer: chunkMod (in string: byteStri, in integer: start,
+    in integer: count, in integer: modulus) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: stop is 0;
+    var string: part is "";
+  begin
+    if start <= length(byteStri) then
+      stop := start + count - 1;
+      if stop > length(byteStri) then
+        stop := length(byteStri);
+      end if;
+      part := byteStri[start .. stop];
+      if length(part) <> 0 then
+        value := bytes2Int(part, UNSIGNED, LE) mod modulus;
+      end if;
+    end if;
+  end func;
+
+const func array integer: polyMulTrunc (in array integer: a,
+    in array integer: b, in integer: limitLen,
+    in integer: modulus) is func
+  result
+    var array integer: result is 0 times 0;
+  local
+    var bigInteger: packedA is 0_;
+    var bigInteger: packedB is 0_;
+    var bigInteger: product is 0_;
+    var string: byteStri is "";
+    var integer: outLen is 0;
+    var integer: count is 0;
+    var integer: pow40 is 0;
+    var integer: i is 0;
+    var integer: pos is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+  begin
+    if length(a) > 0 and length(b) > 0 and limitLen > 0 then
+      packedA := packPoly(a);
+      packedB := packPoly(b);
+      product := packedA * packedB;
+      outLen := length(a) + length(b) - 1;
+      if limitLen < outLen then
+        count := limitLen;
+      else
+        count := outLen;
+      end if;
+      byteStri := bytes(product, UNSIGNED, LE);
+      pow40 := (1 << 40) mod modulus;
+      result := count times 0;
+      for i range 1 to count do
+        pos := (i - 1) * 10 + 1;
+        low := chunkMod(byteStri, pos, 5, modulus);
+        high := chunkMod(byteStri, pos + 5, 5, modulus);
+        result[i] := (low + (high * pow40) mod modulus) mod modulus;
+      end for;
+    end if;
+  end func;
+
+const func array integer: polyInvMod (in array integer: f,
+    in integer: n, in integer: modulus) is func
+  result
+    var array integer: g is 0 times 0;
+  local
+    var integer: m is 1;
+    var integer: m2 is 0;
+    var array integer: fPart is 0 times 0;
+    var array integer: fg is 0 times 0;
+    var array integer: nextG is 0 times 0;
+    var integer: i is 0;
+  begin
+    g := 1 times powMod(f[1] mod modulus, modulus - 2, modulus);
+    m := 1;
+    while m < n do
+      m2 := 2 * m;
+      if m2 > n then
+        m2 := n;
+      end if;
+      fPart := f[1 .. m2];
+      fg := polyMulTrunc(fPart, g, m2, modulus);
+      for i range 1 to length(fg) do
+        if fg[i] <> 0 then
+          fg[i] := modulus - fg[i];
+        end if;
+      end for;
+      fg[1] := (fg[1] + 2) mod modulus;
+      nextG := polyMulTrunc(g, fg, m2, modulus);
+      g := nextG;
+      m := m2;
+    end while;
+  end func;
+
+const proc: precomputeFactorialPowers (in integer: n, in integer: r,
+    in integer: modulus, inout array integer: facPow,
+    inout array integer: invFacPow) is func
+  local
+    var array integer: powI is 0 times 0;
+    var integer: i is 0;
+  begin
+    facPow := (n + 1) times 0;
+    invFacPow := (n + 1) times 0;
+    powI := (n + 1) times 0;
+    for i range 1 to n do
+      powI[i + 1] := powMod(i, r, modulus);
+    end for;
+
+    facPow[1] := 1;
+    for i range 1 to n do
+      facPow[i + 1] := (facPow[i] * powI[i + 1]) mod modulus;
+    end for;
+
+    invFacPow[n + 1] := powMod(facPow[n + 1], modulus - 2, modulus);
+    for i range n - 1 downto 0 do
+      invFacPow[i + 1] := (invFacPow[i + 2] * powI[i + 2]) mod modulus;
+    end for;
+  end func;
+
+const func integer: pViaDp (in integer: k, in integer: n,
+    in array integer: facPow, in array integer: invFacPow,
+    in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: q is 0;
+    var integer: rem is 0;
+    var integer: m is 0;
+    var array integer: f is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: seg is 0;
+    var integer: acc is 0;
+    var integer: term is 0;
+  begin
+    q := n div k;
+    rem := n mod k;
+    m := q;
+    if rem > 0 then
+      m := q + 1;
+    end if;
+    f := (m + 1) times 0;
+    f[1] := facPow[n + 1];
+    for i range 1 to m do
+      acc := 0;
+      for j range i - 1 downto 0 do
+        if i <= q then
+          seg := (i - j) * k;
+        elsif j >= q then
+          seg := rem;
+        else
+          seg := (q - j) * k + rem;
+        end if;
+        term := (f[j + 1] * invFacPow[seg + 1]) mod modulus;
+        if (i - j) mod 2 <> 0 then
+          acc +:= term;
+        else
+          acc -:= term;
+        end if;
+      end for;
+      f[i + 1] := acc mod modulus;
+    end for;
+    answer := f[m + 1];
+  end func;
+
+const func integer: pViaInverse (in integer: k, in integer: n,
+    in array integer: facPow, in array integer: invFacPow,
+    in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: q is 0;
+    var integer: rem is 0;
+    var array integer: p is 0 times 0;
+    var array integer: s is 0 times 0;
+    var array integer: g is 0 times 0;
+    var integer: d is 0;
+    var integer: coeff is 0;
+    var integer: g0 is 0;
+    var integer: t is 0;
+    var integer: segLen is 0;
+    var integer: term is 0;
+  begin
+    q := n div k;
+    rem := n mod k;
+    p := (q + 1) times 0;
+    p[1] := 1;
+    for d range 1 to q do
+      coeff := invFacPow[d * k + 1];
+      if d mod 2 <> 0 then
+        coeff := modulus - coeff;
+      end if;
+      if coeff = modulus then
+        coeff := 0;
+      end if;
+      p[d + 1] := coeff;
+    end for;
+
+    s := polyInvMod(p, q + 1, modulus);
+    g0 := facPow[n + 1];
+    if rem = 0 then
+      answer := (g0 * s[q + 1]) mod modulus;
+    else
+      g := (q + 1) times 0;
+      for d range 1 to q + 1 do
+        g[d] := (g0 * s[d]) mod modulus;
+      end for;
+      answer := 0;
+      for t range 0 to q do
+        segLen := (q - t) * k + rem;
+        term := (g[t + 1] * invFacPow[segLen + 1]) mod modulus;
+        if (q - t) mod 2 <> 0 then
+          answer -:= term;
+        else
+          answer +:= term;
+        end if;
+      end for;
+      answer := answer mod modulus;
+    end if;
+  end func;
+
+const func integer: Q (in integer: n, in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: facPow is 0 times 0;
+    var array integer: invFacPow is 0 times 0;
+    var integer: kInvMax is 0;
+    var integer: k is 0;
+    var integer: q is 0;
+    var integer: value is 0;
+  begin
+    precomputeFactorialPowers(n, n, modulus, facPow, invFacPow);
+    kInvMax := n div 200;
+    answer := 0;
+    for k range 1 to n do
+      q := n div k;
+      if k <= kInvMax and q > 200 then
+        value := pViaInverse(k, n, facPow, invFacPow, modulus);
+      else
+        value := pViaDp(k, n, facPow, invFacPow, modulus);
+      end if;
+      answer := (answer + value) mod modulus;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    const integer: MODULUS is 1000000123;
+    var array integer: facPow is 0 times 0;
+    var array integer: invFacPow is 0 times 0;
+  begin
+    precomputeFactorialPowers(3, 2, MODULUS, facPow, invFacPow);
+    check(pViaDp(1, 3, facPow, invFacPow, MODULUS) = 19,
+          "example P(1, 2, 3)");
+
+    precomputeFactorialPowers(6, 4, MODULUS, facPow, invFacPow);
+    check(pViaDp(2, 6, facPow, invFacPow, MODULUS) = 65508751,
+          "example P(2, 4, 6)");
+
+    precomputeFactorialPowers(30, 5, MODULUS, facPow, invFacPow);
+    check(pViaDp(7, 30, facPow, invFacPow, MODULUS) = 161858102,
+          "example P(7, 5, 30)");
+    check(pViaInverse(1, 30, facPow, invFacPow, MODULUS) =
+          pViaDp(1, 30, facPow, invFacPow, MODULUS),
+          "series inverse matches DP");
+
+    check(Q(5, MODULUS) = 879391168, "example Q(5) mod");
+    check(Q(50, MODULUS) = 819573537, "example Q(50) mod");
+    check(Q(50000, MODULUS) = 684724920, "problem 559");
+    finishTests("problem_559");
+  end func;

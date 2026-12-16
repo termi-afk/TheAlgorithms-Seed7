@@ -1,0 +1,433 @@
+(********************************************************************)
+(*  Square Prime Factors                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_632     *)
+(*                                                                  *)
+(*  Let f(n) be the number of primes whose square divides n and     *)
+(*  C_k(N) the count of n <= N with f(n) = k.  With                  *)
+(*      S_r(N) = sum_{squarefree d, omega(d)=r} floor(N / d^2)       *)
+(*  we have S_r = sum_n binom(f(n), r), and binomial inversion gives *)
+(*  C_k.  For d > L0 the quotient floor(N/d^2) is small, so ranges   *)
+(*  are grouped by it and counted with a recursive squarefree       *)
+(*  product counter (memoized).  d <= L0 is sieved.                 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: TARGET is 10000000000000000;
+const integer: L0_CAP is 5000000;
+const integer: HASH_SIZE is 2097152;
+
+var array integer: primesFull is 0 times 0;
+var array integer: primesSmall is 0 times 0;
+var array integer: muList is 0 times 0;
+var array integer: omegaList is 0 times 0;
+var array array integer: combTab is 0 times 0 times 0;
+var integer: kMax is 0;
+var array integer: hashKeys is 0 times 0;
+var array integer: hashVals is 0 times 0;
+var array boolean: hashUsed is 0 times FALSE;
+
+const proc: buildPrimes (in integer: limit) is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: size is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+    var integer: count is 0;
+  begin
+    size := (limit + 1) div 2;
+    composite := size times FALSE;
+    composite[1] := TRUE;
+    p := 3;
+    while p * p <= limit do
+      if not composite[(p + 1) div 2] then
+        m := p * p;
+        while m <= limit do
+          composite[(m + 1) div 2] := TRUE;
+          m +:= 2 * p;
+        end while;
+      end if;
+      p +:= 2;
+    end while;
+
+    count := 1;
+    for idx range 2 to size do
+      if not composite[idx] then
+        incr(count);
+      end if;
+    end for;
+    primesFull := count times 0;
+    primesFull[1] := 2;
+    count := 1;
+    for idx range 2 to size do
+      if not composite[idx] then
+        incr(count);
+        primesFull[count] := 2 * idx - 1;
+      end if;
+    end for;
+
+    primesSmall := 0 times 0;
+    idx := 1;
+    while idx <= length(primesFull) and primesFull[idx] <= 10000 do
+      primesSmall &:= primesFull[idx];
+      incr(idx);
+    end while;
+  end func;
+
+const proc: buildMuOmega (in integer: limit) is func
+  local
+    var array boolean: squarefree is 0 times FALSE;
+    var integer: pIdx is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: i is 0;
+  begin
+    omegaList := (limit + 1) times 0;
+    squarefree := (limit + 1) times TRUE;
+    for pIdx range 1 to length(primesFull) do
+      p := primesFull[pIdx];
+      if p <= limit then
+        for m range p to limit step p do
+          incr(omegaList[m + 1]);
+        end for;
+        if p * p <= limit then
+          for m range p * p to limit step p * p do
+            squarefree[m + 1] := FALSE;
+          end for;
+        end if;
+      end if;
+    end for;
+    muList := (limit + 1) times 0;
+    for i range 1 to limit do
+      if squarefree[i + 1] then
+        if omegaList[i + 1] mod 2 = 0 then
+          muList[i + 1] := 1;
+        else
+          muList[i + 1] := -1;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* Number of primes <= x, by binary search in primesFull. *)
+const func integer: primePi (in integer: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(primesFull);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if primesFull[mid] <= x then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+    count := hi;
+  end func;
+
+(* Number of small primes <= x, by binary search in primesSmall. *)
+const func integer: smallPrimeCount (in integer: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(primesSmall);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if primesSmall[mid] <= x then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+    count := hi;
+  end func;
+
+const func boolean: powerLE (in integer: base, in integer: k,
+                             in integer: x) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: pw is 1;
+    var integer: i is 1;
+  begin
+    while ok and i <= k do
+      if pw > x div base then
+        ok := FALSE;
+      else
+        pw *:= base;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+(* Floor of the k-th root of x (x >= 1, k >= 2). *)
+const func integer: kthRoot (in integer: x, in integer: k) is func
+  result
+    var integer: root is 1;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    if x < 2 then
+      root := x;
+    else
+      lo := 1;
+      hi := x;
+      while lo < hi do
+        mid := (lo + hi + 1) div 2;
+        if powerLE(mid, k, x) then
+          lo := mid;
+        else
+          hi := mid - 1;
+        end if;
+      end while;
+      root := lo;
+    end if;
+  end func;
+
+const proc: buildComb is func
+  local
+    var integer: n is 0;
+    var integer: r is 0;
+  begin
+    combTab := (kMax + 1) times (kMax + 1) times 0;
+    for n range 0 to kMax do
+      combTab[n + 1][1] := 1;
+      combTab[n + 1][n + 1] := 1;
+      for r range 1 to n - 1 do
+        combTab[n + 1][r + 1] := combTab[n][r] + combTab[n][r + 1];
+      end for;
+    end for;
+  end func;
+
+const func integer: hashOf (in integer: entryKey) is func
+  result
+    var integer: h is 0;
+  begin
+    h := (entryKey mod HASH_SIZE) * 1000003 mod HASH_SIZE;
+    h := (h + entryKey div HASH_SIZE) mod HASH_SIZE;
+  end func;
+
+const func boolean: memoGet (in integer: entryKey, inout integer: stored) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: pos is 0;
+    var integer: probes is 0;
+  begin
+    pos := hashOf(entryKey) + 1;
+    while not found and probes < HASH_SIZE and hashUsed[pos] do
+      if hashKeys[pos] = entryKey then
+        stored := hashVals[pos];
+        found := TRUE;
+      else
+        pos := pos mod HASH_SIZE + 1;
+        incr(probes);
+      end if;
+    end while;
+  end func;
+
+const proc: memoPut (in integer: entryKey, in integer: stored) is func
+  local
+    var integer: pos is 0;
+  begin
+    pos := hashOf(entryKey) + 1;
+    while hashUsed[pos] and hashKeys[pos] <> entryKey do
+      pos := pos mod HASH_SIZE + 1;
+    end while;
+    hashUsed[pos] := TRUE;
+    hashKeys[pos] := entryKey;
+    hashVals[pos] := stored;
+  end func;
+
+(* Count of products of exactly k distinct primes from
+   primesSmall[start+1 ..] that are <= x. *)
+const func integer: countSquarefreeProducts (in integer: x, in integer: k,
+                                             in integer: start) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: entryKey is 0;
+    var integer: memoValue is 0;
+    var integer: limit is 0;
+    var integer: endIdx is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+  begin
+    entryKey := (x * 16 + k) * 2048 + start;
+    if memoGet(entryKey, memoValue) then
+      res := memoValue;
+    elsif k = 0 then
+      res := 1;
+      memoPut(entryKey, res);
+    elsif k = 1 then
+      res := primePi(x) - start;
+      memoPut(entryKey, res);
+    else
+      limit := kthRoot(x, k);
+      endIdx := smallPrimeCount(limit);
+      for i range start to endIdx - 1 do
+        p := primesSmall[i + 1];
+        res +:= countSquarefreeProducts(x div p, k - 1, i + 1);
+      end for;
+      memoPut(entryKey, res);
+    end if;
+  end func;
+
+(* Number of squarefree d <= x with omega(d) = r. *)
+const func integer: prefixCount (in integer: x, in integer: r) is func
+  result
+    var integer: res is 0;
+  begin
+    if r = 0 then
+      if x >= 1 then
+        res := 1;
+      end if;
+    else
+      res := countSquarefreeProducts(x, r, 0);
+    end if;
+  end func;
+
+(* [C_0(N), ..., C_kMax(N)] as big integers. *)
+const func array bigInteger: countsCk (in integer: n) is func
+  result
+    var array bigInteger: cOut is 0 times bigInteger(0);
+  local
+    var integer: sqrtN is 0;
+    var integer: l0 is 0;
+    var array integer: sVals is 0 times 0;
+    var integer: d is 0;
+    var integer: r is 0;
+    var integer: q is 0;
+    var integer: qmax is 0;
+    var integer: hi is 0;
+    var integer: lo is 0;
+    var integer: a is 0;
+    var integer: cnt is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+    var integer: prod is 1;
+    var bigInteger: bigVal is 0_;
+  begin
+    sqrtN := sqrt(n);
+    buildPrimes(sqrtN);
+
+    kMax := 0;
+    prod := 1;
+    idx := 1;
+    while idx <= length(primesSmall) and prod * primesSmall[idx] <= sqrtN do
+      prod *:= primesSmall[idx];
+      incr(kMax);
+      incr(idx);
+    end while;
+    buildComb;
+
+    hashKeys := HASH_SIZE times 0;
+    hashVals := HASH_SIZE times 0;
+    hashUsed := HASH_SIZE times FALSE;
+
+    l0 := sqrtN;
+    if l0 > L0_CAP then
+      l0 := L0_CAP;
+    end if;
+    buildMuOmega(l0);
+
+    sVals := (kMax + 1) times 0;
+    for d range 1 to l0 do
+      if muList[d + 1] <> 0 then
+        r := omegaList[d + 1];
+        if r <= kMax then
+          sVals[r + 1] +:= n div (d * d);
+        end if;
+      end if;
+    end for;
+
+    qmax := n div ((l0 + 1) * (l0 + 1));
+    for q range 1 to qmax do
+      hi := sqrt(n div q);
+      lo := sqrt(n div (q + 1));
+      a := lo;
+      if a < l0 then
+        a := l0;
+      end if;
+      if hi > a then
+        for r range 0 to kMax do
+          cnt := prefixCount(hi, r) - prefixCount(a, r);
+          if cnt <> 0 then
+            sVals[r + 1] +:= q * cnt;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    (* Binomial inversion: C_k = S_k - sum_{j>k} C_j * comb(j, k). *)
+    cOut := (kMax + 1) times bigInteger(0);
+    for k range kMax downto 0 do
+      bigVal := bigInteger(sVals[k + 1]);
+      for j range k + 1 to kMax do
+        bigVal -:= cOut[j + 1] * bigInteger(combTab[j + 1][k + 1]);
+      end for;
+      cOut[k + 1] := bigVal;
+    end for;
+  end func;
+
+const func integer: productOfNonzero (in array bigInteger: values) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: k is 0;
+  begin
+    for k range 1 to length(values) do
+      if values[k] <> 0_ then
+        answer := answer * (integer(values[k]) mod MOD) mod MOD;
+      end if;
+    end for;
+  end func;
+
+const proc: checkRow (in integer: n, in integer: e0, in integer: e1,
+                      in integer: e2, in integer: e3, in integer: e4,
+                      in integer: e5) is func
+  local
+    var array bigInteger: c is 0 times bigInteger(0);
+    var array integer: got is 0 times 0;
+    var integer: k is 0;
+  begin
+    c := countsCk(n);
+    got := 6 times 0;
+    for k range 1 to length(c) do
+      if k <= 6 then
+        got[k] := integer(c[k]);
+      end if;
+    end for;
+    check(got[1] = e0 and got[2] = e1 and got[3] = e2 and got[4] = e3 and
+          got[5] = e4 and got[6] = e5, "C_k row for N = " <& str(n));
+  end func;
+
+const proc: main is func
+  begin
+    checkRow(10, 7, 3, 0, 0, 0, 0);
+    checkRow(100, 61, 36, 3, 0, 0, 0);
+    checkRow(1000, 608, 343, 48, 1, 0, 0);
+    checkRow(10000, 6083, 3363, 533, 21, 0, 0);
+    checkRow(100000, 60794, 33562, 5345, 297, 2, 0);
+    checkRow(1000000, 607926, 335438, 53358, 3218, 60, 0);
+    checkRow(10000000, 6079291, 3353956, 533140, 32777, 834, 2);
+    checkRow(100000000, 60792694, 33539196, 5329747, 329028, 9257, 78);
+    check(productOfNonzero(countsCk(TARGET)) = 728378714, "problem 632");
+    finishTests("problem_632");
+  end func;

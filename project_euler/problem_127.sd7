@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  abc-hits                                                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: base is 0;
+    var array integer: rad is 0 times 0;
+    var array integer: candidates is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: n is 0;
+    var integer: c is 3;
+    var integer: radC is 0;
+    var integer: cutoff is 0;
+    var integer: candidate is 0;
+    var integer: radA is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: radB is 0;
+    var integer: index is 0;
+  begin
+    base := limit + 1;
+    rad := (limit + 1) times 1;
+    candidates := (limit - 1) times 0;
+    for i range 2 to limit - 1 do
+      if rad[i] = 1 then
+        for j range i to limit - 1 step i do
+          rad[j] *:= i;
+        end for;
+      end if;
+    end for;
+    for n range 1 to limit - 1 do
+      candidates[n] := rad[n] * base + n;
+    end for;
+    candidates := sort(candidates);
+    for c range 3 to limit - 1 do
+      radC := rad[c];
+      cutoff := c div radC;
+      index := 1;
+      while index <= limit - 1 and candidates[index] div base < cutoff do
+        candidate := candidates[index];
+        radA := candidate div base;
+        a := candidate mod base;
+        if 2 * a < c then
+          b := c - a;
+          radB := rad[b];
+          if radA * radB * radC < c and gcdInt(radA, radB) = 1 then
+            total +:= c;
+          end if;
+        end if;
+        incr(index);
+      end while;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000) = 12523, "small limit 1000");
+    check(solve(120000) = 18407904, "problem 127");
+    finishTests("problem_127");
+  end func;

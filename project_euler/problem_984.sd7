@@ -1,0 +1,104 @@
+(********************************************************************)
+(*  Knights and Horses                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/984             *)
+(*                                                                  *)
+(*  For even n > 3 the count has the closed form                     *)
+(*      f(n) = sum(num/den * n^power) - 419                          *)
+(*  with the rational coefficients below.  We evaluate it modulo    *)
+(*  10^9+7 (and exactly, over a common denominator, for the small   *)
+(*  statement checkpoint).                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: expo, in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := expo;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const proc: setCoefficients (inout array integer: numer, inout array integer: denom,
+                             inout array integer: pw) is func
+  begin
+    numer[1] := 31;    denom[1] := 40320; pw[1] := 8;
+    numer[2] := 31;    denom[2] := 3360;  pw[2] := 7;
+    numer[3] := 67;    denom[3] := 1440;  pw[3] := 6;
+    numer[4] := 41;    denom[4] := 320;   pw[4] := 5;
+    numer[5] := 313;   denom[5] := 1440;  pw[5] := 4;
+    numer[6] := -5699; denom[6] := 240;   pw[6] := 3;
+    numer[7] := 16049; denom[7] := 420;   pw[7] := 2;
+    numer[8] := 29413; denom[8] := 140;   pw[8] := 1;
+  end func;
+
+const func integer: evenMod (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: numer is 8 times 0;
+    var array integer: denom is 8 times 0;
+    var array integer: pw is 8 times 0;
+    var array integer: powers is 9 times 1;
+    var integer: x is 0;
+    var integer: i is 0;
+    var integer: term is 0;
+  begin
+    setCoefficients(numer, denom, pw);
+    x := n mod MOD;
+    for i range 1 to 8 do
+      powers[i + 1] := (powers[i] * x) mod MOD;
+    end for;
+    total := MOD - 419;
+    for i range 1 to 8 do
+      term := (numer[i] * powers[pw[i] + 1]) mod MOD;
+      term := (term * modPow(denom[i], MOD - 2, MOD)) mod MOD;
+      total := (total + term) mod MOD;
+    end for;
+  end func;
+
+const func bigInteger: evenInt (in integer: n) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var array integer: numer is 8 times 0;
+    var array integer: denom is 8 times 0;
+    var array integer: pw is 8 times 0;
+    var array bigInteger: powers is 9 times 1_;
+    var bigInteger: total is 0_;
+    var bigInteger: bn is 0_;
+    var integer: i is 0;
+  begin
+    setCoefficients(numer, denom, pw);
+    bn := bigInteger(n);
+    for i range 1 to 8 do
+      powers[i + 1] := powers[i] * bn;
+    end for;
+    total := bigInteger(-419 * 40320);
+    for i range 1 to 8 do
+      total +:= bigInteger(numer[i] * (40320 div denom[i])) * powers[pw[i] + 1];
+    end for;
+    answer := total div bigInteger(40320);
+  end func;
+
+const proc: main is func
+  begin
+    check(evenInt(100) = 8658918531876_, "f(100) = 8658918531876");
+    check(evenMod(10000) = 377956308, "f(10000) mod 10^9+7");
+    check(evenMod(1000000000000000000) = 885722296, "problem 984");
+    finishTests("problem_984");
+  end func;

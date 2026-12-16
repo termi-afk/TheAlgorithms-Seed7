@@ -1,0 +1,90 @@
+(********************************************************************)
+(*  An Infinite Game                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_664     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*
+   F(n) = 3 + ceil(log_phi(A_n)), where
+     A_n = sum_{d>=1} d^n * sigma^d,  sigma = 1/phi.
+   For n >= 3, singularity analysis gives
+     A_n = n! / (ln(phi))^(n+1) * (1 + exponentially tiny error),
+   so ln(A_n) = ln(n!) - (n+1) * ln(ln(phi)) is effectively exact.
+*)
+
+const func float: lnFactorial (in integer: n) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: i is 1;
+    var float: term is 0.0;
+    var float: compensated is 0.0;
+    var float: shifted is 0.0;
+    var float: updated is 0.0;
+  begin
+    (* Kahan compensated summation of ln(i), i = 1..n. *)
+    for i range 1 to n do
+      term := log(flt(i));
+      shifted := term - compensated;
+      updated := total + shifted;
+      compensated := (updated - total) - shifted;
+      total := updated;
+    end for;
+  end func;
+
+const func integer: ceilWithIntegerGuard (in float: x) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: nearest is 0;
+  begin
+    nearest := round(x);
+    if abs(x - flt(nearest)) < 1.0e-10 then
+      value := nearest;
+    else
+      value := trunc(floor(x)) + 1;
+    end if;
+  end func;
+
+const func integer: fibGame (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var float: phi is 0.0;
+    var float: lnPhi is 0.0;
+    var float: lnLnPhi is 0.0;
+    var float: lnA is 0.0;
+    var float: logPhiA is 0.0;
+  begin
+    if n < 0 then
+      value := 0;
+    elsif n = 0 then
+      value := 4;
+    elsif n = 1 then
+      value := 6;
+    elsif n = 2 then
+      value := 9;
+    else
+      phi := (1.0 + sqrt(5.0)) / 2.0;
+      lnPhi := log(phi);
+      lnLnPhi := log(lnPhi);
+      lnA := lnFactorial(n) - flt(n + 1) * lnLnPhi;
+      logPhiA := lnA / lnPhi;
+      value := 3 + ceilWithIntegerGuard(logPhiA);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(fibGame(0) = 4, "example F(0)");
+    check(fibGame(1) = 6, "example F(1)");
+    check(fibGame(2) = 9, "example F(2)");
+    check(fibGame(3) = 13, "example F(3)");
+    check(fibGame(11) = 58, "example F(11)");
+    check(fibGame(123) = 1173, "example F(123)");
+    check(fibGame(1234567) = 35295862, "problem 664");
+    finishTests("problem_664");
+  end func;

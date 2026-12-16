@@ -1,0 +1,248 @@
+(********************************************************************)
+(*  Monopoly odds                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_084      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func integer: nextRailway (in integer: pos) is func
+  result
+    var integer: destination is 5;
+  begin
+    if pos < 5 then
+      destination := 5;
+    elsif pos < 15 then
+      destination := 15;
+    elsif pos < 25 then
+      destination := 25;
+    elsif pos < 35 then
+      destination := 35;
+    else
+      destination := 5;
+    end if;
+  end func;
+
+const func integer: nextUtility (in integer: pos) is func
+  result
+    var integer: destination is 12;
+  begin
+    if pos < 12 then
+      destination := 12;
+    elsif pos < 28 then
+      destination := 28;
+    else
+      destination := 12;
+    end if;
+  end func;
+
+const proc: putLanding (inout array integer: ldDest,
+    inout array integer: ldSent, inout array integer: ldWeight,
+    inout integer: cnt, in integer: dest, in integer: sent,
+    in integer: weight) is func
+  begin
+    incr(cnt);
+    ldDest[cnt] := dest;
+    ldSent[cnt] := sent;
+    ldWeight[cnt] := weight;
+  end func;
+
+const proc: resolveLanding (in integer: square,
+    inout array integer: ldDest, inout array integer: ldSent,
+    inout array integer: ldWeight, inout integer: cnt) is func
+  local
+    var array integer: dests is 9 times 0;
+    var integer: k is 1;
+    var integer: d is 0;
+  begin
+    cnt := 0;
+    if square = 30 then
+      putLanding(ldDest, ldSent, ldWeight, cnt, 10, 1, 256);
+    elsif square = 2 or square = 17 or square = 33 then
+      putLanding(ldDest, ldSent, ldWeight, cnt, square, 0, 224);
+      putLanding(ldDest, ldSent, ldWeight, cnt, 0, 0, 16);
+      putLanding(ldDest, ldSent, ldWeight, cnt, 10, 1, 16);
+    elsif square = 7 or square = 22 or square = 36 then
+      putLanding(ldDest, ldSent, ldWeight, cnt, square, 0, 96);
+      putLanding(ldDest, ldSent, ldWeight, cnt, 10, 1, 16);
+      dests[1] := 0;
+      dests[2] := 11;
+      dests[3] := 24;
+      dests[4] := 39;
+      dests[5] := 5;
+      dests[6] := nextRailway(square);
+      dests[7] := nextRailway(square);
+      dests[8] := nextUtility(square);
+      dests[9] := square - 3;
+      for k range 1 to 9 do
+        d := dests[k];
+        if d = 33 then
+          putLanding(ldDest, ldSent, ldWeight, cnt, 33, 0, 14);
+          putLanding(ldDest, ldSent, ldWeight, cnt, 0, 0, 1);
+          putLanding(ldDest, ldSent, ldWeight, cnt, 10, 1, 1);
+        else
+          putLanding(ldDest, ldSent, ldWeight, cnt, d, 0, 16);
+        end if;
+      end for;
+    else
+      putLanding(ldDest, ldSent, ldWeight, cnt, square, 0, 256);
+    end if;
+  end func;
+
+const func string: solve (in integer: diceSides) is func
+  result
+    var string: answer is "";
+  local
+    var integer: denominator is 0;
+    var integer: pos is 0;
+    var integer: dbl is 0;
+    var integer: source is 0;
+    var integer: move is 0;
+    var integer: cnt is 0;
+    var integer: doublePart is 0;
+    var integer: targetSquare is 0;
+    var integer: k is 1;
+    var integer: lc is 0;
+    var integer: target is 0;
+    var integer: nd is 0;
+    var array array integer: trans is 120 times (120 times 0);
+    var array integer: ldDest is 20 times 0;
+    var array integer: ldSent is 20 times 0;
+    var array integer: ldWeight is 20 times 0;
+    var array array bigInteger: mat is 120 times (121 times 0_);
+    var array bigInteger: weights is 120 times 0_;
+    var array bigInteger: sqWeight is 40 times 0_;
+    var array boolean: used is 40 times FALSE;
+    var array bigInteger: tempRow is 121 times 0_;
+    var bigInteger: previous is 1_;
+    var bigInteger: pivot is 0_;
+    var bigInteger: factor is 0_;
+    var bigInteger: scale is 0_;
+    var bigInteger: sum is 0_;
+    var integer: pivotRow is 0;
+    var integer: row is 0;
+    var integer: j is 0;
+    var integer: sq is 0;
+    var integer: bestSq is -1;
+    var bigInteger: bestW is 0_;
+    var integer: rank is 0;
+  begin
+    denominator := 256 * diceSides * diceSides;
+    for pos range 0 to 39 do
+      for dbl range 0 to 2 do
+        source := pos * 3 + dbl + 1;
+        for move range 2 to 2 * diceSides do
+          cnt := min(move - 1, 2 * diceSides + 1 - move);
+          if move mod 2 = 0 then
+            doublePart := 1;
+          else
+            doublePart := 0;
+          end if;
+          if cnt > doublePart then
+            targetSquare := (pos + move) mod 40;
+            resolveLanding(targetSquare, ldDest, ldSent, ldWeight, lc);
+            for k range 1 to lc do
+              target := ldDest[k] * 3 + 1;
+              trans[source][target] +:= ldWeight[k] * (cnt - doublePart);
+            end for;
+          end if;
+          if doublePart = 1 then
+            if dbl = 2 then
+              trans[source][31] +:= 256;
+            else
+              targetSquare := (pos + move) mod 40;
+              resolveLanding(targetSquare, ldDest, ldSent, ldWeight, lc);
+              for k range 1 to lc do
+                if ldSent[k] = 1 then
+                  nd := 0;
+                else
+                  nd := dbl + 1;
+                end if;
+                target := ldDest[k] * 3 + nd + 1;
+                trans[source][target] +:= ldWeight[k];
+              end for;
+            end if;
+          end if;
+        end for;
+      end for;
+    end for;
+
+    for target range 1 to 119 do
+      for source range 1 to 120 do
+        mat[target][source] := bigInteger(trans[source][target]);
+        if source = target then
+          mat[target][source] -:= bigInteger(denominator);
+        end if;
+      end for;
+      mat[target][121] := 0_;
+    end for;
+    for source range 1 to 120 do
+      mat[120][source] := 1_;
+    end for;
+    mat[120][121] := 1_;
+
+    previous := 1_;
+    for j range 1 to 119 do
+      pivotRow := j;
+      while pivotRow <= 120 and mat[pivotRow][j] = 0_ do
+        incr(pivotRow);
+      end while;
+      if pivotRow <> j then
+        tempRow := mat[pivotRow];
+        mat[pivotRow] := mat[j];
+        mat[j] := tempRow;
+      end if;
+      pivot := mat[j][j];
+      for row range j + 1 to 120 do
+        factor := mat[row][j];
+        for k range j + 1 to 121 do
+          mat[row][k] := (pivot * mat[row][k] - factor * mat[j][k]) div previous;
+        end for;
+        mat[row][j] := 0_;
+      end for;
+      previous := pivot;
+    end for;
+
+    scale := mat[120][120];
+    for row range 120 downto 1 do
+      sum := 0_;
+      for k range row + 1 to 120 do
+        sum +:= mat[row][k] * weights[k];
+      end for;
+      weights[row] := (mat[row][121] * scale - sum) div mat[row][row];
+    end for;
+    if scale < 0_ then
+      for row range 1 to 120 do
+        weights[row] := -weights[row];
+      end for;
+    end if;
+
+    for pos range 0 to 39 do
+      sqWeight[pos + 1] := weights[pos * 3 + 1] + weights[pos * 3 + 2] +
+                           weights[pos * 3 + 3];
+    end for;
+
+    for rank range 1 to 3 do
+      bestSq := -1;
+      bestW := 0_;
+      for sq range 0 to 39 do
+        if not used[sq + 1] then
+          if bestSq = -1 or sqWeight[sq + 1] > bestW then
+            bestSq := sq;
+            bestW := sqWeight[sq + 1];
+          end if;
+        end if;
+      end for;
+      used[bestSq + 1] := TRUE;
+      answer &:= str(bestSq div 10) & str(bestSq mod 10);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1) = "101214", "example 4-sided? no, 1-sided");
+    check(solve(6) = "102400", "example standard 6-sided");
+    check(solve(4) = "101524", "problem 84");
+    finishTests("problem_084");
+  end func;

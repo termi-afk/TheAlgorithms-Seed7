@@ -1,0 +1,151 @@
+(********************************************************************)
+(*  Primonacci                                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_304      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: BASE_LIMIT is 10000000;
+const integer: SEG_SIZE is 1000000;
+
+var array integer: basePrimes is 700000 times 0;
+var integer: basePrimeCount is 0;
+
+const proc: buildBasePrimes is func
+  local
+    var array boolean: composite is (BASE_LIMIT + 1) times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    i := 2;
+    while i * i <= BASE_LIMIT do
+      if not composite[i] then
+        j := i * i;
+        while j <= BASE_LIMIT do
+          composite[j] := TRUE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    basePrimeCount := 0;
+    for i range 2 to BASE_LIMIT do
+      if not composite[i] then
+        incr(basePrimeCount);
+        basePrimes[basePrimeCount] := i;
+      end if;
+    end for;
+  end func;
+
+const func integer: mulmod (in integer: a, in integer: b, in integer: m) is func
+  result
+    var integer: r is 0;
+  begin
+    r := integer(bigInteger(a) * bigInteger(b) mod bigInteger(m));
+  end func;
+
+const func integer: fibMod (in integer: n, in integer: m) is func
+  result
+    var integer: a is 0;
+  local
+    var integer: b is 1;
+    var integer: nextA is 0;
+    var integer: nextB is 0;
+    var integer: maxBit is 1;
+    var integer: factor is 0;
+  begin
+    if n = 0 then
+      a := 0;
+    else
+      maxBit := 1 << (bitLength(n) - 1);
+      while maxBit <> 0 do
+        factor := (2 * b - a) mod m;
+        nextA := mulmod(a, factor, m);
+        nextB := (mulmod(a, a, m) + mulmod(b, b, m)) mod m;
+        a := nextA;
+        b := nextB;
+        if (n div maxBit) mod 2 = 1 then
+          nextA := b;
+          nextB := (a + b) mod m;
+          a := nextA;
+          b := nextB;
+        end if;
+        maxBit := maxBit >> 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: solve (in integer: startN, in integer: numPrimes,
+                           in integer: modulo) is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: seg is SEG_SIZE times FALSE;
+    var integer: last is 0;
+    var integer: current is 0;
+    var integer: nextVal is 0;
+    var integer: count is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: segLen is 0;
+    var integer: x is 0;
+    var integer: pi is 0;
+    var integer: p is 0;
+    var integer: start is 0;
+    var integer: m is 0;
+    var integer: k is 0;
+  begin
+    buildBasePrimes();
+    last := fibMod(startN - 1, modulo);
+    current := fibMod(startN, modulo);
+    total := 0;
+    count := 0;
+    low := startN + 1;
+    while count < numPrimes do
+      high := low + SEG_SIZE - 1;
+      segLen := SEG_SIZE;
+      for k range 1 to segLen do
+        seg[k] := FALSE;
+      end for;
+      pi := 1;
+      while pi <= basePrimeCount do
+        p := basePrimes[pi];
+        if p * p > high then
+          pi := basePrimeCount + 1;
+        else
+          start := ((low + p - 1) div p) * p;
+          if start < p * p then
+            start := p * p;
+          end if;
+          m := start;
+          while m <= high do
+            seg[m - low + 1] := TRUE;
+            m +:= p;
+          end while;
+          incr(pi);
+        end if;
+      end while;
+      x := low;
+      while x <= high and count < numPrimes do
+        nextVal := (last + current) mod modulo;
+        last := current;
+        current := nextVal;
+        if not seg[x - low + 1] then
+          total := (total + current) mod modulo;
+          incr(count);
+        end if;
+        incr(x);
+      end while;
+      low := high + 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(fibMod(10, 1000000) = 55, "fibonacci 10");
+    check(solve(100000000000000, 100000, 1234567891011) = 283988410192,
+          "problem 304");
+    finishTests("problem_304");
+  end func;

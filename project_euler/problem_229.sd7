@@ -1,0 +1,125 @@
+(********************************************************************)
+(*  Four Representations using Squares                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_229      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: SLICE_SIZE is 1000000;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var array boolean: used1 is SLICE_SIZE times FALSE;
+    var array boolean: used2 is SLICE_SIZE times FALSE;
+    var array boolean: used3 is SLICE_SIZE times FALSE;
+    var array boolean: used7 is SLICE_SIZE times FALSE;
+    var integer: maxA is 0;
+    var array integer: b1 is 0 times 1;
+    var array integer: b2 is 0 times 1;
+    var array integer: b3 is 0 times 1;
+    var array integer: b7 is 0 times 1;
+    var integer: start is 0;
+    var integer: endValue is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: aa is 0;
+    var integer: idx is 0;
+    var integer: delta is 0;
+    var integer: i is 0;
+    var integer: sliceLength is 0;
+    var boolean: active is TRUE;
+  begin
+    maxA := sqrt(limit);
+    b1 := (maxA + 1) times 1;
+    b2 := (maxA + 1) times 1;
+    b3 := (maxA + 1) times 1;
+    b7 := (maxA + 1) times 1;
+    for a range 1 to maxA do
+      b1[a] := a;
+    end for;
+
+    start := 0;
+    while start < limit do
+      endValue := start + SLICE_SIZE;
+      if endValue > limit then
+        endValue := limit;
+      end if;
+      sliceLength := endValue - start;
+
+      a := 1;
+      active := TRUE;
+      while a <= maxA and active do
+        aa := a * a;
+        if aa + 1 >= endValue then
+          active := FALSE;
+        else
+          b := b1[a];
+          idx := aa + b * b - start + 1;
+          delta := 2 * b + 1;
+          while idx <= sliceLength do
+            used1[idx] := TRUE;
+            idx +:= delta;
+            delta +:= 2;
+            incr(b);
+          end while;
+          b1[a] := b;
+
+          b := b2[a];
+          idx := aa + 2 * b * b - start + 1;
+          delta := 4 * b + 2;
+          while idx <= sliceLength do
+            used2[idx] := TRUE;
+            idx +:= delta;
+            delta +:= 4;
+            incr(b);
+          end while;
+          b2[a] := b;
+
+          b := b3[a];
+          idx := aa + 3 * b * b - start + 1;
+          delta := 6 * b + 3;
+          while idx <= sliceLength do
+            used3[idx] := TRUE;
+            idx +:= delta;
+            delta +:= 6;
+            incr(b);
+          end while;
+          b3[a] := b;
+
+          b := b7[a];
+          idx := aa + 7 * b * b - start + 1;
+          delta := 14 * b + 7;
+          while idx <= sliceLength do
+            used7[idx] := TRUE;
+            idx +:= delta;
+            delta +:= 14;
+            incr(b);
+          end while;
+          b7[a] := b;
+        end if;
+        incr(a);
+      end while;
+
+      for i range 1 to sliceLength do
+        if used1[i] and used2[i] and used3[i] and used7[i] then
+          incr(count);
+        end if;
+        used1[i] := FALSE;
+        used2[i] := FALSE;
+        used3[i] := FALSE;
+        used7[i] := FALSE;
+      end for;
+
+      start := endValue;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10000000) = 75373, "limit 10000000");
+    check(solve(2000000000) = 11325263, "problem 229");
+    finishTests("problem_229");
+  end func;

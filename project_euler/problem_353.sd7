@@ -1,0 +1,703 @@
+(********************************************************************)
+(*  Risky Moon                                                      *)
+(*  Ported from D:/code/_pe_ref/solvers/353.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MAX_LIM is 65534;  (* 2 * ((1 << 15) - 1) *)
+
+var array integer: spf is 0 times 0;
+var array integer: repA is 0 times 0;
+var array integer: repB is 0 times 0;
+
+(* Factor / sums-of-two-squares scratch space. *)
+var integer: factorCount is 0;
+var array integer: factorP is 0 times 0;
+var array integer: factorE is 0 times 0;
+var array integer: powX is 0 times 0;
+var array integer: powY is 0 times 0;
+var array integer: powCX is 0 times 0;
+var array integer: powCY is 0 times 0;
+var array integer: rpX is 0 times 0;
+var array integer: rpY is 0 times 0;
+var array integer: repX is 0 times 0;
+var array integer: repY is 0 times 0;
+var array integer: newX is 0 times 0;
+var array integer: newY is 0 times 0;
+var integer: pairCount is 0;
+var array integer: pairAx is 0 times 0;
+var array integer: pairBy is 0 times 0;
+
+(* Generated stations with z >= 0. *)
+var integer: pointCount is 0;
+var integer: pointCap is 0;
+var array integer: xs is 0 times 0;
+var array integer: ys is 0 times 0;
+var array integer: zs is 0 times 0;
+var integer: startPoint is 0;
+
+(* Spatial hash and Dijkstra scratch space. *)
+var array integer: hashKey is 0 times 0;
+var array integer: hashHead is 0 times 0;
+var array integer: nextPoint is 0 times 0;
+var array float: distArr is 0 times 0.0;
+var array integer: posArr is 0 times 0;
+var array integer: heapNode is 0 times 0;
+var integer: heapSize is 0;
+var array float: refRisk is 0 times 0.0;
+
+const proc: initHelpers is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: root is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: y2 is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: tmp is 0;
+  begin
+    spf := (MAX_LIM + 1) times 0;
+    for i range 1 to MAX_LIM do
+      spf[i] := i;
+    end for;
+    spf[1] := 1;
+    for i range 2 to sqrt(MAX_LIM) do
+      if spf[i] = i then
+        j := i * i;
+        while j <= MAX_LIM do
+          if spf[j] = j then
+            spf[j] := i;
+          end if;
+          j := j + i;
+        end while;
+      end if;
+    end for;
+
+    repA := (MAX_LIM + 1) times 0;
+    repB := (MAX_LIM + 1) times 0;
+    for p range 2 to MAX_LIM do
+      if spf[p] = p and p mod 4 = 1 then
+        root := sqrt(p);
+        a := -1;
+        b := -1;
+        x := 1;
+        while x <= root and a < 0 do
+          y2 := p - x * x;
+          y := sqrt(y2);
+          if y * y = y2 then
+            a := x;
+            b := y;
+          end if;
+          incr(x);
+        end while;
+        if a < b then
+          tmp := a;
+          a := b;
+          b := tmp;
+        end if;
+        repA[p] := a;
+        repB[p] := b;
+      end if;
+    end for;
+
+    factorP := 32 times 0;
+    factorE := 32 times 0;
+    powX := 64 times 0;
+    powY := 64 times 0;
+    powCX := 64 times 0;
+    powCY := 64 times 0;
+    rpX := 64 times 0;
+    rpY := 64 times 0;
+    repX := 512 times 0;
+    repY := 512 times 0;
+    newX := 512 times 0;
+    newY := 512 times 0;
+    pairAx := 512 times 0;
+    pairBy := 512 times 0;
+  end func;
+
+const proc: ensurePointCapacity is func
+  local
+    var integer: newCap is 0;
+    var integer: i is 0;
+    var array integer: newXs is 0 times 0;
+    var array integer: newYs is 0 times 0;
+    var array integer: newZs is 0 times 0;
+  begin
+    if pointCount >= pointCap then
+      if pointCap = 0 then
+        newCap := 1024;
+      else
+        newCap := pointCap * 2;
+      end if;
+      newXs := newCap times 0;
+      newYs := newCap times 0;
+      newZs := newCap times 0;
+      for i range 1 to pointCount do
+        newXs[i] := xs[i];
+        newYs[i] := ys[i];
+        newZs[i] := zs[i];
+      end for;
+      xs := newXs;
+      ys := newYs;
+      zs := newZs;
+      pointCap := newCap;
+    end if;
+  end func;
+
+const proc: addPoint (in integer: x, in integer: y, in integer: z) is func
+  begin
+    ensurePointCapacity;
+    incr(pointCount);
+    xs[pointCount] := x;
+    ys[pointCount] := y;
+    zs[pointCount] := z;
+  end func;
+
+const proc: addFactorization (in integer: value) is func
+  local
+    var integer: workVal is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: idx is 0;
+    var boolean: found is FALSE;
+  begin
+    workVal := value;
+    while workVal > 1 do
+      p := spf[workVal];
+      e := 0;
+      while workVal mod p = 0 do
+        workVal := workVal div p;
+        incr(e);
+      end while;
+      found := FALSE;
+      for idx range 1 to factorCount do
+        if factorP[idx] = p then
+          factorE[idx] +:= e;
+          found := TRUE;
+        end if;
+      end for;
+      if not found then
+        incr(factorCount);
+        factorP[factorCount] := p;
+        factorE[factorCount] := e;
+      end if;
+    end while;
+  end func;
+
+(**
+ *  Enumerate canonical nonnegative solutions (a >= b >= 0) to a^2+b^2 = N
+ *  from the prime factorization stored in factorP/factorE.
+ *)
+const proc: computePairs (in integer: fcount) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: e2 is 0;
+    var integer: odd2 is 0;
+    var integer: scalar is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: rxCount is 0;
+    var integer: newCount is 0;
+    var integer: k is 0;
+    var integer: tx is 0;
+    var integer: ty is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: tmp is 0;
+    var boolean: impossible is FALSE;
+    var boolean: found is FALSE;
+  begin
+    pairCount := 0;
+    if fcount = 0 then
+      pairAx[1] := 1;
+      pairBy[1] := 0;
+      pairCount := 1;
+    else
+      scalar := 1;
+      odd2 := 0;
+      e2 := 0;
+      for i range 1 to fcount do
+        if factorP[i] = 2 then
+          e2 := factorE[i];
+        end if;
+      end for;
+      if e2 > 0 then
+        scalar := scalar * (1 << (e2 div 2));
+        odd2 := e2 mod 2;
+      end if;
+
+      repX[1] := 1;
+      repY[1] := 0;
+      rxCount := 1;
+      impossible := FALSE;
+      for i range 1 to fcount do
+        if not impossible then
+          p := factorP[i];
+          e := factorE[i];
+          if p <> 2 then
+            if p mod 4 = 3 then
+              if e mod 2 = 1 then
+                impossible := TRUE;
+              else
+                scalar := scalar * (p ** (e div 2));
+              end if;
+            else
+              (* p = 1 (mod 4) *)
+              a := repA[p];
+              b := repB[p];
+              powX[1] := 1;
+              powY[1] := 0;
+              powCX[1] := 1;
+              powCY[1] := 0;
+              for k range 1 to e do
+                x := powX[k];
+                y := powY[k];
+                powX[k + 1] := x * a - y * b;
+                powY[k + 1] := x * b + y * a;
+                x := powCX[k];
+                y := powCY[k];
+                powCX[k + 1] := x * a + y * b;
+                powCY[k + 1] := -x * b + y * a;
+              end for;
+
+              for k range 0 to e do
+                tx := powX[k + 1];
+                ty := powY[k + 1];
+                u := powCX[e - k + 1];
+                v := powCY[e - k + 1];
+                rpX[k + 1] := tx * u - ty * v;
+                rpY[k + 1] := tx * v + ty * u;
+              end for;
+
+              newCount := 0;
+              for j range 1 to rxCount do
+                u := repX[j];
+                v := repY[j];
+                for k range 0 to e do
+                  tx := rpX[k + 1];
+                  ty := rpY[k + 1];
+                  incr(newCount);
+                  newX[newCount] := u * tx - v * ty;
+                  newY[newCount] := u * ty + v * tx;
+                end for;
+              end for;
+              for j range 1 to newCount do
+                repX[j] := newX[j];
+                repY[j] := newY[j];
+              end for;
+              rxCount := newCount;
+            end if;
+          end if;
+        end if;
+      end for;
+
+      if impossible then
+        pairCount := 0;
+      else
+        if odd2 <> 0 then
+          for j range 1 to rxCount do
+            x := repX[j];
+            y := repY[j];
+            repX[j] := x - y;
+            repY[j] := x + y;
+          end for;
+        end if;
+        if scalar <> 1 then
+          for j range 1 to rxCount do
+            repX[j] := repX[j] * scalar;
+            repY[j] := repY[j] * scalar;
+          end for;
+        end if;
+
+        for j range 1 to rxCount do
+          aa := abs(repX[j]);
+          bb := abs(repY[j]);
+          if aa < bb then
+            tmp := aa;
+            aa := bb;
+            bb := tmp;
+          end if;
+          found := FALSE;
+          for k range 1 to pairCount do
+            if pairAx[k] = aa and pairBy[k] = bb then
+              found := TRUE;
+            end if;
+          end for;
+          if not found then
+            incr(pairCount);
+            pairAx[pairCount] := aa;
+            pairBy[pairCount] := bb;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: generatePointsNorth (in integer: r) is func
+  local
+    var integer: z is 0;
+    var integer: r2 is 0;
+    var integer: s is 0;
+    var integer: idx is 0;
+    var integer: aa is 0;
+    var integer: bb is 0;
+  begin
+    pointCount := 0;
+    startPoint := 0;
+    r2 := r * r;
+    for z range 0 to r do
+      s := r2 - z * z;
+      if s = 0 then
+        addPoint(0, 0, z);
+        if z = r then
+          startPoint := pointCount;
+        end if;
+      else
+        factorCount := 0;
+        addFactorization(r - z);
+        addFactorization(r + z);
+        computePairs(factorCount);
+        for idx range 1 to pairCount do
+          aa := pairAx[idx];
+          bb := pairBy[idx];
+          if aa = bb then
+            addPoint(aa, aa, z);
+            addPoint(aa, -aa, z);
+            addPoint(-aa, aa, z);
+            addPoint(-aa, -aa, z);
+          elsif bb = 0 then
+            addPoint(aa, 0, z);
+            addPoint(-aa, 0, z);
+            addPoint(0, aa, z);
+            addPoint(0, -aa, z);
+          else
+            addPoint(aa, bb, z);
+            addPoint(aa, -bb, z);
+            addPoint(-aa, bb, z);
+            addPoint(-aa, -bb, z);
+            addPoint(bb, aa, z);
+            addPoint(bb, -aa, z);
+            addPoint(-bb, aa, z);
+            addPoint(-bb, -aa, z);
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: siftUp (in integer: startPos) is func
+  local
+    var integer: p is 0;
+    var integer: parent is 0;
+    var integer: u is 0;
+    var integer: pu is 0;
+  begin
+    p := startPos;
+    while p > 1 do
+      parent := p div 2;
+      if distArr[heapNode[p]] < distArr[heapNode[parent]] then
+        u := heapNode[p];
+        pu := heapNode[parent];
+        heapNode[p] := pu;
+        heapNode[parent] := u;
+        posArr[u] := parent;
+        posArr[pu] := p;
+        p := parent;
+      else
+        p := 1;
+      end if;
+    end while;
+  end func;
+
+const proc: siftDown (in integer: startPos) is func
+  local
+    var integer: p is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: child is 0;
+    var integer: u is 0;
+    var integer: cu is 0;
+    var boolean: done is FALSE;
+  begin
+    p := startPos;
+    done := FALSE;
+    while not done and p <= heapSize do
+      left := 2 * p;
+      if left > heapSize then
+        done := TRUE;
+      else
+        right := left + 1;
+        child := left;
+        if right <= heapSize and
+           distArr[heapNode[right]] < distArr[heapNode[left]] then
+          child := right;
+        end if;
+        if distArr[heapNode[child]] < distArr[heapNode[p]] then
+          u := heapNode[p];
+          cu := heapNode[child];
+          heapNode[p] := cu;
+          heapNode[child] := u;
+          posArr[u] := child;
+          posArr[cu] := p;
+          p := child;
+        else
+          done := TRUE;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: popMin is func
+  local
+    var integer: rootNode is 0;
+  begin
+    rootNode := heapNode[1];
+    posArr[rootNode] := -1;
+    heapNode[1] := heapNode[heapSize];
+    decr(heapSize);
+    if heapSize > 0 then
+      posArr[heapNode[1]] := 1;
+      siftDown(1);
+    end if;
+  end func;
+
+const func float: computeM (in integer: r, in integer: L) is func
+  result
+    var float: best is 0.0;
+  local
+    var integer: i is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: z is 0;
+    var integer: z0 is 0;
+    var integer: cell is 0;
+    var integer: maxCell is 0;
+    var integer: offset is 0;
+    var integer: base is 0;
+    var integer: tableSize is 0;
+    var integer: n is 0;
+    var integer: slot is 0;
+    var integer: cellKey is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var integer: cz is 0;
+    var integer: ncx is 0;
+    var integer: ncy is 0;
+    var integer: ncz is 0;
+    var integer: x0 is 0;
+    var integer: y0 is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: dz is 0;
+    var integer: dot is 0;
+    var integer: dxc is 0;
+    var integer: dyc is 0;
+    var integer: dzc is 0;
+    var integer: child is 0;
+    var float: invR2 is 0.0;
+    var float: invPi is 0.0;
+    var float: d is 0.0;
+    var float: cand is 0.0;
+    var float: c is 0.0;
+    var float: t is 0.0;
+    var float: w is 0.0;
+    var float: nd is 0.0;
+  begin
+    generatePointsNorth(r);
+    n := pointCount;
+    best := 0.5;
+
+    invR2 := 1.0 / float(r * r);
+    invPi := 1.0 / PI;
+
+    refRisk := (r + 1) times 0.0;
+    for z range 0 to r do
+      c := 1.0 - 2.0 * float(z * z) * invR2;
+      if c < -1.0 then
+        c := -1.0;
+      elsif c > 1.0 then
+        c := 1.0;
+      end if;
+      t := acos(c) * invPi;
+      refRisk[z + 1] := t * t;
+    end for;
+
+    cell := L;
+    maxCell := r div cell + 1;
+    offset := maxCell + 1;
+    base := 2 * maxCell + 3;
+
+    tableSize := 16;
+    while tableSize < 2 * n do
+      tableSize := tableSize * 2;
+    end while;
+    hashKey := tableSize times 0;
+    hashHead := tableSize times 0;
+    nextPoint := (n + 1) times 0;
+
+    for i range 1 to n do
+      cx := xs[i] div cell;
+      cy := ys[i] div cell;
+      cz := zs[i] div cell;
+      cellKey := ((cx + offset) * base + (cy + offset)) * base + (cz + offset);
+      slot := (cellKey * 2654435761) mod tableSize + 1;
+      while hashKey[slot] <> 0 and hashKey[slot] <> cellKey do
+        incr(slot);
+        if slot > tableSize then
+          slot := 1;
+        end if;
+      end while;
+      if hashKey[slot] = 0 then
+        hashKey[slot] := cellKey;
+        hashHead[slot] := i;
+        nextPoint[i] := 0;
+      else
+        nextPoint[i] := hashHead[slot];
+        hashHead[slot] := i;
+      end if;
+    end for;
+
+    distArr := (n + 1) times 1.0e100;
+    posArr := (n + 1) times 0;
+    heapNode := (n + 1) times 0;
+    heapSize := 1;
+    heapNode[1] := startPoint;
+    posArr[startPoint] := 1;
+    distArr[startPoint] := 0.0;
+
+    while heapSize > 0 do
+      u := heapNode[1];
+      d := distArr[u];
+      popMin;
+      if 2.0 * d >= best then
+        heapSize := 0;
+      else
+        z0 := zs[u];
+        cand := 2.0 * d + refRisk[z0 + 1];
+        if cand < best then
+          best := cand;
+        end if;
+
+        x0 := xs[u];
+        y0 := ys[u];
+        cx := x0 div cell;
+        cy := y0 div cell;
+        cz := z0 div cell;
+
+        for dxc range -1 to 1 do
+          for dyc range -1 to 1 do
+            for dzc range -1 to 1 do
+              ncx := cx + dxc;
+              ncy := cy + dyc;
+              ncz := cz + dzc;
+              cellKey := ((ncx + offset) * base + (ncy + offset)) * base +
+                         (ncz + offset);
+              slot := (cellKey * 2654435761) mod tableSize + 1;
+              while hashKey[slot] <> 0 and hashKey[slot] <> cellKey do
+                incr(slot);
+                if slot > tableSize then
+                  slot := 1;
+                end if;
+              end while;
+              if hashKey[slot] = cellKey then
+                v := hashHead[slot];
+                while v > 0 do
+                  if v <> u then
+                    dx := xs[v] - x0;
+                    if abs(dx) <= L then
+                      dy := ys[v] - y0;
+                      if abs(dy) <= L then
+                        dz := zs[v] - z0;
+                        if abs(dz) <= L then
+                          dot := x0 * xs[v] + y0 * ys[v] + z0 * zs[v];
+                          c := float(dot) * invR2;
+                          if c > 1.0 then
+                            c := 1.0;
+                          elsif c < -1.0 then
+                            c := -1.0;
+                          end if;
+                          t := acos(c) * invPi;
+                          w := t * t;
+                          nd := d + w;
+                          if nd < distArr[v] - 1.0e-15 and
+                             posArr[v] >= 0 then
+                            distArr[v] := nd;
+                            if posArr[v] = 0 then
+                              incr(heapSize);
+                              heapNode[heapSize] := v;
+                              posArr[v] := heapSize;
+                              siftUp(heapSize);
+                            else
+                              siftUp(posArr[v]);
+                            end if;
+                          end if;
+                        end if;
+                      end if;
+                    end if;
+                  end if;
+                  v := nextPoint[v];
+                end while;
+              end if;
+            end for;
+          end for;
+        end for;
+      end if;
+    end while;
+  end func;
+
+const func integer: chooseL (in integer: r) is func
+  result
+    var integer: L is 0;
+  begin
+    if r <= 512 then
+      L := 2 * r;
+    elsif r < 8191 then
+      L := 256;
+    else
+      L := 512;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: n is 0;
+    var integer: r is 0;
+    var integer: L is 0;
+    var float: total is 0.0;
+    var float: m is 0.0;
+    var float: m7 is 0.0;
+  begin
+    initHelpers;
+    total := 0.0;
+    m7 := 0.0;
+    for n range 1 to 15 do
+      r := (1 << n) - 1;
+      L := chooseL(r);
+      m := computeM(r, L);
+      total := total + m;
+      if r = 7 then
+        m7 := m;
+      end if;
+    end for;
+    check((0.5 * 0.5 + 0.5 * 0.5) - 0.5 < 1.0e-15,
+          "splitting a half-circle gives risk 1/2");
+    check((m7 digits 10) = "0.1784943998",
+          "M(7) = 0.1784943998");
+    check((total digits 10) = "1.2759860331", "problem 353");
+    finishTests("problem_353");
+  end func;

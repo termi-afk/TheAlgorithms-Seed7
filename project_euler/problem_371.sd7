@@ -1,0 +1,66 @@
+(********************************************************************)
+(*  Licence Plates                                                  *)
+(*  Ported from: D:/code/_pe_ref/solvers/371.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func float: search (in integer: numPlates) is func
+  result
+    var float: answer is 0.0;
+  local
+    var integer: maxHave is 0;
+    var float: plates is 0.0;
+    var array float: have500 is 0 times 0.0;
+    var array float: no500 is 0 times 0.0;
+    var float: probDuplicate is 0.0;
+    var float: probZero is 0.0;
+    var float: prob500 is 0.0;
+    var float: probUnchanged is 0.0;
+    var integer: have is 0;
+    var float: probNew is 0.0;
+  begin
+    maxHave := numPlates div 2 - 1;
+    plates := float(numPlates);
+    have500 := (maxHave + 1) times 0.0;
+    no500 := (maxHave + 1) times 0.0;
+
+    probDuplicate := float(maxHave) / plates;
+    probZero := 1.0 / plates;
+    prob500 := 1.0 / plates;
+    probUnchanged := probDuplicate + probZero;
+
+    have500[maxHave + 1] := 1.0 / (1.0 - probUnchanged);
+    no500[maxHave + 1] := (1.0 + prob500 * have500[maxHave + 1]) /
+                           (1.0 - probUnchanged);
+
+    if maxHave > 0 then
+      for have range maxHave - 1 downto 0 do
+        probNew := float(numPlates - 2 * have - 2) / plates;
+        probDuplicate := float(have) / plates;
+        probUnchanged := probDuplicate + probZero;
+        have500[have + 1] := (1.0 + probNew * have500[have + 2]) /
+                             (1.0 - probUnchanged);
+        no500[have + 1] := (1.0 + prob500 * have500[have + 1] +
+                            probNew * no500[have + 2]) /
+                           (1.0 - probUnchanged);
+      end for;
+    end if;
+
+    answer := no500[1];
+  end func;
+
+const func float: solve is func
+  result
+    var float: answer is 0.0;
+  begin
+    answer := search(1000);
+  end func;
+
+const proc: main is func
+  begin
+    check((solve digits 8) = "40.66368097", "problem 371");
+    finishTests("problem_371");
+  end func;

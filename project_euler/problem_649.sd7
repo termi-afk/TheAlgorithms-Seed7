@@ -1,0 +1,201 @@
+(********************************************************************)
+(*  Low-Prime Chessboard Nim                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_649      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+
+(*  xor of two values in 0 .. 7  *)
+const func integer: xorSmall (in integer: x, in integer: y) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: bit is 0;
+    var integer: place is 1;
+  begin
+    for bit range 0 to 2 do
+      if (x div place) mod 2 <> (y div place) mod 2 then
+        r +:= place;
+      end if;
+      place *:= 2;
+    end for;
+  end func;
+
+(*  Add the bit for value g to mask (set semantics, no double count).  *)
+const proc: addBit (inout integer: mask, in integer: g) is func
+  begin
+    if mask div (2 ** g) mod 2 = 0 then
+      mask +:= 1 << g;
+    end if;
+  end func;
+
+(*  mex of the set of values encoded in the bits of mask  *)
+const func integer: mexOf (in integer: mask) is func
+  result
+    var integer: m is 0;
+  begin
+    while mask div (2 ** m) mod 2 = 1 do
+      incr(m);
+    end while;
+  end func;
+
+(*  freq[g + 1] = number of positions with Grundy number g
+    for the 1D subtraction game with moves 2, 3, 5, 7.  *)
+const func array integer: heapGrundyFrequencies (in integer: n) is func
+  result
+    var array integer: freq is 5 times 0;
+  local
+    var array integer: ring is 8 times 0;
+    var integer: t is 0;
+    var integer: mask is 0;
+    var integer: g is 0;
+    var integer: limit is 0;
+    var integer: last is 0;
+  begin
+    if n > 0 then
+      limit := n;
+      if limit > 7 then
+        limit := 7;
+      end if;
+      for t range 0 to limit - 1 do
+        mask := 0;
+        if t >= 2 then
+          addBit(mask, ring[(t - 2) mod 8 + 1]);
+        end if;
+        if t >= 3 then
+          addBit(mask, ring[(t - 3) mod 8 + 1]);
+        end if;
+        if t >= 5 then
+          addBit(mask, ring[(t - 5) mod 8 + 1]);
+        end if;
+        if t >= 7 then
+          addBit(mask, ring[(t - 7) mod 8 + 1]);
+        end if;
+        g := mexOf(mask);
+        ring[t mod 8 + 1] := g;
+        freq[g + 1] +:= 1;
+      end for;
+      last := n - 1;
+      for t range 7 to last do
+        mask := 0;
+        addBit(mask, ring[(t - 2) mod 8 + 1]);
+        addBit(mask, ring[(t - 3) mod 8 + 1]);
+        addBit(mask, ring[(t - 5) mod 8 + 1]);
+        addBit(mask, ring[(t - 7) mod 8 + 1]);
+        g := mexOf(mask);
+        ring[t mod 8 + 1] := g;
+        freq[g + 1] +:= 1;
+      end for;
+    end if;
+  end func;
+
+(*  a[k + 1] = number of squares on an n x n board whose single-coin
+    nimber is k.  *)
+const func array integer: boardNimberCounts (in integer: n) is func
+  result
+    var array integer: a is 8 times 0;
+  local
+    var array integer: f is 5 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    f := heapGrundyFrequencies(n);
+    for i range 0 to 4 do
+      for j range 0 to 4 do
+        a[xorSmall(i, j) + 1] +:= f[i + 1] * f[j + 1];
+      end for;
+    end for;
+  end func;
+
+const func array integer: xorConvolve (in array integer: u,
+                                      in array integer: v) is func
+  result
+    var array integer: w is 8 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    for i range 0 to 7 do
+      if u[i + 1] <> 0 then
+        for j range 0 to 7 do
+          if v[j + 1] <> 0 then
+            w[xorSmall(i, j) + 1] :=
+              (w[xorSmall(i, j) + 1] + u[i + 1] * v[j + 1]) mod MOD;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array integer: xorPower (in array integer: base,
+                                   in integer: exponent) is func
+  result
+    var array integer: res is 8 times 0;
+  local
+    var array integer: b is 8 times 0;
+    var integer: e is 0;
+  begin
+    res[1] := 1;
+    b := base;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        res := xorConvolve(res, b);
+      end if;
+      b := xorConvolve(b, b);
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        r := (r * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: mMod (in integer: n, in integer: c) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: a is 8 times 0;
+    var array integer: dist is 8 times 0;
+    var integer: total is 0;
+    var integer: losing is 0;
+    var integer: i is 0;
+    var integer: sq is 0;
+  begin
+    a := boardNimberCounts(n);
+    for i range 1 to 8 do
+      a[i] := a[i] mod MOD;
+    end for;
+    dist := xorPower(a, c);
+    losing := dist[1];
+    sq := (n mod MOD) * (n mod MOD) mod MOD;
+    total := powMod(sq, c, MOD);
+    answer := (total - losing + MOD) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(mMod(3, 1) = 4, "M(3, 1) = 4");
+    check(mMod(3, 2) = 40, "M(3, 2) = 40");
+    check(mMod(9, 3) = 450304, "M(9, 3) = 450304");
+    check(mMod(10000019, 100) = 924668016, "problem 649");
+    finishTests("problem_649");
+  end func;

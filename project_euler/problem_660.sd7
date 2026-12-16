@@ -1,0 +1,600 @@
+(********************************************************************)
+(*  Pandigital Triangles                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_660     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* Per-base precomputed data, indexed by base 9 .. 18. *)
+var array integer: limitArr is 19 times 0;
+var array array integer: powTable is 19 times 0 times 0;
+var array integer: comboCount is 19 times 0;
+var array array integer: comboDa is 19 times 40 times 0;
+var array array integer: comboDb is 19 times 40 times 0;
+var array array integer: comboDc is 19 times 40 times 0;
+var array integer: modM is 19 times 0;
+var array integer: targetVal is 19 times 0;
+var array array bitset: t1Arr is 19 times 0 times {};
+var array array bitset: t2Arr is 19 times 0 times {};
+var array array bitset: t3Arr is 19 times 0 times {};
+var array array bitset: t3zArr is 19 times 0 times {};
+
+const func integer: gcdInt (in integer: m0, in integer: n0) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: t is 0;
+  begin
+    m := m0;
+    n := n0;
+    while n <> 0 do
+      t := m mod n;
+      m := n;
+      n := t;
+    end while;
+    g := m;
+  end func;
+
+(* Modular inverse of valueA modulo modulus (assumes gcd is 1). *)
+const func integer: modInv (in integer: valueA, in integer: modulus) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: x0 is 0;
+    var integer: x1 is 0;
+    var integer: q is 0;
+    var integer: tmp is 0;
+  begin
+    aa := valueA;
+    bb := modulus;
+    x0 := 1;
+    x1 := 0;
+    while bb <> 0 do
+      q := aa div bb;
+      tmp := aa - q * bb;
+      aa := bb;
+      bb := tmp;
+      tmp := x0 - q * x1;
+      x0 := x1;
+      x1 := tmp;
+    end while;
+    res := x0 mod modulus;
+  end func;
+
+const func integer: ceilDiv (in integer: aa, in integer: bb) is
+  return (aa + bb - 1) div bb;
+
+const func array integer: toBaseDigits (in integer: x0, in integer: base) is func
+  result
+    var array integer: digits is 0 times 0;
+  local
+    var integer: x is 0;
+    var array integer: rev is 0 times 0;
+    var integer: i is 0;
+  begin
+    x := x0;
+    while x > 0 do
+      rev &:= x mod base;
+      x := x div base;
+    end while;
+    for i range length(rev) downto 1 do
+      digits &:= rev[i];
+    end for;
+  end func;
+
+(* Slow, clear 120-degree pandigital checker (used for the statement example). *)
+const func boolean: isPandigitalTriangle (in integer: sideA, in integer: sideB,
+    in integer: sideC, in integer: base) is func
+  result
+    var boolean: ok is FALSE;
+  local
+    var integer: large is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var bitset: seen is {};
+    var integer: cnt is 0;
+    var array integer: sides is 0 times 0;
+    var array integer: ds is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: d is 0;
+  begin
+    large := max(sideA, max(sideB, sideC));
+    if large = sideA then
+      x := sideB;
+      y := sideC;
+    elsif large = sideB then
+      x := sideA;
+      y := sideC;
+    else
+      x := sideA;
+      y := sideB;
+    end if;
+    if large * large = x * x + y * y + x * y then
+      sides := 0 times 0;
+      sides &:= sideA;
+      sides &:= sideB;
+      sides &:= sideC;
+      seen := {};
+      cnt := 0;
+      ok := TRUE;
+      for i range 1 to 3 do
+        ds := toBaseDigits(sides[i], base);
+        for j range 1 to length(ds) do
+          d := ds[j];
+          if d in seen then
+            ok := FALSE;
+          end if;
+          incl(seen, d);
+          incr(cnt);
+        end for;
+      end for;
+      ok := ok and cnt = base and card(seen) = base;
+    end if;
+  end func;
+
+(* Digit-bitmask tables for fixed-length chunks of a given base. *)
+const proc: precomputeTables (in integer: base) is func
+  local
+    var integer: b2 is 0;
+    var integer: b3 is 0;
+    var integer: v is 0;
+    var integer: d0 is 0;
+    var integer: d1 is 0;
+    var integer: d2 is 0;
+    var integer: r is 0;
+  begin
+    b2 := base * base;
+    b3 := b2 * base;
+
+    t1Arr[base] := base times {};
+    for v range 0 to base - 1 do
+      incl(t1Arr[base][v + 1], v);
+    end for;
+
+    t2Arr[base] := b2 times {};
+    for v range base to b2 - 1 do
+      d0 := v div base;
+      d1 := v - d0 * base;
+      if d0 <> d1 then
+        incl(t2Arr[base][v + 1], d0);
+        incl(t2Arr[base][v + 1], d1);
+      end if;
+    end for;
+
+    t3Arr[base] := b3 times {};
+    for v range b2 to b3 - 1 do
+      d0 := v div b2;
+      r := v - d0 * b2;
+      d1 := r div base;
+      d2 := r - d1 * base;
+      if d0 <> d1 and d0 <> d2 and d1 <> d2 then
+        incl(t3Arr[base][v + 1], d0);
+        incl(t3Arr[base][v + 1], d1);
+        incl(t3Arr[base][v + 1], d2);
+      end if;
+    end for;
+
+    t3zArr[base] := b3 times {};
+    for v range 0 to b3 - 1 do
+      d0 := v div b2;
+      r := v - d0 * b2;
+      d1 := r div base;
+      d2 := r - d1 * base;
+      if d0 <> d1 and d0 <> d2 and d1 <> d2 then
+        incl(t3zArr[base][v + 1], d0);
+        incl(t3zArr[base][v + 1], d1);
+        incl(t3zArr[base][v + 1], d2);
+      end if;
+    end for;
+  end func;
+
+(* Digit mask of x assuming exactly d base-'base' digits; {} when invalid. *)
+const func bitset: maskFixedLen (in integer: x, in integer: d,
+    in integer: base) is func
+  result
+    var bitset: res is {};
+  local
+    var integer: hi is 0;
+    var integer: lo is 0;
+    var integer: b3 is 0;
+    var bitset: mh is {};
+    var bitset: ml is {};
+  begin
+    if d = 1 then
+      res := t1Arr[base][x + 1];
+    elsif d = 2 then
+      res := t2Arr[base][x + 1];
+    elsif d = 3 then
+      res := t3Arr[base][x + 1];
+    else
+      b3 := base * base * base;
+      hi := x div b3;
+      lo := x - hi * b3;
+      if d = 4 then
+        mh := t1Arr[base][hi + 1];
+        ml := t3zArr[base][lo + 1];
+      elsif d = 5 then
+        mh := t2Arr[base][hi + 1];
+        ml := t3zArr[base][lo + 1];
+      else
+        mh := t3Arr[base][hi + 1];
+        ml := t3zArr[base][lo + 1];
+      end if;
+      if mh <> {} and ml <> {} and (mh & ml) = {} then
+        res := mh | ml;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve660 is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: sums is 19 times 0;
+    var array integer: powArr is 0 times 0;
+    var integer: base is 0;
+    var integer: digitMax is 0;
+    var integer: p is 0;
+    var integer: i is 0;
+    var integer: da is 0;
+    var integer: db is 0;
+    var integer: dc is 0;
+    var integer: cnt is 0;
+    var integer: maxA is 0;
+    var integer: maxM is 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: nmax is 0;
+    var integer: mm is 0;
+    var integer: disc is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: s18 is 0;
+    var integer: step18 is 0;
+    var integer: lft is 0;
+    var integer: rgt is 0;
+    var integer: l2 is 0;
+    var integer: r2 is 0;
+    var integer: l3 is 0;
+    var integer: r3 is 0;
+    var integer: k is 0;
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: cc is 0;
+    var integer: incA is 0;
+    var integer: incB is 0;
+    var integer: incC is 0;
+    var integer: hi is 0;
+    var integer: lo is 0;
+    var bitset: ma is {};
+    var bitset: mb is {};
+    var bitset: mc is {};
+    var bitset: ml is {};
+    var bitset: full18 is {};
+    var integer: m18 is 0;
+    var integer: pow18_5 is 0;
+    var integer: pow18_6 is 0;
+    var integer: b3_18 is 0;
+    var integer: startBase is 0;
+    var integer: sVal is 0;
+    var integer: gg is 0;
+    var integer: kStep is 0;
+    var integer: residue is 0;
+    var integer: rem is 0;
+    var integer: invs is 0;
+    var integer: targ is 0;
+    var integer: baseMod is 0;
+    var array bitset: t1_18 is 0 times {};
+    var array bitset: t2_18 is 0 times {};
+    var array bitset: t3_18 is 0 times {};
+    var array bitset: t3z_18 is 0 times {};
+  begin
+    (* Precompute per-base settings for 9 .. 18. *)
+    for base range 9 to 18 do
+      digitMax := (base + 2) div 3;
+      p := 1;
+      for i range 1 to digitMax do
+        p *:= base;
+      end for;
+      limitArr[base] := p - 1;
+
+      powArr := 0 times 0;
+      p := 1;
+      for i range 0 to digitMax + 1 do
+        powArr &:= p;
+        p *:= base;
+      end for;
+      (* powTable[base][i + 1] = base^i *)
+      powTable[base] := 0 times 0;
+      for i range 0 to digitMax + 1 do
+        powTable[base] &:= powArr[i + 1];
+      end for;
+
+      cnt := 0;
+      for da range 1 to digitMax do
+        for db range 1 to digitMax do
+          dc := base - da - db;
+          if dc >= 1 and dc <= digitMax then
+            incr(cnt);
+            comboDa[base][cnt] := da;
+            comboDb[base][cnt] := db;
+            comboDc[base][cnt] := dc;
+          end if;
+        end for;
+      end for;
+      comboCount[base] := cnt;
+
+      modM[base] := base - 1;
+      if base mod 2 = 0 then
+        targetVal[base] := 0;
+      else
+        targetVal[base] := (base - 1) div 2;
+      end if;
+      precomputeTables(base);
+    end for;
+
+    (* Local copies of the base-18 data (dominant workload). *)
+    t1_18 := t1Arr[18];
+    t2_18 := t2Arr[18];
+    t3_18 := t3Arr[18];
+    t3z_18 := t3zArr[18];
+    b3_18 := 18 * 18 * 18;
+    m18 := 17;
+    pow18_5 := 18 ** 5;
+    pow18_6 := 18 ** 6;
+    full18 := {};
+    for i range 0 to 17 do
+      incl(full18, i);
+    end for;
+
+    maxA := limitArr[18];
+    maxM := sqrt(maxA) + 2;
+
+    for m range 2 to maxM - 1 do
+      disc := 4 * maxA - 3 * m * m;
+      if disc > 0 then
+        nmax := (-m + sqrt(disc)) div 2;
+        if nmax >= m then
+          nmax := m - 1;
+        end if;
+        mm := m * m;
+        n := 1;
+        while n <= nmax do
+          a := mm + m * n + n * n;
+          if a > maxA then
+            n := nmax + 1;
+          else
+            if (m - n) mod 3 <> 0 and gcdInt(m, n) = 1 then
+              b := 2 * m * n + n * n;
+              c := mm - n * n;
+
+              if a <= limitArr[15] then
+                startBase := 9;
+              elsif a <= limitArr[16] then
+                startBase := 16;
+              elsif a <= limitArr[17] then
+                startBase := 17;
+              else
+                startBase := 18;
+              end if;
+
+              (* Base 18: three 6-digit sides, modulus 17 is prime. *)
+              s18 := (a + b + c) mod m18;
+              if s18 = 0 then
+                step18 := 1;
+              else
+                step18 := 17;
+              end if;
+
+              lft := ceilDiv(pow18_5, a);
+              rgt := (pow18_6 - 1) div a;
+              l2 := ceilDiv(pow18_5, b);
+              r2 := (pow18_6 - 1) div b;
+              if l2 > lft then
+                lft := l2;
+              end if;
+              if r2 < rgt then
+                rgt := r2;
+              end if;
+              if lft <= rgt then
+                l3 := ceilDiv(pow18_5, c);
+                r3 := (pow18_6 - 1) div c;
+                if l3 > lft then
+                  lft := l3;
+                end if;
+                if r3 < rgt then
+                  rgt := r3;
+                end if;
+                if lft <= rgt then
+                  if lft < 1 then
+                    lft := 1;
+                  end if;
+                  if step18 = 1 then
+                    k := lft;
+                    aa := a * k;
+                    bb := b * k;
+                    cc := c * k;
+                    incA := a;
+                    incB := b;
+                    incC := c;
+                  else
+                    k := ((lft + 16) div 17) * 17;
+                    aa := a * k;
+                    bb := b * k;
+                    cc := c * k;
+                    incA := a * 17;
+                    incB := b * 17;
+                    incC := c * 17;
+                  end if;
+                  while k <= rgt do
+                    hi := aa div b3_18;
+                    ma := t3_18[hi + 1];
+                    if ma <> {} then
+                      lo := aa - hi * b3_18;
+                      ml := t3z_18[lo + 1];
+                      if ml <> {} and (ma & ml) = {} then
+                        ma := ma | ml;
+                        hi := bb div b3_18;
+                        mb := t3_18[hi + 1];
+                        if mb <> {} then
+                          lo := bb - hi * b3_18;
+                          ml := t3z_18[lo + 1];
+                          if ml <> {} and (mb & ml) = {} then
+                            mb := mb | ml;
+                            if (ma & mb) = {} then
+                              hi := cc div b3_18;
+                              mc := t3_18[hi + 1];
+                              if mc <> {} then
+                                lo := cc - hi * b3_18;
+                                ml := t3z_18[lo + 1];
+                                if ml <> {} and (mc & ml) = {} then
+                                  mc := mc | ml;
+                                  if (ma & mc) = {} and (mb & mc) = {} and
+                                      (ma | mb | mc) = full18 then
+                                    sums[18] +:= aa;
+                                  end if;
+                                end if;
+                              end if;
+                            end if;
+                          end if;
+                        end if;
+                      end if;
+                    end if;
+                    k +:= step18;
+                    aa +:= incA;
+                    bb +:= incB;
+                    cc +:= incC;
+                  end while;
+                end if;
+              end if;
+
+              (* Other bases 9 .. 17 when relevant for this triple. *)
+              for base range startBase to 17 do
+                if a <= limitArr[base] then
+                  baseMod := modM[base];
+                  targ := targetVal[base];
+                  sVal := (a + b + c) mod baseMod;
+                  kStep := 0;
+                  residue := 0;
+                  if base mod 2 = 0 then
+                    if sVal = 0 then
+                      kStep := 1;
+                    else
+                      gg := gcdInt(sVal, baseMod);
+                      kStep := baseMod div gg;
+                    end if;
+                  else
+                    if sVal = 0 then
+                      if targ = 0 then
+                        kStep := 1;
+                      end if;
+                    else
+                      gg := gcdInt(sVal, baseMod);
+                      if targ mod gg = 0 then
+                        kStep := baseMod div gg;
+                        invs := modInv((sVal div gg) mod kStep, kStep);
+                        residue := ((targ div gg) * invs) mod kStep;
+                      end if;
+                    end if;
+                  end if;
+                  if kStep > 0 then
+                    for i range 1 to comboCount[base] do
+                      da := comboDa[base][i];
+                      db := comboDb[base][i];
+                      dc := comboDc[base][i];
+                      lft := ceilDiv(powTable[base][da], a);
+                      rgt := (powTable[base][da + 1] - 1) div a;
+                      if lft <= rgt then
+                        l2 := ceilDiv(powTable[base][db], b);
+                        r2 := (powTable[base][db + 1] - 1) div b;
+                        if l2 <= r2 then
+                          if l2 > lft then
+                            lft := l2;
+                          end if;
+                          if r2 < rgt then
+                            rgt := r2;
+                          end if;
+                          if lft <= rgt then
+                            l3 := ceilDiv(powTable[base][dc], c);
+                            r3 := (powTable[base][dc + 1] - 1) div c;
+                            if l3 <= r3 then
+                              if l3 > lft then
+                                lft := l3;
+                              end if;
+                              if r3 < rgt then
+                                rgt := r3;
+                              end if;
+                              if lft <= rgt then
+                                if lft < 1 then
+                                  lft := 1;
+                                end if;
+                                if kStep = 1 then
+                                  k := lft;
+                                else
+                                  rem := lft mod kStep;
+                                  if rem <= residue then
+                                    k := lft + (residue - rem);
+                                  else
+                                    k := lft + (kStep - (rem - residue));
+                                  end if;
+                                end if;
+                                aa := a * k;
+                                bb := b * k;
+                                cc := c * k;
+                                incA := a * kStep;
+                                incB := b * kStep;
+                                incC := c * kStep;
+                                while k <= rgt do
+                                  ma := maskFixedLen(aa, da, base);
+                                  if ma <> {} then
+                                    mb := maskFixedLen(bb, db, base);
+                                    if mb <> {} and (ma & mb) = {} then
+                                      mc := maskFixedLen(cc, dc, base);
+                                      if mc <> {} and (ma & mc) = {} and
+                                          (mb & mc) = {} and
+                                          card(ma | mb | mc) = base then
+                                        sums[base] +:= aa;
+                                      end if;
+                                    end if;
+                                  end if;
+                                  k +:= kStep;
+                                  aa +:= incA;
+                                  bb +:= incB;
+                                  cc +:= incC;
+                                end while;
+                              end if;
+                            end if;
+                          end if;
+                        end if;
+                      end if;
+                    end for;
+                  end if;
+                end if;
+              end for;
+            end if;
+            incr(n);
+          end if;
+        end while;
+      end if;
+    end for;
+
+    total := 0;
+    for base range 9 to 18 do
+      total +:= sums[base];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(403 * 403 = 217 * 217 + 248 * 248 + 217 * 248, "example 120 degree");
+    check(isPandigitalTriangle(217, 248, 403, 9), "example 9-pandigital");
+    check(solve660 = 474766783, "problem 660");
+    finishTests("problem_660");
+  end func;

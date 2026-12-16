@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Paper-strip Game                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_306/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Number of winning starting positions for a strip of maxSquares
+ *  squares.  The Grundy values of the octal game 0.07 have zeros
+ *  at the sequence 1, 5, 9, 15, 21, 25, 29, 35, 39, 43, 55, 59, 63
+ *  and thereafter every multiple of 34 offset according to the
+ *  position mod 5 (see the reference solver).
+ *)
+const func integer: solve (in integer: maxSquares) is func
+  result
+    var integer: result is 0;
+  local
+    var array integer: initial is 13 times 0;
+    var array integer: last5 is 5 times 0;
+    var integer: numLost is 0;
+    var integer: current is 0;
+    var boolean: done is FALSE;
+  begin
+    initial[1] := 1;
+    initial[2] := 5;
+    initial[3] := 9;
+    initial[4] := 15;
+    initial[5] := 21;
+    initial[6] := 25;
+    initial[7] := 29;
+    initial[8] := 35;
+    initial[9] := 39;
+    initial[10] := 43;
+    initial[11] := 55;
+    initial[12] := 59;
+    initial[13] := 63;
+
+    numLost := 0;
+    while not done do
+      current := last5[(numLost mod 5) + 1] + 34;
+      if numLost < 13 then
+        current := initial[numLost + 1];
+      end if;
+      if current > maxSquares then
+        done := TRUE;
+      else
+        last5[(numLost mod 5) + 1] := current;
+        incr(numLost);
+      end if;
+    end while;
+    result := maxSquares - numLost;
+  end func;
+
+(**
+ *  Direct minimax check of small strips, used as an extra test of
+ *  the periodic pattern.
+ *)
+const func boolean: winning (in integer: squares, in integer: occupied) is func
+  result
+    var boolean: isWinning is FALSE;
+  local
+    var integer: pos is 0;
+    var integer: twoSquares is 0;
+    var boolean: found is FALSE;
+  begin
+    pos := 0;
+    while pos <= squares - 2 and not found do
+      twoSquares := 3 << pos;
+      if ((occupied >> pos) mod 4) = 0 then
+        if not winning(squares, occupied + twoSquares) then
+          isWinning := TRUE;
+          found := TRUE;
+        end if;
+      end if;
+      incr(pos);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(5) = 3, "3 winning values for 1 <= n <= 5");
+    check(solve(50) = 40, "40 winning values for 1 <= n <= 50");
+    check(winning(1, 0) = FALSE, "n=1 is losing");
+    check(winning(2, 0) = TRUE, "n=2 is winning");
+    check(winning(3, 0) = TRUE, "n=3 is winning");
+    check(winning(4, 0) = TRUE, "n=4 is winning");
+    check(winning(5, 0) = FALSE, "n=5 is losing");
+    check(solve(1000000) = 852938, "problem 306");
+    finishTests("problem_306");
+  end func;

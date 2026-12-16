@@ -1,0 +1,128 @@
+(********************************************************************)
+(*  Range of Periodic Sequence                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_729      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+var integer: seqLen is 0;
+var array integer: seqA is 0 times 0;
+var float: rangeTotal is 0.0;
+var float: rangeComp is 0.0;
+
+const proc: addRange (in float: value) is func
+  local
+    var float: yv is 0.0;
+    var float: tv is 0.0;
+  begin
+    yv := value - rangeComp;
+    tv := rangeTotal + yv;
+    rangeComp := (tv - rangeTotal) - yv;
+    rangeTotal := tv;
+  end func;
+
+const proc: handleNecklace is func
+  local
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var float: dy is 0.0;
+    var float: s is 0.0;
+    var float: nextX is 0.0;
+    var integer: iter is 0;
+    var integer: i is 1;
+    var boolean: converged is FALSE;
+    var float: mn is 0.0;
+    var float: mx is 0.0;
+  begin
+    x := 0.0;
+    iter := 0;
+    while iter < 3 do
+      y := x;
+      dy := 1.0;
+      for i range 1 to seqLen do
+        s := sqrt(y * y + 4.0);
+        if seqA[i] = 0 then
+          dy := dy * 0.5 * (1.0 + y / s);
+          y := 0.5 * (y + s);
+        else
+          dy := dy * 0.5 * (1.0 - y / s);
+          y := 0.5 * (y - s);
+        end if;
+      end for;
+      nextX := x - (y - x) / (dy - 1.0);
+      converged := abs(nextX - x) <= 1.0E-15 * (1.0 + abs(nextX));
+      x := nextX;
+      if converged then
+        iter := 3;
+      else
+        incr(iter);
+      end if;
+    end while;
+    y := x;
+    mn := y;
+    mx := y;
+    for i range 1 to seqLen - 1 do
+      s := sqrt(y * y + 4.0);
+      if seqA[i] = 0 then
+        y := 0.5 * (y + s);
+      else
+        y := 0.5 * (y - s);
+      end if;
+      if y < mn then
+        mn := y;
+      end if;
+      if y > mx then
+        mx := y;
+      end if;
+    end for;
+    addRange(flt(seqLen) * (mx - mn));
+  end func;
+
+const proc: necklaceRec (in integer: t, in integer: p) is func
+  begin
+    if t > seqLen then
+      if p = seqLen then
+        handleNecklace;
+      end if;
+    elsif t = p then
+      seqA[t] := 0;
+      necklaceRec(t + 1, p);
+      seqA[t] := 1;
+      necklaceRec(t + 1, t);
+    else
+      seqA[t] := seqA[t - p];
+      necklaceRec(t + 1, p);
+      if seqA[t - p] = 0 then
+        seqA[t] := 1;
+        necklaceRec(t + 1, t);
+      end if;
+    end if;
+  end func;
+
+const func float: sumRangesUpto (in integer: p) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: n is 2;
+  begin
+    rangeTotal := 0.0;
+    rangeComp := 0.0;
+    for n range 2 to p do
+      seqLen := n;
+      seqA := n + 1 times 0;
+      necklaceRec(1, 1);
+    end for;
+    total := rangeTotal;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(sumRangesUpto(2) - 2.8284) < 0.00005, "S(2) = 2.8284");
+    check(abs(sumRangesUpto(3) - 14.6461) < 0.00005, "S(3) = 14.6461");
+    check(abs(sumRangesUpto(5) - 124.1056) < 0.00005, "S(5) = 124.1056");
+    check(round(sumRangesUpto(25) * 10000.0) = 3088963742502, "problem 729");
+    finishTests("problem_729");
+  end func;

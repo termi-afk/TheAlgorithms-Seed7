@@ -1,0 +1,191 @@
+(********************************************************************)
+(*  Tidying Up A                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_253      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: MEMO_SIZE is 1 << 19;
+
+var array string: memoKeys is MEMO_SIZE times "";
+var array float: memoVals is MEMO_SIZE times 0.0;
+
+const func integer: keyHash (in string: mkey) is func
+  result
+    var integer: h is 0;
+  local
+    var integer: i is 0;
+  begin
+    h := 5381;
+    for i range 1 to length(mkey) do
+      h := (h * 33 + ord(mkey[i])) mod MEMO_SIZE;
+    end for;
+  end func;
+
+const proc: insertVal (inout array integer: arr, inout integer: alen,
+                       in integer: v) is func
+  local
+    var integer: p is 0;
+  begin
+    p := alen + 1;
+    while p > 1 and arr[p - 1] > v do
+      arr[p] := arr[p - 1];
+      decr(p);
+    end while;
+    arr[p] := v;
+    incr(alen);
+  end func;
+
+const func float: expectedMax (in array integer: state,
+                               in integer: stateLen,
+                               in integer: best) is func
+  result
+    var float: res is 0.0;
+  local
+    var integer: pos is 0;
+    var string: mkey is "";
+    var boolean: found is FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: segLen is 0;
+    var integer: count is 0;
+    var integer: remainingPieces is 0;
+    var integer: baseLen is 0;
+    var array integer: base is 45 times 0;
+    var array integer: nextState is 45 times 0;
+    var integer: nextLen is 0;
+    var integer: nextBest is 0;
+    var float: total is 0.0;
+    var integer: rest is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: mult is 0;
+  begin
+    if stateLen = 0 then
+      res := float(best);
+    else
+      mkey := "";
+      for i range 1 to stateLen do
+        mkey &:= chr(state[i]);
+      end for;
+      mkey := mkey & "#" & str(best);
+
+      pos := keyHash(mkey);
+      while memoKeys[pos] <> "" and memoKeys[pos] <> mkey do
+        pos := (pos + 1) mod MEMO_SIZE;
+      end while;
+      if memoKeys[pos] = mkey then
+        res := memoVals[pos];
+        found := TRUE;
+      end if;
+
+      if not found then
+        remainingPieces := 0;
+        for i range 1 to stateLen do
+          remainingPieces +:= state[i];
+        end for;
+
+        total := 0.0;
+        i := 1;
+        while i <= stateLen do
+          segLen := state[i];
+          j := i + 1;
+          while j <= stateLen and state[j] = segLen do
+            incr(j);
+          end while;
+          count := j - i;
+
+          (* base = state with one copy of segLen removed *)
+          baseLen := 0;
+          for p range 1 to stateLen do
+            if p <> i then
+              incr(baseLen);
+              base[baseLen] := state[p];
+            end if;
+          end for;
+
+          if segLen = 1 then
+            for p range 1 to baseLen do
+              nextState[p] := base[p];
+            end for;
+            nextLen := baseLen;
+            nextBest := best;
+            if nextLen > nextBest then
+              nextBest := nextLen;
+            end if;
+            total +:= float(count) *
+                      expectedMax(nextState, nextLen, nextBest);
+          else
+            rest := segLen - 1;
+
+            (* place at an end: one segment of length segLen-1 *)
+            for p range 1 to baseLen do
+              nextState[p] := base[p];
+            end for;
+            nextLen := baseLen;
+            insertVal(nextState, nextLen, rest);
+            nextBest := best;
+            if nextLen > nextBest then
+              nextBest := nextLen;
+            end if;
+            total +:= float(2 * count) *
+                      expectedMax(nextState, nextLen, nextBest);
+
+            (* place inside: split into left and right pieces *)
+            for left range 1 to rest div 2 do
+              right := rest - left;
+              if left = right then
+                mult := 1;
+              else
+                mult := 2;
+              end if;
+              for p range 1 to baseLen do
+                nextState[p] := base[p];
+              end for;
+              nextLen := baseLen;
+              insertVal(nextState, nextLen, left);
+              insertVal(nextState, nextLen, right);
+              nextBest := best;
+              if nextLen > nextBest then
+                nextBest := nextLen;
+              end if;
+              total +:= float(mult * count) *
+                        expectedMax(nextState, nextLen, nextBest);
+            end for;
+          end if;
+
+          i := j;
+        end while;
+
+        res := total / float(remainingPieces);
+
+        (* insert into memo table (re-probe because recursion may have filled slot) *)
+        pos := keyHash(mkey);
+        while memoKeys[pos] <> "" and memoKeys[pos] <> mkey do
+          pos := (pos + 1) mod MEMO_SIZE;
+        end while;
+        memoKeys[pos] := mkey;
+        memoVals[pos] := res;
+      end if;
+    end if;
+  end func;
+
+const func string: solve253 (in integer: n) is func
+  result
+    var string: answer is "";
+  local
+    var array integer: start is 1 times 0;
+  begin
+    start[1] := n;
+    answer := expectedMax(start, 1, 1) digits 6;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve253(10) = "3.400732", "n=10 average");
+    check(solve253(40) = "11.492847", "problem 253");
+    finishTests("problem_253");
+  end func;

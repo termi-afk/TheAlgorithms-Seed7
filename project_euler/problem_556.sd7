@@ -1,0 +1,196 @@
+(********************************************************************)
+(*  Squarefree Gaussian Integers                                    *)
+(*  Ported from reference solver 556.py                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  Precompute prefixF[m] = sum_{k<=m} F(k), where F is the aggregated
+ *  Gaussian Moebius function by norm, and A_small[x] = number of nonzero
+ *  integer pairs (a,b) with a^2 + b^2 <= x.                              *)
+const proc: precompute (in integer: limit,
+    inout array integer: prefixF, inout array integer: A_small) is func
+  local
+    var array integer: spf is 0 times 0;
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: n is 0;
+    var integer: p is 0;
+    var integer: rest is 0;
+    var integer: e is 0;
+    var integer: coef is 0;
+    var integer: base is 0;
+  begin
+    spf := [0 .. limit] times 0;
+    prefixF := [0 .. limit] times 0;
+    A_small := [0 .. limit] times 0;
+
+    spf[0] := 1;
+    spf[1] := 1;
+
+    r := sqrt(limit);
+    if r >= 2 then
+      for i range 2 to r do
+        if spf[i] = 0 then
+          spf[i] := i;
+          j := i * i;
+          while j <= limit do
+            if spf[j] = 0 then
+              spf[j] := i;
+            end if;
+            j +:= i;
+          end while;
+        end if;
+      end for;
+    end if;
+
+    for i range 2 to limit do
+      if spf[i] = 0 then
+        spf[i] := i;
+      end if;
+    end for;
+
+    prefixF[1] := 1;
+    A_small[1] := 4;
+
+    for n range 2 to limit do
+      p := spf[n];
+      rest := n div p;
+      e := 1;
+      while rest mod p = 0 do
+        rest := rest div p;
+        incr(e);
+      end while;
+
+      (*  Aggregated Gaussian Moebius by norm  *)
+      coef := 0;
+      if p = 2 then
+        if e = 1 then
+          coef := -1;
+        end if;
+      elsif p mod 4 = 1 then
+        if e = 1 then
+          coef := -2;
+        elsif e = 2 then
+          coef := 1;
+        end if;
+      else
+        if e = 2 then
+          coef := -1;
+        end if;
+      end if;
+      if coef = 0 then
+        prefixF[n] := 0;
+      else
+        prefixF[n] := prefixF[rest] * coef;
+      end if;
+
+      (*  r2(n): number of ordered signed representations as a^2 + b^2  *)
+      base := A_small[rest];
+      if base = 0 then
+        A_small[n] := 0;
+      elsif p = 2 then
+        A_small[n] := base;
+      elsif p mod 4 = 1 then
+        A_small[n] := base * (e + 1);
+      else
+        if e mod 2 = 1 then
+          A_small[n] := 0;
+        else
+          A_small[n] := base;
+        end if;
+      end if;
+    end for;
+
+    (*  Turn F and r2 into prefix sums in place  *)
+    for i range 2 to limit do
+      prefixF[i] +:= prefixF[i - 1];
+    end for;
+    for i range 2 to limit do
+      A_small[i] +:= A_small[i - 1];
+    end for;
+  end func;
+
+(*  Exact count of nonzero integer lattice points with a^2 + b^2 <= x  *)
+const func integer: latticePointsNonzero (in integer: x) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: R is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: s is 0;
+  begin
+    if x > 0 then
+      R := sqrt(x);
+      b := R;
+      bb := b * b;
+      s := 0;
+      for a range 1 to R do
+        aa := a * a;
+        while aa + bb > x do
+          decr(b);
+          bb := b * b;
+        end while;
+        s +:= b;
+      end for;
+      total := 4 * s + 4 * R;
+    end if;
+  end func;
+
+const func integer: computeF (in integer: n, in array integer: prefixF,
+    in array integer: A_small, in integer: smallLimit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: M is 0;
+    var integer: m is 0;
+    var integer: x is 0;
+    var integer: m2 is 0;
+    var integer: sumF is 0;
+    var integer: A is 0;
+  begin
+    M := sqrt(n);
+    m := 1;
+    while m <= M do
+      x := n div (m * m);
+      m2 := sqrt(n div x);
+      if m2 > M then
+        m2 := M;
+      end if;
+      sumF := prefixF[m2] - prefixF[m - 1];
+      if sumF <> 0 then
+        if x <= smallLimit then
+          A := A_small[x];
+        else
+          A := latticePointsNonzero(x);
+        end if;
+        total +:= sumF * A;
+      end if;
+      m := m2 + 1;
+    end while;
+    total := total div 4;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: prefixF is 0 times 0;
+    var array integer: A_small is 0 times 0;
+  begin
+    precompute(10000000, prefixF, A_small);
+    check(computeF(10, prefixF, A_small, 10000000) = 7,
+          "example f(10)=7");
+    check(computeF(100, prefixF, A_small, 10000000) = 54,
+          "example f(10^2)=54");
+    check(computeF(10000, prefixF, A_small, 10000000) = 5218,
+          "example f(10^4)=5218");
+    check(computeF(100000000, prefixF, A_small, 10000000) = 52126906,
+          "example f(10^8)=52126906");
+    check(computeF(100000000000000, prefixF, A_small, 10000000) =
+          52126939292957, "problem 556");
+    finishTests("problem_556");
+  end func;

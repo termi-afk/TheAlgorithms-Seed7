@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  Piles of Plates                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_688      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(*
+ *  Integer square root of x (x >= 0), computed via float and corrected
+ *  exactly with integer arithmetic.
+ *)
+const func integer: intSqrt (in integer: x) is func
+  result
+    var integer: root is 0;
+  begin
+    root := trunc(sqrt(float(x)));
+    while root > 0 and root * root > x do
+      decr(root);
+    end while;
+    while (root + 1) * (root + 1) <= x do
+      incr(root);
+    end while;
+  end func;
+
+(*
+ *  Largest k with 1 + 2 + ... + k <= n  (k distinct positive pile sizes).
+ *)
+const func integer: kMaxForN (in integer: n) is func
+  result
+    var integer: k is 0;
+  begin
+    k := (intSqrt(8 * n + 1) - 1) div 2;
+  end func;
+
+(*
+ *  Maximum possible smallest pile when n plates form k distinct piles.
+ *)
+const func integer: f (in integer: n, in integer: k) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: b is 0;
+  begin
+    b := k * (k - 1) div 2;
+    if n > b then
+      value := (n - b) div k;
+      if value < 0 then
+        value := 0;
+      end if;
+    end if;
+  end func;
+
+(*
+ *  F(n) = sum_{k>=1} f(n,k).
+ *)
+const func integer: bigF (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 1;
+    var integer: km is 0;
+  begin
+    km := kMaxForN(n);
+    for k range 1 to km do
+      total +:= f(n, k);
+    end for;
+  end func;
+
+(*
+ *  S(N) = sum_{n<=N} F(n), exact O(sqrt(N)) formula:
+ *  S(N) = sum_k [ q*(N+1-b) - k*q*(q+1)/2 ],  q = (N-b) div k, b = k(k-1)/2.
+ *)
+const func integer: sFastExact (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 1;
+    var integer: km is 0;
+    var integer: t is 0;
+    var integer: q is 0;
+  begin
+    km := kMaxForN(n);
+    t := n;
+    for k range 1 to km do
+      q := t div k;
+      total +:= q * (t + 1) - k * q * (q + 1) div 2;
+      t -:= k;
+    end for;
+  end func;
+
+(*
+ *  S(N) modulo MOD, O(sqrt(N)) with incremental updates.
+ *)
+const func integer: sFastMod (in integer: n, in integer: modulus) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: inv2 is 0;
+    var integer: km is 0;
+    var integer: t is 0;
+    var integer: tMod is 0;
+    var integer: k is 1;
+    var integer: q is 0;
+    var integer: qMod is 0;
+    var integer: x is 0;
+    var integer: term1 is 0;
+    var integer: tri is 0;
+    var integer: term2 is 0;
+  begin
+    inv2 := (modulus + 1) div 2;
+    km := kMaxForN(n);
+    t := n;
+    tMod := n mod modulus;
+    while k <= km do
+      q := t div k;
+      qMod := q mod modulus;
+      x := tMod + 1;
+      if x >= modulus then
+        x -:= modulus;
+      end if;
+      term1 := (qMod * x) mod modulus;
+      tri := (qMod * (qMod + 1)) mod modulus;
+      tri := (tri * inv2) mod modulus;
+      term2 := (k * tri) mod modulus;
+      total +:= term1;
+      if total >= modulus then
+        total -:= modulus;
+      end if;
+      total -:= term2;
+      if total < 0 then
+        total +:= modulus;
+      end if;
+      t -:= k;
+      tMod -:= k;
+      if tMod < 0 then
+        tMod +:= modulus;
+      end if;
+      incr(k);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(f(10, 3) = 2, "f(10,3) = 2");
+    check(f(10, 5) = 0, "f(10,5) = 0");
+    check(bigF(100) = 275, "F(100) = 275");
+    check(sFastExact(100) = 12656, "S(100) = 12656");
+    check(sFastMod(10000000000000000, MOD) = 110941813, "problem 688");
+    finishTests("problem_688");
+  end func;

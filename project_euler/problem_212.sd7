@@ -1,0 +1,290 @@
+(********************************************************************)
+(*  Combined Volume of Cuboids                                      *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_212/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const func array integer: sortedUnique (in array integer: values) is func
+  result
+    var array integer: result is 0 times 0;
+  local
+    var array integer: sortedValues is 0 times 0;
+    var integer: index is 0;
+  begin
+    sortedValues := sort(values);
+    for index range 1 to length(sortedValues) do
+      if length(result) = 0 or
+         result[length(result)] <> sortedValues[index] then
+        result &:= [] (sortedValues[index]);
+      end if;
+    end for;
+  end func;
+
+const func integer: findIndex (in array integer: values,
+                               in integer: value) is func
+  result
+    var integer: index is 1;
+  begin
+    while index < length(values) and values[index] <> value do
+      incr(index);
+    end while;
+  end func;
+
+const func integer: index3 (in integer: x, in integer: y, in integer: z,
+                            in integer: strideX,
+                            in integer: strideY) is func
+  result
+    var integer: idx is 0;
+  begin
+    idx := (x - 1) * strideX + (y - 1) * strideY + z;
+  end func;
+
+(*
+ *  Exact union volume by splitting into 400x400x400 blocks and
+ *  summing the per-block union volume computed with coordinate
+ *  compression and a 3D difference array.
+ *)
+const func integer: unionVolume (in integer: count) is func
+  result
+    var integer: total is 0;
+  local
+    const integer: blockSize is 400;
+    const integer: numBlocks is 26;
+    const integer: modValue is 1000000;
+    var array array integer: blocks is 17576 times (0 times 0);
+    var array integer: ring is 55 times 0;
+    var array integer: six is 6 times 0;
+    var integer: k is 0;
+    var integer: seqVal is 0;
+    var integer: slot is 0;
+    var integer: pos is 0;
+    var integer: x0 is 0;
+    var integer: x1 is 0;
+    var integer: y0 is 0;
+    var integer: y1 is 0;
+    var integer: z0 is 0;
+    var integer: z1 is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: dz is 0;
+    var integer: bx0 is 0;
+    var integer: bx1 is 0;
+    var integer: by0 is 0;
+    var integer: by1 is 0;
+    var integer: bz0 is 0;
+    var integer: bz1 is 0;
+    var integer: bx is 0;
+    var integer: by is 0;
+    var integer: bz is 0;
+    var integer: xL is 0;
+    var integer: xR is 0;
+    var integer: yL is 0;
+    var integer: yR is 0;
+    var integer: zL is 0;
+    var integer: zR is 0;
+    var integer: rx0 is 0;
+    var integer: rx1 is 0;
+    var integer: ry0 is 0;
+    var integer: ry1 is 0;
+    var integer: rz0 is 0;
+    var integer: rz1 is 0;
+    var integer: blockIndex is 0;
+    var integer: blockNr is 0;
+    var array integer: cubs is 0 times 0;
+    var array integer: xs is 0 times 0;
+    var array integer: ys is 0 times 0;
+    var array integer: zs is 0 times 0;
+    var integer: nx is 0;
+    var integer: ny is 0;
+    var integer: nz is 0;
+    var integer: strideX is 0;
+    var integer: strideY is 0;
+    var array integer: diff is 0 times 0;
+    var integer: j is 0;
+    var integer: x0i is 0;
+    var integer: x1i is 0;
+    var integer: y0i is 0;
+    var integer: y1i is 0;
+    var integer: z0i is 0;
+    var integer: z1i is 0;
+    var integer: base is 0;
+    var integer: prev is 0;
+    var integer: i is 0;
+    var integer: m is 0;
+    var integer: dxi is 0;
+    var integer: dyk is 0;
+    var integer: dzm is 0;
+    var integer: area is 0;
+    var integer: run is 0;
+    var integer: vol is 0;
+  begin
+    for k range 1 to 6 * count do
+      slot := 1 + ((k - 1) mod 55);
+      if k <= 55 then
+        seqVal := (100003 - 200003 * k + 300007 * k * k * k) mod modValue;
+      else
+        seqVal := (ring[1 + ((k - 25) mod 55)] + ring[slot]) mod modValue;
+      end if;
+      ring[slot] := seqVal;
+
+      pos := 1 + ((k - 1) mod 6);
+      six[pos] := seqVal;
+
+      if pos = 6 then
+        x0 := six[1] mod 10000;
+        y0 := six[2] mod 10000;
+        z0 := six[3] mod 10000;
+        dx := 1 + (six[4] mod 399);
+        dy := 1 + (six[5] mod 399);
+        dz := 1 + (six[6] mod 399);
+        x1 := x0 + dx;
+        y1 := y0 + dy;
+        z1 := z0 + dz;
+
+        bx0 := x0 div blockSize;
+        bx1 := (x1 - 1) div blockSize;
+        by0 := y0 div blockSize;
+        by1 := (y1 - 1) div blockSize;
+        bz0 := z0 div blockSize;
+        bz1 := (z1 - 1) div blockSize;
+
+        for bx range bx0 to bx1 do
+          xL := bx * blockSize;
+          xR := xL + blockSize;
+          if x0 > xL then
+            rx0 := x0 - xL;
+          else
+            rx0 := 0;
+          end if;
+          if x1 < xR then
+            rx1 := x1 - xL;
+          else
+            rx1 := blockSize;
+          end if;
+          for by range by0 to by1 do
+            yL := by * blockSize;
+            yR := yL + blockSize;
+            if y0 > yL then
+              ry0 := y0 - yL;
+            else
+              ry0 := 0;
+            end if;
+            if y1 < yR then
+              ry1 := y1 - yL;
+            else
+              ry1 := blockSize;
+            end if;
+            for bz range bz0 to bz1 do
+              zL := bz * blockSize;
+              zR := zL + blockSize;
+              if z0 > zL then
+                rz0 := z0 - zL;
+              else
+                rz0 := 0;
+              end if;
+              if z1 < zR then
+                rz1 := z1 - zL;
+              else
+                rz1 := blockSize;
+              end if;
+              blockIndex := (bx * numBlocks + by) * numBlocks + bz + 1;
+              blocks[blockIndex] &:= [] (rx0, rx1, ry0, ry1, rz0, rz1);
+            end for;
+          end for;
+        end for;
+      end if;
+    end for;
+
+    for blockNr range 1 to 17576 do
+      cubs := blocks[blockNr];
+      if length(cubs) > 0 then
+        xs := [] (0, blockSize);
+        ys := [] (0, blockSize);
+        zs := [] (0, blockSize);
+        for j range 1 to length(cubs) step 6 do
+          xs &:= [] (cubs[j], cubs[j + 1]);
+          ys &:= [] (cubs[j + 2], cubs[j + 3]);
+          zs &:= [] (cubs[j + 4], cubs[j + 5]);
+        end for;
+        xs := sortedUnique(xs);
+        ys := sortedUnique(ys);
+        zs := sortedUnique(zs);
+        nx := length(xs);
+        ny := length(ys);
+        nz := length(zs);
+        strideY := nz;
+        strideX := ny * nz;
+        diff := (nx * ny * nz) times 0;
+
+        for j range 1 to length(cubs) step 6 do
+          x0i := findIndex(xs, cubs[j]);
+          x1i := findIndex(xs, cubs[j + 1]);
+          y0i := findIndex(ys, cubs[j + 2]);
+          y1i := findIndex(ys, cubs[j + 3]);
+          z0i := findIndex(zs, cubs[j + 4]);
+          z1i := findIndex(zs, cubs[j + 5]);
+
+          diff[index3(x0i, y0i, z0i, strideX, strideY)] +:= 1;
+          diff[index3(x1i, y0i, z0i, strideX, strideY)] -:= 1;
+          diff[index3(x0i, y1i, z0i, strideX, strideY)] -:= 1;
+          diff[index3(x0i, y0i, z1i, strideX, strideY)] -:= 1;
+          diff[index3(x1i, y1i, z0i, strideX, strideY)] +:= 1;
+          diff[index3(x1i, y0i, z1i, strideX, strideY)] +:= 1;
+          diff[index3(x0i, y1i, z1i, strideX, strideY)] +:= 1;
+          diff[index3(x1i, y1i, z1i, strideX, strideY)] -:= 1;
+        end for;
+
+        for i range 2 to nx do
+          for j range 1 to ny do
+            base := (i - 1) * strideX + (j - 1) * strideY;
+            prev := base - strideX;
+            for m range 1 to nz do
+              diff[base + m] +:= diff[prev + m];
+            end for;
+          end for;
+        end for;
+
+        for i range 1 to nx do
+          for j range 2 to ny do
+            base := (i - 1) * strideX + (j - 1) * strideY;
+            prev := base - strideY;
+            for m range 1 to nz do
+              diff[base + m] +:= diff[prev + m];
+            end for;
+          end for;
+        end for;
+
+        vol := 0;
+        for i range 1 to nx - 1 do
+          dxi := xs[i + 1] - xs[i];
+          for j range 1 to ny - 1 do
+            dyk := ys[j + 1] - ys[j];
+            area := dxi * dyk;
+            base := (i - 1) * strideX + (j - 1) * strideY;
+            run := 0;
+            for m range 1 to nz - 1 do
+              run +:= diff[base + m];
+              if run > 0 then
+                dzm := zs[m + 1] - zs[m];
+                vol +:= area * dzm;
+              end if;
+            end for;
+          end for;
+        end for;
+
+        total +:= vol;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(unionVolume(1) = 1942416, "first cuboid");
+    check(unionVolume(100) = 723581599, "first 100 cuboids");
+    check(unionVolume(50000) = 328968937309, "problem 212");
+    finishTests("problem_212");
+  end func;

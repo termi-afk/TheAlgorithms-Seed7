@@ -1,0 +1,179 @@
+(********************************************************************)
+(*  Arithmetic expressions                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_093      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "hashsetof.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    r := x;
+  end func;
+
+const proc: combine (in array integer: nums, in array integer: dens,
+    in integer: count, inout hashset(string): ints) is func
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+    var integer: na is 0;
+    var integer: da is 0;
+    var integer: nb is 0;
+    var integer: db is 0;
+    var integer: den is 0;
+    var integer: num is 0;
+    var integer: den2 is 0;
+    var integer: g is 0;
+    var integer: p is 1;
+    var integer: pc is 0;
+    var integer: idx is 1;
+    var array integer: pairNum is 6 times 0;
+    var array integer: pairDen is 6 times 0;
+    var array integer: newNums is 3 times 0;
+    var array integer: newDens is 3 times 0;
+  begin
+    if count = 1 then
+      if dens[1] = 1 and nums[1] > 0 then
+        incl(ints, str(nums[1]));
+      end if;
+    else
+      for i range 1 to count - 1 do
+        for j range i + 1 to count do
+          na := nums[i];
+          da := dens[i];
+          nb := nums[j];
+          db := dens[j];
+          den := da * db;
+          pc := 4;
+          pairNum[1] := na * db + nb * da;
+          pairDen[1] := den;
+          pairNum[2] := na * db - nb * da;
+          pairDen[2] := den;
+          pairNum[3] := nb * da - na * db;
+          pairDen[3] := den;
+          pairNum[4] := na * nb;
+          pairDen[4] := den;
+          if nb <> 0 then
+            incr(pc);
+            pairNum[pc] := na * db;
+            pairDen[pc] := da * nb;
+          end if;
+          if na <> 0 then
+            incr(pc);
+            pairNum[pc] := nb * da;
+            pairDen[pc] := db * na;
+          end if;
+          for p range 1 to pc do
+            num := pairNum[p];
+            den2 := pairDen[p];
+            if den2 < 0 then
+              num := -num;
+              den2 := -den2;
+            end if;
+            g := gcdInt(num, den2);
+            num := num div g;
+            den2 := den2 div g;
+            idx := 1;
+            for k range 1 to count do
+              if k <> i and k <> j then
+                newNums[idx] := nums[k];
+                newDens[idx] := dens[k];
+                incr(idx);
+              end if;
+            end for;
+            newNums[count - 1] := num;
+            newDens[count - 1] := den2;
+            combine(newNums, newDens, count - 1, ints);
+          end for;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const proc: fillIntegers (in array integer: digits,
+    inout hashset(string): ints) is func
+  local
+    var array integer: nums is 4 times 0;
+    var array integer: dens is 4 times 0;
+    var integer: i is 1;
+  begin
+    for i range 1 to 4 do
+      nums[i] := digits[i];
+      dens[i] := 1;
+    end for;
+    combine(nums, dens, 4, ints);
+  end func;
+
+const func integer: consecutiveLength (in array integer: digits) is func
+  result
+    var integer: length is 0;
+  local
+    var hashset(string): ints is hashset(string).value;
+    var integer: n is 1;
+  begin
+    fillIntegers(digits, ints);
+    while str(n) in ints do
+      incr(n);
+    end while;
+    length := n - 1;
+  end func;
+
+const func string: solve is func
+  result
+    var string: answer is "";
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: bestLength is -1;
+    var integer: length is 0;
+    var integer: n is 1;
+    var array integer: bestDigits is 4 times 0;
+    var hashset(string): ints is hashset(string).value;
+  begin
+    for a range 0 to 6 do
+      for b range a + 1 to 7 do
+        for c range b + 1 to 8 do
+          for d range c + 1 to 9 do
+            ints := hashset(string).value;
+            fillIntegers([] (a, b, c, d), ints);
+            n := 1;
+            while str(n) in ints do
+              incr(n);
+            end while;
+            length := n - 1;
+            if length > bestLength then
+              bestLength := length;
+              bestDigits := [] (a, b, c, d);
+            end if;
+          end for;
+        end for;
+      end for;
+    end for;
+    answer := str(bestDigits[1]) & str(bestDigits[2]) &
+              str(bestDigits[3]) & str(bestDigits[4]);
+  end func;
+
+const proc: main is func
+  begin
+    check(consecutiveLength([] (1, 2, 3, 4)) = 28, "example 1234");
+    check(consecutiveLength([] (1, 2, 5, 8)) = 51, "example 1258");
+    check(solve = "1258", "problem 93");
+    finishTests("problem_093");
+  end func;

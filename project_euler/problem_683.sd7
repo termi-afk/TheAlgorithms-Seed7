@@ -1,0 +1,263 @@
+(********************************************************************)
+(*  The Chase II                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_683      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+# Pentadiagonal solver state (one k at a time).
+var array float: diag is 0 times 0.0;
+var array float: sup1 is 0 times 0.0;
+var array float: sup2 is 0 times 0.0;
+var array float: alpha is 0 times 0.0;
+var array float: beta is 0 times 0.0;
+var array float: z1 is 0 times 0.0;
+var array float: z2 is 0 times 0.0;
+var float: inv00 is 0.0;
+var float: inv01 is 0.0;
+var float: inv10 is 0.0;
+var float: inv11 is 0.0;
+
+(*
+ *  Solve the factored pentadiagonal system for one right-hand side.
+ *)
+const func array float: solveFactored (in array float: rhsIn) is func
+  result
+    var array float: x is 0 times 0.0;
+  local
+    var array float: rhs is 0 times 0.0;
+    var integer: i is 1;
+    var integer: n is 1;
+  begin
+    n := length(diag);
+    rhs := rhsIn;
+    for i range 1 to n do
+      if i + 1 <= n then
+        rhs[i + 1] -:= alpha[i + 1] * rhs[i];
+      end if;
+      if i + 2 <= n then
+        rhs[i + 2] -:= beta[i + 2] * rhs[i];
+      end if;
+    end for;
+    x := n times 0.0;
+    x[n] := rhs[n] / diag[n];
+    if n >= 2 then
+      x[n - 1] := (rhs[n - 1] - sup1[n - 1] * x[n]) / diag[n - 1];
+    end if;
+    i := n - 2;
+    while i >= 1 do
+      x[i] := (rhs[i] - sup1[i] * x[i + 1] - sup2[i] * x[i + 2]) / diag[i];
+      decr(i);
+    end while;
+  end func;
+
+(*
+ *  Build and factor the cyclic pentadiagonal solver for n = k - 1 states:
+ *      6*x_i - 2*(x_{i-1}+x_{i+1}) - (x_{i-2}+x_{i+2}) = rhs_i
+ *  with wrap-around corners A[1,n] = A[n,1] = -1 handled by a rank-2
+ *  Sherman-Morrison-Woodbury update.
+ *)
+const proc: buildSolver (in integer: n) is func
+  local
+    var array float: sub1 is 0 times 0.0;
+    var array float: sub2 is 0 times 0.0;
+    var array float: u1 is 0 times 0.0;
+    var array float: u2 is 0 times 0.0;
+    var integer: i is 1;
+    var float: piv is 0.0;
+    var float: m11 is 0.0;
+    var float: m12 is 0.0;
+    var float: m21 is 0.0;
+    var float: m22 is 0.0;
+    var float: det is 0.0;
+  begin
+    diag := n times 6.0;
+    sup1 := n times 0.0;
+    sup2 := n times 0.0;
+    sub1 := n times 0.0;
+    sub2 := n times 0.0;
+    alpha := n times 0.0;
+    beta := n times 0.0;
+    for i range 1 to n do
+      if i - 1 >= 1 then
+        sub1[i] := -2.0;
+      end if;
+      if i + 1 <= n then
+        sup1[i] := -2.0;
+      end if;
+      if i - 2 >= 1 then
+        sub2[i] := -1.0;
+      end if;
+      if i + 2 <= n then
+        sup2[i] := -1.0;
+      end if;
+    end for;
+    for i range 1 to n do
+      piv := diag[i];
+      if i + 1 <= n then
+        alpha[i + 1] := sub1[i + 1] / piv;
+        diag[i + 1] -:= alpha[i + 1] * sup1[i];
+        if i + 2 <= n then
+          sup1[i + 1] -:= alpha[i + 1] * sup2[i];
+        end if;
+      end if;
+      if i + 2 <= n then
+        beta[i + 2] := sub2[i + 2] / piv;
+        sub1[i + 2] -:= beta[i + 2] * sup1[i];
+        diag[i + 2] -:= beta[i + 2] * sup2[i];
+      end if;
+    end for;
+    u1 := n times 0.0;
+    u2 := n times 0.0;
+    u1[1] := -1.0;
+    u2[n] := -1.0;
+    z1 := solveFactored(u1);
+    z2 := solveFactored(u2);
+    m11 := 1.0 + z1[n];
+    m12 := z2[n];
+    m21 := z1[1];
+    m22 := 1.0 + z2[1];
+    det := m11 * m22 - m12 * m21;
+    inv00 := m22 / det;
+    inv01 := -m12 / det;
+    inv10 := -m21 / det;
+    inv11 := m11 / det;
+  end func;
+
+(*
+ *  Solve the cyclic system for one right-hand side.
+ *)
+const func array float: solveCyclic (in array float: rhs) is func
+  result
+    var array float: x is 0 times 0.0;
+  local
+    var array float: y is 0 times 0.0;
+    var float: b0 is 0.0;
+    var float: b1 is 0.0;
+    var float: w0 is 0.0;
+    var float: w1 is 0.0;
+    var integer: i is 1;
+    var integer: n is 1;
+  begin
+    n := length(rhs);
+    y := solveFactored(rhs);
+    b0 := y[n];
+    b1 := y[1];
+    w0 := inv00 * b0 + inv01 * b1;
+    w1 := inv10 * b0 + inv11 * b1;
+    x := n times 0.0;
+    for i range 1 to n do
+      x[i] := y[i] - z1[i] * w0 - z2[i] * w1;
+    end for;
+  end func;
+
+(*
+ *  Expected payment for one round with k players.
+ *)
+const func float: expectedPayment (in integer: k) is func
+  result
+    var float: payment is 0.0;
+  local
+    var integer: n is 1;
+    var integer: i is 1;
+    var float: e1 is 0.0;
+    var float: weightedE is 0.0;
+    var array float: e is 0 times 0.0;
+    var array float: eFull is 0 times 0.0;
+    var array float: rhsV is 0 times 0.0;
+    var array float: v is 0 times 0.0;
+    var float: weighted is 0.0;
+    var float: total is 0.0;
+  begin
+    if k = 2 then
+      e1 := 9.0 / 4.0;
+      weightedE := (5.0 / 9.0) * e1;
+      payment := (9.0 + 18.0 * weightedE) / 4.0 / 2.0;
+    else
+      n := k - 1;
+      buildSolver(n);
+
+      # First moment: A * e = 9.
+      e := solveCyclic(n times 9.0);
+      eFull := k times 0.0;
+      for i range 1 to n do
+        eFull[i + 1] := e[i];
+      end for;
+
+      # Second moment: A * v = 9 + 18 * E[e_next].
+      rhsV := n times 0.0;
+      for i range 1 to n do
+        weighted := (1.0 / 3.0) * eFull[i + 1];
+        weighted +:= (2.0 / 9.0) * (eFull[(i - 1) mod k + 1] +
+                                   eFull[(i + 1) mod k + 1]);
+        weighted +:= (1.0 / 9.0) * (eFull[(i - 2) mod k + 1] +
+                                   eFull[(i + 2) mod k + 1]);
+        rhsV[i] := 9.0 + 18.0 * weighted;
+      end for;
+      v := solveCyclic(rhsV);
+
+      total := 0.0;
+      for i range 1 to n do
+        total +:= v[i];
+      end for;
+      payment := total / float(k);
+    end if;
+  end func;
+
+(*
+ *  G(n): expected pot size, summed over rounds with 2..n players.
+ *)
+const func float: gValue (in integer: n) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: k is 2;
+  begin
+    for k range 2 to n do
+      total +:= expectedPayment(k);
+    end for;
+  end func;
+
+(*
+ *  Scientific notation with 9 significant digits (no sign, no padding).
+ *)
+const func string: sci9sig (in float: x) is func
+  result
+    var string: res is "";
+  local
+    var float: y is 0.0;
+    var integer: exponent is 0;
+    var integer: scaled is 0;
+    var string: digits is "";
+  begin
+    y := x;
+    exponent := 0;
+    while y >= 10.0 do
+      y := y / 10.0;
+      incr(exponent);
+    end while;
+    while y < 1.0 do
+      y := y * 10.0;
+      decr(exponent);
+    end while;
+    scaled := round(y * 100000000.0);
+    if scaled >= 1000000000 then
+      scaled := scaled div 10;
+      incr(exponent);
+    end if;
+    digits := str(scaled);
+    while length(digits) < 9 do
+      digits := "0" & digits;
+    end while;
+    res := digits[1 .. 1] & "." & digits[2 .. 9] & "e" & str(exponent);
+  end func;
+
+const proc: main is func
+  begin
+    check(round(gValue(5) * 1000.0) = 96544, "G(5) = 96.544");
+    check(sci9sig(gValue(50)) = "2.82491788e6", "G(50)");
+    check(sci9sig(gValue(500)) = "2.38955315e11", "problem 683");
+    finishTests("problem_683");
+  end func;

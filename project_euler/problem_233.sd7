@@ -1,0 +1,265 @@
+(********************************************************************)
+(*  Lattice points on a circle                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_233      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: powLeq (in integer: base, in integer: exponent,
+                             in integer: limit) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: product is 1;
+    var integer: i is 0;
+  begin
+    for i range 1 to exponent do
+      if product > limit div base then
+        ok := FALSE;
+      else
+        product := product * base;
+      end if;
+    end for;
+  end func;
+
+const func integer: iroot (in integer: n, in integer: k) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: mid is 0;
+  begin
+    if n <= 1 or k = 1 then
+      root := n;
+    else
+      while powLeq(high, k, n) do
+        high := high * 2;
+      end while;
+      low := 0;
+      while high - low > 1 do
+        mid := (low + high) div 2;
+        if powLeq(mid, k, n) then
+          low := mid;
+        else
+          high := mid;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func integer: indexUpto (in array integer: primes,
+                                in integer: bound) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: mid is 0;
+  begin
+    low := 0;
+    high := length(primes);
+    while low < high do
+      mid := (low + high + 1) div 2;
+      if primes[mid] <= bound then
+        low := mid;
+      else
+        high := mid - 1;
+      end if;
+    end while;
+    idx := low;
+  end func;
+
+const func integer: f (in integer: value) is func
+  result
+    var integer: points is 0;
+  local
+    var integer: n is 0;
+    var integer: product is 1;
+    var integer: p is 0;
+    var integer: exponent is 0;
+  begin
+    n := value;
+    while (n mod 2) = 0 do
+      n := n div 2;
+    end while;
+    p := 3;
+    while p * p <= n do
+      if n mod p = 0 then
+        exponent := 0;
+        while n mod p = 0 do
+          n := n div p;
+          incr(exponent);
+        end while;
+        if (p mod 4) = 1 then
+          product := product * (2 * exponent + 1);
+        end if;
+      end if;
+      p +:= 2;
+    end while;
+    if n > 1 and (n mod 4) = 1 then
+      product := product * 3;
+    end if;
+    points := 4 * product;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var array integer: primes1 is 0 times 0;
+    var array boolean: allowed is 0 times FALSE;
+    var array integer: prefix is 0 times 0;
+    var integer: maxPrime is 0;
+    var integer: gmax is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: base is 0;
+    var integer: basePQ is 0;
+    var integer: m is 0;
+    var integer: iq is 0;
+    var integer: ir is 0;
+    var integer: ia is 0;
+    var integer: ip3 is 0;
+    var integer: running is 0;
+    var integer: p10 is 0;
+    var integer: qmax is 0;
+    var integer: amax is 0;
+    var integer: a7 is 0;
+    var integer: bmax is 0;
+    var integer: p3max is 0;
+    var integer: p3cube is 0;
+    var integer: q2max is 0;
+    var integer: limitSqrt is 0;
+    var integer: idx is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: evenNumber is 0;
+    var integer: multiple is 0;
+    var integer: candidate is 0;
+  begin
+    maxPrime := limit div (5 ** 3 * 13 ** 2);
+    isPrime := (maxPrime + 1) times TRUE;
+    isPrime[1] := FALSE;
+    if maxPrime >= 2 then
+      isPrime[2] := FALSE;
+    end if;
+    for evenNumber range 4 to maxPrime step 2 do
+      isPrime[evenNumber] := FALSE;
+    end for;
+    limitSqrt := iroot(maxPrime, 2);
+    p := 3;
+    while p <= limitSqrt do
+      if isPrime[p] then
+        for multiple range p * p to maxPrime step 2 * p do
+          isPrime[multiple] := FALSE;
+        end for;
+      end if;
+      p +:= 2;
+    end while;
+    for candidate range 5 to maxPrime step 4 do
+      if isPrime[candidate] then
+        primes1 &:= candidate;
+      end if;
+    end for;
+
+    gmax := limit div (5 ** 3 * 13 ** 2 * 17);
+    allowed := gmax times TRUE;
+    idx := 1;
+    while idx <= length(primes1) and primes1[idx] <= gmax do
+      p := primes1[idx];
+      for multiple range p to gmax step p do
+        allowed[multiple] := FALSE;
+      end for;
+      incr(idx);
+    end while;
+    prefix := gmax times 0;
+    running := 0;
+    for idx range 1 to gmax do
+      if allowed[idx] then
+        running +:= idx;
+      end if;
+      prefix[idx] := running;
+    end for;
+
+    (* Pattern (10,2): p^10 * q^2 *)
+    p := 5;
+    p10 := p ** 10;
+    if p10 <= limit then
+      qmax := iroot(limit div p10, 2);
+      iq := indexUpto(primes1, qmax);
+      for j range 1 to iq do
+        q := primes1[j];
+        if q <> p then
+          base := p10 * q * q;
+          m := limit div base;
+          total +:= base * prefix[m];
+        end if;
+      end for;
+    end if;
+
+    (* Pattern (7,3): a^7 * b^3 *)
+    amax := iroot(limit, 7);
+    ia := indexUpto(primes1, amax);
+    for i range 1 to ia do
+      a := primes1[i];
+      a7 := a ** 7;
+      if a7 <= limit then
+        bmax := iroot(limit div a7, 3);
+        iq := indexUpto(primes1, bmax);
+        for j range 1 to iq do
+          b := primes1[j];
+          if b <> a then
+            base := a7 * b * b * b;
+            if base <= limit then
+              m := limit div base;
+              total +:= base * prefix[m];
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    (* Pattern (3,2,1): p^3 * q^2 * r *)
+    p3max := iroot(limit, 3);
+    ip3 := indexUpto(primes1, p3max);
+    for i range 1 to ip3 do
+      p := primes1[i];
+      p3cube := p * p * p;
+      if p3cube <= limit then
+        q2max := iroot(limit div p3cube, 2);
+        iq := indexUpto(primes1, q2max);
+        for j range 1 to iq do
+          q := primes1[j];
+          if q <> p then
+            basePQ := p3cube * q * q;
+            if basePQ <= limit then
+              ir := indexUpto(primes1, limit div basePQ);
+              for k range 1 to ir do
+                r := primes1[k];
+                if r <> p and r <> q then
+                  base := basePQ * r;
+                  m := limit div base;
+                  total +:= base * prefix[m];
+                end if;
+              end for;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(f(10000) = 36, "example f(10000)");
+    check(solve(100000000000) = 271204031455541309, "problem 233");
+    finishTests("problem_233");
+  end func;

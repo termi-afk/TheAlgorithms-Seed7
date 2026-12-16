@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Sliding Game                                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_313/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Number of grid moves needed for a sliding-game board of dimensions
+ *  width x height (the path of the empty square), as derived in the
+ *  reference solver.
+ *)
+const func integer: search (in integer: widthArg, in integer: heightArg) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: width is 0;
+    var integer: height is 0;
+    var integer: two is 0;
+    var integer: full is 0;
+  begin
+    width := widthArg;
+    height := heightArg;
+    if width < height then
+      width := heightArg;
+      height := widthArg;
+    end if;
+
+    if width < 2 then
+      result := 0;
+    elsif width = 2 then
+      result := 5;
+    elsif width = 3 then
+      if height = 2 then
+        result := 9;
+      else
+        result := 13;
+      end if;
+    else
+      two := 6 * width - 9;
+      full := two + 2 * height - 4;
+      if width = height then
+        full +:= 2;
+      end if;
+      result := full;
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: half is 0;
+    var integer: i is 0;
+    var integer: current is 0;
+    var integer: stepSize is 0;
+    var array boolean: sieve is 0 times FALSE;
+    var integer: p is 0;
+    var integer: square is 0;
+    var integer: increment is 0;
+  begin
+    half := (limit >> 1) + 1;
+    sieve := half times TRUE;
+    if half > 0 then
+      sieve[1] := FALSE;
+    end if;
+
+    i := 1;
+    while 2 * i * i < half do
+      if sieve[i + 1] then
+        current := 3 * i + 1;
+        stepSize := 2 * i + 1;
+        while current < half do
+          sieve[current + 1] := FALSE;
+          current +:= stepSize;
+        end while;
+      end if;
+      i +:= 1;
+    end while;
+
+    for p range 2 to limit do
+      if p = 2 then
+        square := 4;
+        increment := (square - 1) div 12;
+        total +:= increment;
+      elsif odd(p) and sieve[(p >> 1) + 1] then
+        square := p * p;
+        increment := (square - 1) div 12;
+        if p = 3 then
+          total +:= 2;
+        else
+          total +:= increment;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(search(5, 4) = 25, "statement example 5 x 4");
+    check(search(2, 2) = 5, "2 x 2 board");
+    check(search(3, 2) = 9, "3 x 2 board");
+    check(search(3, 3) = 13, "3 x 3 board");
+    check(solve(1000000) = 2057774861813004, "problem 313");
+    finishTests("problem_313");
+  end func;

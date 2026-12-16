@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  Triangle of Circular Arcs                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_727      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+const func integer: gcdInt (in integer: first, in integer: second) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: tmp is 0;
+  begin
+    aa := first;
+    bb := second;
+    while bb <> 0 do
+      tmp := aa mod bb;
+      aa := bb;
+      bb := tmp;
+    end while;
+    res := aa;
+  end func;
+
+const func float: safeSqrt (in float: x) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: inside is 0.0;
+  begin
+    inside := x;
+    if inside < 0.0 and inside > -1.0E-12 then
+      inside := 0.0;
+    end if;
+    value := sqrt(inside);
+  end func;
+
+const func float: distanceDE (in integer: ra, in integer: rb, in integer: rc) is func
+  result
+    var float: dist is 0.0;
+  local
+    var float: dab is 0.0;
+    var float: ac is 0.0;
+    var float: bc is 0.0;
+    var float: xc is 0.0;
+    var float: yc is 0.0;
+    var float: tabx is 0.0;
+    var float: taby is 0.0;
+    var float: tacx is 0.0;
+    var float: tacy is 0.0;
+    var float: tbcx is 0.0;
+    var float: tbcy is 0.0;
+    var float: detv is 0.0;
+    var float: ss1 is 0.0;
+    var float: ss2 is 0.0;
+    var float: ss3 is 0.0;
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+    var float: k1 is 0.0;
+    var float: k2 is 0.0;
+    var float: k3 is 0.0;
+    var float: k4 is 0.0;
+    var float: r4 is 0.0;
+    var float: rbigA is 0.0;
+    var float: rbigB is 0.0;
+    var float: xe is 0.0;
+    var float: ye is 0.0;
+    var float: target is 0.0;
+    var float: fra is 0.0;
+    var float: frb is 0.0;
+    var float: frc is 0.0;
+  begin
+    fra := flt(ra);
+    frb := flt(rb);
+    frc := flt(rc);
+    dab := flt(ra + rb);
+    ac := flt(ra + rc);
+    bc := flt(rb + rc);
+    xc := (ac * ac - bc * bc + dab * dab) / (2.0 * dab);
+    yc := safeSqrt(ac * ac - xc * xc);
+    tabx := fra;
+    taby := 0.0;
+    tacx := fra * xc / ac;
+    tacy := fra * yc / ac;
+    tbcx := dab + frb * (xc - dab) / bc;
+    tbcy := frb * yc / bc;
+    detv := 2.0 * (tabx * (tacy - tbcy) + tacx * (tbcy - taby) +
+                   tbcx * (taby - tacy));
+    ss1 := tabx * tabx + taby * taby;
+    ss2 := tacx * tacx + tacy * tacy;
+    ss3 := tbcx * tbcx + tbcy * tbcy;
+    dx := (ss1 * (tacy - tbcy) + ss2 * (tbcy - taby) +
+           ss3 * (taby - tacy)) / detv;
+    dy := (ss1 * (tbcx - tacx) + ss2 * (tabx - tbcx) +
+           ss3 * (tacx - tabx)) / detv;
+    k1 := 1.0 / fra;
+    k2 := 1.0 / frb;
+    k3 := 1.0 / frc;
+    k4 := k1 + k2 + k3 + 2.0 * sqrt(k1 * k2 + k2 * k3 + k3 * k1);
+    r4 := 1.0 / k4;
+    rbigA := fra + r4;
+    rbigB := frb + r4;
+    xe := (rbigA * rbigA - rbigB * rbigB + dab * dab) / (2.0 * dab);
+    ye := safeSqrt(rbigA * rbigA - xe * xe);
+    target := frc + r4;
+    if abs(sqrt((xe - xc) * (xe - xc) + (ye - yc) * (ye - yc)) - target) < 1.0E-8 then
+      # keep ye
+    elsif abs(sqrt((xe - xc) * (xe - xc) + (-ye - yc) * (-ye - yc)) - target) < 1.0E-8 then
+      ye := -ye;
+    end if;
+    dist := sqrt((dx - xe) * (dx - xe) + (dy - ye) * (dy - ye));
+  end func;
+
+const func float: expectedDistance (in integer: limit) is func
+  result
+    var float: expected is 0.0;
+  local
+    var integer: ra is 1;
+    var integer: rb is 0;
+    var integer: rc is 0;
+    var integer: gab is 1;
+    var integer: count is 0;
+    var float: total is 0.0;
+    var float: comp is 0.0;
+    var float: dv is 0.0;
+    var float: yv is 0.0;
+    var float: tv is 0.0;
+  begin
+    for ra range 1 to limit do
+      for rb range ra + 1 to limit do
+        gab := gcdInt(ra, rb);
+        for rc range rb + 1 to limit do
+          if gcdInt(gab, rc) = 1 then
+            incr(count);
+            dv := distanceDE(ra, rb, rc);
+            yv := dv - comp;
+            tv := total + yv;
+            comp := (tv - total) - yv;
+            total := tv;
+          end if;
+        end for;
+      end for;
+    end for;
+    expected := total / flt(count);
+  end func;
+
+const proc: main is func
+  begin
+    check(round(expectedDistance(100) * 100000000.0) = 364039141, "problem 727");
+    finishTests("problem_727");
+  end func;

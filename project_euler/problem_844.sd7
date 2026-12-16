@@ -1,0 +1,507 @@
+(********************************************************************)
+(*  k-Markov Numbers - Project Euler 844                            *)
+(*                                                                  *)
+(*  Positive integer solutions of sum x_i^2 = k * prod x_i.  A      *)
+(*  solution state is stored by its non-1 entries (sorted); the      *)
+(*  remaining entries are implicit 1s.  Vieta jumping walks the      *)
+(*  solution tree and collects the distinct k-Markov numbers.       *)
+(*  M_k(N) is their sum up to N; S(K,N) = sum_{k=3..K} M_k(N),       *)
+(*  computed modulo 1405695061.                                      *)
+(*                                                                  *)
+(*  For large k at most three non-1 entries fit below N, so only    *)
+(*  k <= cutoff is enumerated and the rest is summed in closed       *)
+(*  polynomial form.                                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "hashsetof.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1405695061;
+const integer: INV2 is 702847531;
+const integer: INV6 is 1171412551;
+
+(* ---- shared state of the depth-first search ---- *)
+var integer: gK is 0;
+var integer: gN is 0;
+var integer: gMod is 0;
+var integer: gSum is 0;
+var hashset(string): gSeen is hashset(string).value;
+var hashset(string): gVisited is hashset(string).value;
+var array string: gStackKeys is 0 times "";
+var array bigInteger: gStackProds is 0 times 0_;
+var integer: gStackTop is 0;
+
+const func integer: modPos (in integer: x, in integer: m) is
+  return (x mod m + m) mod m;
+
+const func string: stateKey (in array integer: values) is func
+  result
+    var string: res is "";
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to length(values) do
+      if i > 1 then
+        res &:= ",";
+      end if;
+      res &:= str(values[i]);
+    end for;
+  end func;
+
+const func array integer: decodeState (in string: aKey) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var array string: parts is 0 times "";
+    var integer: i is 0;
+  begin
+    if aKey <> "" then
+      parts := split(aKey, ",");
+      for i range 1 to length(parts) do
+        res &:= integer(parts[i]);
+      end for;
+    end if;
+  end func;
+
+const func array integer: insertSorted (in array integer: values,
+                                        in integer: x) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    while i <= length(values) and values[i] < x do
+      res &:= values[i];
+      incr(i);
+    end while;
+    res &:= x;
+    while i <= length(values) do
+      res &:= values[i];
+      incr(i);
+    end while;
+  end func;
+
+const func array integer: replaceOne (in array integer: values,
+                                      in integer: oldVal,
+                                      in integer: newVal) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var array integer: tmp is 0 times 0;
+    var integer: i is 0;
+    var boolean: removed is FALSE;
+  begin
+    for i range 1 to length(values) do
+      if not removed and values[i] = oldVal then
+        removed := TRUE;
+      else
+        tmp &:= values[i];
+      end if;
+    end for;
+    res := insertSorted(tmp, newVal);
+  end func;
+
+const proc: pushState (in string: aKey, in bigInteger: prod) is func
+  begin
+    incr(gStackTop);
+    if gStackTop > length(gStackKeys) then
+      gStackKeys &:= aKey;
+      gStackProds &:= prod;
+    else
+      gStackKeys[gStackTop] := aKey;
+      gStackProds[gStackTop] := prod;
+    end if;
+  end func;
+
+const proc: explore is func
+  local
+    var string: curKey is "";
+    var string: nk is "";
+    var bigInteger: prod is 0_;
+    var bigInteger: newVal is 0_;
+    var bigInteger: newProd is 0_;
+    var array integer: state is 0 times 0;
+    var array integer: values is 0 times 0;
+    var array integer: newState is 0 times 0;
+    var integer: ones is 0;
+    var integer: v is 0;
+    var integer: i is 0;
+  begin
+    gStackTop := 0;
+    pushState("", 1_);
+    while gStackTop > 0 do
+      curKey := gStackKeys[gStackTop];
+      prod := gStackProds[gStackTop];
+      decr(gStackTop);
+      state := decodeState(curKey);
+      ones := gK - length(state);
+
+      (* record coordinates as k-Markov numbers *)
+      for i range 1 to length(state) do
+        v := state[i];
+        if v <= gN and str(v) not in gSeen then
+          incl(gSeen, str(v));
+          gSum := gSum + v;
+          if gMod > 0 then
+            gSum := gSum mod gMod;
+          end if;
+        end if;
+      end for;
+
+      (* distinct coordinate values that can be jumped *)
+      values := 0 times 0;
+      for i range 1 to length(state) do
+        if length(values) = 0 or values[length(values)] <> state[i] then
+          values &:= state[i];
+        end if;
+      end for;
+      if ones > 0 then
+        values &:= 1;
+      end if;
+
+      for i range 1 to length(values) do
+        v := values[i];
+        if v = 1 then
+          if ones > 0 then
+            newVal := bigInteger(gK) * prod - 1_;
+            if newVal > 1_ and newVal <= bigInteger(gN) then
+              newState := insertSorted(state, integer(newVal));
+              newProd := prod * newVal;
+              nk := stateKey(newState);
+              if nk not in gVisited then
+                incl(gVisited, nk);
+                pushState(nk, newProd);
+              end if;
+            end if;
+          end if;
+        else
+          newVal := bigInteger(gK) * (prod div bigInteger(v)) - bigInteger(v);
+          if newVal > bigInteger(v) and newVal <= bigInteger(gN) then
+            newState := replaceOne(state, v, integer(newVal));
+            newProd := (prod div bigInteger(v)) * newVal;
+            nk := stateKey(newState);
+            if nk not in gVisited then
+              incl(gVisited, nk);
+              pushState(nk, newProd);
+            end if;
+          end if;
+        end if;
+      end for;
+    end while;
+  end func;
+
+(* M_k(N), optionally reduced modulo modVal (0 means no reduction). *)
+const func integer: MkSum (in integer: k, in integer: N,
+                           in integer: modVal) is func
+  result
+    var integer: res is 0;
+  begin
+    gK := k;
+    gN := N;
+    gMod := modVal;
+    gSum := 1;
+    if modVal > 0 then
+      gSum := 1 mod modVal;
+    end if;
+    gSeen := hashset(string).value;
+    incl(gSeen, "1");
+    gVisited := hashset(string).value;
+    incl(gVisited, "");
+    gStackKeys := 0 times "";
+    gStackProds := 0 times 0_;
+    if k - 1 > N then
+      res := gSum;
+    else
+      explore;
+      res := gSum;
+    end if;
+  end func;
+
+const func integer: SExactSmall (in integer: K, in integer: N) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: k is 0;
+  begin
+    for k range 3 to K do
+      res +:= MkSum(k, N, 0);
+    end for;
+  end func;
+
+(* ---- polynomial closed forms for the large-k region ---- *)
+
+const func bigInteger: m3MinThird (in integer: k) is func
+  result
+    var bigInteger: res is 0_;
+  local
+    var bigInteger: bk is 0_;
+  begin
+    bk := bigInteger(k);
+    res := bk ** 4 - 2_ * bk ** 3 + bk - 1_;
+  end func;
+
+const func bigInteger: a2Val (in integer: k) is
+  return bigInteger(k) * bigInteger(k) - bigInteger(k) - 1_;
+
+const func bigInteger: a3Val (in integer: k) is func
+  result
+    var bigInteger: res is 0_;
+  local
+    var bigInteger: bk is 0_;
+  begin
+    bk := bigInteger(k);
+    res := bk ** 3 - bk ** 2 - 2_ * bk + 1_;
+  end func;
+
+const func integer: maxKThreeNonOnes (in integer: N, in integer: K) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var bigInteger: bn is 0_;
+    var boolean: ok is FALSE;
+  begin
+    bn := bigInteger(N);
+    if K < 3 then
+      res := K;
+    elsif m3MinThird(3) > bn then
+      res := 2;
+    else
+      lo := 3;
+      hi := 3;
+      ok := TRUE;
+      while hi < K and ok do
+        if m3MinThird(hi) <= bn then
+          lo := hi;
+          if hi * 2 < K then
+            hi := hi * 2;
+          else
+            hi := K;
+          end if;
+        else
+          ok := FALSE;
+        end if;
+      end while;
+      if m3MinThird(hi) <= bn then
+        res := hi;
+      else
+        while lo + 1 < hi do
+          mid := (lo + hi) div 2;
+          if m3MinThird(mid) <= bn then
+            lo := mid;
+          else
+            hi := mid;
+          end if;
+        end while;
+        res := lo;
+      end if;
+    end if;
+  end func;
+
+const func integer: maxKA2 (in integer: N, in integer: K) is func
+  result
+    var integer: res is 0;
+  local
+    var bigInteger: disc is 0_;
+    var integer: root is 0;
+  begin
+    if K < 1 then
+      res := 0;
+    else
+      disc := 1_ + 4_ * (bigInteger(N) + 1_);
+      root := integer(sqrt(disc));
+      res := (1 + root) div 2;
+      if res > K then
+        res := K;
+      end if;
+      while res > 0 and a2Val(res) > bigInteger(N) do
+        decr(res);
+      end while;
+    end if;
+  end func;
+
+const func integer: maxKA3 (in integer: N, in integer: K) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var bigInteger: bn is 0_;
+    var boolean: ok is FALSE;
+  begin
+    bn := bigInteger(N);
+    if K < 3 then
+      res := K;
+    elsif a3Val(3) > bn then
+      res := 2;
+    else
+      lo := 3;
+      hi := 3;
+      ok := TRUE;
+      while hi < K and ok do
+        if a3Val(hi) <= bn then
+          lo := hi;
+          if hi * 2 < K then
+            hi := hi * 2;
+          else
+            hi := K;
+          end if;
+        else
+          ok := FALSE;
+        end if;
+      end while;
+      if a3Val(hi) <= bn then
+        res := hi;
+      else
+        while lo + 1 < hi do
+          mid := (lo + hi) div 2;
+          if a3Val(mid) <= bn then
+            lo := mid;
+          else
+            hi := mid;
+          end if;
+        end while;
+        res := lo;
+      end if;
+    end if;
+  end func;
+
+const func integer: sum1Mod (in integer: n) is func
+  result
+    var integer: res is 0;
+  begin
+    if n <= 0 then
+      res := 0;
+    else
+      res := (n mod MOD) * ((n + 1) mod MOD) mod MOD * INV2 mod MOD;
+    end if;
+  end func;
+
+const func integer: sum2Mod (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: aa is 0;
+    var integer: bb is 0;
+  begin
+    if n <= 0 then
+      res := 0;
+    else
+      aa := (n mod MOD) * ((n + 1) mod MOD) mod MOD;
+      bb := (2 * n + 1) mod MOD;
+      res := aa * bb mod MOD * INV6 mod MOD;
+    end if;
+  end func;
+
+const func integer: sum3Mod (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: tt is 0;
+  begin
+    tt := sum1Mod(n);
+    res := tt * tt mod MOD;
+  end func;
+
+const func integer: rangeSum1 (in integer: l, in integer: r) is
+  return modPos(sum1Mod(r) - sum1Mod(l - 1), MOD);
+
+const func integer: rangeSum2 (in integer: l, in integer: r) is
+  return modPos(sum2Mod(r) - sum2Mod(l - 1), MOD);
+
+const func integer: rangeSum3 (in integer: l, in integer: r) is
+  return modPos(sum3Mod(r) - sum3Mod(l - 1), MOD);
+
+const func integer: SMod (in integer: K, in integer: N) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: kEff is 0;
+    var integer: cutoff is 0;
+    var integer: k is 0;
+    var integer: k3 is 0;
+    var integer: k2 is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: part is 0;
+    var integer: start is 0;
+  begin
+    if K < 3 or N < 1 then
+      total := 0;
+    else
+      if K < N + 1 then
+        kEff := K;
+      else
+        kEff := N + 1;
+      end if;
+      cutoff := maxKThreeNonOnes(N, kEff);
+      if cutoff > kEff then
+        cutoff := kEff;
+      end if;
+      for k range 3 to cutoff do
+        total := (total + MkSum(k, N, MOD)) mod MOD;
+      end for;
+      start := cutoff + 1;
+      if start > kEff then
+        if K > kEff then
+          total := (total + (K - kEff) mod MOD) mod MOD;
+        end if;
+      else
+        k3 := maxKA3(N, kEff);
+        k2 := maxKA2(N, kEff);
+
+        (* region 1: a3 <= N  =>  M_k = k^3 - 2k *)
+        l := start;
+        r := k3;
+        if l <= r then
+          part := modPos(rangeSum3(l, r) - 2 * rangeSum1(l, r), MOD);
+          total := (total + part) mod MOD;
+        end if;
+
+        (* region 2: a2 <= N < a3  =>  M_k = k^2 - 1 *)
+        if k3 + 1 > start then
+          l := k3 + 1;
+        else
+          l := start;
+        end if;
+        r := k2;
+        if l <= r then
+          part := modPos(rangeSum2(l, r) - ((r - l + 1) mod MOD), MOD);
+          total := (total + part) mod MOD;
+        end if;
+
+        (* region 3: a2 > N  =>  M_k = k *)
+        if k2 + 1 > start then
+          l := k2 + 1;
+        else
+          l := start;
+        end if;
+        r := kEff;
+        if l <= r then
+          part := rangeSum1(l, r);
+          total := (total + part) mod MOD;
+        end if;
+
+        if K > kEff then
+          total := (total + (K - kEff) mod MOD) mod MOD;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(MkSum(3, 1000, 0) = 2797, "M_3(10^3)");
+    check(MkSum(8, 100000000, 0) = 131493335, "M_8(10^8)");
+    check(SExactSmall(4, 100) = 229, "S(4,10^2)");
+    check(SExactSmall(10, 100000000) = 2383369980, "S(10,10^8)");
+    check(SMod(1000000000000000000, 1000000000000000000) = 101805206,
+          "problem 844");
+    finishTests("problem_844");
+  end func;
+

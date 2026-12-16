@@ -1,0 +1,182 @@
+(********************************************************************)
+(*  Migrating ants                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_393      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: FILLED is 0;
+const integer: HORIZONTAL is 1;
+const integer: VERTICAL is 2;
+
+const proc: addTransition (inout array integer: nxtCounts,
+                           inout array integer: nxtActive,
+                           in integer: outState,
+                           in integer: ways) is func
+  local
+    var integer: index is 0;
+  begin
+    index := outState + 1;
+    if nxtCounts[index] = 0 then
+      nxtActive &:= outState;
+    end if;
+    nxtCounts[index] +:= ways;
+  end func;
+
+const proc: fillRow (in integer: size,
+                     in boolean: lastRow,
+                     in integer: col,
+                     in integer: occupied1,
+                     in integer: occupied2,
+                     in integer: out1,
+                     in integer: out2,
+                     in integer: full,
+                     in integer: ways,
+                     inout array integer: nxtCounts,
+                     inout array integer: nxtActive) is func
+  local
+    var integer: bit is 0;
+    var integer: nextBit is 0;
+    var array integer: kind1 is 3 times 0;
+    var array integer: occ1 is 3 times 0;
+    var array integer: outv1 is 3 times 0;
+    var array integer: kind2 is 3 times 0;
+    var array integer: occ2 is 3 times 0;
+    var array integer: outv2 is 3 times 0;
+    var integer: n1 is 0;
+    var integer: n2 is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k1 is 0;
+    var integer: k2 is 0;
+  begin
+    if col = size then
+      if occupied1 = full and occupied2 = full then
+        addTransition(nxtCounts, nxtActive,
+                      out1 + (out2 << size), ways);
+      end if;
+    else
+      bit := 1 << col;
+      nextBit := 1 << (col + 1);
+
+      n1 := 0;
+      if (occupied1 >> col) mod 2 <> 0 then
+        incr(n1);
+        kind1[n1] := FILLED;
+        occ1[n1] := occupied1;
+        outv1[n1] := out1;
+      else
+        if col + 1 < size then
+          if (occupied1 >> (col + 1)) mod 2 = 0 then
+            incr(n1);
+            kind1[n1] := HORIZONTAL;
+            occ1[n1] := occupied1 + bit + nextBit;
+            outv1[n1] := out1;
+          end if;
+        end if;
+        if not lastRow then
+          incr(n1);
+          kind1[n1] := VERTICAL;
+          occ1[n1] := occupied1 + bit;
+          outv1[n1] := out1 + bit;
+        end if;
+      end if;
+
+      n2 := 0;
+      if (occupied2 >> col) mod 2 <> 0 then
+        incr(n2);
+        kind2[n2] := FILLED;
+        occ2[n2] := occupied2;
+        outv2[n2] := out2;
+      else
+        if col + 1 < size then
+          if (occupied2 >> (col + 1)) mod 2 = 0 then
+            incr(n2);
+            kind2[n2] := HORIZONTAL;
+            occ2[n2] := occupied2 + bit + nextBit;
+            outv2[n2] := out2;
+          end if;
+        end if;
+        if not lastRow then
+          incr(n2);
+          kind2[n2] := VERTICAL;
+          occ2[n2] := occupied2 + bit;
+          outv2[n2] := out2 + bit;
+        end if;
+      end if;
+
+      for i range 1 to n1 do
+        k1 := kind1[i];
+        for j range 1 to n2 do
+          k2 := kind2[j];
+          if k1 = FILLED or k1 <> k2 then
+            fillRow(size, lastRow, col + 1, occ1[i], occ2[j],
+                    outv1[i], outv2[j], full, ways,
+                    nxtCounts, nxtActive);
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func integer: countMigrations (in integer: size) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: stateCount is 0;
+    var integer: full is 0;
+    var array integer: cur is 0 times 0;
+    var array integer: nxt is 0 times 0;
+    var array integer: curActive is 0 times 0;
+    var array integer: nxtActive is 0 times 0;
+    var array integer: temp is 0 times 0;
+    var integer: row is 0;
+    var integer: s is 0;
+    var integer: state is 0;
+    var integer: ways is 0;
+    var boolean: lastRow is FALSE;
+  begin
+    if size mod 2 <> 0 then
+      answer := 0;
+    else
+      full := (1 << size) - 1;
+      stateCount := 1 << (2 * size);
+      cur := stateCount times 0;
+      nxt := stateCount times 0;
+      curActive := 0 times 0;
+      cur[1] := 1;
+      curActive &:= 0;
+
+      for row range 1 to size do
+        lastRow := row = size;
+        nxtActive := 0 times 0;
+        for s range 1 to length(curActive) do
+          state := curActive[s];
+          ways := cur[state + 1];
+          if ways <> 0 then
+            fillRow(size, lastRow, 0,
+                    state mod (1 << size), state >> size,
+                    0, 0, full, ways, nxt, nxtActive);
+          end if;
+        end for;
+        for s range 1 to length(curActive) do
+          cur[curActive[s] + 1] := 0;
+        end for;
+        temp := cur;
+        cur := nxt;
+        nxt := temp;
+        curActive := nxtActive;
+      end for;
+      answer := cur[1];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countMigrations(2) = 2, "f(2)");
+    check(countMigrations(3) = 0, "f(3)");
+    check(countMigrations(4) = 88, "f(4)");
+    check(countMigrations(10) = 112398351350823112, "problem 393");
+    finishTests("problem_393");
+  end func;

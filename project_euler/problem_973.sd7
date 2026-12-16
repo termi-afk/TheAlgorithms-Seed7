@@ -1,0 +1,131 @@
+(********************************************************************)
+(*  Random Dealings                                                 *)
+(*  Expected total XOR score of the card-pile game.  The expected   *)
+(*  XOR is decomposed bit by bit: for bit k the value S_k(n) is     *)
+(*  the expected number of piles whose size has bit k set, and      *)
+(*  the answer is sum 2^k * (2^(n-1) - S_k(n)) / 2 - (n mod 2).     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: INV2 is 500000004;
+
+const func integer: powMod (in integer: b0, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := b0 mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(**
+ *  Expected number of piles (mod MOD) with bit k set after n cards.
+ *  For k = 0 there is a closed form; otherwise the pile-size
+ *  distribution is followed with prefix sums.
+ *)
+const func integer: sKValue (in integer: n, in integer: k) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: b is 1;
+    var integer: period is 0;
+    var integer: perMask is 0;
+    var integer: nn is 0;
+    var integer: s is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: sign is 0;
+    var integer: tLo is 0;
+    var integer: tHi is 0;
+    var integer: sumRange is 0;
+    var integer: acc is 0;
+    var array integer: ss is 10001 times 0;
+    var array integer: pp is 10001 times 0;
+  begin
+    if k = 0 then
+      if n = 0 then
+        answer := 1;
+      else
+        answer := (-powMod(MOD - 2, n - 1, MOD)) mod MOD;
+      end if;
+    else
+      b := 1 << k;
+      period := b << 1;
+      perMask := period - 1;
+      ss[1] := 1;
+      pp[1] := 1;
+      for nn range 1 to n do
+        acc := 0;
+        s := 1;
+        while s <= nn do
+          p := s mod period;
+          if p < b then
+            sign := 1;
+            e := s + (b - p) - 1;
+          else
+            sign := -1;
+            e := s + (period - p) - 1;
+          end if;
+          if e > nn then
+            e := nn;
+          end if;
+          tLo := nn - e;
+          tHi := nn - s;
+          if tLo = 0 then
+            sumRange := pp[tHi + 1];
+          else
+            sumRange := pp[tHi + 1] - pp[tLo];
+          end if;
+          acc +:= sign * sumRange;
+          s := e + 1;
+        end while;
+        ss[nn + 1] := acc mod MOD;
+        pp[nn + 1] := (pp[nn] + ss[nn + 1]) mod MOD;
+      end for;
+      answer := ss[n + 1];
+    end if;
+  end func;
+
+const func integer: xValue (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: p2 is 0;
+    var integer: sk is 0;
+    var integer: ak is 0;
+    var integer: k is 0;
+    var integer: pk is 1;
+  begin
+    if n > 0 then
+      p2 := powMod(2, n - 1, MOD);
+      for k range 0 to 13 do
+        sk := sKValue(n, k);
+        ak := ((p2 - sk) * INV2) mod MOD;
+        total := (total + pk * ak) mod MOD;
+        pk := pk * 2;
+      end for;
+      total := (total - (n mod 2)) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(xValue(2) = 2, "X(2) = 2");
+    check(xValue(4) = 14, "X(4) = 14");
+    check(xValue(10) = 1418, "X(10) = 1418");
+    check(xValue(10000) = 427278142, "problem 973");
+    finishTests("problem_973");
+  end func;

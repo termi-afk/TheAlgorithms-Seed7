@@ -1,0 +1,310 @@
+(********************************************************************)
+(*  Super Ramvok                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_470     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: ramvokBestProfit (in array integer: valuesSorted,
+                                    in float: c) is func
+  result
+    var float: best is 0.0;
+  local
+    var integer: k is 0;
+    var integer: maxv is 0;
+    var integer: i is 0;
+    var integer: t is 0;
+    var integer: tMax is 0;
+    var integer: p is 0;
+    var integer: total is 0;
+    var float: prev is 0.0;
+    var float: profit is 0.0;
+    var float: sumGe is 0.0;
+    var array integer: pref is 0 times 0;
+  begin
+    k := length(valuesSorted);
+    if k = 0 then
+      best := 0.0;
+    else
+      maxv := valuesSorted[k];
+      if c = 0.0 then
+        best := float(maxv);
+      else
+        pref := (k + 1) times 0;
+        total := 0;
+        for i range 1 to k do
+          total +:= valuesSorted[i];
+          pref[i + 1] := total;
+        end for;
+        tMax := trunc(float(maxv) / c) + 2;
+        if tMax < 1 then
+          tMax := 1;
+        end if;
+        best := 0.0;
+        prev := 0.0;
+        p := 0;
+        for t range 1 to tMax do
+          while p < k and float(valuesSorted[p + 1]) < prev do
+            incr(p);
+          end while;
+          sumGe := float(total - pref[p + 1]);
+          prev := (prev * float(p) + sumGe) / float(k);
+          profit := prev - c * float(t);
+          if profit > best then
+            best := profit;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func integer: binom (in integer: n, in integer: k) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to k do
+      r := r * (n - k + i) div i;
+    end for;
+  end func;
+
+(**
+ *  V[k] = expected number of visits to the state with k visible faces
+ *  in the Ehrenfest toggle chain starting from k = d, absorbed at 0.
+ *  Computed as the row d of (I - Q)^(-1).
+ *)
+const func array float: visitCountsByWeight (in integer: d) is func
+  result
+    var array float: V is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: cols is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: col is 0;
+    var integer: r is 0;
+    var integer: pivot is 0;
+    var integer: j is 0;
+    var integer: rowBase is 0;
+    var integer: rowR is 0;
+    var integer: colBase is 0;
+    var float: best is 0.0;
+    var float: v is 0.0;
+    var float: piv is 0.0;
+    var float: invp is 0.0;
+    var float: f is 0.0;
+    var float: down is 0.0;
+    var float: up is 0.0;
+    var array float: aug is 0 times 0.0;
+  begin
+    n := d;
+    cols := 2 * n;
+    aug := n * cols times 0.0;
+
+    # Build A = I - Q in the left half and the identity in the right half.
+    for i range 0 to n - 1 do
+      rowBase := i * cols;
+      aug[rowBase + i + 1] := 1.0;
+      aug[rowBase + n + i + 1] := 1.0;
+    end for;
+
+    for k range 1 to d do
+      i := k - 1;
+      rowBase := i * cols;
+      if k = d then
+        # From d always go to d-1.
+        aug[rowBase + (d - 2) + 1] -:= 1.0;
+      else
+        down := float(k) / float(d);
+        up := float(d - k) / float(d);
+        if k > 1 then
+          aug[rowBase + (k - 2) + 1] -:= down;
+        end if;
+        if k < d then
+          aug[rowBase + k + 1] -:= up;
+        end if;
+      end if;
+    end for;
+
+    # Gauss-Jordan inverse.
+    for col range 0 to n - 1 do
+      pivot := col;
+      best := abs(aug[col * cols + col + 1]);
+      for r range col + 1 to n - 1 do
+        v := abs(aug[r * cols + col + 1]);
+        if v > best then
+          best := v;
+          pivot := r;
+        end if;
+      end for;
+      if pivot <> col then
+        for j range 0 to cols - 1 do
+          v := aug[col * cols + j + 1];
+          aug[col * cols + j + 1] := aug[pivot * cols + j + 1];
+          aug[pivot * cols + j + 1] := v;
+        end for;
+      end if;
+      piv := aug[col * cols + col + 1];
+      invp := 1.0 / piv;
+      for j range 0 to cols - 1 do
+        aug[col * cols + j + 1] *:= invp;
+      end for;
+      for r range 0 to n - 1 do
+        if r <> col then
+          f := aug[r * cols + col + 1];
+          if f <> 0.0 then
+            rowR := r * cols;
+            colBase := col * cols;
+            for j range 0 to cols - 1 do
+              aug[rowR + j + 1] -:= f * aug[colBase + j + 1];
+            end for;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    V := (d + 1) times 0.0;
+    rowBase := (d - 1) * cols;
+    for k range 1 to d do
+      V[k] := aug[rowBase + n + (k - 1) + 1];
+    end for;
+  end func;
+
+(**
+ *  Compute S(d,c) for all integer c in [0..d].
+ *)
+const func array float: computeSList (in integer: d) is func
+  result
+    var array float: S is 0 times 0.0;
+  local
+    var integer: maxC is 0;
+    var integer: masks is 0;
+    var integer: mask is 0;
+    var integer: m is 0;
+    var integer: bit is 0;
+    var integer: v is 0;
+    var integer: k is 0;
+    var integer: total is 0;
+    var integer: p is 0;
+    var integer: t is 0;
+    var integer: lim is 0;
+    var integer: c is 0;
+    var integer: base is 0;
+    var float: prev is 0.0;
+    var float: lowSum is 0.0;
+    var float: sumGe is 0.0;
+    var float: prof is 0.0;
+    var float: totS is 0.0;
+    var float: avg is 0.0;
+    var array float: V is 0 times 0.0;
+    var array float: sumR is 0 times 0.0;
+    var array float: best is 0 times 0.0;
+    var array integer: vals is 0 times 0;
+    var array integer: cum is 0 times 0;
+  begin
+    maxC := d;
+    V := visitCountsByWeight(d);
+    sumR := (d + 1) * (maxC + 1) times 0.0;
+
+    vals := (d + 1) times 0;
+    cum := (d + 1) times 0;
+    best := (maxC + 2) times 0.0;
+
+    masks := 1 << d;
+    for mask range 1 to masks - 1 do
+      m := mask;
+      k := 0;
+      total := 0;
+      while m <> 0 do
+        bit := lowestSetBit(m);
+        v := bit + 1;
+        incr(k);
+        vals[k] := v;
+        total +:= v;
+        cum[k] := total;
+        m := m - (1 << bit);
+      end while;
+
+      best[0 + 1] := float(v);
+      for c range 1 to maxC do
+        best[c + 1] := 0.0;
+      end for;
+
+      prev := 0.0;
+      p := 0;
+      for t range 1 to v do
+        while p < k and float(vals[p + 1]) < prev do
+          incr(p);
+        end while;
+        if p > 0 then
+          lowSum := float(cum[p]);
+        else
+          lowSum := 0.0;
+        end if;
+        sumGe := float(total) - lowSum;
+        prev := (prev * float(p) + sumGe) / float(k);
+        lim := trunc(prev / float(t));
+        if lim > maxC then
+          lim := maxC;
+        end if;
+        for c range 1 to lim do
+          prof := prev - float(c * t);
+          if prof > best[c + 1] then
+            best[c + 1] := prof;
+          end if;
+        end for;
+      end for;
+
+      base := k * (maxC + 1) + 1;
+      for c range 0 to maxC do
+        sumR[base + c] +:= best[c + 1];
+      end for;
+    end for;
+
+    S := (maxC + 1) times 0.0;
+    for c range 0 to maxC do
+      totS := 0.0;
+      for k range 1 to d do
+        avg := sumR[k * (maxC + 1) + c + 1] / float(binom(d, k));
+        totS +:= V[k] * avg;
+      end for;
+      S[c + 1] := totS;
+    end for;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: d is 0;
+    var integer: c is 0;
+    var float: total is 0.0;
+    var array float: Sd is 0 times 0.0;
+  begin
+    total := 0.0;
+    for d range 4 to 20 do
+      Sd := computeSList(d);
+      for c range 0 to d do
+        total +:= Sd[c + 1];
+      end for;
+    end for;
+    answer := trunc(total + 0.5);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: vals is [] (1, 2, 3, 4);
+    var array float: S6 is 0 times 0.0;
+    var float: r is 0.0;
+  begin
+    r := ramvokBestProfit(vals, 0.2);
+    check(abs(r - 2.65) < 1.0e-9, "R(4,0.2) = 2.65");
+    S6 := computeSList(6);
+    check(abs(S6[2] - 208.3) < 1.0e-6, "S(6,1) = 208.3");
+    check(solve = 147668794, "problem 470");
+    finishTests("problem_470");
+  end func;

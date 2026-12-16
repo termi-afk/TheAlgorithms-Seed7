@@ -1,0 +1,118 @@
+(********************************************************************)
+(*  Cyclical figurate numbers                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_061      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: polygonal (in integer: s, in integer: n) is func
+  result
+    var integer: value is 0;
+  begin
+    value := n * ((s - 2) * n - (s - 4)) div 2;
+  end func;
+
+var array array integer: polys is 9 times 200 times 0;
+var array integer: polyCount is 9 times 0;
+var array integer: path is 8 times 0;
+var array boolean: usedType is 9 times FALSE;
+var integer: maxSides is 8;
+var integer: bestSum is 0;
+
+const proc: buildPolys (in integer: s) is func
+  local
+    var integer: n is 1;
+    var integer: value is 0;
+  begin
+    value := polygonal(s, n);
+    while value < 10000 do
+      if value >= 1000 then
+        incr(polyCount[s]);
+        polys[s][polyCount[s]] := value;
+      end if;
+      incr(n);
+      value := polygonal(s, n);
+    end while;
+  end func;
+
+const func boolean: valueUsed (in integer: value, in integer: depth) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: i is 1;
+  begin
+    i := 1;
+    while i <= depth and not found do
+      if path[i] = value then
+        found := TRUE;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: dfs (in integer: depth, in integer: total) is func
+  local
+    var integer: suffix is 0;
+    var integer: t is 0;
+    var integer: i is 0;
+    var integer: nxt is 0;
+  begin
+    if depth = maxSides - 2 then
+      if path[depth] mod 100 = path[1] div 100 then
+        if total > bestSum then
+          bestSum := total;
+        end if;
+      end if;
+    else
+      suffix := path[depth] mod 100;
+      for t range 3 to maxSides do
+        if not usedType[t] then
+          usedType[t] := TRUE;
+          for i range 1 to polyCount[t] do
+            nxt := polys[t][i];
+            if nxt div 100 = suffix and not valueUsed(nxt, depth) then
+              path[depth + 1] := nxt;
+              dfs(depth + 1, total + nxt);
+            end if;
+          end for;
+          usedType[t] := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: solve (in integer: sides) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: s is 0;
+    var integer: i is 0;
+  begin
+    maxSides := sides;
+    bestSum := 0;
+    for s range 3 to maxSides do
+      polyCount[s] := 0;
+      buildPolys(s);
+    end for;
+    if maxSides < 3 then
+      answer := 0;
+    else
+      for i range 1 to polyCount[3] do
+        path[1] := polys[3][i];
+        usedType[3] := TRUE;
+        dfs(1, path[1]);
+        usedType[3] := FALSE;
+      end for;
+      answer := bestSum;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(polygonal(3, 127) = 8128, "triangle 127");
+    check(polygonal(4, 91) = 8281, "square 91");
+    check(polygonal(5, 44) = 2882, "pentagonal 44");
+    check(solve(8) = 28684, "problem 61");
+    finishTests("problem_061");
+  end func;

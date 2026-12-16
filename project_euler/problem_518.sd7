@@ -1,0 +1,147 @@
+(********************************************************************)
+(*  Prime triples and geometric sequences                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_518                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+var array bin64: compositeBits is 0 times bin64(0);
+
+const proc: markCompositeIndex (in integer: idx) is func
+  local
+    var integer: word is 0;
+    var integer: bit is 0;
+  begin
+    word := (idx div 64) + 1;
+    bit := idx mod 64;
+    compositeBits[word] |:= bin64(1) << bit;
+  end func;
+
+const func boolean: isCompositeIndex (in integer: idx) is func
+  result
+    var boolean: comp is FALSE;
+  local
+    var integer: word is 0;
+    var integer: bit is 0;
+  begin
+    word := (idx div 64) + 1;
+    bit := idx mod 64;
+    comp := (compositeBits[word] & (bin64(1) << bit)) <> bin64(0);
+  end func;
+
+const proc: fillSieve (in integer: size) is func
+  local
+    var integer: half is 0;
+    var integer: words is 0;
+    var integer: i is 0;
+    var integer: current is 0;
+    var integer: stepValue is 0;
+  begin
+    half := (size >> 1) + 1;
+    words := (half + 63) div 64;
+    compositeBits := words times bin64(0);
+    markCompositeIndex(0);
+
+    i := 1;
+    while 2 * i * i < half do
+      if not isCompositeIndex(i) then
+        current := 3 * i + 1;
+        stepValue := 2 * i + 1;
+        while current < half do
+          markCompositeIndex(current);
+          current +:= stepValue;
+        end while;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: isPrime (in integer: x) is func
+  result
+    var boolean: prime is FALSE;
+  local
+    var integer: idx is 0;
+    var integer: word is 0;
+    var integer: bit is 0;
+  begin
+    if x = 2 then
+      prime := TRUE;
+    elsif x > 2 and (x mod 2) <> 0 then
+      idx := x >> 1;
+      word := (idx div 64) + 1;
+      bit := idx mod 64;
+      prime := (compositeBits[word] & (bin64(1) << bit)) = bin64(0);
+    end if;
+  end func;
+
+const func integer: gcd (in integer: aValue, in integer: bValue) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := aValue;
+    b := bValue;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+    g := a;
+  end func;
+
+const func integer: count (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: x is 2;
+    var integer: k is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: stepValue is 1;
+    var integer: y is 0;
+  begin
+    total := 0;
+    x := 2;
+    while x * x < limit do
+      k := 1;
+      while k * x * x < limit do
+        a := k * x * x - 1;
+        if isPrime(a) then
+          if (x mod 2) = 1 then
+            stepValue := 1;
+          else
+            stepValue := 2;
+          end if;
+
+          for y range 1 to x - 1 step stepValue do
+            b := k * x * y - 1;
+            if isPrime(b) then
+              c := k * y * y - 1;
+              if isPrime(c) then
+                if gcd(x, y) <= 1 then
+                  total +:= a + b + c;
+                end if;
+              end if;
+            end if;
+          end for;
+        end if;
+        incr(k);
+      end while;
+      incr(x);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    fillSieve(100000000);
+    check(count(100) = 1035, "example limit 100");
+    check(count(100000000) = 100315739184392, "problem 518");
+    finishTests("problem_518");
+  end func;

@@ -1,0 +1,252 @@
+(********************************************************************)
+(*  An Engineers' Dream Come True                                   *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := trunc(sqrt(float(n)));
+    while (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const func array integer: simpleSieve (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: root is 0;
+  begin
+    if limit >= 2 then
+      isPrime := limit times TRUE;
+      isPrime[1] := FALSE;
+      root := isqrt(limit);
+      for i range 2 to root do
+        if isPrime[i] then
+          j := i * i;
+          while j <= limit do
+            isPrime[j] := FALSE;
+            j +:= i;
+          end while;
+        end if;
+      end for;
+      for i range 2 to limit do
+        if isPrime[i] then
+          primes &:= i;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: ensurePrimes (inout array integer: primes,
+                          inout integer: primeLimit,
+                          in integer: needed) is func
+  local
+    var integer: newLimit is 0;
+  begin
+    if needed > primeLimit then
+      newLimit := needed + needed div 2 + 10;
+      primes := simpleSieve(newLimit);
+      primeLimit := newLimit;
+    end if;
+  end func;
+
+const func boolean: isPractical (in integer: n,
+                                 in array integer: primes) is func
+  result
+    var boolean: practical is TRUE;
+  local
+    var integer: x is 0;
+    var integer: e is 0;
+    var integer: sigma is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+  begin
+    if n = 1 then
+      practical := TRUE;
+    elsif n < 1 or n mod 2 <> 0 then
+      practical := FALSE;
+    else
+      x := n;
+      e := 0;
+      while x mod 2 = 0 do
+        x := x div 2;
+        incr(e);
+      end while;
+      sigma := 2 ** (e + 1) - 1;
+      idx := 2;
+      while x > 1 and idx <= length(primes) and practical do
+        p := primes[idx];
+        if p * p > x then
+          if x > sigma + 1 then
+            practical := FALSE;
+          end if;
+          x := 1;
+        elsif p > sigma + 1 then
+          practical := FALSE;
+        else
+          if x mod p = 0 then
+            e := 0;
+            while x mod p = 0 do
+              x := x div p;
+              incr(e);
+            end while;
+            sigma := sigma * ((p ** (e + 1) - 1) div (p - 1));
+          end if;
+          incr(idx);
+        end if;
+      end while;
+      if x > 1 and practical then
+        if x > sigma + 1 then
+          practical := FALSE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func boolean: isEngineersParadise (in integer: n,
+                                         in array integer: primes) is func
+  result
+    var boolean: paradise is TRUE;
+  local
+    var array integer: offsets is [] (-8, -4, 0, 4, 8);
+    var integer: i is 0;
+  begin
+    if n mod 4 <> 0 then
+      paradise := FALSE;
+    else
+      i := 1;
+      while i <= length(offsets) and paradise do
+        if not isPractical(n + offsets[i], primes) then
+          paradise := FALSE;
+        end if;
+        incr(i);
+      end while;
+    end if;
+  end func;
+
+const func integer: firstSexyPair (in array integer: primes) is func
+  result
+    var integer: first is 0;
+  local
+    var integer: i is 0;
+  begin
+    i := 1;
+    while i <= length(primes) - 1 and first = 0 do
+      if primes[i + 1] - primes[i] = 6 then
+        first := primes[i];
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func integer: solve (in integer: k) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: primeLimit is 0;
+    var integer: span is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: size is 0;
+    var integer: p is 0;
+    var integer: pp is 0;
+    var integer: start is 0;
+    var integer: idx is 0;
+    var integer: primeIdx is 0;
+    var integer: i is 0;
+    var array boolean: sieve is 0 times FALSE;
+    var array integer: last is [] (0, 0, 0, 0);
+    var integer: lastCount is 0;
+    var integer: paradiseCount is 0;
+    var integer: n is 0;
+    var boolean: stopAll is FALSE;
+  begin
+    primes := simpleSieve(200000);
+    primeLimit := 200000;
+    span := 20000000;
+    low := 3;
+    answer := 0;
+
+    while not stopAll do
+      high := low + span;
+      ensurePrimes(primes, primeLimit, isqrt(high) + 2);
+      size := (high - low) div 2;
+      sieve := size times TRUE;
+
+      primeIdx := 2;
+      while primeIdx <= length(primes) and
+            primes[primeIdx] * primes[primeIdx] < high do
+        p := primes[primeIdx];
+        pp := p * p;
+        if pp > low then
+          start := pp;
+        else
+          start := ((low + p - 1) div p) * p;
+        end if;
+        if start mod 2 = 0 then
+          start +:= p;
+        end if;
+        idx := (start - low) div 2 + 1;
+        while idx <= size do
+          sieve[idx] := FALSE;
+          idx +:= p;
+        end while;
+        incr(primeIdx);
+      end while;
+
+      i := 1;
+      while i <= size and not stopAll do
+        if sieve[i] then
+          p := low + 2 * (i - 1);
+          if lastCount < 4 then
+            incr(lastCount);
+            last[lastCount] := p;
+          else
+            last[1] := last[2];
+            last[2] := last[3];
+            last[3] := last[4];
+            last[4] := p;
+          end if;
+          if lastCount = 4 and
+             last[2] - last[1] = 6 and
+             last[3] - last[2] = 6 and
+             last[4] - last[3] = 6 then
+            n := last[2] + 3;
+            if isEngineersParadise(n, primes) then
+              answer +:= n;
+              incr(paradiseCount);
+              if paradiseCount = k then
+                stopAll := TRUE;
+              end if;
+            end if;
+          end if;
+        end if;
+        incr(i);
+      end while;
+
+      low := high;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(isPractical(6, simpleSieve(200)), "6 is practical");
+    check(firstSexyPair(simpleSieve(200)) = 23,
+          "first consecutive sexy prime pair starts at 23");
+    check(solve(4) = 2039506520, "problem 263");
+    finishTests("problem_263");
+  end func;

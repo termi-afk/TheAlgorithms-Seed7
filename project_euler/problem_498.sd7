@@ -1,0 +1,199 @@
+(********************************************************************)
+(*  Remainder of Polynomial Division                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_498/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 999999937;
+
+const func bigInteger: binomialBig (in integer: n, in integer: k) is func
+  result
+    var bigInteger: res is bigInteger(1);
+  local
+    var integer: i is 1;
+    var integer: limit is 0;
+  begin
+    limit := k;
+    if n - k < limit then
+      limit := n - k;
+    end if;
+    for i range 1 to limit do
+      res := res * bigInteger(n - limit + i) div bigInteger(i);
+    end for;
+  end func;
+
+const func bigInteger: signedCoeffExact (in integer: n,
+                                         in integer: m,
+                                         in integer: d) is func
+  result
+    var bigInteger: res is bigInteger(0);
+  local
+    var integer: top2 is 0;
+    var integer: bot2 is 0;
+  begin
+    if d >= 0 and d < m then
+      top2 := n - d - 1;
+      bot2 := m - d - 1;
+      if bot2 >= 0 and bot2 <= top2 then
+        res := binomialBig(n, d) * binomialBig(top2, bot2);
+        if (m - 1 - d) mod 2 <> 0 then
+          res := -res;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: CExact (in integer: n, in integer: m,
+                               in integer: d) is func
+  result
+    var bigInteger: res is bigInteger(0);
+  begin
+    res := signedCoeffExact(n, m, d);
+    if res < bigInteger(0) then
+      res := -res;
+    end if;
+  end func;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: maxLucasDigit (in integer: n1, in integer: k1,
+                                   in integer: n2, in integer: k2,
+                                   in integer: p) is func
+  result
+    var integer: mx is 0;
+  local
+    var integer: nn1 is 0;
+    var integer: kk1 is 0;
+    var integer: nn2 is 0;
+    var integer: kk2 is 0;
+    var integer: ni is 0;
+  begin
+    nn1 := n1;
+    kk1 := k1;
+    while nn1 > 0 or kk1 > 0 do
+      ni := nn1 mod p;
+      if ni > mx then
+        mx := ni;
+      end if;
+      nn1 := nn1 div p;
+      kk1 := kk1 div p;
+    end while;
+    nn2 := n2;
+    kk2 := k2;
+    while nn2 > 0 or kk2 > 0 do
+      ni := nn2 mod p;
+      if ni > mx then
+        mx := ni;
+      end if;
+      nn2 := nn2 div p;
+      kk2 := kk2 div p;
+    end while;
+  end func;
+
+const func integer: smallNCk (in integer: nn, in integer: kk,
+                              in integer: p,
+                              in array integer: fact,
+                              in array integer: invfact) is func
+  result
+    var integer: res is 0;
+  begin
+    if kk < 0 or kk > nn then
+      res := 0;
+    else
+      res := (fact[nn + 1] * invfact[kk + 1]) mod p;
+      res := (res * invfact[nn - kk + 1]) mod p;
+    end if;
+  end func;
+
+const func integer: lucasNCk (in integer: nn, in integer: kk,
+                              in integer: p,
+                              in array integer: fact,
+                              in array integer: invfact) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: nLeft is 0;
+    var integer: kLeft is 0;
+    var integer: ni is 0;
+    var integer: ki is 0;
+  begin
+    nLeft := nn;
+    kLeft := kk;
+    while nLeft > 0 or kLeft > 0 do
+      ni := nLeft mod p;
+      ki := kLeft mod p;
+      if ki > ni then
+        res := 0;
+        nLeft := 0;
+        kLeft := 0;
+      else
+        res := (res * smallNCk(ni, ki, p, fact, invfact)) mod p;
+        nLeft := nLeft div p;
+        kLeft := kLeft div p;
+      end if;
+    end while;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    const integer: n is 10000000000000;
+    const integer: m is 1000000000000;
+    const integer: d is 10000;
+    const integer: p is MOD;
+    var integer: maxDigit is 0;
+    var array integer: fact is 0 times 0;
+    var array integer: invfact is 0 times 0;
+    var integer: i is 0;
+    var integer: part1 is 0;
+    var integer: part2 is 0;
+  begin
+    maxDigit := maxLucasDigit(n, d, n - d - 1, m - d - 1, p);
+    fact := (maxDigit + 1) times 1;
+    invfact := (maxDigit + 1) times 1;
+    for i range 1 to maxDigit do
+      fact[i + 1] := (fact[i] * i) mod p;
+    end for;
+    invfact[maxDigit + 1] := modPow(fact[maxDigit + 1], p - 2, p);
+    for i range maxDigit downto 1 do
+      invfact[i] := (invfact[i + 1] * i) mod p;
+    end for;
+
+    part1 := lucasNCk(n, d, p, fact, invfact);
+    part2 := lucasNCk(n - d - 1, m - d - 1, p, fact, invfact);
+    answer := (part1 * part2) mod p;
+  end func;
+
+const proc: main is func
+  begin
+    check(str(signedCoeffExact(6, 3, 0)) = "10", "R(6,3) coeff x^0");
+    check(str(signedCoeffExact(6, 3, 1)) = "-24", "R(6,3) coeff x^1");
+    check(str(signedCoeffExact(6, 3, 2)) = "15", "R(6,3) coeff x^2");
+    check(str(CExact(6, 3, 1)) = "24", "C(6,3,1) = 24");
+    check(str(CExact(100, 10, 4)) = "227197811615775",
+          "C(100,10,4) = 227197811615775");
+    check(solve = 472294837, "problem 498");
+    finishTests("problem_498");
+  end func;

@@ -1,0 +1,267 @@
+(********************************************************************)
+(*  Maximal n-gon in a region                                       *)
+(*  Ported from the Python reference solver: project_euler/problem_897 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+(* Thomas algorithm for a tridiagonal system. *)
+const func array float: tridiagonalSolve (in array float: lower,
+                                          in array float: diagonal,
+                                          in array float: upper,
+                                          in array float: rhs) is func
+  result
+    var array float: x is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var array float: cc is 0 times 0.0;
+    var array float: dd is 0 times 0.0;
+    var array float: bb is 0 times 0.0;
+    var float: w is 0.0;
+    var integer: i is 0;
+  begin
+    n := length(diagonal);
+    cc := upper;
+    dd := diagonal;
+    bb := rhs;
+    for i range 1 to n - 1 do
+      w := lower[i] / dd[i];
+      dd[i + 1] -:= w * cc[i];
+      bb[i + 1] -:= w * bb[i];
+    end for;
+    x := n times 0.0;
+    x[n] := bb[n] / dd[n];
+    for i range n - 1 downto 1 do
+      x[i] := (bb[i] - cc[i] * x[i + 1]) / dd[i];
+    end for;
+  end func;
+
+const func float: maxResidual (in array float: xs) is func
+  result
+    var float: mx is 0.0;
+  local
+    var integer: n is 0;
+    var integer: k is 0;
+    var float: a is 0.0;
+    var float: x is 0.0;
+    var float: b is 0.0;
+    var float: g is 0.0;
+  begin
+    n := length(xs);
+    for k range 2 to n - 1 do
+      a := xs[k - 1];
+      x := xs[k];
+      b := xs[k + 1];
+      g := a ** 4 - b ** 4 + 4.0 * (x ** 3) * (b - a);
+      if abs(g) > mx then
+        mx := abs(g);
+      end if;
+    end for;
+  end func;
+
+(* Damped Newton solver for the tridiagonal stationarity system.
+   Endpoints xs[1] and xs[n] are fixed. *)
+const func array float: newtonSolve (in array float: xsIn) is func
+  result
+    var array float: xs is 0 times 0.0;
+  local
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: iter is 0;
+    var array float: g is 0 times 0.0;
+    var array float: diag is 0 times 0.0;
+    var array float: lower is 0 times 0.0;
+    var array float: upper is 0 times 0.0;
+    var integer: k is 0;
+    var integer: idx is 0;
+    var float: a is 0.0;
+    var float: x is 0.0;
+    var float: b is 0.0;
+    var float: maxg is 0.0;
+    var array float: rhs is 0 times 0.0;
+    var array float: delta is 0 times 0.0;
+    var float: alpha is 1.0;
+    var array float: trial is 0 times 0.0;
+    var boolean: ok is FALSE;
+    var boolean: accepted is FALSE;
+    var boolean: done is FALSE;
+    var integer: i is 0;
+  begin
+    n := length(xsIn);
+    m := n - 2;
+    xs := xsIn;
+    iter := 0;
+    while iter < 200 and not done do
+      incr(iter);
+      g := m times 0.0;
+      diag := m times 0.0;
+      lower := (m - 1) times 0.0;
+      upper := (m - 1) times 0.0;
+      for k range 2 to n - 1 do
+        a := xs[k - 1];
+        x := xs[k];
+        b := xs[k + 1];
+        idx := k - 1;
+        g[idx] := a ** 4 - b ** 4 + 4.0 * (x ** 3) * (b - a);
+        diag[idx] := 12.0 * (x ** 2) * (b - a);
+        if idx - 1 >= 1 then
+          lower[idx - 1] := 4.0 * (a ** 3) - 4.0 * (x ** 3);
+        end if;
+        if idx + 1 <= m then
+          upper[idx] := 4.0 * (x ** 3) - 4.0 * (b ** 3);
+        end if;
+      end for;
+      maxg := 0.0;
+      for i range 1 to m do
+        if abs(g[i]) > maxg then
+          maxg := abs(g[i]);
+        end if;
+      end for;
+      if maxg < 0.000000000000001 then
+        done := TRUE;
+      else
+        rhs := m times 0.0;
+        for i range 1 to m do
+          rhs[i] := -g[i];
+        end for;
+        delta := tridiagonalSolve(lower, diag, upper, rhs);
+        alpha := 1.0;
+        accepted := FALSE;
+        while alpha > 0.00000000000001 and not accepted do
+          trial := xs;
+          for i range 1 to m do
+            trial[i + 1] := xs[i + 1] + alpha * delta[i];
+          end for;
+          ok := TRUE;
+          for i range 1 to n - 1 do
+            if not (trial[i] < trial[i + 1]) then
+              ok := FALSE;
+            end if;
+          end for;
+          if ok and -1.0 < trial[2] and trial[2] < 1.0 and
+             -1.0 < trial[n - 1] and trial[n - 1] < 1.0 then
+            if maxResidual(trial) < maxg then
+              xs := trial;
+              accepted := TRUE;
+            end if;
+          end if;
+          if not accepted then
+            alpha *:= 0.5;
+          end if;
+        end while;
+        if not accepted then
+          for i range 1 to m do
+            xs[i + 1] +:= 0.0000000000000001 * delta[i];
+          end for;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func float: kahanSum (in array float: values) is func
+  result
+    var float: s is 0.0;
+  local
+    var float: c is 0.0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var integer: i is 0;
+  begin
+    for i range 1 to length(values) do
+      y := values[i] - c;
+      t := s + y;
+      c := (t - s) - y;
+      s := t;
+    end for;
+  end func;
+
+const func float: areaG (in integer: n) is func
+  result
+    var float: best is 0.0;
+  local
+    var array array float: candidates is 0 times 0 times 0.0;
+    var array float: xs is 0 times 0.0;
+    var integer: i is 0;
+    var float: t is 0.0;
+    var integer: m is 0;
+    var integer: leftInternal is 0;
+    var integer: rightInternal is 0;
+    var integer: j is 0;
+    var float: z is 0.0;
+    var array float: terms is 0 times 0.0;
+    var float: bottom is 0.0;
+    var float: area is 0.0;
+    var integer: ci is 0;
+    var boolean: haveBest is FALSE;
+  begin
+    if n mod 2 = 0 then
+      xs := n times 0.0;
+      for i range 1 to n do
+        t := -1.0 + 2.0 * flt(i - 1) / flt(n - 1);
+        if t = 0.0 then
+          xs[i] := 0.0;
+        elsif t > 0.0 then
+          xs[i] := t ** (3.0 / 5.0);
+        else
+          xs[i] := -((-t) ** (3.0 / 5.0));
+        end if;
+      end for;
+      xs[1] := -1.0;
+      xs[n] := 1.0;
+      candidates &:= newtonSolve(xs);
+    else
+      m := (n - 1) div 2;
+      for ci range 1 to 2 do
+        leftInternal := m;
+        rightInternal := m - 1;
+        if ci = 2 then
+          leftInternal := m - 1;
+          rightInternal := m;
+        end if;
+        xs := [] (-1.0);
+        for j range 1 to leftInternal do
+          z := 1.0 - flt(j) / flt(leftInternal + 1);
+          xs &:= -(z ** (3.0 / 5.0));
+        end for;
+        for j range 1 to rightInternal do
+          z := flt(j) / flt(rightInternal + 1);
+          xs &:= z ** (3.0 / 5.0);
+        end for;
+        xs &:= 1.0;
+        xs := sort(xs);
+        candidates &:= newtonSolve(xs);
+      end for;
+    end if;
+    for ci range 1 to length(candidates) do
+      xs := candidates[ci];
+      terms := 0 times 0.0;
+      for i range 1 to n - 1 do
+        terms &:= (xs[i + 1] - xs[i]) *
+                   (xs[i] ** 4 + xs[i + 1] ** 4) * 0.5;
+      end for;
+      bottom := kahanSum(terms);
+      area := 2.0 - bottom;
+      if not haveBest or area > best then
+        best := area;
+        haveBest := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var float: g3 is 0.0;
+    var float: g5 is 0.0;
+    var float: g101 is 0.0;
+  begin
+    g3 := areaG(3);
+    check(abs(g3 - 1.0) < 0.000000000001, "G(3) = 1");
+    g5 := areaG(5);
+    check(str(g5 digits 9) = "1.477309771", "G(5)");
+    g101 := areaG(101);
+    check(str(g101 digits 9) = "1.599827123", "problem 897");
+    finishTests("problem_897");
+  end func;

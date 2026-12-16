@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  A Rectangular Tiling                                            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 17 ** 7;
+const integer: PHI is MOD - MOD div 17;
+
+const func integer: powMod (in integer: base, in integer: exp, in integer: m) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod m;
+    e := exp;
+    res := 1 mod m;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod m;
+      end if;
+      b := (b * b) mod m;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: fFromParts (in integer: nModPhi, in integer: parity) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: inv15 is 0;
+    var integer: p2 is 0;
+    var integer: p4 is 0;
+    var integer: sign is 0;
+    var integer: num is 0;
+  begin
+    inv15 := powMod(15, PHI - 1, MOD);
+    p2 := powMod(2, nModPhi, MOD);
+    p4 := powMod(4, nModPhi, MOD);
+    if parity = 0 then
+      sign := 1;
+    else
+      sign := -1;
+    end if;
+    num := (6 * p4 - 20 * p2 + 15 - sign) mod MOD;
+    res := (num * inv15) mod MOD;
+  end func;
+
+const func integer: fMod (in integer: n) is func
+  result
+    var integer: res is 0;
+  begin
+    res := fFromParts(n mod PHI, n mod 2);
+  end func;
+
+const func integer: fModPower10 (in integer: k) is func
+  result
+    var integer: res is 0;
+  begin
+    res := fFromParts(powMod(10, k, PHI), powMod(10, k, 2));
+  end func;
+
+const proc: main is func
+  begin
+    check(fMod(1) = 0, "f(1)");
+    check(fMod(4) = 82, "f(4)");
+    check(fMod(1000000000) = 126897180, "f(10^9)");
+    check(fModPower10(1000000000000000000) = 237696125, "problem 405");
+    finishTests("problem_405");
+  end func;

@@ -1,0 +1,243 @@
+(********************************************************************)
+(*  Divisor game                                                    *)
+(*  Sprague-Grundy: a pile nimber depends only on Omega(m), the      *)
+(*  number of prime factors of m with multiplicity.  Count k-tuples  *)
+(*  with XOR zero via a Walsh-Hadamard transform over GF(mod).       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 987654321;
+
+const func integer: xorBits (in integer: a, in integer: b) is func
+  result
+    var integer: xored is 0;
+  local
+    var integer: bitValue is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a;
+    y := b;
+    while x <> 0 or y <> 0 do
+      if (x mod 2) <> (y mod 2) then
+        xored +:= bitValue;
+      end if;
+      x := x div 2;
+      y := y div 2;
+      bitValue *:= 2;
+    end while;
+  end func;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := (power * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: modInverse (in integer: value, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: t is 0;
+    var integer: newT is 1;
+    var integer: r is 0;
+    var integer: newR is 0;
+    var integer: quotient is 0;
+    var integer: temp is 0;
+  begin
+    r := modulus;
+    newR := value mod modulus;
+    while newR <> 0 do
+      quotient := r div newR;
+      temp := t - quotient * newT;
+      t := newT;
+      newT := temp;
+      temp := r - quotient * newR;
+      r := newR;
+      newR := temp;
+    end while;
+    if t < 0 then
+      t +:= modulus;
+    end if;
+    inverse := t;
+  end func;
+
+(* h[t] = nimber of a pile with Omega = t. *)
+const func array integer: computeHSequence (in integer: tMax) is func
+  result
+    var array integer: h is 0 times 0;
+  local
+    var array integer: previous is 0 times 0;
+    var array boolean: reachable is 0 times FALSE;
+    var integer: reachableSize is 64;
+    var integer: maxPrevious is 0;
+    var integer: t is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: mex is 0;
+  begin
+    h := (tMax + 1) times 0;
+    if tMax > 0 then
+      previous := 0 times 0;
+      previous &:= 0;
+      for t range 2 to tMax do
+        reachable := reachableSize times FALSE;
+        for i range 1 to length(previous) do
+          for j range 1 to length(previous) do
+            reachable[xorBits(previous[i], previous[j]) + 1] := TRUE;
+          end for;
+        end for;
+        mex := 0;
+        while mex + 1 <= reachableSize and reachable[mex + 1] do
+          incr(mex);
+        end while;
+        h[t] := mex;
+        previous &:= mex;
+        if mex > maxPrevious then
+          maxPrevious := mex;
+          reachableSize := 1 << (bitLength(maxPrevious) + 1);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* counts[t] = how many m in [2..n] have Omega(m) = t. *)
+const func array integer: omegaCountsUpTo (in integer: n,
+                                           inout integer: maxOmega) is func
+  result
+    var array integer: counts is 32 times 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: omega is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+    var integer: si is 0;
+    var integer: oi is 0;
+    var integer: pi is 0;
+    var integer: ip is 0;
+    var boolean: done is FALSE;
+  begin
+    spf := (n + 1) times 0;
+    omega := (n + 1) times 0;
+    for i range 2 to n do
+      si := spf[i];
+      if si = 0 then
+        spf[i] := i;
+        primes &:= i;
+        omega[i] := 1;
+        si := i;
+        oi := 1;
+      else
+        oi := omega[i];
+      end if;
+      incr(counts[oi]);
+      if oi > maxOmega then
+        maxOmega := oi;
+      end if;
+      done := FALSE;
+      pi := 1;
+      while pi <= length(primes) and not done do
+        ip := i * primes[pi];
+        if ip > n then
+          done := TRUE;
+        else
+          spf[ip] := primes[pi];
+          omega[ip] := oi + 1;
+          if primes[pi] = si then
+            done := TRUE;
+          else
+            incr(pi);
+          end if;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const proc: fwhtXor (inout array integer: values, in integer: modulus) is func
+  local
+    var integer: n is 0;
+    var integer: half is 1;
+    var integer: stepSize is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    n := length(values);
+    while half < n do
+      stepSize := half << 1;
+      i := 1;
+      while i <= n do
+        for j range i to i + half - 1 do
+          x := values[j];
+          y := values[j + half];
+          values[j] := (x + y) mod modulus;
+          values[j + half] := (x - y) mod modulus;
+        end for;
+        i +:= stepSize;
+      end while;
+      half := stepSize;
+    end while;
+  end func;
+
+const func integer: f (in integer: n, in integer: k,
+                       in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxOmega is 0;
+    var array integer: counts is 0 times 0;
+    var array integer: h is 0 times 0;
+    var integer: maxG is 0;
+    var integer: t is 0;
+    var integer: size is 1;
+    var array integer: vec is 0 times 0;
+    var integer: sum is 0;
+    var integer: losing is 0;
+    var integer: total is 0;
+  begin
+    counts := omegaCountsUpTo(n, maxOmega);
+    h := computeHSequence(maxOmega);
+    for t range 1 to maxOmega do
+      if h[t] > maxG then
+        maxG := h[t];
+      end if;
+    end for;
+    size := 1 << bitLength(maxG);
+    vec := size times 0;
+    for t range 1 to maxOmega do
+      vec[h[t] + 1] +:= counts[t];
+    end for;
+    for t range 1 to size do
+      vec[t] := vec[t] mod modulus;
+    end for;
+    fwhtXor(vec, modulus);
+    for t range 1 to size do
+      sum := (sum + modPow(vec[t], k, modulus)) mod modulus;
+    end for;
+    losing := (sum * modInverse(size, modulus)) mod modulus;
+    total := modPow(n - 1, k, modulus);
+    answer := (total - losing) mod modulus;
+  end func;
+
+const proc: main is func
+  begin
+    check(f(10, 5, MODULUS) = 40085, "f(10, 5) = 40085");
+    check(f(10000000, 1000000000000, MODULUS) = 328104836, "problem 550");
+    finishTests("problem_550");
+  end func;

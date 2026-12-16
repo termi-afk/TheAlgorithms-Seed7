@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Triplet Tricks                                                  *)
+(*  Ported from the Python reference solver: project_euler/problem_876 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(* Number of subtraction steps of the subtractive Euclidean algorithm,
+   i.e. the sum of the quotients of the standard Euclidean algorithm. *)
+const func integer: euclidSubtractionSteps (in integer: m, in integer: n) is func
+  result
+    var integer: steps is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: q is 0;
+    var integer: newB is 0;
+  begin
+    a := m;
+    b := n;
+    while b <> 0 do
+      q := a div b;
+      steps +:= q;
+      newB := a - q * b;
+      a := b;
+      b := newB;
+    end while;
+  end func;
+
+(* F(6^k, 10^k). *)
+const func integer: computeFForPowers (in integer: k) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var array integer: divA is 0 times 0;
+    var array integer: divB is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: s is 0;
+    var integer: s2 is 0;
+    var bigInteger: c1 is 0_;
+    var bigInteger: c2 is 0_;
+    var hash [string] integer: best is (hash [string] integer).value;
+    var string: mapKey is "";
+    var integer: minSteps is 0;
+  begin
+    a := 6 ** k;
+    b := 10 ** k;
+    divA := 0 times 0;
+    divB := 0 times 0;
+    for i range 0 to k do
+      for j range 0 to k do
+        divA &:= (2 ** i) * (3 ** j);
+        divB &:= (2 ** i) * (5 ** j);
+      end for;
+    end for;
+
+    for x range divA do
+      u := a div x;
+      for y range divB do
+        v := b div y;
+        s := euclidSubtractionSteps(x, y);
+
+        c1 := bigInteger(x + y) * bigInteger(u + v);
+        mapKey := str(c1);
+        if mapKey not in best or s < best[mapKey] then
+          best @:= [mapKey] s;
+        end if;
+
+        c2 := bigInteger(x - y) * bigInteger(u - v);
+        if c2 > 0_ then
+          s2 := s - 1;
+          if s2 > 0 then
+            mapKey := str(c2);
+            if mapKey not in best or s2 < best[mapKey] then
+              best @:= [mapKey] s2;
+            end if;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    for minSteps range best do
+      answer +:= minSteps;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: k is 0;
+    var integer: total is 0;
+  begin
+    check(computeFForPowers(1) = 17, "F(6, 10) = 17");
+    check(computeFForPowers(2) = 179, "F(36, 100) = 179");
+    for k range 1 to 18 do
+      total +:= computeFForPowers(k);
+    end for;
+    check(total = 457019806569269, "problem 876");
+    finishTests("problem_876");
+  end func;

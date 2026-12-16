@@ -1,0 +1,254 @@
+(********************************************************************)
+(*  Billiard                                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_786      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const func integer: intSqrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    if n > 0 then
+      root := sqrt(n);
+      while (root + 1) * (root + 1) <= n do
+        incr(root);
+      end while;
+      while root * root > n do
+        decr(root);
+      end while;
+    end if;
+  end func;
+
+const func integer: icbrt (in integer: n) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+  begin
+    if n > 0 then
+      x := 1 << ((bitLength(n) + 2) div 3);
+      y := (2 * x + n div (x * x)) div 3;
+      while y < x do
+        x := y;
+        y := (2 * x + n div (x * x)) div 3;
+      end while;
+      while (x + 1) * (x + 1) * (x + 1) <= n do
+        incr(x);
+      end while;
+      while x * x * x > n do
+        decr(x);
+      end while;
+    end if;
+  end func;
+
+(*  sum_{i=0..n-1} floor((a*i + b) / m)  (iterative reduction).  *)
+const func integer: floorSum (in integer: n0, in integer: m0,
+                              in integer: a0, in integer: b0) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: yMax is 0;
+    var integer: swap is 0;
+    var boolean: done is FALSE;
+  begin
+    n := n0;
+    m := m0;
+    a := a0;
+    b := b0;
+    while not done do
+      if a >= m then
+        res +:= (n - 1) * n * (a div m) div 2;
+        a := a mod m;
+      end if;
+      if b >= m then
+        res +:= n * (b div m);
+        b := b mod m;
+      end if;
+      yMax := a * n + b;
+      if yMax < m then
+        done := TRUE;
+      else
+        n := yMax div m;
+        b := yMax mod m;
+        swap := m;
+        m := a;
+        a := swap;
+      end if;
+    end while;
+  end func;
+
+const func array integer: sieveSpf (in integer: limit) is func
+  result
+    var array integer: spf is limit times 0;
+  local
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    for i range 1 to limit do
+      spf[i] := i;
+    end for;
+    i := 2;
+    while i * i <= limit do
+      if spf[i] = i then
+        for j range i * i to limit step i do
+          if spf[j] = j then
+            spf[j] := i;
+          end if;
+        end for;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func array integer: mobiusPrefix (in integer: limit) is func
+  result
+    var array integer: pref is limit times 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: mu is 0 times 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: s is 0;
+  begin
+    spf := sieveSpf(limit);
+    mu := limit times 0;
+    if limit >= 1 then
+      mu[1] := 1;
+    end if;
+    for i range 2 to limit do
+      p := spf[i];
+      if (i div p) mod p = 0 then
+        mu[i] := 0;
+      else
+        mu[i] := -mu[i div p];
+      end if;
+    end for;
+    s := 0;
+    for i range 1 to limit do
+      s +:= mu[i];
+      pref[i] := s;
+    end for;
+  end func;
+
+(*  Memoised Mertens function M(n) = sum_{k<=n} mu(k).               *)
+const type: intIntHash is hash[integer] integer;
+
+var integer: mertensLimit is 0;
+var array integer: mertensPrefix is 0 times 0;
+var intIntHash: mertensMemo is intIntHash.value;
+
+const func integer: mertens (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: l is 2;
+    var integer: q is 0;
+    var integer: r is 0;
+  begin
+    if n <= mertensLimit then
+      res := mertensPrefix[n];
+    elsif n in mertensMemo then
+      res := mertensMemo[n];
+    else
+      res := 1;
+      l := 2;
+      while l <= n do
+        q := n div l;
+        r := n div q;
+        res -:= (r - l + 1) * mertens(q);
+        l := r + 1;
+      end while;
+      mertensMemo @:= [n] res;
+    end if;
+  end func;
+
+(*  F(n) = sum_{k<=n, 3 does not divide k} mu(k) = M(n) + F(n div 3).  *)
+const func integer: fNoThree (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := n;
+    while x > 0 do
+      res +:= mertens(x);
+      x := x div 3;
+    end while;
+  end func;
+
+(*  Pairs (x,y), x>=1, y>=1, 18x+10y <= m, 3 does not divide y.  *)
+const func integer: countPointsNonprimitive (in integer: mIn) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 0;
+    var integer: b is 0;
+    var integer: n3 is 0;
+    var integer: b3 is 0;
+  begin
+    if mIn >= 28 then
+      n := (mIn - 18) div 10;
+      b := mIn - 10 * n;
+      total := floorSum(n, 18, 10, b);
+      n3 := n div 3;
+      b3 := mIn - 30 * n3;
+      total := total - floorSum(n3, 18, 30, b3);
+    end if;
+  end func;
+
+(*  Same count with gcd(x,y)=1, by Mobius inversion over d.          *)
+const func integer: countPointsPrimitive (in integer: mIn) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: maxD is 0;
+    var integer: limit is 0;
+    var integer: l is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: coef is 0;
+  begin
+    maxD := mIn div 28;
+    if maxD > 0 then
+      limit := icbrt(maxD * maxD) + 64;
+      mertensLimit := limit;
+      mertensPrefix := mobiusPrefix(limit);
+      mertensMemo := intIntHash.value;
+      l := 1;
+      while l <= maxD do
+        q := mIn div l;
+        r := mIn div q;
+        if r > maxD then
+          r := maxD;
+        end if;
+        coef := fNoThree(r) - fNoThree(l - 1);
+        if coef <> 0 then
+          ans +:= coef * countPointsNonprimitive(q);
+        end if;
+        l := r + 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: bCount (in integer: n) is func
+  result
+    var integer: res is 0;
+  begin
+    res := 2 + 4 * countPointsPrimitive(3 * n + 6);
+  end func;
+
+const proc: main is func
+  begin
+    check(bCount(10) = 6, "B(10) = 6");
+    check(bCount(100) = 478, "B(100) = 478");
+    check(bCount(1000) = 45790, "B(1000) = 45790");
+    check(bCount(1000000000) = 45594532839912702, "problem 786");
+    finishTests("problem_786");
+  end func;

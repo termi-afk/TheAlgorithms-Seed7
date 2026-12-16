@@ -1,0 +1,88 @@
+(********************************************************************)
+(*  Triangles inside Circles                                        *)
+(*                                                                  *)
+(*  Primitive Pythagorean triangles fit strictly inside a circle of *)
+(*  radius R iff their circumradius c/2 is smaller than R, i.e.     *)
+(*  c < 2R.  With Euclid's parametrisation c = m^2 + n^2 and the     *)
+(*  inradius is r = n * (m - n).  For every n the best m is the      *)
+(*  largest admissible one, so it is enough to scan a band around   *)
+(*  the continuous optimum n ~ sqrt(R / (2 + sqrt(2))).              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: F (in integer: radius) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: limit is 0;
+    var integer: n0 is 0;
+    var integer: w is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: n is 0;
+    var integer: t is 0;
+    var integer: m is 0;
+    var integer: r is 0;
+  begin
+    if radius > 0 then
+      limit := 2 * radius - 1;
+      if limit > 0 then
+        n0 := trunc(sqrt(float(radius) / (2.0 + sqrt(2.0))));
+        w := n0 div 2000 + 10000;
+        lo := n0 - w;
+        if lo < 1 then
+          lo := 1;
+        end if;
+        hi := n0 + w;
+        for n range lo to hi do
+          t := limit - n * n;
+          if t > 0 then
+            m := sqrt(t);
+            if m > n then
+              if (m - n) mod 2 = 0 then
+                decr(m);
+              end if;
+              while m > n and gcdInt(m, n) <> 1 do
+                m := m - 2;
+              end while;
+              if m > n then
+                r := n * (m - n);
+                if r > best then
+                  best := r;
+                end if;
+              end if;
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(F(100) = 36, "F(100) = 36");
+    check(F(1000000000000000000) = 414213562371805310, "problem 914");
+    finishTests("problem_914");
+  end func;

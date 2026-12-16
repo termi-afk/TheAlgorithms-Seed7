@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Constrained Permutations                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_631     *)
+(*                                                                  *)
+(*  Count permutations of length at most n avoiding 1243 with at    *)
+(*  most m occurrences of 21.  The DP state is                        *)
+(*  (remaining, lower, threshold); it stabilises after m+2 steps,    *)
+(*  so the huge n is handled by extrapolation.                       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: stateIndex (in integer: rem, in integer: lo,
+                                in integer: th, in integer: side) is func
+  result
+    var integer: pos is 0;
+  begin
+    pos := (rem * side + lo) * side + th + 1;
+  end func;
+
+const func integer: countPermutations (in integer: n, in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: explicitLimit is 0;
+    var integer: side is 0;
+    var integer: size is 0;
+    var integer: length is 0;
+    var integer: rem is 0;
+    var integer: lo is 0;
+    var integer: th is 0;
+    var integer: count is 0;
+    var integer: upper is 0;
+    var integer: inv is 0;
+    var integer: nextRem is 0;
+    var integer: nextLo is 0;
+    var integer: nextTh is 0;
+    var integer: pos is 0;
+    var integer: layerSum is 0;
+    var integer: stableCount is 0;
+    var integer: extra is 0;
+    var array integer: layer is 0 times 0;
+    var array integer: nextLayer is 0 times 0;
+  begin
+    explicitLimit := m + 2;
+    if n < explicitLimit then
+      explicitLimit := n;
+    end if;
+    side := m + 3;
+    size := (m + 1) * side * side;
+    layer := size times 0;
+    layer[stateIndex(m, 0, 0, side)] := 1;
+    total := 1;
+    layerSum := 0;
+
+    for length range 1 to explicitLimit do
+      nextLayer := size times 0;
+      layerSum := 0;
+      for rem range 0 to m do
+        for lo range 0 to m + 2 do
+          for th range 0 to m + 2 do
+            count := layer[stateIndex(rem, lo, th, side)];
+            if count <> 0 then
+              upper := rem + 1;
+              if length < upper then
+                upper := length;
+              end if;
+              for inv range lo to upper - 1 do
+                if inv < th then
+                  nextRem := rem - inv;
+                  nextLo := inv + 1;
+                  nextTh := th + 1;
+                else
+                  nextRem := rem - inv;
+                  nextLo := lo;
+                  nextTh := inv;
+                end if;
+                pos := stateIndex(nextRem, nextLo, nextTh, side);
+                nextLayer[pos] := (nextLayer[pos] + count) mod MOD;
+                layerSum := (layerSum + count) mod MOD;
+              end for;
+            end if;
+          end for;
+        end for;
+      end for;
+      layer := nextLayer;
+      total := (total + layerSum) mod MOD;
+    end for;
+
+    if n > m + 2 then
+      stableCount := layerSum;
+      extra := (n - (m + 2)) mod MOD;
+      total := (total + extra * stableCount) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countPermutations(2, 0) = 3, "f(2,0)");
+    check(countPermutations(4, 5) = 32, "f(4,5)");
+    check(countPermutations(10, 25) = 294400, "f(10,25)");
+    check(countPermutations(1000000000000000000, 40) = 869588692,
+          "problem 631");
+    finishTests("problem_631");
+  end func;

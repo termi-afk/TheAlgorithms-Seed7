@@ -1,0 +1,219 @@
+(********************************************************************)
+(*  Ascending Subsequences                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_733      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: SEQ_MOD is 10000019;   (* a_i = 153^i mod 10000019 *)
+const integer: BASE is 153;
+const integer: MOD is 1000000007;
+
+(*  Exact S(n) for small n: O(n^2) DP over increasing subsequences.
+ *  For every length L and end position j we keep the number of
+ *  subsequences and the sum of their term-sums.                     *)
+const func integer: computeSExact (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: vals is 0 times 0;
+    var array integer: cnt1 is 0 times 0;
+    var array integer: cnt2 is 0 times 0;
+    var array integer: cnt3 is 0 times 0;
+    var array integer: sum2 is 0 times 0;
+    var array integer: sum3 is 0 times 0;
+    var array integer: sum4 is 0 times 0;
+    var integer: a is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    vals := n times 0;
+    a := BASE mod SEQ_MOD;
+    for i range 1 to n do
+      vals[i] := a;
+      a := (a * BASE) mod SEQ_MOD;
+    end for;
+    cnt1 := n times 0;
+    cnt2 := n times 0;
+    cnt3 := n times 0;
+    sum2 := n times 0;
+    sum3 := n times 0;
+    sum4 := n times 0;
+    for j range 1 to n do
+      cnt1[j] := 1;
+      for i range 1 to j - 1 do
+        if vals[i] < vals[j] then
+          cnt2[j] +:= cnt1[i];
+          sum2[j] +:= vals[i] + cnt1[i] * vals[j];
+          cnt3[j] +:= cnt2[i];
+          sum3[j] +:= sum2[i] + cnt2[i] * vals[j];
+          sum4[j] +:= sum3[i] + cnt3[i] * vals[j];
+        end if;
+      end for;
+      total +:= sum4[j];
+    end for;
+  end func;
+
+(*  S(n) modulo MOD with Fenwick trees over compressed value ranks.  *)
+const func integer: computeSMod (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: vals is 0 times 0;
+    var array integer: rankOf is 0 times 0;
+    var array boolean: seen is 0 times FALSE;
+    var array integer: lowbit is 0 times 0;
+    var array integer: b1c is 0 times 0;
+    var array integer: b1s is 0 times 0;
+    var array integer: b2c is 0 times 0;
+    var array integer: b2s is 0 times 0;
+    var array integer: b3c is 0 times 0;
+    var array integer: b3s is 0 times 0;
+    var integer: a is 0;
+    var integer: i is 1;
+    var integer: idx is 1;
+    var integer: v is 0;
+    var integer: m is 0;
+    var integer: rank is 0;
+    var integer: queryRank is 0;
+    var integer: x is 0;
+    var integer: c1 is 0;
+    var integer: s1 is 0;
+    var integer: c2 is 0;
+    var integer: s2 is 0;
+    var integer: c3 is 0;
+    var integer: s3 is 0;
+    var integer: deltaCount is 0;
+    var integer: deltaSum is 0;
+    var integer: cell is 0;
+  begin
+    vals := n times 0;
+    a := BASE mod SEQ_MOD;
+    for i range 1 to n do
+      vals[i] := a;
+      a := (a * BASE) mod SEQ_MOD;
+    end for;
+    rankOf := SEQ_MOD times 0;
+    seen := SEQ_MOD times FALSE;
+    for i range 1 to n do
+      seen[vals[i] + 1] := TRUE;
+    end for;
+    m := 0;
+    for v range 0 to SEQ_MOD - 1 do
+      if seen[v + 1] then
+        incr(m);
+        rankOf[v + 1] := m;
+      end if;
+    end for;
+    lowbit := (m + 1) times 0;
+    for i range 1 to m do
+      if i mod 2 = 1 then
+        lowbit[i] := 1;
+      else
+        lowbit[i] := 2 * lowbit[i div 2];
+      end if;
+    end for;
+    b1c := (m + 1) times 0;
+    b1s := (m + 1) times 0;
+    b2c := (m + 1) times 0;
+    b2s := (m + 1) times 0;
+    b3c := (m + 1) times 0;
+    b3s := (m + 1) times 0;
+    for idx range 1 to n do
+      x := vals[idx];
+      rank := rankOf[x + 1];
+      queryRank := rank - 1;
+
+      c3 := 0;
+      s3 := 0;
+      i := queryRank;
+      while i > 0 do
+        c3 +:= b3c[i];
+        s3 +:= b3s[i];
+        i -:= lowbit[i];
+      end while;
+      c3 := c3 mod MOD;
+      s3 := s3 mod MOD;
+      total := (total + s3 + c3 * x) mod MOD;
+
+      c2 := 0;
+      s2 := 0;
+      i := queryRank;
+      while i > 0 do
+        c2 +:= b2c[i];
+        s2 +:= b2s[i];
+        i -:= lowbit[i];
+      end while;
+      c2 := c2 mod MOD;
+      s2 := s2 mod MOD;
+
+      deltaCount := c2;
+      deltaSum := (s2 + c2 * x) mod MOD;
+      i := rank;
+      while i <= m do
+        cell := b3c[i] + deltaCount;
+        if cell >= MOD then
+          cell -:= MOD;
+        end if;
+        b3c[i] := cell;
+        cell := b3s[i] + deltaSum;
+        if cell >= MOD then
+          cell -:= MOD;
+        end if;
+        b3s[i] := cell;
+        i +:= lowbit[i];
+      end while;
+
+      c1 := 0;
+      s1 := 0;
+      i := queryRank;
+      while i > 0 do
+        c1 +:= b1c[i];
+        s1 +:= b1s[i];
+        i -:= lowbit[i];
+      end while;
+      c1 := c1 mod MOD;
+      s1 := s1 mod MOD;
+
+      deltaCount := c1;
+      deltaSum := (s1 + c1 * x) mod MOD;
+      i := rank;
+      while i <= m do
+        cell := b2c[i] + deltaCount;
+        if cell >= MOD then
+          cell -:= MOD;
+        end if;
+        b2c[i] := cell;
+        cell := b2s[i] + deltaSum;
+        if cell >= MOD then
+          cell -:= MOD;
+        end if;
+        b2s[i] := cell;
+        i +:= lowbit[i];
+      end while;
+
+      i := rank;
+      while i <= m do
+        cell := b1c[i] + 1;
+        if cell >= MOD then
+          cell -:= MOD;
+        end if;
+        b1c[i] := cell;
+        cell := b1s[i] + x;
+        if cell >= MOD then
+          cell -:= MOD;
+        end if;
+        b1s[i] := cell;
+        i +:= lowbit[i];
+      end while;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeSExact(6) = 94513710, "S(6)");
+    check(computeSExact(100) = 4465488724217, "S(100)");
+    check(computeSMod(1000000) = 574368578, "problem 733");
+    finishTests("problem_733");
+  end func;

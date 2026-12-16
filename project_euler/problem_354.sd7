@@ -1,0 +1,431 @@
+(********************************************************************)
+(*  Distances in a bee's honeycomb                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_354     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const bigInteger: N_BIG is
+    (500000000000_ * 500000000000_) div 3_;
+
+var array integer: primes1 is 0 times 0;
+var array integer: prefixB is 0 times 0;
+var integer: bMax is 0;
+var hash [integer] integer: gCache is (hash [integer] integer).value;
+
+(*  Odd-only sieve returning primes p <= limit with p mod 3 = 1.  *)
+const func array integer: sievePrimes1 (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: size is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: start is 0;
+    var integer: j is 0;
+  begin
+    size := (limit + 1) div 2;
+    composite := (size + 1) times FALSE;
+    composite[1] := TRUE;
+    i := 2;
+    while i <= size and (2 * i - 1) * (2 * i - 1) <= limit do
+      p := 2 * i - 1;
+      if not composite[i] then
+        start := (p * p + 1) div 2;
+        j := start;
+        while j <= size do
+          composite[j] := TRUE;
+          j +:= p;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    i := 2;
+    while i <= size do
+      p := 2 * i - 1;
+      if not composite[i] and p mod 3 = 1 then
+        primes &:= p;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: buildPrefixB (in integer: bLimit) is func
+  local
+    var array boolean: good is 0 times FALSE;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: j is 0;
+    var integer: total is 0;
+  begin
+    bMax := bLimit;
+    good := (bMax + 1) times TRUE;
+    j := 3;
+    while j <= bMax do
+      good[j] := FALSE;
+      j +:= 3;
+    end while;
+    i := 1;
+    while i <= length(primes1) and primes1[i] <= bMax do
+      p := primes1[i];
+      j := p;
+      while j <= bMax do
+        good[j] := FALSE;
+        j +:= p;
+      end while;
+      incr(i);
+    end while;
+    prefixB := (bMax + 1) times 0;
+    total := 0;
+    for i range 1 to bMax do
+      if good[i] then
+        incr(total);
+      end if;
+      prefixB[i] := total;
+    end for;
+  end func;
+
+const func integer: countB (in integer: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: y is 0;
+  begin
+    y := x;
+    if y > bMax then
+      y := bMax;
+    end if;
+    if y > 0 then
+      count := prefixB[y];
+    end if;
+  end func;
+
+const func integer: G (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: m is 0;
+  begin
+    if limit in gCache then
+      total := gCache[limit];
+    else
+      m := limit;
+      while m > 0 do
+        total +:= countB(sqrt(m));
+        m := m div 3;
+      end while;
+      gCache @:= [limit] total;
+    end if;
+  end func;
+
+(*  Number of primes1 entries with value <= x.  *)
+const func integer: countLE (in integer: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(primes1) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if primes1[mid] <= x then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    count := lo - 1;
+  end func;
+
+(*  Number of primes1 entries with value < x.  *)
+const func integer: countLT (in integer: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(primes1) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if primes1[mid] < x then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    count := lo - 1;
+  end func;
+
+const func integer: countPrimes1 (in integer: lo, in integer: hi) is func
+  result
+    var integer: count is 0;
+  begin
+    if hi >= lo then
+      count := countLE(hi) - countLT(lo);
+    end if;
+  end func;
+
+const func integer: sumOverR (in integer: c,
+                              in integer: excl1,
+                              in integer: excl2) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rMax is 0;
+    var integer: rLow is 0;
+    var integer: rHigh is 0;
+    var integer: t is 0;
+    var integer: cnt is 0;
+  begin
+    rMax := sqrt(c);
+    if rMax >= 7 then
+      rLow := 7;
+      while rLow <= rMax do
+        t := c div (rLow * rLow);
+        rHigh := sqrt(c div t);
+        if rHigh > rMax then
+          rHigh := rMax;
+        end if;
+        cnt := countPrimes1(rLow, rHigh);
+        if rLow <= excl1 and excl1 <= rHigh then
+          decr(cnt);
+        end if;
+        if excl2 <> excl1 and rLow <= excl2 and excl2 <= rHigh then
+          decr(cnt);
+        end if;
+        if cnt > 0 then
+          total +:= cnt * G(t);
+        end if;
+        rLow := rHigh + 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: nthRootBig (in bigInteger: value,
+                                in integer: k) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 1024;
+    var integer: mid is 0;
+  begin
+    while bigInteger(hi) ** k <= value do
+      hi *:= 2;
+    end while;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if bigInteger(mid) ** k <= value then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+    root := lo;
+  end func;
+
+(*  Small test helpers matching the examples in the statement.  *)
+const func integer: rFromN (in integer: n) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: m is 0;
+    var integer: d is 0;
+    var integer: cnt is 0;
+    var boolean: dead is FALSE;
+  begin
+    m := n;
+    d := 2;
+    while d * d <= m and not dead do
+      if m mod d = 0 then
+        cnt := 0;
+        while m mod d = 0 do
+          m := m div d;
+          incr(cnt);
+        end while;
+        if d = 3 then
+          # chi(3) = 0
+        elsif d mod 3 = 1 then
+          r *:= cnt + 1;
+        elsif cnt mod 2 = 1 then
+          r := 0;
+          dead := TRUE;
+        end if;
+      end if;
+      incr(d);
+    end while;
+    if not dead and m > 1 then
+      if m = 3 then
+        # chi(3) = 0
+      elsif m mod 3 = 1 then
+        r *:= 2;
+      else
+        r := 0;
+      end if;
+    end if;
+  end func;
+
+const func integer: BFromNSmall (in integer: n) is func
+  result
+    var integer: b is 0;
+  begin
+    b := 6 * rFromN(n);
+  end func;
+
+const func integer: BForIntegerL (in integer: L) is func
+  result
+    var integer: b is 0;
+  local
+    var integer: k is 0;
+    var integer: m is 0;
+    var integer: d is 0;
+    var integer: cnt is 0;
+    var integer: r is 1;
+  begin
+    if L > 0 and L mod 3 = 0 then
+      k := L div 3;
+      m := k;
+      d := 2;
+      while d * d <= m do
+        if m mod d = 0 then
+          cnt := 0;
+          while m mod d = 0 do
+            m := m div d;
+            incr(cnt);
+          end while;
+          if d <> 3 and d mod 3 = 1 then
+            r *:= 2 * cnt + 1;
+          end if;
+        end if;
+        incr(d);
+      end while;
+      if m > 1 and m <> 3 and m mod 3 = 1 then
+        r *:= 3;
+      end if;
+      b := 6 * r;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxPrime is 0;
+    var integer: bLimit is 0;
+    var integer: pMax is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: qStart is 0;
+    var integer: qEnd is 0;
+    var integer: qMax is 0;
+    var integer: p4 is 0;
+    var integer: q4 is 0;
+    var integer: c is 0;
+    var integer: limit is 0;
+    var integer: quotient is 0;
+    var bigInteger: p14 is 0_;
+    var bigInteger: p24 is 0_;
+    var bigInteger: aBig is 0_;
+  begin
+    # primes up to sqrt(N / (7^4 * 13^4))
+    maxPrime := sqrt(integer(N_BIG div 68574961_));
+    primes1 := sievePrimes1(maxPrime);
+
+    # A_min = 7^4 * 13^4 * 19^2 = 24755560921
+    bLimit := sqrt(integer(N_BIG div 24755560921_));
+    buildPrefixB(bLimit);
+    gCache := (hash [integer] integer).value;
+
+    # Pattern (24, 2): p^24 * q^2, p = 7, q prime == 1 (mod 3).
+    p := 7;
+    p24 := bigInteger(p) ** 24;
+    quotient := integer(N_BIG div p24);
+    qMax := sqrt(quotient);
+    qEnd := countLE(qMax);
+    i := 1;
+    while i <= qEnd do
+      q := primes1[i];
+      if q <> p then
+        aBig := p24 * bigInteger(q) * bigInteger(q);
+        if aBig <= N_BIG then
+          limit := integer(N_BIG div aBig);
+          answer +:= G(limit);
+        end if;
+      end if;
+      incr(i);
+    end while;
+
+    # Pattern (14, 4): p^14 * q^4, p != q.
+    i := 1;
+    while i <= length(primes1) do
+      p := primes1[i];
+      p14 := bigInteger(p) ** 14;
+      if p14 > N_BIG then
+        i := length(primes1) + 1;
+      else
+        quotient := integer(N_BIG div p14);
+        qMax := sqrt(sqrt(quotient));
+        qEnd := countLE(qMax);
+        j := 1;
+        while j <= qEnd do
+          q := primes1[j];
+          if q <> p then
+            q4 := q * q * q * q;
+            aBig := p14 * bigInteger(q4);
+            if aBig <= N_BIG then
+              limit := integer(N_BIG div aBig);
+              answer +:= G(limit);
+            end if;
+          end if;
+          incr(j);
+        end while;
+        incr(i);
+      end if;
+    end while;
+
+    # Pattern (4, 4, 2): p^4 * q^4 * r^2 with p < q, r distinct.
+    pMax := nthRootBig(N_BIG div 49_, 8);
+    i := 1;
+    while i <= length(primes1) and primes1[i] <= pMax do
+      p := primes1[i];
+      p4 := p * p * p * p;
+      quotient := integer(N_BIG div (bigInteger(p4) * 49_));
+      if quotient <= 0 then
+        i := length(primes1) + 1;
+      else
+        qMax := sqrt(sqrt(quotient));
+        qStart := countLE(p);
+        qEnd := countLE(qMax);
+        j := qStart + 1;
+        while j <= qEnd do
+          q := primes1[j];
+          q4 := q * q * q * q;
+          c := integer(N_BIG div (bigInteger(p4) * bigInteger(q4)));
+          if c > 0 then
+            answer +:= sumOverR(c, p, q);
+          end if;
+          incr(j);
+        end while;
+        incr(i);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(BFromNSmall(1) = 6, "B(sqrt(3)) = 6");
+    check(BFromNSmall(7) = 12, "B(sqrt(21)) = 12");
+    check(BForIntegerL(111111111) = 54, "B(111111111) = 54");
+    check(solution = 58065134, "problem 354");
+    finishTests("problem_354");
+  end func;

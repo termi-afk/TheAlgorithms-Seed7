@@ -1,0 +1,98 @@
+(********************************************************************)
+(*  Panaitopol primes                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_291      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: maxIndex (in integer: limit) is func
+  result
+    var integer: n is 0;
+  begin
+    if limit <= 5 then
+      n := 0;
+    else
+      n := (sqrt(2 * limit - 1) - 1) div 2;
+      while 2 * n * n + 2 * n + 1 >= limit do
+        decr(n);
+      end while;
+      while 2 * (n + 1) * (n + 1) + 2 * (n + 1) + 1 < limit do
+        incr(n);
+      end while;
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: last is 0;
+    var array integer: residuals is 0 times 0;
+    var array boolean: composite is 0 times FALSE;
+    var integer: n is 1;
+    var integer: i is 1;
+    var integer: p is 0;
+    var integer: start is 0;
+    var integer: j is 0;
+    var integer: value is 0;
+    var integer: count is 0;
+  begin
+    last := maxIndex(limit);
+    if last = 0 then
+      answer := 0;
+    else
+      residuals := (last + 1) times 0;
+      for n range 1 to last do
+        residuals[n] := 2 * n * n + 2 * n + 1;
+      end for;
+      composite := (last + 1) times FALSE;
+
+      for i range 1 to last do
+        if not composite[i] then
+          incr(count);
+        end if;
+        p := residuals[i];
+        if p > 1 and p <= i + last + 1 then
+          start := i + p;
+          if start <= last then
+            for j range start to last step p do
+              composite[j] := TRUE;
+              value := residuals[j];
+              while value mod p = 0 do
+                value := value div p;
+              end while;
+              residuals[j] := value;
+            end for;
+          end if;
+
+          start := (-i - 1) mod p;
+          if start = 0 then
+            start := p;
+          end if;
+          if start <= i then
+            start := start + ((i - start) div p + 1) * p;
+          end if;
+          if start <= last then
+            for j range start to last step p do
+              composite[j] := TRUE;
+              value := residuals[j];
+              while value mod p = 0 do
+                value := value div p;
+              end while;
+              residuals[j] := value;
+            end for;
+          end if;
+        end if;
+      end for;
+      answer := count;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000) = 10, "example limit 1000");
+    check(solve(1000000) = 175, "example limit 1000000");
+    check(solve(5000000000000000) = 4037526, "problem 291");
+    finishTests("problem_291");
+  end func;

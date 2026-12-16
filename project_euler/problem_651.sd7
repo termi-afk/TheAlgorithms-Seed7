@@ -1,0 +1,320 @@
+(********************************************************************)
+(*  Patterned Cylinders                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_651      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: PRIME_LIMIT is 20000;
+const integer: HASH_SIZE is 65536;
+
+var array integer: primes651 is 0 times 0;
+var array integer: hashKeys is 0 times 0;
+var array integer: hashVals is 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        r := (r * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: gcdOf (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const proc: buildPrimes is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    composite := (PRIME_LIMIT + 1) times FALSE;
+    primes651 := 0 times 0;
+    for i range 2 to PRIME_LIMIT do
+      if not composite[i] then
+        primes651 &:= i;
+        if i <= PRIME_LIMIT div i then
+          j := i * i;
+          while j <= PRIME_LIMIT do
+            composite[j] := TRUE;
+            j +:= i;
+          end while;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: factorize (in integer: n, inout array integer: fp,
+                       inout array integer: fe) is func
+  local
+    var integer: x is 0;
+    var integer: i is 1;
+    var integer: p is 0;
+    var integer: e is 0;
+  begin
+    fp := 0 times 0;
+    fe := 0 times 0;
+    x := n;
+    i := 1;
+    while i <= length(primes651) and primes651[i] * primes651[i] <= x do
+      p := primes651[i];
+      if x mod p = 0 then
+        e := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(e);
+        end while;
+        fp &:= p;
+        fe &:= e;
+      end if;
+      incr(i);
+    end while;
+    if x > 1 then
+      fp &:= x;
+      fe &:= 1;
+    end if;
+  end func;
+
+const proc: divisorsAndPhi (in array integer: fp, in array integer: fe,
+                            inout array integer: divs,
+                            inout array integer: phis) is func
+  local
+    var array integer: nd is 0 times 0;
+    var array integer: np is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: pk is 0;
+    var integer: phiPk is 0;
+  begin
+    divs := 1 times 1;
+    phis := 1 times 1;
+    for i range 1 to length(fp) do
+      nd := 0 times 0;
+      np := 0 times 0;
+      pk := 1;
+      for k range 0 to fe[i] do
+        if k = 0 then
+          phiPk := 1;
+        else
+          phiPk := (pk div fp[i]) * (fp[i] - 1);
+        end if;
+        for j range 1 to length(divs) do
+          nd &:= divs[j] * pk;
+          np &:= phis[j] * phiPk;
+        end for;
+        pk *:= fp[i];
+      end for;
+      divs := nd;
+      phis := np;
+    end for;
+  end func;
+
+(*  Cycle structure of the dihedral group D_n acting on n positions.
+    Each group element type is stored flattened:
+      tStart[k] .. tStart[k] + tCount[k] - 1  are entries in fLen / fCnt.  *)
+const proc: dihedralTypes (in integer: n, inout array integer: tMult,
+                           inout array integer: tStart,
+                           inout array integer: tCount,
+                           inout array integer: fLen,
+                           inout array integer: fCnt) is func
+  local
+    var array integer: fp is 0 times 0;
+    var array integer: fe is 0 times 0;
+    var array integer: divs is 0 times 0;
+    var array integer: phis is 0 times 0;
+    var integer: i is 0;
+  begin
+    tMult := 0 times 0;
+    tStart := 0 times 0;
+    tCount := 0 times 0;
+    fLen := 0 times 0;
+    fCnt := 0 times 0;
+    factorize(n, fp, fe);
+    divisorsAndPhi(fp, fe, divs, phis);
+    (*  Rotations: for a divisor L of n there are phi(L) rotations with
+        cycles of length L and n/L cycles.  *)
+    for i range 1 to length(divs) do
+      tMult &:= phis[i];
+      tStart &:= length(fLen) + 1;
+      tCount &:= 1;
+      fLen &:= divs[i];
+      fCnt &:= n div divs[i];
+    end for;
+    (*  Reflections.  *)
+    if odd(n) then
+      tMult &:= n;
+      tStart &:= length(fLen) + 1;
+      tCount &:= 2;
+      fLen &:= 1;
+      fCnt &:= 1;
+      fLen &:= 2;
+      fCnt &:= (n - 1) div 2;
+    else
+      tMult &:= n div 2;
+      tStart &:= length(fLen) + 1;
+      tCount &:= 2;
+      fLen &:= 1;
+      fCnt &:= 2;
+      fLen &:= 2;
+      fCnt &:= (n - 2) div 2;
+      tMult &:= n div 2;
+      tStart &:= length(fLen) + 1;
+      tCount &:= 1;
+      fLen &:= 2;
+      fCnt &:= n div 2;
+    end if;
+  end func;
+
+const proc: hashAdd (in integer: mapKey, in integer: weight) is func
+  local
+    var integer: slot is 0;
+    var boolean: placed is FALSE;
+  begin
+    slot := mapKey mod HASH_SIZE + 1;
+    while not placed do
+      if hashKeys[slot] = 0 then
+        hashKeys[slot] := mapKey;
+        hashVals[slot] := weight;
+        placed := TRUE;
+      elsif hashKeys[slot] = mapKey then
+        hashVals[slot] := (hashVals[slot] + weight) mod MOD;
+        placed := TRUE;
+      else
+        slot := slot mod HASH_SIZE + 1;
+      end if;
+    end while;
+  end func;
+
+(*  Surjections from `cycles` cycle positions onto m colours, mod MOD.  *)
+const func integer: surjections (in integer: cycles, in integer: m,
+                                 in array integer: comb) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: k is 0;
+    var integer: term is 0;
+  begin
+    for k range 0 to m do
+      term := (comb[k + 1] mod MOD) * powMod(m - k, cycles, MOD) mod MOD;
+      if odd(k) then
+        s := s - term;
+      else
+        s := s + term;
+      end if;
+    end for;
+    s := s mod MOD;
+  end func;
+
+const func integer: fOf (in integer: m, in integer: a, in integer: b) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: multA is 0 times 0;
+    var array integer: startA is 0 times 0;
+    var array integer: countA is 0 times 0;
+    var array integer: lenA is 0 times 0;
+    var array integer: cntA is 0 times 0;
+    var array integer: multB is 0 times 0;
+    var array integer: startB is 0 times 0;
+    var array integer: countB is 0 times 0;
+    var array integer: lenB is 0 times 0;
+    var array integer: cntB is 0 times 0;
+    var array integer: comb is 0 times 0;
+    var integer: ia is 0;
+    var integer: ib is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: c is 0;
+    var integer: w is 0;
+    var integer: num is 0;
+    var integer: den is 0;
+    var integer: slot is 0;
+    var integer: k is 0;
+  begin
+    dihedralTypes(a, multA, startA, countA, lenA, cntA);
+    dihedralTypes(b, multB, startB, countB, lenB, cntB);
+    hashKeys := HASH_SIZE times 0;
+    hashVals := HASH_SIZE times 0;
+    for ia range 1 to length(multA) do
+      for ib range 1 to length(multB) do
+        c := 0;
+        for i range startA[ia] to startA[ia] + countA[ia] - 1 do
+          for j range startB[ib] to startB[ib] + countB[ib] - 1 do
+            c +:= cntA[i] * cntB[j] * gcdOf(lenA[i], lenB[j]);
+          end for;
+        end for;
+        w := ((multA[ia] mod MOD) * (multB[ib] mod MOD)) mod MOD;
+        hashAdd(c, w);
+      end for;
+    end for;
+    comb := (m + 1) times 0;
+    comb[1] := 1;
+    for k range 1 to m do
+      comb[k + 1] := comb[k] * (m - k + 1) div k;
+    end for;
+    num := 0;
+    for slot range 1 to HASH_SIZE do
+      if hashKeys[slot] <> 0 then
+        num := (num + hashVals[slot] *
+                       surjections(hashKeys[slot], m, comb)) mod MOD;
+      end if;
+    end for;
+    den := (4 * (a mod MOD)) mod MOD;
+    den := (den * (b mod MOD)) mod MOD;
+    answer := (num * powMod(den, MOD - 2, MOD)) mod MOD;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: fib is 42 times 0;
+    var integer: i is 0;
+    var integer: ans is 0;
+  begin
+    buildPrimes;
+    check(fOf(2, 2, 3) = 11, "f(2, 2, 3) = 11");
+    check(fOf(3, 2, 3) = 56, "f(3, 2, 3) = 56");
+    check(fOf(2, 3, 4) = 156, "f(2, 3, 4) = 156");
+    check(fOf(8, 13, 21) = 49718354, "f(8, 13, 21)");
+    check(fOf(13, 144, 233) = 907081451, "f(13, 144, 233)");
+    fib[1] := 0;
+    fib[2] := 1;
+    for i range 2 to 40 do
+      fib[i + 1] := fib[i] + fib[i - 1];
+    end for;
+    ans := 0;
+    for i range 4 to 40 do
+      ans := (ans + fOf(i, fib[i], fib[i + 1])) mod MOD;
+    end for;
+    check(ans = 448233151, "problem 651");
+    finishTests("problem_651");
+  end func;

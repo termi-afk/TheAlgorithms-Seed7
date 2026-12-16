@@ -1,0 +1,226 @@
+(********************************************************************)
+(*  Birthday Problem Revisited                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_584      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const proc: gaussLaguerre (in integer: n, inout array float: xs,
+    inout array float: ws) is func
+  local
+    var integer: i is 0;
+    var integer: iter is 0;
+    var integer: k is 0;
+    var float: z is 0.0;
+    var float: ai is 0.0;
+    var float: l0 is 0.0;
+    var float: l1 is 0.0;
+    var float: l2 is 0.0;
+    var float: ln is 0.0;
+    var float: lnm1 is 0.0;
+    var float: dln is 0.0;
+    var float: dz is 0.0;
+    var float: ln1 is 0.0;
+    var boolean: converged is FALSE;
+  begin
+    for i range 1 to n do
+      if i = 1 then
+        z := 3.0 / (1.0 + 2.4 * float(n));
+      elsif i = 2 then
+        z +:= 15.0 / (1.0 + 2.5 * float(n));
+      else
+        ai := float(i - 2);
+        z +:= ((1.0 + 2.55 * ai) / (1.9 * ai)) * (z - xs[i - 2]);
+      end if;
+      iter := 1;
+      converged := FALSE;
+      while iter <= 100 and not converged do
+        l0 := 1.0;
+        l1 := 1.0 - z;
+        if n = 1 then
+          ln := l1;
+          lnm1 := l0;
+        else
+          for k range 2 to n do
+            l2 := ((2.0 * float(k) - 1.0 - z) * l1 -
+                float(k - 1) * l0) / float(k);
+            l0 := l1;
+            l1 := l2;
+          end for;
+          ln := l1;
+          lnm1 := l0;
+        end if;
+        dln := float(n) * (ln - lnm1) / z;
+        dz := ln / dln;
+        z -:= dz;
+        if abs(dz) < 1.0e-14 then
+          converged := TRUE;
+        end if;
+        incr(iter);
+      end while;
+      xs[i] := z;
+      l0 := 1.0;
+      l1 := 1.0 - z;
+      for k range 2 to n + 1 do
+        l2 := ((2.0 * float(k) - 1.0 - z) * l1 -
+            float(k - 1) * l0) / float(k);
+        l0 := l1;
+        l1 := l2;
+      end for;
+      ln1 := l1;
+      ws[i] := z / (float(n + 1) * float(n + 1) * ln1 * ln1);
+    end for;
+  end func;
+
+const func float: tracePowerWeighted (in integer: n,
+    in array integer: transOffset, in array integer: transTo,
+    in array integer: transC, in integer: stateCount,
+    in integer: maxTotal, in float: t) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: ratio is 0.0;
+    var array float: weight is 0 times 0.0;
+    var array float: v is 0 times 0.0;
+    var array float: nv is 0 times 0.0;
+    var integer: c is 0;
+    var integer: start is 0;
+    var integer: stp is 0;
+    var integer: i is 0;
+    var integer: entry is 0;
+    var float: vv is 0.0;
+  begin
+    ratio := t / float(n);
+    weight := (maxTotal + 1) times 0.0;
+    weight[1] := 1.0;
+    for c range 1 to maxTotal do
+      weight[c + 1] := weight[c] * ratio / float(c);
+    end for;
+    v := stateCount times 0.0;
+    nv := stateCount times 0.0;
+    for start range 1 to stateCount do
+      for i range 1 to stateCount do
+        v[i] := 0.0;
+      end for;
+      v[start] := 1.0;
+      for stp range 1 to n do
+        for i range 1 to stateCount do
+          nv[i] := 0.0;
+        end for;
+        for i range 1 to stateCount do
+          vv := v[i];
+          if vv <> 0.0 then
+            for entry range transOffset[i] to transOffset[i + 1] - 1 do
+              nv[transTo[entry]] +:= vv * weight[transC[entry] + 1];
+            end for;
+          end if;
+        end for;
+        for i range 1 to stateCount do
+          v[i] := nv[i];
+        end for;
+      end for;
+      total +:= v[start];
+    end for;
+  end func;
+
+const func float: expectedPeople (in integer: n, in integer: withinDays,
+    in integer: targetPeople, in integer: quadN) is func
+  result
+    var float: acc is 0.0;
+  local
+    var integer: stateLen is 0;
+    var integer: maxTotal is 0;
+    var integer: base is 0;
+    var integer: totalCodes is 0;
+    var integer: code is 0;
+    var integer: tmp is 0;
+    var integer: ssum is 0;
+    var integer: d is 0;
+    var integer: stateCount is 0;
+    var integer: powBase is 0;
+    var integer: maxC is 0;
+    var integer: nextCode is 0;
+    var integer: c is 0;
+    var integer: i is 0;
+    var array integer: codeToIndex is 0 times 0;
+    var array integer: stateCodes is 0 times 0;
+    var array integer: stateSums is 0 times 0;
+    var array integer: transOffset is 0 times 0;
+    var array integer: transTo is 0 times 0;
+    var array integer: transC is 0 times 0;
+    var array float: xs is 0 times 0.0;
+    var array float: ws is 0 times 0.0;
+  begin
+    stateLen := withinDays;
+    maxTotal := targetPeople - 1;
+    base := maxTotal + 1;
+    totalCodes := base ** stateLen;
+    codeToIndex := totalCodes times 0;
+    for code range 0 to totalCodes - 1 do
+      tmp := code;
+      ssum := 0;
+      for d range 1 to stateLen do
+        ssum +:= tmp mod base;
+        tmp := tmp div base;
+      end for;
+      if ssum <= maxTotal then
+        stateCodes &:= [] (code);
+        stateSums &:= [] (ssum);
+        codeToIndex[code + 1] := length(stateCodes);
+      end if;
+    end for;
+    stateCount := length(stateCodes);
+    powBase := base ** (stateLen - 1);
+    transOffset := (stateCount + 1) times 0;
+    transOffset[1] := 1;
+    for i range 1 to stateCount do
+      code := stateCodes[i];
+      maxC := maxTotal - stateSums[i];
+      for c range 0 to maxC do
+        nextCode := code div base + c * powBase;
+        transTo &:= [] (codeToIndex[nextCode + 1]);
+        transC &:= [] (c);
+      end for;
+      transOffset[i + 1] := length(transTo) + 1;
+    end for;
+    xs := quadN times 0.0;
+    ws := quadN times 0.0;
+    gaussLaguerre(quadN, xs, ws);
+    acc := 0.0;
+    for i range 1 to quadN do
+      acc +:= ws[i] * tracePowerWeighted(n, transOffset, transTo, transC,
+          stateCount, maxTotal, xs[i]);
+    end for;
+  end func;
+
+const func string: formatFixed8 (in float: value) is func
+  result
+    var string: formatted is "";
+  local
+    var integer: scaled is 0;
+    var integer: whole is 0;
+    var integer: frac is 0;
+    var string: fracStr is "";
+  begin
+    scaled := round(value * 100000000.0);
+    whole := scaled div 100000000;
+    frac := scaled mod 100000000;
+    fracStr := str(frac);
+    while length(fracStr) < 8 do
+      fracStr := "0" & fracStr;
+    end while;
+    formatted := str(whole) & "." & fracStr;
+  end func;
+
+const proc: main is func
+  begin
+    check(formatFixed8(expectedPeople(10, 1, 3, 16)) = "5.78688636",
+        "example N=10, D=1, K=3");
+    check(formatFixed8(expectedPeople(100, 7, 3, 20)) = "8.48967364",
+        "example N=100, D=7, K=3");
+    check(formatFixed8(expectedPeople(365, 7, 4, 28)) = "32.83822408",
+        "problem 584");
+    finishTests("problem_584");
+  end func;

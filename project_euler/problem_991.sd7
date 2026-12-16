@@ -1,0 +1,166 @@
+(********************************************************************)
+(*  Problem 991: False coin?                                         *)
+(*  Sum a+b+c over positive triples with                              *)
+(*    a/(b+c) + b/(c+a) + c/(a+c) = 4  and  a+b+c <= 10^7.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 10000000;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    divisor := x;
+  end func;
+
+(* Sums of all primitive positive solutions with sum <= limit.
+   With a+c = g u, c = g v, gcd(u,v) = 1, both u and 3u+v must be
+   squares: u = m^2, 3u+v = n^2.  This gives
+     c = g(n^2-3m^2), a = g(4m^2-n^2),
+     b = g(5m^2-n^2 +- mn).                                          *)
+const func array integer: primitiveSolutions (in integer: limit) is func
+  result
+    var array integer: sums is 0 times 0;
+  local
+    var integer: mMax is 0;
+    var integer: m is 0;
+    var integer: n is 0;
+    var integer: nMin is 0;
+    var integer: nMax is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: s is 0;
+    var integer: k is 0;
+    var integer: low is 0;
+    var integer: highPos is 0;
+    var integer: highSum is 0;
+    var integer: high is 0;
+    var boolean: stop is FALSE;
+  begin
+    (* Plus branch: s = 6m^2 - n^2 + mn. *)
+    mMax := sqrt(limit div 4) + 2;
+    for m range 1 to mMax do
+      nMin := sqrt(3 * m * m) + 1;
+      nMax := 2 * m - 1;
+      for n range nMin to nMax do
+        if gcd(m, n) = 1 then
+          a := 4 * m * m - n * n;
+          c := n * n - 3 * m * m;
+          b := 5 * m * m - n * n + m * n;
+          s := a + b + c;
+          if a > 0 and b > 0 and c > 0 and s <= limit then
+            sums &:= s;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    (* Minus branch.  With k = 2m-n: s = k(5m-k), and positivity
+       bounds m to ((2+sqrt3)k, ((5+sqrt21)/2)k).                      *)
+    k := 1;
+    stop := FALSE;
+    while not stop do
+      low := 2 * k + sqrt(3 * k * k);
+      while (2 * low - k) * (2 * low - k) <= 3 * low * low do
+        incr(low);
+      end while;
+
+      highPos := (5 * k + sqrt(21 * k * k)) div 2 + 1;
+      while highPos > 0 and
+            not (-highPos * highPos + 5 * highPos * k - k * k > 0) do
+        decr(highPos);
+      end while;
+
+      highSum := (limit + k * k) div (5 * k);
+      if highPos < highSum then
+        high := highPos;
+      else
+        high := highSum;
+      end if;
+
+      if low > highSum then
+        stop := TRUE;
+      else
+        for m range low to high do
+          if gcd(m, k) = 1 then
+            n := 2 * m - k;
+            a := 4 * m * m - n * n;
+            c := n * n - 3 * m * m;
+            b := 5 * m * m - n * n - m * n;
+            s := a + b + c;
+            if a > 0 and b > 0 and c > 0 and s <= limit then
+              sums &:= s;
+            end if;
+          end if;
+        end for;
+        incr(k);
+      end if;
+    end while;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: primitives is 0 times 0;
+    var integer: idx is 0;
+    var integer: s is 0;
+    var integer: count is 0;
+  begin
+    primitives := primitiveSolutions(limit);
+    for idx range 1 to length(primitives) do
+      s := primitives[idx];
+      count := limit div s;
+      total +:= s * count * (count + 1) div 2;
+    end for;
+  end func;
+
+const func integer: bruteForce (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: maxC is 0;
+    var integer: lhsNum is 0;
+    var integer: lhsDen is 0;
+  begin
+    for a range 1 to limit do
+      for b range 1 to limit - a do
+        maxC := limit - a - b;
+        for c range 1 to maxC do
+          lhsNum := a * (a + c) + (b + c) * (b + c);
+          lhsDen := (b + c) * (a + c);
+          if lhsNum = 4 * lhsDen then
+            total +:= a + b + c;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(18) = 0, "solve(18)");
+    check(solve(19) = bruteForce(19), "solve(19)");
+    check(solve(75) = bruteForce(75), "solve(75)");
+    check(solve(200) = bruteForce(200), "solve(200)");
+    check(solve(LIMIT) = 23871972654940, "problem 991");
+    finishTests("problem_991");
+  end func;

@@ -1,0 +1,383 @@
+(********************************************************************)
+(*  Restricted Factorisations                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_636      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const array integer: SLOT_WEIGHTS is [] (1, 2, 2, 3, 3, 3, 4, 4, 4, 4);
+const integer: DIM is 30;
+const integer: MAXBIT is 20;
+
+var array integer: blockSum is 10 times 0;
+var array integer: blockSize is 10 times 0;
+var hash[string] integer: coeffHash is (hash[string] integer).value;
+var array string: keyOrder is 0 times "";
+var array integer: primesList is 0 times 0;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := (power * b) mod MOD;
+      end if;
+      b := (b * b) mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: factorialSmall (in integer: n) is func
+  result
+    var integer: f is 1;
+  local
+    var integer: i is 1;
+  begin
+    for i range 2 to n do
+      f *:= i;
+    end for;
+  end func;
+
+const func array boolean: primeFlags (in integer: limit) is func
+  result
+    var array boolean: isPrime is limit times TRUE;
+  local
+    var integer: p is 2;
+    var integer: mult is 0;
+  begin
+    if limit >= 1 then
+      isPrime[1] := FALSE;
+    end if;
+    while p * p <= limit do
+      if isPrime[p] then
+        mult := p * p;
+        while mult <= limit do
+          isPrime[mult] := FALSE;
+          mult +:= p;
+        end while;
+      end if;
+      incr(p);
+    end while;
+  end func;
+
+(* Multiply two degree < 30 polynomials modulo MOD in the quotient ring
+   x^30 = r[1]*x^29 + ... + r[30]. *)
+const func array integer: mulModPoly (in array integer: a, in array integer: b,
+    in array integer: r) is func
+  result
+    var array integer: res is DIM times 0;
+  local
+    var array integer: tmp is (2 * DIM - 1) times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: coef is 0;
+  begin
+    for i range 1 to DIM do
+      if a[i] <> 0 then
+        for j range 1 to DIM do
+          tmp[i + j - 1] := (tmp[i + j - 1] + a[i] * b[j]) mod MOD;
+        end for;
+      end if;
+    end for;
+    for k range 2 * DIM - 2 downto DIM do
+      coef := tmp[k + 1];
+      if coef <> 0 then
+        for i range 1 to DIM do
+          tmp[k - i + 1] := (tmp[k - i + 1] + coef * r[i]) mod MOD;
+        end for;
+      end if;
+    end for;
+    for i range 1 to DIM do
+      res[i] := tmp[i];
+    end for;
+  end func;
+
+const func array integer: polyXN (in array array integer: powPolys, in integer: n,
+    in array integer: r) is func
+  result
+    var array integer: res is DIM times 0;
+  local
+    var integer: nn is 0;
+    var integer: bit is 0;
+  begin
+    res[1] := 1;
+    nn := n;
+    bit := 1;
+    while nn > 0 do
+      if nn mod 2 = 1 then
+        res := mulModPoly(res, powPolys[bit], r);
+      end if;
+      nn := nn div 2;
+      incr(bit);
+    end while;
+  end func;
+
+(* Coefficients of prod 1/(1-x^w) for w in weights, up to x^limit. *)
+const func array integer: coeffsUpTo (in array integer: weights, in integer: limit) is func
+  result
+    var array integer: dp is (limit + 1) times 0;
+  local
+    var integer: wIdx is 0;
+    var integer: e is 0;
+    var integer: v is 0;
+    var integer: w is 0;
+  begin
+    dp[1] := 1;
+    for wIdx range 1 to length(weights) do
+      w := weights[wIdx];
+      for e range w to limit do
+        v := dp[e + 1] + dp[e - w + 1];
+        if v >= MOD then
+          v -:= MOD;
+        end if;
+        dp[e + 1] := v;
+      end for;
+    end for;
+  end func;
+
+(* Q(x) = prod (1 - x^w); q[i + 1] is the coefficient of x^i. *)
+const func array integer: polyQFromWeights (in array integer: weights) is func
+  result
+    var array integer: q is (DIM + 1) times 0;
+  local
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: w is 0;
+  begin
+    q[1] := 1;
+    for j range 1 to length(weights) do
+      w := weights[j];
+      for i range DIM - w downto 0 do
+        q[i + w + 1] -:= q[i + 1];
+      end for;
+    end for;
+  end func;
+
+const func integer: legendreExponent (in integer: n, in integer: p) is func
+  result
+    var integer: e is 0;
+  local
+    var integer: q is 0;
+  begin
+    q := n;
+    while q > 0 do
+      q := q div p;
+      e +:= q;
+    end while;
+  end func;
+
+const proc: addPartition (in integer: idx, in integer: numBlocks) is func
+  local
+    var integer: b is 0;
+    var integer: mu is 1;
+    var integer: s is 0;
+    var array integer: sums is 10 times 0;
+    var string: keyStr is "";
+  begin
+    if idx > 10 then
+      mu := 1;
+      for b range 1 to numBlocks do
+        s := blockSize[b];
+        if s > 1 then
+          if (s - 1) mod 2 = 1 then
+            mu := -mu;
+          end if;
+          mu := mu * factorialSmall(s - 1);
+        end if;
+      end for;
+      sums := numBlocks times 0;
+      for b range 1 to numBlocks do
+        sums[b] := blockSum[b];
+      end for;
+      sums := sort(sums);
+      keyStr := "";
+      for b range 1 to numBlocks do
+        keyStr &:= str(sums[b]) & ",";
+      end for;
+      if keyStr in coeffHash then
+        coeffHash @:= [keyStr] (coeffHash[keyStr] + mu);
+      else
+        keyOrder &:= keyStr;
+        coeffHash @:= [keyStr] mu;
+      end if;
+    else
+      for b range 1 to numBlocks do
+        blockSum[b] +:= SLOT_WEIGHTS[idx];
+        incr(blockSize[b]);
+        addPartition(idx + 1, numBlocks);
+        decr(blockSize[b]);
+        blockSum[b] -:= SLOT_WEIGHTS[idx];
+      end for;
+      blockSum[numBlocks + 1] := SLOT_WEIGHTS[idx];
+      blockSize[numBlocks + 1] := 1;
+      addPartition(idx + 1, numBlocks + 1);
+      blockSum[numBlocks + 1] := 0;
+      blockSize[numBlocks + 1] := 0;
+    end if;
+  end func;
+
+const func integer: computeFFactorial (in integer: n, in integer: cutoff) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: freq is 0 times 0;
+    var integer: maxExp is 0;
+    var integer: useCutoff is 0;
+    var array integer: expValues is 0 times 0;
+    var array integer: expCounts is 0 times 0;
+    var array integer: largeExps is 0 times 0;
+    var integer: pidx is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: total is 0;
+    var integer: kk is 0;
+    var string: keyStr is "";
+    var array string: parts is 0 times "";
+    var array integer: weights is 0 times 0;
+    var array integer: dp is 0 times 0;
+    var boolean: hasOne is FALSE;
+    var integer: w is 0;
+    var integer: idx is 0;
+    var array integer: q is 0 times 0;
+    var array integer: r is 0 times 0;
+    var array array integer: powPolys is 0 times (0 times 0);
+    var integer: b is 0;
+    var hash[integer] integer: largeMap is (hash[integer] integer).value;
+    var array integer: poly is 0 times 0;
+    var integer: term is 0;
+    var integer: prod is 1;
+    var array integer: initPoly is 0 times 0;
+    var integer: cnt is 0;
+    var integer: coeff is 0;
+  begin
+    pidx := 1;
+    while pidx <= length(primesList) and primesList[pidx] <= n do
+      e := legendreExponent(n, primesList[pidx]);
+      if e > maxExp then
+        maxExp := e;
+      end if;
+      incr(pidx);
+    end while;
+    freq := (maxExp + 1) times 0;
+    pidx := 1;
+    while pidx <= length(primesList) and primesList[pidx] <= n do
+      p := primesList[pidx];
+      e := legendreExponent(n, p);
+      incr(freq[e + 1]);
+      incr(pidx);
+    end while;
+    for e range 1 to maxExp do
+      if freq[e + 1] > 0 then
+        expValues &:= e;
+        expCounts &:= freq[e + 1];
+      end if;
+    end for;
+    useCutoff := cutoff;
+    if maxExp < useCutoff then
+      useCutoff := maxExp;
+    end if;
+    for idx range 1 to length(expValues) do
+      if expValues[idx] > useCutoff then
+        largeExps &:= expValues[idx];
+      end if;
+    end for;
+    total := 0;
+    for kk range 1 to length(keyOrder) do
+      keyStr := keyOrder[kk];
+      parts := split(keyStr, ',');
+      weights := 0 times 0;
+      hasOne := FALSE;
+      for idx range 1 to length(parts) do
+        if parts[idx] <> "" then
+          w := integer(parts[idx]);
+          weights &:= w;
+          if w = 1 then
+            hasOne := TRUE;
+          end if;
+        end if;
+      end for;
+      if freq[2] = 0 or hasOne then
+        dp := coeffsUpTo(weights, useCutoff);
+        largeMap := (hash[integer] integer).value;
+        if length(largeExps) > 0 then
+          q := polyQFromWeights(weights);
+          r := DIM times 0;
+          for idx range 1 to DIM do
+            r[idx] := (MOD - (q[idx + 1] mod MOD)) mod MOD;
+          end for;
+          powPolys := MAXBIT times (DIM times 0);
+          powPolys[1] := DIM times 0;
+          powPolys[1][2] := 1;
+          for b range 2 to MAXBIT do
+            powPolys[b] := mulModPoly(powPolys[b - 1], powPolys[b - 1], r);
+          end for;
+          initPoly := DIM times 0;
+          for idx range 1 to DIM do
+            if idx <= useCutoff + 1 then
+              initPoly[idx] := dp[idx];
+            end if;
+          end for;
+          for idx range 1 to length(largeExps) do
+            e := largeExps[idx];
+            poly := polyXN(powPolys, e, r);
+            term := 0;
+            for b range 1 to DIM do
+              term := (term + poly[b] * initPoly[b]) mod MOD;
+            end for;
+            largeMap @:= [e] term;
+          end for;
+        end if;
+        prod := 1;
+        idx := 1;
+        while idx <= length(expValues) and prod <> 0 do
+          e := expValues[idx];
+          cnt := expCounts[idx];
+          if e <= useCutoff then
+            term := dp[e + 1];
+          else
+            term := largeMap[e];
+          end if;
+          if term = 0 then
+            prod := 0;
+          else
+            prod := (prod * modPow(term, cnt)) mod MOD;
+          end if;
+          incr(idx);
+        end while;
+        if prod <> 0 then
+          coeff := coeffHash[keyStr] mod MOD;
+          total := (total + coeff * prod) mod MOD;
+        end if;
+      end if;
+    end for;
+    answer := (total * modPow(288, MOD - 2)) mod MOD;
+  end func;
+
+const proc: main is func
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: p is 0;
+  begin
+    isPrime := primeFlags(1000000);
+    for p range 2 to 1000000 do
+      if isPrime[p] then
+        primesList &:= p;
+      end if;
+    end for;
+    addPartition(1, 0);
+    check(computeFFactorial(25, 2000) = 4933, "F(25!) = 4933");
+    check(computeFFactorial(100, 5000) = 693952493, "F(100!)");
+    check(computeFFactorial(1000, 20000) = 6364496, "F(1000!)");
+    check(computeFFactorial(1000000, 13000) = 888316, "problem 636");
+    finishTests("problem_636");
+  end func;

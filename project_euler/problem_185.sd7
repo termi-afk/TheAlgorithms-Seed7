@@ -1,0 +1,194 @@
+(********************************************************************)
+(*  Number Mind                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_185      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: randSeed is 0;
+
+const func integer: myRand (in integer: modulo) is func
+  result
+    var integer: r is 0;
+  begin
+    randSeed := (1103515245 * randSeed + 12345) mod 4294967296;
+    r := randSeed mod modulo;
+  end func;
+
+const func integer: shuffleDigit (in integer: digit) is func
+  result
+    var integer: d is 0;
+  begin
+    d := digit;
+    while d = digit do
+      d := myRand(10);
+    end while;
+  end func;
+
+const func integer: distanceFlat (in array integer: current,
+    in array integer: gDigits, in array integer: hits,
+    in integer: numGuesses, in integer: numDigits) is func
+  result
+    var integer: errors is 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: same is 0;
+  begin
+    for i range 1 to numGuesses do
+      same := 0;
+      for j range 1 to numDigits do
+        if current[j] = gDigits[(i - 1) * numDigits + j] then
+          same +:= 1;
+        end if;
+      end for;
+      if same > hits[i] then
+        errors +:= same - hits[i];
+      else
+        errors +:= hits[i] - same;
+      end if;
+    end for;
+  end func;
+
+const func string: solveBruteForce (in array string: guesses,
+    in array integer: hits) is func
+  result
+    var string: answer is "";
+  local
+    var integer: numDigits is 0;
+    var integer: limit is 0;
+    var integer: value is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: same is 0;
+    var boolean: ok is FALSE;
+    var string: candidate is "";
+  begin
+    numDigits := length(guesses[1]);
+    limit := 1;
+    for i range 1 to numDigits do
+      limit *:= 10;
+    end for;
+    for value range 0 to limit - 1 do
+      candidate := str(value);
+      while length(candidate) < numDigits do
+        candidate := "0" & candidate;
+      end while;
+      ok := TRUE;
+      for i range 1 to length(guesses) do
+        same := 0;
+        for j range 1 to numDigits do
+          if candidate[j] = guesses[i][j] then
+            same +:= 1;
+          end if;
+        end for;
+        if same <> hits[i] then
+          ok := FALSE;
+        end if;
+      end for;
+      if ok and answer = "" then
+        answer := candidate;
+      end if;
+    end for;
+  end func;
+
+const func string: solveHeuristic (in array string: guesses,
+    in array integer: hits) is func
+  result
+    var string: answer is "";
+  local
+    var integer: numDigits is 0;
+    var integer: numGuesses is 0;
+    var array integer: gDigits is 0 times 0;
+    var array integer: current is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+    var integer: errors is 0;
+    var integer: previous is 0;
+    var integer: quietRounds is 0;
+    var integer: previousDigit is 0;
+    var integer: modified is 0;
+    var integer: idx1 is 0;
+    var integer: idx2 is 0;
+    var integer: shuffled is 0;
+  begin
+    numGuesses := length(guesses);
+    numDigits := length(guesses[1]);
+    randSeed := 0;
+    gDigits := (numGuesses * numDigits) times 0;
+    for i range 1 to numGuesses do
+      for j range 1 to numDigits do
+        gDigits[(i - 1) * numDigits + j] :=
+            ord(guesses[i][j]) - ord('0');
+      end for;
+    end for;
+
+    current := numDigits times 0;
+    for i range 1 to numDigits do
+      current[i] := shuffleDigit(0);
+    end for;
+
+    errors := distanceFlat(current, gDigits, hits, numGuesses, numDigits);
+    previous := errors;
+    quietRounds := 0;
+
+    while errors <> 0 do
+      for idx range 1 to numDigits do
+        previousDigit := current[idx];
+        current[idx] := shuffleDigit(previousDigit);
+        modified := distanceFlat(current, gDigits, hits,
+                                 numGuesses, numDigits);
+        if modified <= errors then
+          errors := modified;
+        else
+          current[idx] := previousDigit;
+        end if;
+      end for;
+      if errors = previous then
+        quietRounds +:= 1;
+        if quietRounds = 20 then
+          idx1 := myRand(numDigits);
+          shuffled := shuffleDigit(current[idx1 + 1]);
+          idx2 := myRand(numDigits);
+          current[idx2 + 1] := shuffled;
+          errors := distanceFlat(current, gDigits, hits,
+                                 numGuesses, numDigits);
+          quietRounds := 0;
+        end if;
+      else
+        quietRounds := 0;
+        previous := errors;
+      end if;
+    end while;
+
+    for i range 1 to numDigits do
+      answer &:= str(current[i]);
+    end for;
+  end func;
+
+const array string: EXAMPLE_GUESSES is [] ("90342", "70794", "39458",
+    "34109", "51545", "12531");
+const array integer: EXAMPLE_HITS is [] (2, 0, 2, 1, 2, 1);
+
+const array string: FINAL_GUESSES is [] (
+    "5616185650518293", "3847439647293047", "5855462940810587",
+    "9742855507068353", "4296849643607543", "3174248439465858",
+    "4513559094146117", "7890971548908067", "8157356344118483",
+    "2615250744386899", "8690095851526254", "6375711915077050",
+    "6913859173121360", "6442889055042768", "2321386104303845",
+    "2326509471271448", "5251583379644322", "1748270476758276",
+    "4895722652190306", "3041631117224635", "1841236454324589",
+    "2659862637316867");
+const array integer: FINAL_HITS is [] (2, 1, 3, 3, 3, 1, 2, 3, 1, 2,
+    3, 1, 1, 2, 0, 2, 2, 3, 1, 3, 3, 2);
+
+const proc: main is func
+  begin
+    check(solveBruteForce(EXAMPLE_GUESSES, EXAMPLE_HITS) = "39542",
+          "example 39542");
+    check(solveHeuristic(FINAL_GUESSES, FINAL_HITS) = "4640261571849533",
+          "problem 185");
+    finishTests("problem_185");
+  end func;

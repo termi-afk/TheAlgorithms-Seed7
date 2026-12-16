@@ -1,0 +1,411 @@
+(********************************************************************)
+(*  Bounded Divisors                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_646      *)
+(*                                                                  *)
+(*  S(n, L, H) = sum of lambda(d) * d over divisors d of n with      *)
+(*  L <= d <= H.  Meet in the middle over the prime factors.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: MAX_N is 70;
+const integer: MAX_STORE is 1200000;
+
+const type: ePair is new struct
+    var bigInteger: v is 0_;
+    var integer: c is 0;
+  end struct;
+
+const func integer: compare (in ePair: x, in ePair: y) is
+  return compare(x.v, y.v);
+
+var array integer: primes is 0 times 0;
+var array integer: exps is 0 times 0;
+var array boolean: isStore is 0 times FALSE;
+var array integer: storePrimes is 0 times 0;
+var array integer: iterPrimes is 0 times 0;
+var array integer: basePrimes is 0 times 0;
+var array integer: loopPrimes is 0 times 0;
+var array ePair: storePairs is 0 times ePair.value;
+var array ePair: basePairs is 0 times ePair.value;
+var array ePair: loopPairs is 0 times ePair.value;
+var integer: storeCount is 0;
+var array integer: prefSums is 0 times 0;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+  begin
+    if n <= 0 then
+      x := 0;
+    else
+      x := n;
+      y := (x + 1) div 2;
+      while y < x do
+        x := y;
+        y := (x + n div x) div 2;
+      end while;
+    end if;
+  end func;
+
+const proc: sievePrimesUpTo (in integer: n) is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    composite := (n + 1) times FALSE;
+    primes := 0 times 0;
+    for i range 2 to n do
+      if not composite[i] then
+        primes &:= i;
+        if i <= n div i then
+          j := i * i;
+          while j <= n do
+            composite[j] := TRUE;
+            j +:= i;
+          end while;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: factorialExponents (in integer: n) is func
+  local
+    var integer: pIdx is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: m is 0;
+  begin
+    exps := (n + 1) times 0;
+    for pIdx range 1 to length(primes) do
+      p := primes[pIdx];
+      e := 0;
+      m := n;
+      while m > 0 do
+        m := m div p;
+        e +:= m;
+      end while;
+      exps[p] := e;
+    end for;
+  end func;
+
+(*  All divisors of the product of the given primes (with the exponents
+    they have in the factorial), paired with lambda(d) * d mod MOD.  *)
+const func array ePair: genDivisorPairs (in array integer: subset,
+                                        in integer: mod) is func
+  result
+    var array ePair: pairs is 0 times ePair.value;
+  local
+    var array bigInteger: powVal is 0 times 0_;
+    var array integer: powCoef is 0 times 0;
+    var array ePair: nextPairs is 0 times ePair.value;
+    var integer: pIdx is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: i is 0;
+    var integer: k is 0;
+    var integer: idx is 0;
+    var integer: oldSize is 0;
+    var integer: negp is 0;
+  begin
+    pairs := 1 times ePair.value;
+    pairs[1].v := 1_;
+    pairs[1].c := 1;
+    for pIdx range 1 to length(subset) do
+      p := subset[pIdx];
+      e := exps[p];
+      powVal := (e + 1) times 0_;
+      powCoef := (e + 1) times 0;
+      powVal[1] := 1_;
+      powCoef[1] := 1;
+      negp := (mod - p mod mod) mod mod;
+      for k range 1 to e do
+        powVal[k + 1] := powVal[k] * bigInteger(p);
+        powCoef[k + 1] := (powCoef[k] * negp) mod mod;
+      end for;
+      oldSize := length(pairs);
+      nextPairs := (oldSize * (e + 1)) times ePair.value;
+      idx := 0;
+      for i range 1 to oldSize do
+        for k range 0 to e do
+          incr(idx);
+          nextPairs[idx].v := pairs[i].v * powVal[k + 1];
+          nextPairs[idx].c := (pairs[i].c * powCoef[k + 1]) mod mod;
+        end for;
+      end for;
+      pairs := nextPairs;
+    end for;
+  end func;
+
+(*  Pick the stored side of the meet in the middle: a subset of primes
+    with product of (e + 1) at most maxStore, at most its complement,
+    and as close as possible to sqrt(total).  *)
+const func array integer: chooseStoreSubset (in integer: maxStore) is func
+  result
+    var array integer: chosen is 0 times 0;
+  local
+    var array integer: eplus is 0 times 0;
+    var integer: total is 0;
+    var integer: target is 0;
+    var integer: m is 0;
+    var integer: mask is 0;
+    var integer: i is 0;
+    var integer: prod is 0;
+    var integer: comp is 0;
+    var integer: diff is 0;
+    var integer: bestDiff is -1;
+    var integer: bestMask is 0;
+    var boolean: limitHit is FALSE;
+  begin
+    m := length(primes);
+    eplus := m times 0;
+    total := 1;
+    for i range 1 to m do
+      eplus[i] := exps[primes[i]] + 1;
+      total := total * eplus[i];
+    end for;
+    target := isqrt(total);
+    bestDiff := -1;
+    bestMask := 0;
+    for mask range 0 to (1 << m) - 1 do
+      prod := 1;
+      limitHit := FALSE;
+      i := 0;
+      while i < m and not limitHit do
+        if ((mask >> i) mod 2) = 1 then
+          prod := prod * eplus[i + 1];
+          if prod > maxStore then
+            limitHit := TRUE;
+          end if;
+        end if;
+        incr(i);
+      end while;
+      if not limitHit then
+        comp := total div prod;
+        if prod <= comp then
+          diff := prod - target;
+          if diff < 0 then
+            diff := -diff;
+          end if;
+          if bestDiff < 0 or diff < bestDiff then
+            bestDiff := diff;
+            bestMask := mask;
+          end if;
+        end if;
+      end if;
+    end for;
+    chosen := 0 times 0;
+    for i range 1 to m do
+      if ((bestMask >> (i - 1)) mod 2) = 1 then
+        chosen &:= primes[i];
+      end if;
+    end for;
+  end func;
+
+(*  Split the enumerated side so that the explicitly stored base part
+    has at most baseLimit divisors; the rest is enumerated in a loop.  *)
+const proc: splitLoopBase (in integer: baseLimit) is func
+  local
+    var array integer: factorVals is 0 times 0;
+    var array integer: factorPrimes is 0 times 0;
+    var array boolean: inBase is (MAX_N + 1) times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: best is 0;
+    var integer: bestPos is 0;
+    var integer: tmp is 0;
+    var integer: baseCount is 0;
+  begin
+    for i range 1 to length(iterPrimes) do
+      factorVals &:= exps[iterPrimes[i]] + 1;
+      factorPrimes &:= iterPrimes[i];
+      inBase[iterPrimes[i]] := TRUE;
+    end for;
+    baseCount := 1;
+    for i range 1 to length(factorVals) do
+      baseCount := baseCount * factorVals[i];
+    end for;
+    for i range 1 to length(factorVals) - 1 do
+      bestPos := i;
+      for j range i + 1 to length(factorVals) do
+        if factorVals[j] > factorVals[bestPos] then
+          bestPos := j;
+        end if;
+      end for;
+      if bestPos <> i then
+        tmp := factorVals[i]; factorVals[i] := factorVals[bestPos]; factorVals[bestPos] := tmp;
+        tmp := factorPrimes[i]; factorPrimes[i] := factorPrimes[bestPos]; factorPrimes[bestPos] := tmp;
+      end if;
+    end for;
+    for i range 1 to length(factorVals) do
+      if baseCount > baseLimit then
+        inBase[factorPrimes[i]] := FALSE;
+        baseCount := baseCount div factorVals[i];
+      end if;
+    end for;
+    basePrimes := 0 times 0;
+    loopPrimes := 0 times 0;
+    for i range 1 to length(primes) do
+      if not isStore[primes[i]] then
+        if inBase[primes[i]] then
+          basePrimes &:= primes[i];
+        else
+          loopPrimes &:= primes[i];
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: countLE (in bigInteger: limit) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := storeCount + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if storePairs[mid].v <= limit then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    count := lo - 1;
+  end func;
+
+const func integer: pref (in bigInteger: limit) is func
+  result
+    var integer: s is 0;
+  begin
+    s := prefSums[countLE(limit) + 1];
+  end func;
+
+const bigInteger: upper is 1000000000000000000000000000000000000000000000000000000000000_;
+const bigInteger: lower is 100000000000000000000_;
+
+const func integer: boundedDivisorSum70 is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+    var integer: bIdx is 0;
+    var integer: kIdx is 0;
+    var bigInteger: bv is 0_;
+    var integer: bc is 0;
+    var bigInteger: hBase is 0_;
+    var bigInteger: lBase is 0_;
+    var bigInteger: hq is 0_;
+    var bigInteger: lq is 0_;
+    var integer: coef is 0;
+    var integer: d is 0;
+    var bigInteger: xLow is 0_;
+  begin
+    xLow := lower - 1_;
+    sievePrimesUpTo(MAX_N);
+    factorialExponents(MAX_N);
+    storePrimes := chooseStoreSubset(MAX_STORE);
+    isStore := (MAX_N + 1) times FALSE;
+    for i range 1 to length(storePrimes) do
+      isStore[storePrimes[i]] := TRUE;
+    end for;
+    iterPrimes := 0 times 0;
+    for i range 1 to length(primes) do
+      if not isStore[primes[i]] then
+        iterPrimes &:= primes[i];
+      end if;
+    end for;
+
+    storePairs := genDivisorPairs(storePrimes, MOD);
+    storePairs := sort(storePairs);
+    storeCount := length(storePairs);
+    prefSums := (storeCount + 1) times 0;
+    for i range 1 to storeCount do
+      prefSums[i + 1] := (prefSums[i] + storePairs[i].c) mod MOD;
+    end for;
+
+    splitLoopBase(200000);
+    basePairs := genDivisorPairs(basePrimes, MOD);
+    loopPairs := genDivisorPairs(loopPrimes, MOD);
+
+    total := 0;
+    for bIdx range 1 to length(basePairs) do
+      bv := basePairs[bIdx].v;
+      bc := basePairs[bIdx].c;
+      hBase := upper div bv;
+      lBase := xLow div bv;
+      for kIdx range 1 to length(loopPairs) do
+        coef := (bc * loopPairs[kIdx].c) mod MOD;
+        hq := hBase div loopPairs[kIdx].v;
+        lq := lBase div loopPairs[kIdx].v;
+        d := pref(hq) - pref(lq);
+        total := (total + coef * (d mod MOD)) mod MOD;
+      end for;
+    end for;
+  end func;
+
+(*  Brute force for the small statement examples (exact integers).  *)
+var bigInteger: bruteTotal is 0_;
+var bigInteger: bruteLow is 0_;
+var bigInteger: bruteHigh is 0_;
+var array integer: brutePrimes is 0 times 0;
+
+const proc: bruteRec (in integer: idx, in bigInteger: d,
+                      in integer: parity) is func
+  local
+    var integer: p is 0;
+    var integer: k is 0;
+    var bigInteger: pow is 1_;
+  begin
+    if idx > length(brutePrimes) then
+      if d >= bruteLow and d <= bruteHigh then
+        if parity = 0 then
+          bruteTotal +:= d;
+        else
+          bruteTotal -:= d;
+        end if;
+      end if;
+    else
+      p := brutePrimes[idx];
+      pow := 1_;
+      for k range 0 to exps[p] do
+        bruteRec(idx + 1, d * pow, (parity + k) mod 2);
+        pow *:= bigInteger(p);
+      end for;
+    end if;
+  end func;
+
+const func bigInteger: bruteBoundedSum (in integer: n, in bigInteger: low,
+                                        in bigInteger: high) is func
+  result
+    var bigInteger: total is 0_;
+  begin
+    sievePrimesUpTo(n);
+    factorialExponents(n);
+    brutePrimes := primes;
+    bruteLow := low;
+    bruteHigh := high;
+    bruteTotal := 0_;
+    bruteRec(1, 1_, 0);
+    total := bruteTotal;
+  end func;
+
+const proc: main is func
+  begin
+    check(bruteBoundedSum(10, 100_, 1000_) = 1457_, "S(10!, 100, 1000) = 1457");
+    check(bruteBoundedSum(15, 1000_, 100000_) = -107974_,
+          "S(15!, 10^3, 10^5) = -107974");
+    check(bruteBoundedSum(30, 100000000_, 1000000000000_) = 9766732243224_,
+          "S(30!, 10^8, 10^12) = 9766732243224");
+    check(boundedDivisorSum70 = 845218467, "problem 646");
+    finishTests("problem_646");
+  end func;

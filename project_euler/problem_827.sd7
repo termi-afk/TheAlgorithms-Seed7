@@ -1,0 +1,771 @@
+(********************************************************************)
+(*  Pythagorean Triple Occurrence                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_827      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 409120391;
+const integer: MAX_PRIMES is 80;
+
+(********************************************************************)
+(*  A small open addressing map from integer keys to integer data.  *)
+(********************************************************************)
+
+const type: intMap is new struct
+    var array integer: keys is 0 times 0;
+    var array integer: payload is 0 times 0;
+    var array boolean: used is 0 times FALSE;
+    var integer: capacity is 0;
+    var integer: count is 0;
+  end struct;
+
+(* Prime capacities keep the probe sequences short for keys that share
+   small prime factors (which the values in a factor tree always do). *)
+const array integer: MAP_CAPACITIES is
+  [] (31, 67, 137, 277, 557, 1117, 2237, 4481, 8963, 17929, 35851, 71713,
+      143443, 286873, 573799, 1147607, 2295217, 4590431, 9180893);
+
+(* Multiplicative mixing: consecutive keys must not land in
+   consecutive slots (that creates quadratic clusters). *)
+const func integer: hashOf (in integer: x, in integer: cap) is func
+  result
+    var integer: h is 0;
+  begin
+    h := ((x mod cap) * 2654435761) mod cap;
+  end func;
+
+const proc: mapInit (inout intMap: m) is func
+  begin
+    m.capacity := MAP_CAPACITIES[1];
+    m.keys := m.capacity times 0;
+    m.payload := m.capacity times 0;
+    m.used := m.capacity times FALSE;
+    m.count := 0;
+  end func;
+
+const proc: mapRehash (inout intMap: m) is func
+  local
+    var array integer: oldKeys is 0 times 0;
+    var array integer: oldPayload is 0 times 0;
+    var array boolean: oldUsed is 0 times FALSE;
+    var integer: oldCap is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: idx is 0;
+  begin
+    oldKeys := m.keys;
+    oldPayload := m.payload;
+    oldUsed := m.used;
+    oldCap := m.capacity;
+    m.capacity := 0;
+    for k range 1 to length(MAP_CAPACITIES) do
+      if MAP_CAPACITIES[k] > oldCap and m.capacity = 0 then
+        m.capacity := MAP_CAPACITIES[k];
+      end if;
+    end for;
+    if m.capacity = 0 then
+      m.capacity := 2 * oldCap + 1;
+    end if;
+    m.keys := m.capacity times 0;
+    m.payload := m.capacity times 0;
+    m.used := m.capacity times FALSE;
+    m.count := 0;
+    for i range 1 to oldCap do
+      if oldUsed[i] then
+        idx := hashOf(oldKeys[i], m.capacity) + 1;
+        while m.used[idx] do
+          incr(idx);
+          if idx > m.capacity then
+            idx := 1;
+          end if;
+        end while;
+        m.used[idx] := TRUE;
+        m.keys[idx] := oldKeys[i];
+        m.payload[idx] := oldPayload[i];
+        incr(m.count);
+      end if;
+    end for;
+  end func;
+
+(* Returns the stored data or 0 if the key is absent. *)
+const func integer: mapFind (in intMap: m, in integer: mapKey) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: idx is 0;
+    var boolean: done is FALSE;
+  begin
+    if m.capacity <> 0 then
+      idx := hashOf(mapKey, m.capacity) + 1;
+      while not done do
+        if not m.used[idx] then
+          done := TRUE;
+        elsif m.keys[idx] = mapKey then
+          found := m.payload[idx];
+          done := TRUE;
+        else
+          incr(idx);
+          if idx > m.capacity then
+            idx := 1;
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: mapPut (inout intMap: m, in integer: mapKey,
+    in integer: data) is func
+  local
+    var integer: idx is 0;
+    var boolean: done is FALSE;
+  begin
+    if m.capacity = 0 then
+      mapInit(m);
+    end if;
+    if (m.count + 1) * 4 > m.capacity * 3 then
+      mapRehash(m);
+    end if;
+    idx := hashOf(mapKey, m.capacity) + 1;
+    while not done do
+      if not m.used[idx] then
+        m.used[idx] := TRUE;
+        m.keys[idx] := mapKey;
+        m.payload[idx] := data;
+        incr(m.count);
+        done := TRUE;
+      elsif m.keys[idx] = mapKey then
+        m.payload[idx] := data;
+        done := TRUE;
+      else
+        incr(idx);
+        if idx > m.capacity then
+          idx := 1;
+        end if;
+      end if;
+    end while;
+  end func;
+
+(********************************************************************)
+(*  64-bit arithmetic helpers.                                      *)
+(********************************************************************)
+
+const array integer: SMALL_PRIMES is
+  [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
+const array integer: MR_BASES is
+  [] (2, 325, 9375, 28178, 450775, 9780504, 1795265022);
+const integer: DIRECT_LIMIT is 3037000499;
+
+(* a*b mod m; exact 64-bit product when it cannot overflow, big integer otherwise. *)
+const func integer: mulMod (in integer: a0, in integer: b0,
+    in integer: m) is func
+  result
+    var integer: r is 0;
+  begin
+    if m <= DIRECT_LIMIT then
+      r := (a0 * b0) mod m;
+    else
+      r := integer(bigInteger(a0) * bigInteger(b0) mod bigInteger(m));
+    end if;
+  end func;
+
+const func integer: powMod (in integer: base0, in integer: exp0,
+    in integer: m) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base0 mod m;
+    e := exp0;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := mulMod(r, b, m);
+      end if;
+      b := mulMod(b, b, m);
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: gcdInt (in integer: a0, in integer: b0) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := a0;
+    b := b0;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+    g := a;
+  end func;
+
+(* Deterministic Miller-Rabin for 64-bit n. *)
+const func boolean: isPrime (in integer: n) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: k is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: a is 0;
+    var integer: x is 0;
+    var integer: r is 0;
+    var boolean: composite is FALSE;
+    var boolean: divDone is FALSE;
+  begin
+    if n < 2 then
+      prime := FALSE;
+    else
+      k := 1;
+      while k <= length(SMALL_PRIMES) and not divDone do
+        if n mod SMALL_PRIMES[k] = 0 then
+          prime := n = SMALL_PRIMES[k];
+          divDone := TRUE;
+        else
+          incr(k);
+        end if;
+      end while;
+      if prime and not divDone and n > 37 then
+        d := n - 1;
+        s := 0;
+        while d mod 2 = 0 do
+          d := d div 2;
+          incr(s);
+        end while;
+        for k range 1 to length(MR_BASES) do
+          a := MR_BASES[k] mod n;
+          if a <> 0 and not composite then
+            x := powMod(a, d, n);
+            if x <> 1 and x <> n - 1 then
+              r := 1;
+              while r < s and x <> n - 1 do
+                x := mulMod(x, x, n);
+                incr(r);
+              end while;
+              if x <> n - 1 then
+                composite := TRUE;
+              end if;
+            end if;
+          end if;
+        end for;
+        if composite then
+          prime := FALSE;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(* Find a non trivial factor of the composite n. *)
+const func integer: pollardRho (in integer: n) is func
+  result
+    var integer: factor is 0;
+  local
+    var integer: c is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: d is 0;
+    var integer: diff is 0;
+    var boolean: done is FALSE;
+  begin
+    if n mod 2 = 0 then
+      factor := 2;
+    elsif n mod 3 = 0 then
+      factor := 3;
+    elsif n mod 5 = 0 then
+      factor := 5;
+    else
+      c := 1;
+      while not done do
+        x := 2;
+        y := 2;
+        d := 1;
+        while d = 1 do
+          x := (mulMod(x, x, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          diff := x - y;
+          if diff < 0 then
+            diff := -diff;
+          end if;
+          d := gcdInt(diff, n);
+        end while;
+        if d <> n then
+          factor := d;
+          done := TRUE;
+        else
+          c +:= 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(********************************************************************)
+(*  Cached factorization.                                           *)
+(********************************************************************)
+
+var array integer: facStart is 0 times 0;
+var array integer: facLen is 0 times 0;
+var array integer: facPrime is 0 times 0;
+var array integer: facExp is 0 times 0;
+var integer: facStartUsed is 0;
+var integer: facLenUsed is 0;
+var integer: facPrimeUsed is 0;
+var integer: facExpUsed is 0;
+var intMap: facIndex is intMap.value;
+
+(* Append with geometric growth: single element appends are expensive. *)
+const proc: appendInt (inout array integer: a, inout integer: used,
+    in integer: v) is func
+  begin
+    if used >= length(a) then
+      if length(a) = 0 then
+        a := 1024 times 0;
+      else
+        a &:= a;
+      end if;
+    end if;
+    incr(used);
+    a[used] := v;
+  end func;
+
+const proc: addFactor (inout array integer: ps, inout array integer: es,
+    in integer: p, in integer: e) is func
+  local
+    var integer: i is 0;
+    var boolean: found is FALSE;
+  begin
+    for i range 1 to length(ps) do
+      if not found and ps[i] = p then
+        es[i] +:= e;
+        found := TRUE;
+      end if;
+    end for;
+    if not found then
+      ps &:= [] (p);
+      es &:= [] (e);
+    end if;
+  end func;
+
+const proc: collectFactors (in integer: x, inout array integer: ps,
+    inout array integer: es) is func
+  local
+    var integer: d is 0;
+  begin
+    if x > 1 then
+      if isPrime(x) then
+        addFactor(ps, es, x, 1);
+      else
+        d := pollardRho(x);
+        collectFactors(d, ps, es);
+        collectFactors(x div d, ps, es);
+      end if;
+    end if;
+  end func;
+
+(* Factor v (once) and return an index into the flat factor storage. *)
+const func integer: factorValue (in integer: v) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: x is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var array integer: ps is 0 times 0;
+    var array integer: es is 0 times 0;
+  begin
+    idx := mapFind(facIndex, v);
+    if idx = 0 then
+      x := v;
+      ps := 0 times 0;
+      es := 0 times 0;
+      for k range 1 to length(SMALL_PRIMES) do
+        p := SMALL_PRIMES[k];
+        if x mod p = 0 then
+          e := 0;
+          while x mod p = 0 do
+            x := x div p;
+            incr(e);
+          end while;
+          addFactor(ps, es, p, e);
+        end if;
+      end for;
+      collectFactors(x, ps, es);
+      appendInt(facStart, facStartUsed, facPrimeUsed + 1);
+      appendInt(facLen, facLenUsed, length(ps));
+      for k range 1 to length(ps) do
+        appendInt(facPrime, facPrimeUsed, ps[k]);
+        appendInt(facExp, facExpUsed, es[k]);
+      end for;
+      idx := facStartUsed;
+      mapPut(facIndex, v, idx);
+    end if;
+  end func;
+
+(* All divisors of the odd value v, ascending. *)
+const func array integer: oddDivisors (in integer: v) is func
+  result
+    var array integer: divs is 0 times 0;
+  local
+    var integer: idx is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: baseLen is 0;
+    var integer: mult is 0;
+    var integer: p is 0;
+    var integer: count is 1;
+    var integer: nDivs is 1;
+  begin
+    idx := factorValue(v);
+    for i range facStart[idx] to facStart[idx] + facLen[idx] - 1 do
+      if facPrime[i] <> 2 then
+        count *:= facExp[i] + 1;
+      end if;
+    end for;
+    divs := count times 0;
+    divs[1] := 1;
+    nDivs := 1;
+    for i range facStart[idx] to facStart[idx] + facLen[idx] - 1 do
+      p := facPrime[i];
+      if p <> 2 then
+        baseLen := nDivs;
+        mult := 1;
+        for j range 1 to facExp[i] do
+          mult *:= p;
+          for k range 1 to baseLen do
+            incr(nDivs);
+            divs[nDivs] := divs[k] * mult;
+          end for;
+        end for;
+      end if;
+    end for;
+    divs := sort(divs);
+  end func;
+
+(********************************************************************)
+(*  Fixed point log2 values (100 decimal places).                   *)
+(********************************************************************)
+
+var bigInteger: scale is 0_;
+var bigInteger: ln2Fixed is 0_;
+var bigInteger: logTwoFixed is 0_;
+var array integer: primesA is 0 times 0;   (* primes = 1 mod 4 *)
+var array integer: primesB is 0 times 0;   (* primes = 3 mod 4 *)
+var array bigInteger: logA is 0 times 0_;
+var array bigInteger: logB is 0 times 0_;
+
+(* ln(p) * scale, via ln(p) = 2 atanh((p-1)/(p+1)). *)
+const func bigInteger: lnFixed (in integer: p) is func
+  result
+    var bigInteger: sum is 0_;
+  local
+    var bigInteger: x is 0_;
+    var bigInteger: x2 is 0_;
+    var bigInteger: term is 0_;
+    var integer: k is 1;
+  begin
+    x := bigInteger(p - 1) * scale div bigInteger(p + 1);
+    x2 := x * x div scale;
+    term := x;
+    k := 1;
+    while term <> 0_ do
+      sum +:= term div bigInteger(k);
+      term := term * x2 div scale;
+      k +:= 2;
+    end while;
+    sum := 2_ * sum;
+  end func;
+
+const func bigInteger: log2Fixed (in integer: p) is func
+  result
+    var bigInteger: l is 0_;
+  begin
+    l := lnFixed(p) * scale div ln2Fixed;
+  end func;
+
+const proc: buildPrimes is func
+  local
+    var integer: cand is 2;
+  begin
+    primesA := 0 times 0;
+    primesB := 0 times 0;
+    cand := 2;
+    while length(primesA) < MAX_PRIMES or length(primesB) < MAX_PRIMES do
+      if isPrime(cand) then
+        if cand mod 4 = 1 then
+          if length(primesA) < MAX_PRIMES then
+            primesA &:= [] (cand);
+          end if;
+        elsif cand mod 4 = 3 then
+          if length(primesB) < MAX_PRIMES then
+            primesB &:= [] (cand);
+          end if;
+        end if;
+      end if;
+      incr(cand);
+    end while;
+  end func;
+
+const proc: buildLogs is func
+  local
+    var integer: i is 0;
+  begin
+    logA := length(primesA) times 0_;
+    for i range 1 to length(primesA) do
+      logA[i] := log2Fixed(primesA[i]);
+    end for;
+    logB := length(primesB) times 0_;
+    for i range 1 to length(primesB) do
+      logB[i] := log2Fixed(primesB[i]);
+    end for;
+  end func;
+
+(********************************************************************)
+(*  Minimal number whose p = 1 mod 4 divisor structure is P,        *)
+(*  represented by its log2 and its value modulo MOD.               *)
+(*  State: remaining product and index of the next prime.            *)
+(********************************************************************)
+
+var array intMap: memoMap is 0 times intMap.value;
+var array bigInteger: memoLog is 0 times 0_;
+var array integer: memoVal is 0 times 0;
+var array string: memoExp is 0 times "";
+
+const func integer: minRepState (in integer: P, in integer: fam,
+    in integer: idx) is func
+  result
+    var integer: state is 0;
+  local
+    var integer: mapNo is 0;
+    var array integer: divs is 0 times 0;
+    var integer: k is 0;
+    var integer: f is 0;
+    var integer: e is 0;
+    var integer: subState is 0;
+    var bigInteger: curLog is 0_;
+    var bigInteger: bestLog is 0_;
+    var integer: bestVal is 0;
+    var string: bestExp is "";
+    var boolean: first is TRUE;
+    var integer: primeVal is 0;
+    var bigInteger: primeLog is 0_;
+  begin
+    if P = 1 then
+      state := 0;
+    else
+      mapNo := (fam - 1) * MAX_PRIMES + idx;
+      state := mapFind(memoMap[mapNo], P);
+      if state = 0 then
+        divs := oddDivisors(P);
+        first := TRUE;
+        for k range length(divs) downto 1 do
+          f := divs[k];
+          if f <> 1 then
+            e := (f - 1) div 2;
+            subState := minRepState(P div f, fam, idx + 1);
+            if fam = 1 then
+              primeVal := primesA[idx];
+              primeLog := logA[idx];
+            else
+              primeVal := primesB[idx];
+              primeLog := logB[idx];
+            end if;
+            curLog := bigInteger(e) * primeLog;
+            if subState <> 0 then
+              curLog +:= memoLog[subState];
+            end if;
+            if first or curLog < bestLog then
+              first := FALSE;
+              bestLog := curLog;
+              bestVal := powMod(primeVal, e, MOD);
+              bestExp := str(e);
+              if subState <> 0 then
+                bestVal := (bestVal * memoVal[subState]) mod MOD;
+                if memoExp[subState] <> "" then
+                  bestExp &:= "," & memoExp[subState];
+                end if;
+              end if;
+            end if;
+          end if;
+        end for;
+        memoLog &:= [] (bestLog);
+        memoVal &:= [] (bestVal);
+        memoExp &:= [] (bestExp);
+        state := length(memoLog);
+        mapPut(memoMap[mapNo], P, state);
+      end if;
+    end if;
+  end func;
+
+(********************************************************************)
+(*  Q(n): smallest number in exactly n Pythagorean triples.         *)
+(********************************************************************)
+
+var string: qExp1 is "";
+var integer: qE2 is 0;
+var string: qExp3 is "";
+
+const func integer: qRep (in integer: n) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: S is 0;
+    var array integer: divs is 0 times 0;
+    var integer: bi is 0;
+    var integer: B is 0;
+    var integer: D is 0;
+    var integer: st1 is 0;
+    var integer: st3 is 0;
+    var integer: dSt3 is 0;
+    var integer: e2 is 0;
+    var integer: dE2 is 0;
+    var integer: qE2Val is 0;
+    var integer: qVal1 is 0;
+    var integer: qVal3 is 0;
+    var bigInteger: curLog is 0_;
+    var bigInteger: dLog is 0_;
+    var bigInteger: qLog is 0_;
+    var boolean: firstD is FALSE;
+    var boolean: firstQ is TRUE;
+    var array integer: a2divs is 0 times 0;
+    var integer: k is 0;
+    var integer: a2 is 0;
+    var integer: C is 0;
+    var integer: val1 is 0;
+    var string: exp1 is "";
+    var string: dExp is "";
+    var string: qExp is "";
+  begin
+    S := n + 1;
+    divs := oddDivisors(S);
+    for bi range 1 to length(divs) do
+      B := divs[bi];
+      st1 := minRepState(B, 1, 1);
+      val1 := 1;
+      exp1 := "";
+      if st1 <> 0 then
+        val1 := memoVal[st1];
+        exp1 := memoExp[st1];
+      end if;
+      D := (2 * S) div B - 1;
+      firstD := TRUE;
+      dE2 := 0;
+      dSt3 := 0;
+      dLog := 0_;
+      dExp := "";
+      if D > 1 then
+        a2divs := oddDivisors(D);
+        for k range length(a2divs) downto 1 do
+          a2 := a2divs[k];
+          if a2 = 1 then
+            e2 := 0;
+          else
+            e2 := (a2 + 1) div 2;
+          end if;
+          C := D div a2;
+          st3 := minRepState(C, 2, 1);
+          curLog := bigInteger(e2) * logTwoFixed;
+          if st3 <> 0 then
+            curLog +:= memoLog[st3];
+          end if;
+          if firstD or curLog < dLog then
+            firstD := FALSE;
+            dLog := curLog;
+            dE2 := e2;
+            dSt3 := st3;
+            if st3 <> 0 then
+              dExp := memoExp[st3];
+            else
+              dExp := "";
+            end if;
+          end if;
+        end for;
+      end if;
+      curLog := dLog;
+      if st1 <> 0 then
+        curLog +:= memoLog[st1];
+      end if;
+      if firstQ or curLog < qLog then
+        firstQ := FALSE;
+        qLog := curLog;
+        qVal1 := val1;
+        qExp := exp1;
+        qE2Val := dE2;
+        qVal3 := 1;
+        if dSt3 <> 0 then
+          qVal3 := memoVal[dSt3];
+        end if;
+        qExp3 := dExp;
+      end if;
+    end for;
+    qExp1 := qExp;
+    qE2 := qE2Val;
+    result := qVal1;
+    if qE2 > 0 then
+      result := (result * powMod(2, qE2, MOD)) mod MOD;
+    end if;
+    if qExp3 <> "" then
+      result := (result * qVal3) mod MOD;
+    end if;
+  end func;
+
+const func bigInteger: repExact (in string: exps,
+    in array integer: primes) is func
+  result
+    var bigInteger: v is 1_;
+  local
+    var array string: parts is 0 times "";
+    var integer: i is 0;
+  begin
+    if exps <> "" then
+      parts := split(exps, ',');
+      for i range 1 to length(parts) do
+        v *:= bigInteger(primes[i]) ** integer(parts[i]);
+      end for;
+    end if;
+  end func;
+
+const func bigInteger: qExact (in integer: n) is func
+  result
+    var bigInteger: v is 1_;
+  begin
+    ignore(qRep(n));
+    v := repExact(qExp1, primesA) * bigInteger(2) ** qE2 *
+         repExact(qExp3, primesB);
+  end func;
+
+const proc: main is func
+  local
+    var integer: k is 0;
+    var integer: tenK is 1;
+    var integer: total is 0;
+  begin
+    scale := bigInteger(10) ** 100;
+    ln2Fixed := lnFixed(2);
+    buildPrimes;
+    buildLogs;
+    logTwoFixed := log2Fixed(2);
+    memoMap := 2 * MAX_PRIMES times intMap.value;
+    check(qExact(5) = 15_, "Q(5)");
+    check(qExact(10) = 48_, "Q(10)");
+    check(qExact(1000) = 8064000_, "Q(1000)");
+    total := 0;
+    tenK := 1;
+    for k range 1 to 18 do
+      tenK *:= 10;
+      total := (total + qRep(tenK)) mod MOD;
+    end for;
+    check(total = 397289979, "problem 827");
+    finishTests("problem_827");
+  end func;

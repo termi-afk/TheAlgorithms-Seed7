@@ -1,0 +1,726 @@
+(********************************************************************)
+(*  Kakuro                                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_424      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bin64.s7i";
+  include "osfiles.s7i";
+  include "test.s7i";
+
+const integer: ALL10 is 1023;
+const integer: DIGITS_1_9 is 1022;
+const integer: QUEUE_CAP is 256;
+
+const type: RunConstraint is new struct
+    var integer: runLength is 0;
+    var array integer: cellVars is 0 times 0;
+    var array integer: cellInv is 0 times 0;
+    var integer: sumCount is 0;
+    var array integer: sumVars is 0 times 0;
+    var array integer: sumInv is 0 times 0;
+    var array integer: invVars is 0 times 0;
+    var integer: invCount is 0;
+    var boolean: dupCells is FALSE;
+    var boolean: sumSame is FALSE;
+  end struct;
+
+(* Precomputed permutation groups, keyed by run length * 64 + sum. *)
+var array integer: groupStart is 448 times 0;
+var array integer: groupCount is 448 times 0;
+var array integer: groupFill is 448 times 0;
+var array integer: permData is 0 times 0;
+var array integer: curPerm is 6 times 0;
+var integer: permMode is 0;
+
+var array integer: popCountTbl is 1025 times 0;
+var array integer: bitDigitTbl is 1024 times 0;
+
+(* Scratch storage reused by propagation. *)
+var array integer: gSupport is 12 times 0;
+var array integer: gChanged is 64 times 0;
+var array integer: propQueue is 256 times 0;
+var array boolean: propInQueue is 256 times FALSE;
+
+const func integer: bitAnd (in integer: a, in integer: b) is func
+  result
+    var integer: r is 0;
+  begin
+    r := integer(bin64(a) & bin64(b));
+  end func;
+
+const func integer: bitOr (in integer: a, in integer: b) is func
+  result
+    var integer: r is 0;
+  begin
+    r := integer(bin64(a) | bin64(b));
+  end func;
+
+const func boolean: hasBit (in integer: mask, in integer: bit) is func
+  result
+    var boolean: result is FALSE;
+  begin
+    result := ((mask >> bit) rem 2) = 1;
+  end func;
+
+const proc: initTables is func
+  local
+    var integer: i is 0;
+    var integer: d is 0;
+  begin
+    popCountTbl[1] := 0;
+    for i range 1 to 1023 do
+      popCountTbl[i + 1] := popCountTbl[(i div 2) + 1] + (i rem 2);
+    end for;
+    for d range 0 to 9 do
+      bitDigitTbl[1 << d] := d;
+    end for;
+  end func;
+
+const proc: genPerms (in integer: targetLen, in integer: depth,
+                      in integer: sum, in integer: usedMask) is func
+  local
+    var integer: d is 1;
+    var integer: groupKey is 0;
+    var integer: p is 0;
+    var integer: k is 1;
+  begin
+    if depth = targetLen then
+      groupKey := targetLen * 64 + sum;
+      if permMode = 0 then
+        incr(groupCount[groupKey]);
+      else
+        p := groupStart[groupKey] + groupFill[groupKey];
+        incr(groupFill[groupKey]);
+        for k range 1 to depth do
+          permData[(p - 1) * 6 + k] := curPerm[k];
+        end for;
+      end if;
+    else
+      for d range 1 to 9 do
+        if ((usedMask >> d) rem 2) = 0 then
+          curPerm[depth + 1] := d;
+          genPerms(targetLen, depth + 1, sum + d, usedMask + (1 << d));
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: initPerms is func
+  local
+    var integer: runL is 1;
+    var integer: groupKey is 0;
+    var integer: offset is 1;
+    var integer: totalPerms is 0;
+  begin
+    permMode := 0;
+    for runL range 1 to 6 do
+      genPerms(runL, 0, 0, 0);
+    end for;
+    totalPerms := 0;
+    for groupKey range 1 to 448 do
+      totalPerms +:= groupCount[groupKey];
+    end for;
+    offset := 1;
+    for groupKey range 1 to 448 do
+      groupStart[groupKey] := offset;
+      offset +:= groupCount[groupKey];
+      groupFill[groupKey] := 0;
+    end for;
+    permData := (totalPerms * 6) times 0;
+    permMode := 1;
+    for runL range 1 to 6 do
+      genPerms(runL, 0, 0, 0);
+    end for;
+  end func;
+
+const func array string: splitTokens (in string: line) is func
+  result
+    var array string: tokens is 0 times "";
+  local
+    var string: cur is "";
+    var integer: depth is 0;
+    var integer: i is 1;
+    var char: ch is ' ';
+  begin
+    for i range 1 to length(line) do
+      ch := line[i];
+      if ch = ',' and depth = 0 then
+        tokens &:= [] (trim(cur));
+        cur := "";
+      else
+        if ch = '(' then
+          incr(depth);
+        elsif ch = ')' then
+          decr(depth);
+        end if;
+        cur &:= str(ch);
+      end if;
+    end for;
+    tokens &:= [] (trim(cur));
+  end func;
+
+const proc: addRun (in string: code, in array integer: cells,
+                    inout array RunConstraint: runs) is func
+  local
+    var RunConstraint: run is RunConstraint.value;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: pos is 0;
+    var array integer: inv is 0 times 0;
+    var array integer: uniqueInv is 0 times 0;
+    var boolean: dup is FALSE;
+  begin
+    if length(cells) > 0 then
+      run := RunConstraint.value;
+      run.runLength := length(cells);
+      run.cellVars := cells;
+      run.sumCount := length(code);
+      for i range 1 to length(code) do
+        run.sumVars &:= [] (ord(code[i]) - ord('A') + 1);
+      end for;
+      run.sumSame := run.sumCount = 2 and run.sumVars[1] = run.sumVars[2];
+
+      dup := FALSE;
+      for i range 1 to length(cells) do
+        for j range i + 1 to length(cells) do
+          if cells[i] = cells[j] then
+            dup := TRUE;
+          end if;
+        end for;
+      end for;
+      run.dupCells := dup;
+
+      for i range 1 to length(cells) do
+        inv &:= [] (cells[i]);
+      end for;
+      for i range 1 to length(run.sumVars) do
+        inv &:= [] (run.sumVars[i]);
+      end for;
+      inv := sort(inv);
+      for i range 1 to length(inv) do
+        if length(uniqueInv) = 0 or
+           inv[i] <> uniqueInv[length(uniqueInv)] then
+          uniqueInv &:= [] (inv[i]);
+        end if;
+      end for;
+      run.invVars := uniqueInv;
+      run.invCount := length(uniqueInv);
+
+      for i range 1 to length(cells) do
+        pos := 0;
+        for j range 1 to length(uniqueInv) do
+          if uniqueInv[j] = cells[i] then
+            pos := j;
+          end if;
+        end for;
+        run.cellInv &:= [] (pos);
+      end for;
+      for i range 1 to length(run.sumVars) do
+        pos := 0;
+        for j range 1 to length(uniqueInv) do
+          if uniqueInv[j] = run.sumVars[i] then
+            pos := j;
+          end if;
+        end for;
+        run.sumInv &:= [] (pos);
+      end for;
+
+      runs &:= [] (run);
+    end if;
+  end func;
+
+const proc: allDiffLetters (inout array integer: dom,
+                            inout integer: changedCount,
+                            inout boolean: failed) is func
+  local
+    var integer: fixedMask is 0;
+    var integer: i is 1;
+    var integer: newMask is 0;
+  begin
+    changedCount := 0;
+    failed := FALSE;
+    fixedMask := 0;
+    i := 1;
+    while i <= 10 and not failed do
+      if popCountTbl[dom[i] + 1] = 1 then
+        if bitAnd(fixedMask, dom[i]) <> 0 then
+          failed := TRUE;
+        else
+          fixedMask +:= dom[i];
+        end if;
+      end if;
+      incr(i);
+    end while;
+    i := 1;
+    while i <= 10 and not failed do
+      if popCountTbl[dom[i] + 1] > 1 then
+        newMask := bitAnd(dom[i], ALL10 - fixedMask);
+        if newMask = 0 then
+          failed := TRUE;
+        elsif newMask <> dom[i] then
+          dom[i] := newMask;
+          incr(changedCount);
+          gChanged[changedCount] := i;
+        end if;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: accumulateGroup (in integer: runLen,
+                             in array integer: cellVars,
+                             in array integer: cellInv,
+                             in integer: groupKey,
+                             in array integer: dom,
+                             inout boolean: anyPerm) is func
+  local
+    var integer: startP is 0;
+    var integer: cnt is 0;
+    var integer: pi is 0;
+    var integer: base is 0;
+    var integer: k is 1;
+    var integer: d is 0;
+    var integer: idx is 0;
+    var boolean: okPerm is FALSE;
+  begin
+    anyPerm := FALSE;
+    startP := groupStart[groupKey];
+    cnt := groupCount[groupKey];
+    if cnt > 0 then
+      for pi range 0 to cnt - 1 do
+        base := (startP + pi - 1) * 6;
+        okPerm := TRUE;
+        k := 1;
+        while k <= runLen and okPerm do
+          d := permData[base + k];
+          if not hasBit(dom[cellVars[k]], d) then
+            okPerm := FALSE;
+          else
+            incr(k);
+          end if;
+        end while;
+        if okPerm then
+          anyPerm := TRUE;
+          for k range 1 to runLen do
+            d := permData[base + k];
+            idx := cellInv[k];
+            if not hasBit(gSupport[idx], d) then
+              gSupport[idx] +:= 1 << d;
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: processRun (in RunConstraint: run, inout array integer: dom,
+                        inout integer: changedCount,
+                        inout boolean: failed) is func
+  local
+    var integer: invN is 0;
+    var integer: i is 1;
+    var integer: runL is 0;
+    var integer: sumCount is 0;
+    var integer: sumVal is 0;
+    var integer: groupKey is 0;
+    var integer: tens is 0;
+    var integer: ones is 0;
+    var integer: li is 0;
+    var integer: ai is 0;
+    var integer: bi is 0;
+    var integer: doml is 0;
+    var integer: doma is 0;
+    var integer: domb is 0;
+    var integer: sup is 0;
+    var integer: v is 0;
+    var integer: newMask is 0;
+    var boolean: anyPerm is FALSE;
+  begin
+    changedCount := 0;
+    failed := FALSE;
+    invN := run.invCount;
+    for i range 1 to invN do
+      gSupport[i] := 0;
+    end for;
+    if run.dupCells then
+      failed := TRUE;
+    else
+      runL := run.runLength;
+      sumCount := run.sumCount;
+      if sumCount = 1 then
+        li := run.sumInv[1];
+        doml := dom[run.sumVars[1]];
+        for sumVal range 1 to 9 do
+          if hasBit(doml, sumVal) then
+            groupKey := runL * 64 + sumVal;
+            accumulateGroup(runL, run.cellVars, run.cellInv, groupKey, dom,
+                            anyPerm);
+            if anyPerm then
+              if not hasBit(gSupport[li], sumVal) then
+                gSupport[li] +:= 1 << sumVal;
+              end if;
+            end if;
+          end if;
+        end for;
+      else
+        ai := run.sumInv[1];
+        bi := run.sumInv[2];
+        doma := dom[run.sumVars[1]];
+        domb := dom[run.sumVars[2]];
+        if run.sumSame then
+          for tens range 1 to 4 do
+            if hasBit(doma, tens) then
+              sumVal := 11 * tens;
+              groupKey := runL * 64 + sumVal;
+              accumulateGroup(runL, run.cellVars, run.cellInv, groupKey, dom,
+                              anyPerm);
+              if anyPerm then
+                if not hasBit(gSupport[ai], tens) then
+                  gSupport[ai] +:= 1 << tens;
+                end if;
+              end if;
+            end if;
+          end for;
+        else
+          for tens range 1 to 4 do
+            if hasBit(doma, tens) then
+              for ones range 0 to 9 do
+                if ones <> tens and hasBit(domb, ones) then
+                  sumVal := tens * 10 + ones;
+                  groupKey := runL * 64 + sumVal;
+                  accumulateGroup(runL, run.cellVars, run.cellInv, groupKey, dom,
+                                  anyPerm);
+                  if anyPerm then
+                    if not hasBit(gSupport[ai], tens) then
+                      gSupport[ai] +:= 1 << tens;
+                    end if;
+                    if not hasBit(gSupport[bi], ones) then
+                      gSupport[bi] +:= 1 << ones;
+                    end if;
+                  end if;
+                end if;
+              end for;
+            end if;
+          end for;
+        end if;
+      end if;
+
+      i := 1;
+      while i <= invN and not failed do
+        sup := gSupport[i];
+        if sup = 0 then
+          failed := TRUE;
+        else
+          v := run.invVars[i];
+          newMask := bitAnd(dom[v], sup);
+          if newMask = 0 then
+            failed := TRUE;
+          elsif newMask <> dom[v] then
+            dom[v] := newMask;
+            incr(changedCount);
+            gChanged[changedCount] := v;
+          end if;
+        end if;
+        incr(i);
+      end while;
+    end if;
+  end func;
+
+const proc: propagate (inout array integer: dom,
+                       in array RunConstraint: runs,
+                       in array array integer: varToRuns,
+                       inout boolean: ok) is func
+  local
+    var integer: runCount is 0;
+    var integer: i is 1;
+    var integer: ri is 0;
+    var integer: rj is 1;
+    var integer: v is 0;
+    var integer: changedCount is 0;
+    var integer: head is 1;
+    var integer: tail is 0;
+    var integer: qCount is 0;
+    var boolean: failed is FALSE;
+    var boolean: done is FALSE;
+  begin
+    runCount := length(runs);
+    for i range 1 to runCount do
+      propInQueue[i] := FALSE;
+      propQueue[i] := i;
+      propInQueue[i] := TRUE;
+    end for;
+    head := 1;
+    tail := runCount;
+    qCount := runCount;
+    ok := TRUE;
+    done := FALSE;
+    while ok and not done do
+      allDiffLetters(dom, changedCount, failed);
+      if failed then
+        ok := FALSE;
+      else
+        i := 1;
+        while i <= changedCount and ok do
+          v := gChanged[i];
+          for rj range 1 to length(varToRuns[v]) do
+            ri := varToRuns[v][rj];
+            if not propInQueue[ri] then
+              propInQueue[ri] := TRUE;
+              tail := (tail mod QUEUE_CAP) + 1;
+              propQueue[tail] := ri;
+              incr(qCount);
+            end if;
+          end for;
+          incr(i);
+        end while;
+        if ok then
+          if qCount = 0 then
+            done := TRUE;
+          else
+            ri := propQueue[head];
+            head := (head mod QUEUE_CAP) + 1;
+            decr(qCount);
+            propInQueue[ri] := FALSE;
+            processRun(runs[ri], dom, changedCount, failed);
+            if failed then
+              ok := FALSE;
+            else
+              i := 1;
+              while i <= changedCount and ok do
+                v := gChanged[i];
+                for rj range 1 to length(varToRuns[v]) do
+                  ri := varToRuns[v][rj];
+                  if not propInQueue[ri] then
+                    propInQueue[ri] := TRUE;
+                    tail := (tail mod QUEUE_CAP) + 1;
+                    propQueue[tail] := ri;
+                    incr(qCount);
+                  end if;
+                end for;
+                incr(i);
+              end while;
+            end if;
+          end if;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: selectVar (in array integer: dom) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: i is 1;
+    var integer: c is 0;
+    var integer: bestC is 999;
+  begin
+    for i range 1 to length(dom) do
+      c := popCountTbl[dom[i] + 1];
+      if c > 1 and c < bestC then
+        best := i;
+        bestC := c;
+      end if;
+    end for;
+  end func;
+
+const func array integer: solveCsp (in array integer: dom,
+                                     in array RunConstraint: runs,
+                                     in array array integer: varToRuns) is func
+  result
+    var array integer: solution is 0 times 0;
+  local
+    var array integer: work is 0 times 0;
+    var array integer: trial is 0 times 0;
+    var array integer: subSol is 0 times 0;
+    var integer: v is 0;
+    var integer: d is 0;
+    var boolean: ok is FALSE;
+    var boolean: found is FALSE;
+  begin
+    work := dom;
+    propagate(work, runs, varToRuns, ok);
+    if ok then
+      v := selectVar(work);
+      if v = 0 then
+        solution := work;
+      else
+        d := 0;
+        while d <= 9 and not found do
+          if hasBit(work[v], d) then
+            trial := work;
+            trial[v] := 1 << d;
+            subSol := solveCsp(trial, runs, varToRuns);
+            if length(subSol) > 0 then
+              solution := subSol;
+              found := TRUE;
+            end if;
+          end if;
+          incr(d);
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func integer: solvePuzzle (in string: line) is func
+  result
+    var integer: decoded is 0;
+  local
+    var array string: tokens is 0 times "";
+    var array string: parts is 0 times "";
+    var string: token is "";
+    var string: part is "";
+    var string: inside is "";
+    var integer: n is 1;
+    var integer: totalCells is 0;
+    var array integer: gridType is 0 times 0;
+    var array integer: gridVal is 0 times 0;
+    var array string: gridH is 0 times "";
+    var array string: gridV is 0 times "";
+    var array integer: cellVar is 0 times 0;
+    var array integer: domains is 0 times 0;
+    var array RunConstraint: runs is 0 times RunConstraint.value;
+    var array array integer: varToRuns is 0 times (0 times 0);
+    var array integer: cells is 0 times 0;
+    var array integer: solution is 0 times 0;
+    var integer: idx is 1;
+    var integer: r is 0;
+    var integer: c is 0;
+    var integer: cc is 0;
+    var integer: rr is 0;
+    var integer: ocount is 0;
+    var integer: letterVar is 0;
+    var integer: ri is 1;
+    var integer: vi is 1;
+    var integer: v is 1;
+    var integer: p is 1;
+    var integer: i is 1;
+    var integer: digit is 0;
+  begin
+    tokens := splitTokens(line);
+    n := integer(tokens[1]);
+    totalCells := n * n;
+    gridType := totalCells times 0;
+    gridVal := totalCells times 0;
+    gridH := totalCells times "";
+    gridV := totalCells times "";
+
+    for idx range 1 to totalCells do
+      token := tokens[idx + 1];
+      if token = "X" then
+        gridType[idx] := 0;
+      elsif token = "O" then
+        gridType[idx] := 1;
+      elsif length(token) = 1 then
+        gridType[idx] := 2;
+        gridVal[idx] := ord(token[1]) - ord('A');
+      else
+        gridType[idx] := 3;
+        inside := token[2 .. length(token) - 1];
+        parts := split(inside, ",");
+        for p range 1 to length(parts) do
+          part := parts[p];
+          if part[1] = 'h' then
+            gridH[idx] := part[2 .. length(part)];
+          elsif part[1] = 'v' then
+            gridV[idx] := part[2 .. length(part)];
+          end if;
+        end for;
+      end if;
+    end for;
+
+    domains := 10 times ALL10;
+    cellVar := totalCells times 0;
+    ocount := 0;
+    for i range 1 to totalCells do
+      if gridType[i] = 2 then
+        letterVar := gridVal[i] + 1;
+        cellVar[i] := letterVar;
+        domains[letterVar] := DIGITS_1_9;
+      elsif gridType[i] = 1 then
+        incr(ocount);
+        domains &:= [] (DIGITS_1_9);
+        cellVar[i] := 10 + ocount;
+      end if;
+    end for;
+
+    for r range 0 to n - 1 do
+      for c range 0 to n - 1 do
+        idx := r * n + c + 1;
+        if gridType[idx] = 3 then
+          if length(gridH[idx]) > 0 then
+            cells := 0 times 0;
+            cc := c + 1;
+            while cc < n and (gridType[r * n + cc + 1] = 1 or
+                              gridType[r * n + cc + 1] = 2) do
+              cells &:= [] (cellVar[r * n + cc + 1]);
+              incr(cc);
+            end while;
+            addRun(gridH[idx], cells, runs);
+          end if;
+          if length(gridV[idx]) > 0 then
+            cells := 0 times 0;
+            rr := r + 1;
+            while rr < n and (gridType[rr * n + c + 1] = 1 or
+                              gridType[rr * n + c + 1] = 2) do
+              cells &:= [] (cellVar[rr * n + c + 1]);
+              incr(rr);
+            end while;
+            addRun(gridV[idx], cells, runs);
+          end if;
+        end if;
+      end for;
+    end for;
+
+    varToRuns := (length(domains) + 1) times (0 times 0);
+    for ri range 1 to length(runs) do
+      for vi range 1 to runs[ri].invCount do
+        v := runs[ri].invVars[vi];
+        varToRuns[v] &:= [] (ri);
+      end for;
+    end for;
+
+    solution := solveCsp(domains, runs, varToRuns);
+    decoded := 0;
+    for i range 1 to 10 do
+      digit := bitDigitTbl[solution[i]];
+      decoded := decoded * 10 + digit;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var file: f is STD_NULL;
+    var string: line is "";
+    var integer: count is 1;
+    var integer: first is 0;
+    var integer: firstTen is 0;
+    var integer: total is 0;
+    var integer: answer is 0;
+  begin
+    initTables;
+    initPerms;
+
+    f := open("data/0424_kakuro200.txt", "r");
+    while not eof(f) do
+      line := trim(getln(f));
+      if length(line) > 0 then
+        answer := solvePuzzle(line);
+        if count = 1 then
+          first := answer;
+        end if;
+        if count <= 10 then
+          firstTen +:= answer;
+        end if;
+        total +:= answer;
+        incr(count);
+      end if;
+    end while;
+    close(f);
+
+    check(first = 8426039571, "first puzzle answer");
+    check(firstTen = 64414157580, "first ten puzzles sum");
+    check(total = 1059760019628, "problem 424");
+    finishTests("problem_424");
+  end func;

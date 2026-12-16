@@ -1,0 +1,330 @@
+(********************************************************************)
+(*  Lights Out                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_707     *)
+(*                                                                  *)
+(*  The solvable states form the image of the move matrix over GF(2),*)
+(*  so their number is 2^rank.  For a w x h grid the nullity is the  *)
+(*  degree of gcd(chi(L_w), F_{h+1}), where chi(L_w) is the           *)
+(*  characteristic polynomial of the tridiagonal matrix L_w and      *)
+(*  F_n are the Fibonacci polynomials over GF(2).                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD_707 is 1000000007;
+const integer: PHI_707 is 1000000006;
+const integer: MAX_DEG_707 is 210;
+
+(* GF(2) polynomials: a bitset holds the exponents with coefficient 1. *)
+const type: polyArray is array [0 .. MAX_DEG_707] boolean;
+const type: polyTable is array [0 .. MAX_DEG_707] bitset;
+
+var polyTable: squareTable is polyTable.value;
+var bitset: charPoly is EMPTY_SET;
+var integer: charPolyDeg is 0;
+var integer: gridWidth is 0;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: basePower is 0;
+    var integer: remaining is 0;
+  begin
+    basePower := base mod modulus;
+    remaining := exponent;
+    answer := 1;
+    while remaining > 0 do
+      if odd(remaining) then
+        answer := (answer * basePower) mod modulus;
+      end if;
+      basePower := (basePower * basePower) mod modulus;
+      remaining := remaining div 2;
+    end while;
+  end func;
+
+const func integer: polyDeg (in bitset: poly) is func
+  result
+    var integer: degree is 0;
+  begin
+    if poly <> EMPTY_SET then
+      degree := max(poly);
+    end if;
+  end func;
+
+const func bitset: polyShift (in bitset: poly, in integer: amount) is func
+  result
+    var bitset: shifted is EMPTY_SET;
+  local
+    var integer: exponent is 0;
+  begin
+    for exponent range poly do
+      incl(shifted, exponent + amount);
+    end for;
+  end func;
+
+const func bitset: polyMod (in bitset: dividend, in bitset: divisor) is func
+  result
+    var bitset: remainder is EMPTY_SET;
+  local
+    var bitset: work is EMPTY_SET;
+    var integer: divisorDeg is 0;
+    var integer: workDeg is 0;
+    var boolean: reduced is FALSE;
+  begin
+    work := dividend;
+    divisorDeg := polyDeg(divisor);
+    workDeg := polyDeg(work);
+    while not reduced do
+      if work = EMPTY_SET or workDeg < divisorDeg then
+        reduced := TRUE;
+      else
+        work := work >< polyShift(divisor, workDeg - divisorDeg);
+        workDeg := polyDeg(work);
+      end if;
+    end while;
+    remainder := work;
+  end func;
+
+const func bitset: polyMulXMod (in bitset: poly) is
+  return polyMod(polyShift(poly, 1), charPoly);
+
+const proc: buildSquareTable is func
+  local
+    var integer: i is 0;
+  begin
+    squareTable[0] := {0};
+    for i range 1 to charPolyDeg - 1 do
+      squareTable[i] := polyMulXMod(polyMulXMod(squareTable[i - 1]));
+    end for;
+  end func;
+
+(* square a polynomial over GF(2) (doubling the exponents of the set
+   bits) and reduce the result modulo the characteristic polynomial *)
+const func bitset: polySquareMod (in bitset: poly) is func
+  result
+    var bitset: res is EMPTY_SET;
+  local
+    var integer: exponent is 0;
+  begin
+    for exponent range poly do
+      res := res >< squareTable[exponent];
+    end for;
+  end func;
+
+(* characteristic polynomial of the w x w tridiagonal matrix with
+   ones on the main diagonal and the two adjacent diagonals:
+   D_0 = 1, D_1 = x+1, D_n = (x+1) D_{n-1} + D_{n-2} over GF(2) *)
+const func bitset: charPolyL (in integer: width) is func
+  result
+    var bitset: poly is {0};
+  local
+    var bitset: d0 is EMPTY_SET;
+    var bitset: d1 is EMPTY_SET;
+    var bitset: d2 is EMPTY_SET;
+    var integer: i is 0;
+  begin
+    if width = 0 then
+      poly := {0};
+    else
+      d0 := {0};
+      d1 := {0, 1};
+      for i range 2 to width do
+        d2 := polyShift(d1, 1) >< d1 >< d0;
+        d0 := d1;
+        d1 := d2;
+      end for;
+      poly := d1;
+    end if;
+  end func;
+
+(* (F_index, F_{index+1}) for Fibonacci polynomials over GF(2),
+   reduced modulo charPoly; fast doubling in characteristic 2:
+   F_{2k} = x F_k^2, F_{2k+1} = F_k^2 + F_{k+1}^2 *)
+const proc: fibPolyMod (in bigInteger: index, inout bitset: fIndex,
+                        inout bitset: fNext) is func
+  local
+    var bitset: a is EMPTY_SET;
+    var bitset: b is EMPTY_SET;
+    var bitset: a2 is EMPTY_SET;
+    var bitset: b2 is EMPTY_SET;
+    var bitset: c is EMPTY_SET;
+    var bitset: d is EMPTY_SET;
+    var bitset: e is EMPTY_SET;
+  begin
+    if index = 0_ then
+      fIndex := EMPTY_SET;
+      fNext := {0};
+    else
+      fibPolyMod(index >> 1, a, b);
+      a2 := polySquareMod(a);
+      b2 := polySquareMod(b);
+      c := polyMulXMod(a2);
+      d := a2 >< b2;
+      if index mod 2_ = 0_ then
+        fIndex := c;
+        fNext := d;
+      else
+        e := polyMulXMod(d) >< c;
+        fIndex := d;
+        fNext := e;
+      end if;
+    end if;
+  end func;
+
+const func integer: polyDegArr (in polyArray: poly) is func
+  result
+    var integer: degree is -1;
+  local
+    var integer: i is MAX_DEG_707;
+    var boolean: found is FALSE;
+  begin
+    i := MAX_DEG_707;
+    while not found do
+      if i < 0 then
+        found := TRUE;
+      elsif poly[i] then
+        degree := i;
+        found := TRUE;
+      else
+        decr(i);
+      end if;
+    end while;
+  end func;
+
+const func polyArray: polyToArray (in bitset: poly) is func
+  result
+    var polyArray: arr is polyArray.value;
+  local
+    var integer: exponent is 0;
+  begin
+    for exponent range poly do
+      arr[exponent] := TRUE;
+    end for;
+  end func;
+
+const func polyArray: polyModArr (in polyArray: dividend, in polyArray: divisor) is func
+  result
+    var polyArray: remainder is polyArray.value;
+  local
+    var polyArray: work is polyArray.value;
+    var integer: divisorDeg is 0;
+    var integer: workDeg is 0;
+    var integer: shift is 0;
+    var integer: i is 0;
+    var boolean: searching is TRUE;
+  begin
+    work := dividend;
+    divisorDeg := polyDegArr(divisor);
+    workDeg := polyDegArr(work);
+    while workDeg >= divisorDeg and workDeg >= 0 do
+      shift := workDeg - divisorDeg;
+      for i range 0 to divisorDeg do
+        if divisor[i] then
+          work[i + shift] := not work[i + shift];
+        end if;
+      end for;
+      decr(workDeg);
+      searching := TRUE;
+      while searching do
+        if workDeg < 0 then
+          searching := FALSE;
+        elsif work[workDeg] then
+          searching := FALSE;
+        else
+          decr(workDeg);
+        end if;
+      end while;
+    end while;
+    remainder := work;
+  end func;
+
+const func integer: polyGcdDeg (in polyArray: first, in polyArray: second) is func
+  result
+    var integer: degree is 0;
+  local
+    var polyArray: a is polyArray.value;
+    var polyArray: b is polyArray.value;
+    var polyArray: t is polyArray.value;
+  begin
+    a := first;
+    b := second;
+    while polyDegArr(b) >= 0 do
+      t := polyModArr(a, b);
+      a := b;
+      b := t;
+    end while;
+    degree := polyDegArr(a);
+  end func;
+
+(* dimension of the kernel of the move matrix for a w x h grid *)
+const func integer: nullity (in bigInteger: height) is func
+  result
+    var integer: kernelDim is 0;
+  local
+    var bitset: r is EMPTY_SET;
+    var bitset: unused is EMPTY_SET;
+  begin
+    fibPolyMod(height + 1_, r, unused);
+    kernelDim := polyGcdDeg(polyToArray(charPoly), polyToArray(r));
+  end func;
+
+const proc: prepare (in integer: width) is func
+  begin
+    gridWidth := width;
+    charPoly := charPolyL(width);
+    charPolyDeg := width;
+    buildSquareTable;
+  end func;
+
+(* F(w, h) modulo 1_000_000_007 *)
+const func integer: solvableStates (in bigInteger: height) is func
+  result
+    var integer: states is 0;
+  local
+    var integer: kernelDim is 0;
+    var bigInteger: exponent is 0_;
+  begin
+    kernelDim := nullity(height);
+    exponent := bigInteger(gridWidth) * height - bigInteger(kernelDim);
+    states := modPow(2, integer(exponent mod bigInteger(PHI_707)), MOD_707);
+  end func;
+
+(* S(w, n) = sum over k = 1..n of F(w, f_k), f_1 = f_2 = 1 *)
+const func integer: sumSolvable (in integer: width, in integer: count) is func
+  result
+    var integer: total is 0;
+  local
+    var bigInteger: first is 1_;
+    var bigInteger: second is 1_;
+    var bigInteger: third is 0_;
+    var integer: k is 0;
+  begin
+    prepare(width);
+    for k range 1 to count do
+      total := (total + solvableStates(first)) mod MOD_707;
+      third := first + second;
+      first := second;
+      second := third;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    prepare(1);
+    check(solvableStates(2_) = 2, "F(1,2)");
+    prepare(3);
+    check(solvableStates(3_) = 512, "F(3,3)");
+    prepare(4);
+    check(solvableStates(4_) = 4096, "F(4,4)");
+    prepare(7);
+    check(solvableStates(11_) = 270016253, "F(7,11)");
+    check(sumSolvable(3, 3) = 32, "S(3,3)");
+    check(sumSolvable(4, 5) = 1052960, "S(4,5)");
+    check(sumSolvable(5, 7) = 346547294, "S(5,7)");
+    check(sumSolvable(199, 199) = 652907799, "problem 707");
+    finishTests("problem_707");
+  end func;

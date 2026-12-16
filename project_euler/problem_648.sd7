@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Skipping Squares                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_648      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+const integer: N is 1000;
+
+var array integer: a is 0 times 0;
+var array integer: sPoly is 0 times 0;
+var array integer: vPrev2 is 0 times 0;
+var array integer: vPrev1 is 0 times 0;
+var array integer: vk is 0 times 0;
+var array integer: factor is 0 times 0;
+var array integer: prod is 0 times 0;
+
+(*  out[1 .. outLen] = first outLen coefficients of
+    left[leftOff + 1 ..] * right, reduced modulo MOD.  *)
+const proc: mulTrunc (in array integer: left, in integer: leftOff,
+                      in array integer: right, in integer: outLen,
+                      inout array integer: out) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: ai is 0;
+    var integer: idx is 0;
+  begin
+    out := outLen times 0;
+    for i range 1 to outLen do
+      ai := left[leftOff + i];
+      if ai <> 0 then
+        idx := i;
+        for j range 1 to outLen - i + 1 do
+          out[idx] := (out[idx] + ai * right[j]) mod MOD;
+          incr(idx);
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: offset is 0;
+    var integer: outLen is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: done is FALSE;
+  begin
+    a := (N + 1) times 0;
+    sPoly := (N + 1) times 0;
+    vPrev2 := (N + 1) times 0;
+    vPrev1 := (N + 1) times 0;
+    factor := (N + 1) times 0;
+    (* S_1 = 1 - rho *)
+    sPoly[1] := 1;
+    sPoly[2] := MOD - 1;
+    a[1] := 1;
+    a[2] := MOD - 1;
+    offset := 0;
+    (* v_0 = 0, v_1 = 1 - rho *)
+    vPrev1[1] := 1;
+    vPrev1[2] := MOD - 1;
+    for k range 2 to 2 * N do
+      vk := (N + 1) times 0;
+      vk[1] := vPrev2[1];
+      for i range 1 to N do
+        vk[i + 1] := (vPrev2[i + 1] + vPrev1[i] - vPrev2[i]) mod MOD;
+      end for;
+      vPrev2 := vPrev1;
+      vPrev1 := vk;
+      if k mod 2 = 0 and not done then
+        outLen := N - offset;
+        if outLen <= 0 then
+          done := TRUE;
+        else
+          for j range 1 to outLen do
+            factor[j] := vk[j + 1];
+          end for;
+          mulTrunc(sPoly, offset, factor, outLen, prod);
+          offset +:= 1;
+          for j range 1 to outLen do
+            sPoly[offset + j] := prod[j];
+            a[offset + j] := (a[offset + j] + prod[j]) mod MOD;
+          end for;
+        end if;
+      end if;
+    end for;
+    answer := 0;
+    for i range 1 to N + 1 do
+      answer := (answer + a[i]) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+    var integer: f10 is 0;
+    var integer: f50 is 0;
+  begin
+    check(solve = 301483197, "problem 648");
+    check(a[1] = 1, "a_0 = 1");
+    check(a[2] = 0, "a_1 = 0");
+    check(a[6] = (MOD - 18) mod MOD, "a_5 = -18");
+    check(a[11] = 45176, "a_10 = 45176");
+    f10 := 0;
+    for i range 1 to 11 do
+      f10 := (f10 + a[i]) mod MOD;
+    end for;
+    check(f10 = 53964, "F(10) = 53964");
+    f50 := 0;
+    for i range 1 to 51 do
+      f50 := (f50 + a[i]) mod MOD;
+    end for;
+    check(f50 = 842418857, "F(50) = 842418857 mod 10^9");
+    finishTests("problem_648");
+  end func;

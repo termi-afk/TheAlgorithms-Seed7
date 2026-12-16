@@ -1,0 +1,191 @@
+(********************************************************************)
+(*  Circle of Coins                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_728      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: val2 (in integer: x) is func
+  result
+    var integer: e is 0;
+  local
+    var integer: v is 0;
+  begin
+    v := x;
+    while v mod 2 = 0 do
+      v := v div 2;
+      incr(e);
+    end while;
+  end func;
+
+const func integer: gcdInt (in integer: first, in integer: second) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: tmp is 0;
+  begin
+    aa := first;
+    bb := second;
+    while bb <> 0 do
+      tmp := aa mod bb;
+      aa := bb;
+      bb := tmp;
+    end while;
+    res := aa;
+  end func;
+
+const func integer: fSmallExact (in integer: n, in integer: k) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: g is 0;
+    var integer: eps is 0;
+    var integer: degGcd is 0;
+  begin
+    g := gcdInt(n, k);
+    if val2(k) <= val2(n) then
+      eps := 1;
+    end if;
+    degGcd := g - eps;
+    res := 1 << (n - degGcd);
+  end func;
+
+const func integer: solve (in integer: N) is func
+  result
+    var integer: ans is 0;
+  local
+    var array integer: pow2 is 0 times 0;
+    var array integer: phi is 0 times 0;
+    var array integer: invDen is 0 times 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: t is 0;
+    var integer: m is 1;
+    var integer: bigL is 0;
+    var integer: ph is 0;
+    var integer: coefA is 0;
+    var integer: gsum is 0;
+    var integer: prod is 1;
+    var integer: invProd is 0;
+    var integer: suffix is 1;
+    var integer: den is 0;
+    var integer: invT is 0;
+    var integer: prev is 1;
+    var integer: ratio is 0;
+    var integer: ratioL is 0;
+    var integer: num is 0;
+    var integer: inv2 is 0;
+  begin
+    pow2 := N times 0;
+    phi := N times 0;
+    invDen := N times 0;
+    inv2 := (MOD + 1) div 2;
+
+    if N >= 1 then
+      pow2[1] := 2;
+    end if;
+    for i range 2 to N do
+      pow2[i] := (pow2[i - 1] * 2) mod MOD;
+    end for;
+
+    for i range 1 to N do
+      phi[i] := i;
+    end for;
+    for i range 2 to N do
+      if phi[i] = i then
+        for j range i to N step i do
+          phi[j] -:= phi[j] div i;
+        end for;
+      end if;
+    end for;
+
+    if N >= 2 then
+      for t range 1 to N - 1 do
+        den := (pow2[t] - 1) mod MOD;
+        if den <> 0 then
+          prod := (prod * den) mod MOD;
+        end if;
+        invDen[t] := prod;
+      end for;
+      invProd := modPow(prod, MOD - 2, MOD);
+      suffix := 1;
+      for t range N - 1 downto 1 do
+        den := (pow2[t] - 1) mod MOD;
+        if den <> 0 then
+          if t = 1 then
+            prev := 1;
+          else
+            prev := invDen[t - 1];
+          end if;
+          invT := (invProd * prev) mod MOD;
+          invT := (invT * suffix) mod MOD;
+          invDen[t] := invT;
+          suffix := (suffix * den) mod MOD;
+        else
+          invDen[t] := 0;
+        end if;
+      end for;
+    end if;
+
+    for m range 1 to N do
+      bigL := N div m;
+      t := m - 1;
+      ph := phi[m];
+      if m = 1 or m mod 2 = 0 then
+        coefA := (2 * ph) mod MOD;
+      else
+        coefA := (3 * ph) mod MOD;
+        coefA := (coefA * inv2) mod MOD;
+      end if;
+      if t = 0 then
+        gsum := bigL mod MOD;
+      else
+        ratio := pow2[t];
+        den := invDen[t];
+        if den = 0 then
+          gsum := bigL mod MOD;
+        else
+          ratioL := pow2[t * bigL];
+          num := (ratio * (ratioL - 1)) mod MOD;
+          gsum := (num * den) mod MOD;
+        end if;
+      end if;
+      ans := (ans + coefA * gsum) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(fSmallExact(3, 2) = 4, "F(3,2) = 4");
+    check(fSmallExact(8, 3) = 256, "F(8,3) = 256");
+    check(fSmallExact(9, 3) = 128, "F(9,3) = 128");
+    check(solve(3) = 22, "S(3) = 22");
+    check(solve(10) = 10444, "S(10) = 10444");
+    check(solve(1000) = 853837042, "S(1000) = 853837042");
+    check(solve(10000000) = 709874991, "problem 728");
+    finishTests("problem_728");
+  end func;

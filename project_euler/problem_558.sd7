@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Irrational Base                                                 *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_558/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func bigInteger: scaledRoot (in bigInteger: scale) is func
+  result
+    var bigInteger: low is 0_;
+  local
+    var bigInteger: high is 0_;
+    var bigInteger: mid is 0_;
+    var bigInteger: value is 0_;
+    var bigInteger: scale3 is 0_;
+  begin
+    low := scale;
+    high := scale + scale;
+    scale3 := scale * scale * scale;
+    while low < high do
+      mid := (low + high + 1_) div 2_;
+      value := mid * mid * mid - scale * mid * mid - scale3;
+      if value <= 0_ then
+        low := mid;
+      else
+        high := mid - 1_;
+      end if;
+    end while;
+  end func;
+
+const func array bigInteger: buildPowers is func
+  result
+    var array bigInteger: powers is 0 times 0_;
+  local
+    var bigInteger: highScale is 0_;
+    var bigInteger: divisor is 0_;
+    var bigInteger: root is 0_;
+    var array bigInteger: values is 329 times 0_;
+    var integer: exponent is 0;
+    var integer: offset is 0;
+    var integer: index is 0;
+  begin
+    highScale := 10_ ** 220;
+    divisor := 10_ ** 130;
+    root := scaledRoot(highScale);
+
+    values[201] := highScale;
+    values[202] := root;
+    values[203] := (root * root) div highScale;
+
+    for exponent range 2 to 127 do
+      values[exponent + 202] := values[exponent + 201] +
+          values[exponent + 199];
+    end for;
+    for offset range 1 to 200 do
+      values[201 - offset] := values[204 - offset] -
+          values[203 - offset];
+    end for;
+
+    powers := 329 times 0_;
+    for index range 1 to 329 do
+      powers[index] := values[index] div divisor;
+    end for;
+  end func;
+
+const func integer: S (in integer: limit,
+    in array bigInteger: powers) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: lead is 201;
+    var bigInteger: square is 0_;
+    var bigInteger: oddIncrement is 0_;
+    var bigInteger: two is 0_;
+    var bigInteger: residual is 0_;
+    var integer: terms is 0;
+    var integer: position is 0;
+    var integer: powerCount is 0;
+    var integer: n is 0;
+  begin
+    oddIncrement := 10_ ** 90;
+    two := oddIncrement + oddIncrement;
+    powerCount := length(powers);
+
+    for n range 1 to limit do
+      square := square + oddIncrement;
+      oddIncrement := oddIncrement + two;
+
+      while lead < powerCount and powers[lead + 1] <= square do
+        lead +:= 1;
+      end while;
+
+      residual := square - powers[lead];
+      terms := 1;
+      position := lead - 3;
+
+      while position >= 1 do
+        while position >= 1 and powers[position] > residual do
+          position -:= 1;
+        end while;
+        if position >= 1 then
+          residual := residual - powers[position];
+          terms +:= 1;
+          position -:= 3;
+        else
+          position := 0;
+        end if;
+      end while;
+
+      total +:= terms;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array bigInteger: powers is 0 times 0_;
+  begin
+    powers := buildPowers();
+    check(S(10, powers) = 61, "example S(10)");
+    check(S(1000, powers) = 19403, "example S(1000)");
+    check(S(5000000, powers) = 226754889, "problem 558");
+    finishTests("problem_558");
+  end func;

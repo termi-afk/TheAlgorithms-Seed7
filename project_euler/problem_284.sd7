@@ -1,0 +1,91 @@
+(********************************************************************)
+(*  Steady Squares                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_284      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const string: BASE_DIGITS is "0123456789abcd";
+
+const array integer: INVERSES is [] (0, 1, 0, 5, 0, 3, 0, 0, 0, 11, 0, 13, 0, 13);
+
+const func string: toBase14 (in var bigInteger: value) is func
+  result
+    var string: converted is "";
+  local
+    var integer: digit is 0;
+  begin
+    if value = 0_ then
+      converted := "0";
+    else
+      while value > 0_ do
+        digit := integer(value mod 14_);
+        converted := BASE_DIGITS[digit + 1 .. digit + 1] & converted;
+        value := value div 14_;
+      end while;
+    end if;
+  end func;
+
+const func string: solve (in integer: maxDigits) is func
+  result
+    var string: answer is "";
+  local
+    var array bigInteger: value is 2 times 0_;
+    var array bigInteger: quotient is 2 times 0_;
+    var array bigInteger: modulus is 2 times 0_;
+    var array integer: digitSum is 2 times 0;
+    var array integer: leading is 2 times 0;
+    var bigInteger: total is 1_;
+    var bigInteger: oldValue is 0_;
+    var bigInteger: leadingDigit is 0_;
+    var bigInteger: nextValue is 0_;
+    var bigInteger: nextQuotient is 0_;
+    var integer: coefficient is 0;
+    var integer: leadingDigitInt is 0;
+    var integer: i is 0;
+    var integer: lengthIndex is 0;
+  begin
+    value[1] := 7_;
+    value[2] := 8_;
+    for i range 1 to 2 do
+      quotient[i] := (value[i] * value[i] - value[i]) div 14_;
+      modulus[i] := 14_;
+      digitSum[i] := integer(value[i]);
+      leading[i] := integer(value[i]);
+    end for;
+    for lengthIndex range 1 to maxDigits do
+      for i range 1 to 2 do
+        if leading[i] <> 0 then
+          total +:= bigInteger(digitSum[i]);
+        end if;
+      end for;
+      if lengthIndex <> maxDigits then
+        for i range 1 to 2 do
+          oldValue := value[i];
+          coefficient := integer((2_ * oldValue - 1_) mod 14_);
+          leadingDigitInt := integer(((-quotient[i]) *
+              bigInteger(INVERSES[coefficient + 1])) mod 14_);
+          leadingDigit := bigInteger(leadingDigitInt);
+          nextValue := oldValue + leadingDigit * modulus[i];
+          nextQuotient := (quotient[i] +
+              (2_ * oldValue - 1_) * leadingDigit +
+              leadingDigit * leadingDigit * modulus[i]) div 14_;
+          value[i] := nextValue;
+          quotient[i] := nextQuotient;
+          modulus[i] := modulus[i] * 14_;
+          digitSum[i] +:= leadingDigitInt;
+          leading[i] := leadingDigitInt;
+        end for;
+      end if;
+    end for;
+    answer := toBase14(total);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(9) = "2d8", "problem 284 example 9 digits");
+    check(solve(10000) = "5a411d7b", "problem 284");
+    finishTests("problem_284");
+  end func;

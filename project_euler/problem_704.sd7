@@ -1,0 +1,92 @@
+(********************************************************************)
+(*  Factors of Two in Binomial Coefficients                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_704      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+(* Number of one bits in the binary representation. *)
+const func integer: popCount (in integer: number) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: rest is 0;
+  begin
+    rest := number;
+    while rest <> 0 do
+      if rest mod 2 <> 0 then
+        incr(count);
+      end if;
+      rest := rest div 2;
+    end while;
+  end func;
+
+(* Exponent of the highest power of two dividing number (0 for 0). *)
+const func integer: valuation2 (in integer: number) is func
+  result
+    var integer: exponent is 0;
+  local
+    var integer: rest is 0;
+  begin
+    rest := number;
+    while rest > 0 and rest mod 2 = 0 do
+      incr(exponent);
+      rest := rest div 2;
+    end while;
+  end func;
+
+(* Kummer's theorem for p = 2: largest k with 2^k dividing n choose m. *)
+const func integer: g (in integer: n, in integer: m) is func
+  result
+    var integer: power is 0;
+  begin
+    power := popCount(m) + popCount(n - m) - popCount(n);
+  end func;
+
+(* Brute force definition of F, used to validate the closed formula. *)
+const func integer: maxG (in integer: n) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: m is 0;
+    var integer: current is 0;
+  begin
+    for m range 0 to n do
+      current := g(n, m);
+      if current > best then
+        best := current;
+      end if;
+    end for;
+  end func;
+
+(* F(n) = floor(log2(n + 1)) - valuation2(n + 1). *)
+const func integer: F (in integer: n) is func
+  result
+    var integer: value is 0;
+  begin
+    value := log2(n + 1) - valuation2(n + 1);
+  end func;
+
+(* Closed form for the prefix sum of F. *)
+const func integer: S (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: level is 0;
+  begin
+    level := log2(n + 1);
+    total := (n + 2) * level - 2 * ((1 << level) - 1) - (n + 1 - popCount(n + 1));
+  end func;
+
+const proc: main is func
+  begin
+    check(g(12, 5) = 3, "g(12, 5) = 3");
+    check(maxG(10) = 3 and F(10) = 3, "F(10) = 3");
+    check(maxG(100) = 6 and F(100) = 6, "F(100) = 6");
+    check(S(100) = 389, "S(100) = 389");
+    check(S(10000000) = 203222840, "S(10^7) = 203222840");
+    check(S(10000000000000000) = 501985601490518144, "problem 704");
+    finishTests("problem_704");
+  end func;

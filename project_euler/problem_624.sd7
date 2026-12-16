@@ -1,0 +1,238 @@
+(********************************************************************)
+(*  Two Heads Are Better Than One                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_624      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  2x2 matrices are stored as array integer with the elements
+    [a, b, c, d] representing [[a, b], [c, d]].                       *)
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func array integer: fracNormalize (in integer: numerator, in integer: denominator) is func
+  result
+    var array integer: fraction is 2 times 0;
+  local
+    var integer: num is 0;
+    var integer: den is 0;
+    var integer: g is 0;
+  begin
+    num := numerator;
+    den := denominator;
+    if den < 0 then
+      num := -num;
+      den := -den;
+    end if;
+    g := gcdInt(num, den);
+    if g > 1 then
+      num := num div g;
+      den := den div g;
+    end if;
+    fraction[1] := num;
+    fraction[2] := den;
+  end func;
+
+const func array integer: fracAdd (in array integer: left, in array integer: right) is func
+  result
+    var array integer: sum is 2 times 0;
+  begin
+    sum := fracNormalize(left[1] * right[2] + right[1] * left[2], left[2] * right[2]);
+  end func;
+
+const func array integer: fracMul (in array integer: left, in array integer: right) is func
+  result
+    var array integer: product is 2 times 0;
+  begin
+    product := fracNormalize(left[1] * right[1], left[2] * right[2]);
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent, in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := power * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func array integer: matMul (in array integer: left, in array integer: right,
+    in integer: modulus) is func
+  result
+    var array integer: product is 4 times 0;
+  begin
+    product[1] := (left[1] * right[1] + left[2] * right[3]) mod modulus;
+    product[2] := (left[1] * right[2] + left[2] * right[4]) mod modulus;
+    product[3] := (left[3] * right[1] + left[4] * right[3]) mod modulus;
+    product[4] := (left[3] * right[2] + left[4] * right[4]) mod modulus;
+  end func;
+
+const func array integer: matMulExact (in array integer: left, in array integer: right) is func
+  result
+    var array integer: product is 4 times 0;
+  begin
+    product[1] := left[1] * right[1] + left[2] * right[3];
+    product[2] := left[1] * right[2] + left[2] * right[4];
+    product[3] := left[3] * right[1] + left[4] * right[3];
+    product[4] := left[3] * right[2] + left[4] * right[4];
+  end func;
+
+const func array integer: matPow (in array integer: matrix, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var array integer: power is 4 times 0;
+  local
+    var array integer: base is 4 times 0;
+    var integer: e is 0;
+  begin
+    power := [] (1, 0, 0, 1);
+    base := matrix;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := matMul(power, base, modulus);
+      end if;
+      base := matMul(base, base, modulus);
+      e := e div 2;
+    end while;
+  end func;
+
+const func array integer: matPowExact (in array integer: matrix, in integer: exponent) is func
+  result
+    var array integer: power is 4 times 0;
+  local
+    var array integer: base is 4 times 0;
+    var integer: e is 0;
+  begin
+    power := [] (1, 0, 0, 1);
+    base := matrix;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := matMulExact(power, base);
+      end if;
+      base := matMulExact(base, base);
+      e := e div 2;
+    end while;
+  end func;
+
+const func array integer: matVecMul (in array integer: matrix, in array integer: vector,
+    in integer: modulus) is func
+  result
+    var array integer: product is 2 times 0;
+  begin
+    product[1] := (matrix[1] * vector[1] + matrix[2] * vector[2]) mod modulus;
+    product[2] := (matrix[3] * vector[1] + matrix[4] * vector[2]) mod modulus;
+  end func;
+
+const func array integer: inv2x2 (in array integer: matrix, in integer: modulus) is func
+  result
+    var array integer: inverse is 4 times 0;
+  local
+    var integer: determinant is 0;
+    var integer: invDet is 0;
+  begin
+    determinant := (matrix[1] * matrix[4] - matrix[2] * matrix[3]) mod modulus;
+    invDet := powMod(determinant, modulus - 2, modulus);
+    inverse[1] := matrix[4] * invDet mod modulus;
+    inverse[2] := (modulus - matrix[2]) * invDet mod modulus;
+    inverse[3] := (modulus - matrix[3]) * invDet mod modulus;
+    inverse[4] := matrix[1] * invDet mod modulus;
+  end func;
+
+(*  Exact rational P(n) = x1, where
+      P(n) = e2^T * (B/2^n) * (I - B/2^n)^(-1) * v,  B = A^n, v = [0, 1].
+    Only used for the small statement examples, so plain integers suffice. *)
+const func array integer: pFraction (in integer: n) is func
+  result
+    var array integer: value is 2 times 0;
+  local
+    var array integer: b is 4 times 0;
+    var integer: den is 1;
+    var integer: a is 0;
+    var integer: b1 is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: detNum is 0;
+    var array integer: w0 is 2 times 0;
+    var array integer: w1 is 2 times 0;
+  begin
+    b := matPowExact([] (1, 1, 1, 0), n);
+    den := 1 << n;
+    a := den - b[1];
+    b1 := -b[2];
+    c := -b[3];
+    d := den - b[4];
+    detNum := a * d - b1 * c;
+    w0 := fracNormalize(-b1 * den, detNum);
+    w1 := fracNormalize(a * den, detNum);
+    value := fracAdd(fracMul(fracNormalize(b[3], den), w0),
+                     fracMul(fracNormalize(b[4], den), w1));
+  end func;
+
+(*  Q(P(n), p): P(n) reduced is a/b; the answer is the smallest positive q
+    with a = b*q (mod p), i.e. q = a*b^(-1) mapped into {1..p}.              *)
+const func integer: qOfP (in integer: n, in integer: prime) is func
+  result
+    var integer: q is 0;
+  local
+    var array integer: b is 4 times 0;
+    var array integer: m is 4 times 0;
+    var array integer: iMinusM is 4 times 0;
+    var array integer: invI is 4 times 0;
+    var array integer: w is 2 times 0;
+    var array integer: x is 2 times 0;
+    var integer: inv2 is 0;
+    var integer: s is 0;
+  begin
+    b := matPow([] (1, 1, 1, 0), n, prime);
+    inv2 := (prime + 1) div 2;
+    s := powMod(inv2, n, prime);
+    m := [] (b[1] * s mod prime, b[2] * s mod prime,
+             b[3] * s mod prime, b[4] * s mod prime);
+    iMinusM := [] ((1 - m[1]) mod prime, (prime - m[2]) mod prime,
+                   (prime - m[3]) mod prime, (1 - m[4]) mod prime);
+    invI := inv2x2(iMinusM, prime);
+    w := [] (invI[2], invI[4]);
+    x := matVecMul(m, w, prime);
+    q := x[2] mod prime;
+    if q = 0 then
+      q := prime;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(pFraction(2) = [] (3, 5), "P(2) = 3/5");
+    check(pFraction(3) = [] (9, 31), "P(3) = 9/31");
+    check(qOfP(2, 109) = 66, "Q(P(2), 109) = 66");
+    check(qOfP(3, 109) = 46, "Q(P(3), 109) = 46");
+    check(qOfP(1000000000000000000, 1000000009) = 984524441, "problem 624");
+    finishTests("problem_624");
+  end func;

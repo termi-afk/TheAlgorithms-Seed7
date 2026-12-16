@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Double Pandigital Number Divisible by 11                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_491/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(**
+ *  Count double pandigital numbers using the digits 0..maxDigit
+ *  exactly twice that are divisible by 11.
+ *)
+const func integer: solution (in integer: maxDigit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: digitSum is 0;
+    var integer: numDigits is 0;
+    var integer: factorial is 1;
+    var integer: i is 0;
+    var integer: mask is 0;
+    var integer: limit is 0;
+    var integer: bits is 0;
+    var integer: count is 0;
+    var integer: p is 0;
+    var integer: lowBit is 0;
+    var integer: highBit is 0;
+    var integer: sumOdd is 0;
+    var integer: repeated is 0;
+    var integer: pos is 0;
+    var integer: posBit is 0;
+    var boolean: ok is FALSE;
+    var integer: result is 0;
+    var array integer: permutationsRepeated is 0 times 0;
+  begin
+    digitSum := 2 * (maxDigit + 1) * maxDigit div 2;
+    numDigits := 2 * (maxDigit + 1);
+
+    for i range 1 to maxDigit + 1 do
+      factorial *:= i;
+    end for;
+
+    permutationsRepeated := (maxDigit + 1) times 0;
+    for i range 0 to maxDigit do
+      permutationsRepeated[i + 1] := factorial >> i;
+    end for;
+
+    limit := 1 << numDigits;
+    mask := 0;
+    while mask < limit do
+      bits := mask;
+      count := 0;
+      while bits > 0 do
+        count +:= bits mod 2;
+        bits := bits >> 1;
+      end while;
+      if count = maxDigit + 1 then
+        ok := TRUE;
+        p := 0;
+        while p <= maxDigit and ok do
+          lowBit := (mask >> (2 * p)) mod 2;
+          highBit := (mask >> (2 * p + 1)) mod 2;
+          if lowBit = 0 and highBit = 1 then
+            ok := FALSE;
+          end if;
+          p +:= 1;
+        end while;
+        if ok then
+          sumOdd := 0;
+          repeated := 0;
+          for pos range 0 to numDigits - 1 do
+            posBit := (mask >> pos) mod 2;
+            if posBit = 1 then
+              sumOdd +:= pos div 2;
+              if pos mod 2 = 1 then
+                repeated +:= 1;
+              end if;
+            end if;
+          end for;
+          if (digitSum - 2 * sumOdd) mod 11 = 0 then
+            result +:= permutationsRepeated[repeated + 1] *
+                       permutationsRepeated[repeated + 1];
+          end if;
+        end if;
+      end if;
+      mask +:= 1;
+    end while;
+
+    answer := result * maxDigit div (maxDigit + 1);
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(1) = 2, "digits 0 and 1");
+    check(solution(3) = 486, "digits 0 to 3");
+    check(solution(9) = 194505988824000, "problem 491");
+    finishTests("problem_491");
+  end func;

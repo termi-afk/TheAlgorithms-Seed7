@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Marching product                                                *)
+(*  Product over a march of 150 penguins with 300 steps             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 1234567891;
+
+const func integer: powMod (in integer: baseArg, in integer: exponentArg,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: base is 0;
+    var integer: exponent is 0;
+  begin
+    base := baseArg mod modulus;
+    exponent := exponentArg;
+    while exponent > 0 do
+      if exponent mod 2 = 1 then
+        value := value * base mod modulus;
+      end if;
+      base := base * base mod modulus;
+      exponent := exponent div 2;
+    end while;
+  end func;
+
+const func integer: factorialMod (in integer: n, in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 0;
+  begin
+    for i range 2 to n do
+      value := value * i mod modulus;
+    end for;
+  end func;
+
+const func integer: endpointCount (in array integer: positions) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: shape is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: width is 0;
+    var integer: leg is 0;
+    var integer: other is 0;
+    var integer: denominator is 1;
+    var integer: size is 0;
+  begin
+    shape := length(positions) times 0;
+    for i range 1 to length(positions) do
+      shape[length(positions) - i + 1] := positions[i] - i;
+    end for;
+    denominator := 1;
+    for i range 1 to length(shape) do
+      width := shape[i];
+      for j range 0 to width - 1 do
+        leg := 0;
+        for other range i + 1 to length(shape) do
+          if shape[other] > j then
+            incr(leg);
+          end if;
+        end for;
+        denominator := denominator * (width - j + leg);
+      end for;
+    end for;
+    size := 0;
+    for i range 1 to length(shape) do
+      size +:= shape[i];
+    end for;
+    total := 1;
+    for i range 2 to size do
+      total := total * i;
+    end for;
+    total := total div denominator;
+  end func;
+
+const func integer: marchProduct (in integer: penguins, in integer: steps,
+    in integer: modulus) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: period is 0;
+    var integer: m is 0;
+    var integer: baseline is 0;
+    var integer: bound is 0;
+    var array array integer: partitions is 0 times 0 times 0;
+    var array integer: row is 0 times 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: numerator is 0;
+    var integer: denominator is 0;
+    var integer: hook is 0;
+    var integer: exponent is 0;
+    var integer: removed is 0;
+    var integer: shift is 0;
+    var integer: subtotal is 0;
+    var integer: size is 0;
+    var integer: start is 0;
+    var integer: stop is 0;
+    var integer: index is 0;
+  begin
+    if steps = 0 then
+      answer := 1;
+    else
+      period := modulus - 1;
+      if penguins < steps then
+        m := penguins;
+      else
+        m := steps;
+      end if;
+      baseline := m * (m - 1) div 2;
+      bound := steps + baseline;
+      partitions := (m + 1) times (bound + 1) times 0;
+      partitions[1][1] := 1;
+      for j range 1 to m do
+        row := partitions[j];
+        for k range j to bound do
+          row[k + 1] := (row[k + 1] + row[k - j + 1]) mod period;
+        end for;
+        partitions[j + 1] := row;
+      end for;
+
+      numerator := powMod(factorialMod(steps, modulus),
+          partitions[m + 1][steps + 1], modulus);
+      denominator := 1;
+      for hook range 1 to steps do
+        exponent := 0;
+        for removed range 1 to m do
+          j := m - removed;
+          row := partitions[j + 1];
+          shift := baseline - j * (j - 1) div 2;
+          subtotal := 0;
+          size := steps - hook;
+          while size >= 0 do
+            start := size + shift;
+            stop := start - removed * hook;
+            if stop < -1 then
+              stop := -1;
+            end if;
+            index := start;
+            while index > stop do
+              subtotal +:= row[index + 1];
+              index -:= removed;
+            end while;
+            size -:= hook;
+          end while;
+          if removed mod 2 = 1 then
+            exponent +:= subtotal;
+          else
+            exponent -:= subtotal;
+          end if;
+        end for;
+        exponent := ((exponent mod period) + period) mod period;
+        denominator := denominator * powMod(hook, exponent, modulus) mod modulus;
+      end for;
+      answer := numerator * powMod(denominator, modulus - 2, modulus) mod modulus;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(endpointCount([] (1, 6)) = 1, "endpoint count (1, 6)");
+    check(endpointCount([] (2, 5)) = 3, "endpoint count (2, 5)");
+    check(endpointCount([] (3, 4)) = 2, "endpoint count (3, 4)");
+    check(marchProduct(2, 4, MODULUS) = 6, "march product 2, 4");
+    check(marchProduct(3, 6, MODULUS) = 180000, "march product 3, 6");
+    check(marchProduct(5, 10, MODULUS) = 411456133, "march product 5, 10");
+    check(marchProduct(150, 300, MODULUS) = 892087998, "problem 1010");
+    finishTests("problem_1010");
+  end func;

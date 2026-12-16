@@ -1,0 +1,330 @@
+(********************************************************************)
+(*  Minimum Values of the Carmichael Function                       *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_533/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+const integer: TARGET_N is 20000000;
+
+var array boolean: oddPrimeSieve is 0 times FALSE;
+
+const func array boolean: sieveOddPrimes (in integer: n) is func
+  result
+    var array boolean: isP is 0 times FALSE;
+  local
+    var integer: size is 0;
+    var integer: r is 0;
+    var integer: p is 0;
+    var integer: idx is 0;
+    var integer: start is 0;
+  begin
+    if n < 2 then
+      isP := (n div 2 + 1) times FALSE;
+    else
+      size := n div 2 + 1;
+      isP := size times TRUE;
+      isP[1] := FALSE;
+      r := trunc(sqrt(flt(n)));
+      for p range 3 to r step 2 do
+        if isP[(p + 1) div 2] then
+          start := (p * p + 1) div 2;
+          for idx range start to size step p do
+            isP[idx] := FALSE;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: isPrime (in integer: x,
+                              in array boolean: isP) is func
+  result
+    var boolean: prime is FALSE;
+  begin
+    if x = 2 then
+      prime := TRUE;
+    elsif x < 2 or x mod 2 = 0 then
+      prime := FALSE;
+    else
+      prime := isP[(x + 1) div 2];
+    end if;
+  end func;
+
+const func integer: bestMUnder (in integer: limit) is func
+  result
+    var integer: bestM is 1;
+  local
+    var array float: score is 0 times 0.0;
+    var array boolean: isP is 0 times FALSE;
+    var integer: nmax is 0;
+    var integer: i is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: stride is 0;
+    var integer: pow2 is 0;
+    var float: ln2 is 0.0;
+    var float: lnp is 0.0;
+    var float: bestS is 0.0;
+    var float: s is 0.0;
+  begin
+    if limit <= 1 then
+      oddPrimeSieve := sieveOddPrimes(limit + 1);
+      bestM := 1;
+    else
+      nmax := limit + 1;
+      isP := sieveOddPrimes(nmax);
+      score := (limit + 1) times 0.0;
+      ln2 := log(2.0);
+
+      for m range 2 to limit step 2 do
+        score[m] +:= ln2;
+      end for;
+      pow2 := 2;
+      while pow2 <= limit do
+        for m range pow2 to limit step pow2 do
+          score[m] +:= ln2;
+        end for;
+        pow2 := pow2 * 2;
+      end while;
+
+      for idx range 2 to length(isP) do
+        if isP[idx] then
+          p := 2 * idx - 1;
+          lnp := log(flt(p));
+          stride := p - 1;
+          while stride <= limit do
+            for m range stride to limit step stride do
+              score[m] +:= lnp;
+            end for;
+            stride := stride * p;
+          end while;
+        end if;
+      end for;
+
+      bestM := 1;
+      bestS := score[1];
+      for m range 2 to limit do
+        s := score[m];
+        if s > bestS then
+          bestS := s;
+          bestM := m;
+        end if;
+      end for;
+      oddPrimeSieve := isP;
+    end if;
+  end func;
+
+const func array integer: factorizeSmall (in integer: n) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: value is 0;
+    var integer: e is 0;
+    var integer: p is 0;
+  begin
+    value := n;
+    if value mod 2 = 0 then
+      e := 0;
+      while value mod 2 = 0 do
+        value := value div 2;
+        e +:= 1;
+      end while;
+      factors &:= [] (2);
+      factors &:= [] (e);
+    end if;
+    p := 3;
+    while p * p <= value do
+      if value mod p = 0 then
+        e := 0;
+        while value mod p = 0 do
+          value := value div p;
+          e +:= 1;
+        end while;
+        factors &:= [] (p);
+        factors &:= [] (e);
+      end if;
+      p +:= 2;
+    end while;
+    if value > 1 then
+      factors &:= [] (value);
+      factors &:= [] (1);
+    end if;
+  end func;
+
+const func array integer: allDivisors (in array integer: factors) is func
+  result
+    var array integer: divs is 0 times 0;
+  local
+    var array integer: base is 0 times 0;
+    var integer: i is 1;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: pe is 0;
+    var integer: powerIndex is 0;
+    var integer: d is 0;
+  begin
+    divs &:= [] (1);
+    while i <= length(factors) do
+      p := factors[i];
+      e := factors[i + 1];
+      base := divs;
+      pe := 1;
+      for powerIndex range 1 to e do
+        pe := pe * p;
+        for d range base do
+          divs &:= [] (d * pe);
+        end for;
+      end for;
+      i +:= 2;
+    end while;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: nMod (in integer: m, in array boolean: isP) is func
+  result
+    var integer: res is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var array integer: divs is 0 times 0;
+    var integer: e2 is 0;
+    var integer: v2 is 0;
+    var integer: t is 0;
+    var integer: d is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+  begin
+    factors := factorizeSmall(m);
+    divs := allDivisors(factors);
+    if m mod 2 <> 0 then
+      e2 := 1;
+    else
+      t := m;
+      v2 := 0;
+      while t mod 2 = 0 do
+        t := t div 2;
+        v2 +:= 1;
+      end while;
+      e2 := v2 + 2;
+    end if;
+    res := powMod(2, e2, MOD);
+    for d range divs do
+      p := d + 1;
+      if p mod 2 = 1 and p <> 1 and isPrime(p, isP) then
+        t := m div d;
+        e := 1;
+        while t mod p = 0 do
+          t := t div p;
+          e +:= 1;
+        end while;
+        res := (res * powMod(p, e, MOD)) mod MOD;
+      end if;
+    end for;
+  end func;
+
+const func integer: nBig (in integer: m, in array boolean: isP) is func
+  result
+    var integer: res is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var array integer: divs is 0 times 0;
+    var integer: e2 is 0;
+    var integer: v2 is 0;
+    var integer: t is 0;
+    var integer: d is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+  begin
+    factors := factorizeSmall(m);
+    divs := allDivisors(factors);
+    if m mod 2 <> 0 then
+      e2 := 1;
+    else
+      t := m;
+      v2 := 0;
+      while t mod 2 = 0 do
+        t := t div 2;
+        v2 +:= 1;
+      end while;
+      e2 := v2 + 2;
+    end if;
+    res := 2 ** e2;
+    for d range divs do
+      p := d + 1;
+      if p mod 2 = 1 and p <> 1 and isPrime(p, isP) then
+        t := m div d;
+        e := 1;
+        while t mod p = 0 do
+          t := t div p;
+          e +:= 1;
+        end while;
+        res := res * (p ** e);
+      end if;
+    end for;
+  end func;
+
+const func integer: solveExact (in integer: n) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: limit is 0;
+    var integer: bestM is 0;
+  begin
+    if n <= 1 then
+      answer := 1;
+    else
+      limit := n - 1;
+      bestM := bestMUnder(limit);
+      answer := nBig(bestM, oddPrimeSieve) + 1;
+    end if;
+  end func;
+
+const func integer: solveLast9 (in integer: n) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: limit is 0;
+    var integer: bestM is 0;
+    var integer: mMod is 0;
+  begin
+    if n <= 1 then
+      answer := 1;
+    else
+      limit := n - 1;
+      bestM := bestMUnder(limit);
+      mMod := nMod(bestM, oddPrimeSieve);
+      answer := (mMod + 1) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solveExact(6) = 241, "L(6) = 241");
+    check(solveExact(100) = 20174525281, "L(100)");
+    check(solveLast9(TARGET_N) = 789453601, "problem 533");
+    finishTests("problem_533");
+  end func;

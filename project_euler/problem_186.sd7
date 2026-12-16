@@ -1,0 +1,112 @@
+(********************************************************************)
+(*  Connectedness of a Network                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_186      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: nextS (inout array integer: history,
+    inout integer: historyLen) is func
+  result
+    var integer: current is 0;
+  local
+    var integer: k is 0;
+    var integer: i is 0;
+  begin
+    if historyLen < 55 then
+      k := historyLen + 1;
+      current := (300007 * k * k * k - 200003 * k + 100003) mod 1000000;
+    else
+      current := (history[historyLen - 54] +
+                  history[historyLen - 23]) mod 1000000;
+      if historyLen > 155 then
+        for i range 1 to historyLen - 100 do
+          history[i] := history[i + 100];
+        end for;
+        historyLen := historyLen - 100;
+      end if;
+    end if;
+    historyLen +:= 1;
+    history[historyLen] := current;
+  end func;
+
+const func integer: findRoot (inout array integer: parent,
+    in integer: idx) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: current is 0;
+    var integer: next is 0;
+  begin
+    current := idx;
+    while parent[current] <> current do
+      current := parent[current];
+    end while;
+    root := current;
+    current := idx;
+    while parent[current] <> current do
+      next := parent[current];
+      parent[current] := root;
+      current := next;
+    end while;
+  end func;
+
+const proc: mergeNodes (inout array integer: parent,
+    inout array integer: sizes, in integer: x, in integer: y) is func
+  local
+    var integer: rootX is 0;
+    var integer: rootY is 0;
+  begin
+    rootX := findRoot(parent, x);
+    rootY := findRoot(parent, y);
+    if rootX <> rootY then
+      if sizes[rootX] >= sizes[rootY] then
+        sizes[rootX] +:= sizes[rootY];
+        parent[rootY] := rootX;
+      else
+        sizes[rootY] +:= sizes[rootX];
+        parent[rootX] := rootY;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve (in integer: phone, in integer: percentage) is func
+  result
+    var integer: calls is 0;
+  local
+    const integer: NUM_USERS is 1000000;
+    var integer: target is 0;
+    var array integer: parent is NUM_USERS times 0;
+    var array integer: sizes is NUM_USERS times 0;
+    var array integer: history is 200 times 0;
+    var integer: historyLen is 0;
+    var integer: i is 0;
+    var integer: fromId is 0;
+    var integer: toId is 0;
+    var integer: root is 0;
+  begin
+    target := NUM_USERS * percentage div 100;
+    for i range 1 to NUM_USERS do
+      parent[i] := i;
+      sizes[i] := 1;
+    end for;
+    historyLen := 0;
+    calls := 0;
+    root := findRoot(parent, phone + 1);
+    while sizes[root] < target do
+      fromId := nextS(history, historyLen);
+      toId := nextS(history, historyLen);
+      if fromId <> toId then
+        calls +:= 1;
+        mergeNodes(parent, sizes, fromId + 1, toId + 1);
+      end if;
+      root := findRoot(parent, phone + 1);
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(524287, 99) = 2325629, "problem 186");
+    finishTests("problem_186");
+  end func;

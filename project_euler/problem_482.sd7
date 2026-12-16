@@ -1,0 +1,294 @@
+(********************************************************************)
+(*  The Incenter of a Triangle                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_482      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+var array integer: counts is 1 times 0;
+var array integer: offsets is 1 times 0;
+var array integer: xs is 1 times 0;
+var array integer: pos is 1 times 0;
+var array integer: work is 1 times 0;
+var array integer: xList is 4096 times 0;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: hh is 0;
+    var integer: t is 0;
+  begin
+    g := a;
+    hh := b;
+    while hh <> 0 do
+      t := g mod hh;
+      g := hh;
+      hh := t;
+    end while;
+  end func;
+
+const func integer: isqrtInt (in integer: n) is func
+  result
+    var integer: r is 1;
+  begin
+    if n > 0 then
+      r := trunc(sqrt(float(n)));
+      while (r + 1) * (r + 1) <= n do
+        incr(r);
+      end while;
+      while r * r > n do
+        decr(r);
+      end while;
+    else
+      r := 0;
+    end if;
+  end func;
+
+(* First index in a[1..cnt2] whose value is greater than value (cnt2+1 if none). *)
+const func integer: upperBound (in array integer: a, in integer: value,
+    in integer: cnt2) is func
+  result
+    var integer: lo is 1;
+  local
+    var integer: hi is 2;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := cnt2 + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if a[mid] <= value then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+  end func;
+
+const func integer: findValue (in array integer: a, in integer: value,
+    in integer: cnt2) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := cnt2;
+    while lo <= hi and found = 0 do
+      mid := (lo + hi) div 2;
+      if a[mid] = value then
+        found := mid;
+      elsif a[mid] < value then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+  end func;
+
+(* Enumerate all (r, x) with r^2 + x^2 a perfect square, grouped by r. *)
+const proc: buildPairs (in integer: p) is func
+  local
+    var integer: rMax is 0;
+    var integer: xMax is 0;
+    var integer: mLimit is 0;
+    var integer: m is 2;
+    var integer: n is 1;
+    var integer: mm is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+    var integer: kMax is 0;
+    var integer: other is 0;
+    var integer: r is 0;
+    var integer: total is 0;
+    var integer: idx is 0;
+    var integer: k is 0;
+    var integer: sMax is 0;
+  begin
+    sMax := p div 2;
+    rMax := trunc(float(sMax) * sqrt(3.0) / 9.0) + 2;
+    xMax := sMax - 2;
+    counts := (rMax + 2) times 0;
+    mLimit := isqrtInt(xMax) + 1;
+    for m range 2 to mLimit do
+      mm := m * m;
+      for n range 1 to m - 1 do
+        if odd(m - n) and gcdInt(m, n) = 1 then
+          a := mm - n * n;
+          b := 2 * m * n;
+          if a > b then
+            t := a;
+            a := b;
+            b := t;
+          end if;
+          kMax := rMax div a;
+          other := xMax div b;
+          if other < kMax then
+            kMax := other;
+          end if;
+          r := a;
+          while r <= a * kMax do
+            incr(counts[r]);
+            r +:= a;
+          end while;
+          kMax := rMax div b;
+          other := xMax div a;
+          if other < kMax then
+            kMax := other;
+          end if;
+          r := b;
+          while r <= b * kMax do
+            incr(counts[r]);
+            r +:= b;
+          end while;
+        end if;
+      end for;
+    end for;
+    offsets := (rMax + 2) times 0;
+    total := 0;
+    offsets[1] := 1;
+    for r range 1 to rMax do
+      total +:= counts[r];
+      offsets[r + 1] := total + 1;
+    end for;
+    xs := total times 0;
+    pos := offsets;
+    for m range 2 to mLimit do
+      mm := m * m;
+      for n range 1 to m - 1 do
+        if odd(m - n) and gcdInt(m, n) = 1 then
+          a := mm - n * n;
+          b := 2 * m * n;
+          if a > b then
+            t := a;
+            a := b;
+            b := t;
+          end if;
+          kMax := rMax div a;
+          other := xMax div b;
+          if other < kMax then
+            kMax := other;
+          end if;
+          for k range 1 to kMax do
+            r := k * a;
+            idx := pos[r];
+            xs[idx] := k * b;
+            incr(pos[r]);
+          end for;
+          kMax := rMax div b;
+          other := xMax div a;
+          if other < kMax then
+            kMax := other;
+          end if;
+          for k range 1 to kMax do
+            r := k * b;
+            idx := pos[r];
+            xs[idx] := k * a;
+            incr(pos[r]);
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: solve (in integer: p) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rMax is 0;
+    var integer: sMax is 0;
+    var integer: startIdx is 0;
+    var integer: endIdx is 0;
+    var integer: cnt2 is 0;
+    var integer: n is 1;
+    var integer: r is 1;
+    var integer: r2 is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: z is 0;
+    var integer: denom is 0;
+    var integer: numer is 0;
+    var integer: s is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: zpos is 0;
+    var integer: xCount is 0;
+    var integer: ux is 0;
+    var integer: uy is 0;
+    var integer: uz is 0;
+  begin
+    if p >= 0 then
+      sMax := p div 2;
+      if sMax >= 3 then
+        rMax := trunc(float(sMax) * sqrt(3.0) / 9.0) + 2;
+        buildPairs(p);
+        for r range 1 to rMax do
+          startIdx := offsets[r];
+          endIdx := offsets[r + 1] - 1;
+          cnt2 := endIdx - startIdx + 1;
+          if cnt2 >= 3 then
+            work := xs[startIdx .. endIdx];
+            work := sort(work);
+            xCount := 0;
+            for i range 1 to cnt2 do
+              if i = 1 or work[i] <> work[i - 1] then
+                incr(xCount);
+                xList[xCount] := work[i];
+              end if;
+            end for;
+            n := xCount;
+            if n >= 3 then
+              r2 := r * r;
+              for i range 1 to n do
+                x := xList[i];
+                if 3 * x <= sMax then
+                  lo := upperBound(xList, r2 div x, n);
+                  if lo < i then
+                    lo := i;
+                  end if;
+                  hi := upperBound(xList, (sMax - x) div 2, n) - 1;
+                  for j range lo to hi do
+                    y := xList[j];
+                    denom := x * y - r2;
+                    numer := r2 * (x + y);
+                    if numer mod denom = 0 then
+                      z := numer div denom;
+                      if z >= y then
+                        s := x + y + z;
+                        if s <= sMax then
+                          zpos := findValue(xList, z, n);
+                          if zpos > 0 then
+                            ux := isqrtInt(r2 + x * x);
+                            uy := isqrtInt(r2 + y * y);
+                            uz := isqrtInt(r2 + z * z);
+                            total +:= 2 * s + ux + uy + uz;
+                          end if;
+                        end if;
+                      end if;
+                    end if;
+                  end for;
+                end if;
+              end for;
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000) = 3619, "S(10^3) = 3619");
+    check(solve(10000000) = 1400824879147, "problem 482");
+    finishTests("problem_482");
+  end func;

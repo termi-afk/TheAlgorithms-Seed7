@@ -1,0 +1,685 @@
+(********************************************************************)
+(*  Fermat-like Equations                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_678     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: POWER_CAPACITY is 1100000;
+const integer: CUBE_MODULUS is 8645;   (*  5 * 7 * 13 * 19  *)
+
+(*  TRUE if base ** exp <= limit, computed without overflow.  *)
+const func boolean: powLeq (in integer: base, in integer: exp,
+                            in integer: limit) is func
+  result
+    var boolean: fits is TRUE;
+  local
+    var integer: product is 1;
+    var integer: i is 0;
+  begin
+    while fits and i < exp do
+      incr(i);
+      if product > limit div base then
+        fits := FALSE;
+      else
+        product *:= base;
+      end if;
+    end while;
+  end func;
+
+(*  Floor of the k-th root of n.  *)
+const func integer: iroot (in integer: n, in integer: k) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: mid is 0;
+  begin
+    if n < 2 then
+      root := n;
+    else
+      low := 1;
+      high := n;
+      while low <= high do
+        mid := low + (high - low) div 2;
+        if powLeq(mid, k, n) then
+          root := mid;
+          low := mid + 1;
+        else
+          high := mid - 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: iroot4 (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    if n > 0 then
+      root := sqrt(sqrt(n));
+      while powLeq(root + 1, 4, n) do
+        incr(root);
+      end while;
+      while root > 0 and not powLeq(root, 4, n) do
+        decr(root);
+      end while;
+    end if;
+  end func;
+
+const func integer: icbrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    if n > 0 then
+      root := round(exp(log(float(n)) / 3.0));
+      if root < 1 then
+        root := 1;
+      end if;
+      while powLeq(root + 1, 3, n) do
+        incr(root);
+      end while;
+      while root > 1 and not powLeq(root, 3, n) do
+        decr(root);
+      end while;
+    end if;
+  end func;
+
+const proc: factorize (in integer: number, in array integer: spf,
+                       inout array integer: facP, inout array integer: facE,
+                       inout integer: facCount) is func
+  local
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: cnt is 0;
+  begin
+    x := number;
+    facCount := 0;
+    while x > 1 do
+      p := spf[x];
+      cnt := 0;
+      while x mod p = 0 do
+        x := x div p;
+        incr(cnt);
+      end while;
+      incr(facCount);
+      facP[facCount] := p;
+      facE[facCount] := cnt;
+    end while;
+  end func;
+
+const proc: buildSpf (in integer: limit, inout array integer: spf) is func
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    spf := (limit + 1) times 0;
+    for x range 2 to limit do
+      if spf[x] = 0 then
+        spf[x] := x;
+        y := x * x;
+        while y <= limit do
+          if spf[y] = 0 then
+            spf[y] := x;
+          end if;
+          y +:= x;
+        end while;
+      end if;
+    end for;
+  end func;
+
+(*  Multiplicity of value in the sorted perfect power table.  *)
+const func integer: multOf (in integer: value, in array integer: ppValues,
+                            in array integer: ppMult,
+                            in integer: uniqueCount) is func
+  result
+    var integer: mult is 0;
+  local
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: mid is 0;
+  begin
+    low := 1;
+    high := uniqueCount;
+    while low <= high do
+      mid := low + (high - low) div 2;
+      if ppValues[mid] = value then
+        mult := ppMult[mid];
+        low := high + 1;
+      elsif ppValues[mid] < value then
+        low := mid + 1;
+      else
+        high := mid - 1;
+      end if;
+    end while;
+  end func;
+
+const func boolean: isPresent (in integer: value, in array integer: values,
+                               in integer: count) is func
+  result
+    var boolean: present is FALSE;
+  local
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: mid is 0;
+  begin
+    low := 1;
+    high := count;
+    while low <= high do
+      mid := low + (high - low) div 2;
+      if values[mid] = value then
+        present := TRUE;
+        low := high + 1;
+      elsif values[mid] < value then
+        low := mid + 1;
+      else
+        high := mid - 1;
+      end if;
+    end while;
+  end func;
+
+(*  e = 2: sum of two squares, weighted by the number of (c, f) reps.  *)
+const proc: countE2 (in integer: n, in array integer: spf,
+                     inout array integer: facP, inout array integer: facE,
+                     inout integer: facCount, inout integer: total) is func
+  local
+    var integer: f is 0;
+    var integer: c is 0;
+    var integer: maxC is 0;
+    var integer: value is 0;
+    var integer: idx is 0;
+    var integer: expVal is 0;
+    var integer: prodVal is 0;
+    var boolean: ok is TRUE;
+    var boolean: done is FALSE;
+    var integer: p is 0;
+    var integer: sq is 0;
+    var integer: axis is 0;
+    var integer: diag is 0;
+    var integer: halfVal is 0;
+    var integer: t is 0;
+  begin
+    f := 3;
+    done := FALSE;
+    while not done and f <= 60 do
+      maxC := iroot(n, f);
+      if maxC < 2 then
+        done := TRUE;
+      else
+        for c range 2 to maxC do
+          value := c ** f;
+          factorize(c, spf, facP, facE, facCount);
+          prodVal := 1;
+          ok := TRUE;
+          for idx range 1 to facCount do
+            p := facP[idx];
+            expVal := facE[idx] * f;
+            if p mod 4 = 3 and odd(expVal) then
+              ok := FALSE;
+            end if;
+            if p mod 4 = 1 then
+              prodVal *:= expVal + 1;
+            end if;
+          end for;
+          if ok then
+            sq := sqrt(value);
+            axis := 0;
+            if sq * sq = value then
+              axis := 4;
+            end if;
+            diag := 0;
+            if not odd(value) then
+              halfVal := value div 2;
+              t := sqrt(halfVal);
+              if t * t = halfVal then
+                diag := 4;
+              end if;
+            end if;
+            total +:= (4 * prodVal - axis - diag) div 8;
+          end if;
+        end for;
+      end if;
+      incr(f);
+    end while;
+  end func;
+
+(*  e = 3: sum of two cubes via divisor reconstruction.  *)
+const proc: countE3 (in integer: n, in array integer: spf,
+                     inout array integer: facP, inout array integer: facE,
+                     inout integer: facCount,
+                     inout array integer: divs,
+                     inout array integer: nextDivs,
+                     inout integer: total) is func
+  local
+    var integer: f is 0;
+    var integer: c is 0;
+    var integer: maxC is 0;
+    var integer: value is 0;
+    var integer: limitVal is 0;
+    var boolean: isCube is TRUE;
+    var boolean: done is FALSE;
+    var integer: idx is 0;
+    var integer: divCount is 0;
+    var integer: nextCount is 0;
+    var integer: primeIdx is 0;
+    var integer: p is 0;
+    var integer: expVal is 0;
+    var integer: pe is 0;
+    var integer: e is 0;
+    var integer: v is 0;
+    var integer: s is 0;
+    var integer: q is 0;
+    var integer: ss is 0;
+    var integer: dnum is 0;
+    var integer: disc is 0;
+    var integer: r is 0;
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: aa3 is 0;
+    var integer: bb3 is 0;
+    var integer: cnt is 0;
+    var boolean: peDone is FALSE;
+  begin
+    f := 3;
+    done := FALSE;
+    while not done and f <= 60 do
+      maxC := iroot(n, f);
+      if maxC < 2 then
+        done := TRUE;
+      else
+        for c range 2 to maxC do
+          value := c ** f;
+          factorize(c, spf, facP, facE, facCount);
+          isCube := TRUE;
+          for idx range 1 to facCount do
+            if (facE[idx] * f) mod 3 <> 0 then
+              isCube := FALSE;
+            end if;
+          end for;
+          if not isCube then
+            limitVal := 2 * icbrt(value);
+            divs[1] := 1;
+            divCount := 1;
+            for primeIdx range 1 to facCount do
+              p := facP[primeIdx];
+              expVal := facE[primeIdx] * f;
+              nextCount := 0;
+              pe := 1;
+              e := 0;
+              peDone := FALSE;
+              while not peDone do
+                for idx range 1 to divCount do
+                  v := divs[idx] * pe;
+                  if v <= limitVal then
+                    incr(nextCount);
+                    nextDivs[nextCount] := v;
+                  end if;
+                end for;
+                e +:= 1;
+                if e > expVal or pe > limitVal div p then
+                  peDone := TRUE;
+                else
+                  pe *:= p;
+                end if;
+              end while;
+              for idx range 1 to nextCount do
+                divs[idx] := nextDivs[idx];
+              end for;
+              divCount := nextCount;
+            end for;
+            cnt := 0;
+            for idx range 1 to divCount do
+              s := divs[idx];
+              q := value div s;
+              ss := s * s;
+              if ss > q and (ss - q) mod 3 = 0 then
+                dnum := 4 * q - ss;
+                if dnum > 0 and dnum mod 3 = 0 then
+                  disc := dnum div 3;
+                  r := sqrt(disc);
+                  if r * r = disc and not odd(s - r) then
+                    aa := (s - r) div 2;
+                    bb := (s + r) div 2;
+                    if aa > 0 and aa < bb then
+                      aa3 := aa * aa * aa;
+                      bb3 := bb * bb * bb;
+                      if aa3 <= value and bb3 = value - aa3 then
+                        incr(cnt);
+                      end if;
+                    end if;
+                  end if;
+                end if;
+              end if;
+            end for;
+            total +:= cnt;
+          end if;
+        end for;
+      end if;
+      incr(f);
+    end while;
+  end func;
+
+(*  e = 4 for n having a representation with f >= 5.  *)
+const proc: countE4High (in integer: n, in array integer: ge5Values,
+                         in integer: ge5Unique,
+                         in array integer: ppValues,
+                         in array integer: ppMult, in integer: uniqueCount,
+                         inout array integer: pow4,
+                         inout integer: total) is func
+  local
+    var integer: limit4 is 0;
+    var integer: i is 0;
+    var integer: idx is 0;
+    var integer: value is 0;
+    var integer: mn is 0;
+    var integer: root is 0;
+    var integer: a is 0;
+    var integer: bIdx is 0;
+    var integer: rem is 0;
+    var integer: cnt is 0;
+  begin
+    limit4 := iroot(n, 4);
+    pow4 := (limit4 + 1) times 0;
+    for i range 1 to limit4 do
+      pow4[i] := i * i * i * i;
+    end for;
+    for idx range 1 to ge5Unique do
+      value := ge5Values[idx];
+      root := iroot4(value);
+      if root * root * root * root <> value then
+        mn := multOf(value, ppValues, ppMult, uniqueCount);
+        cnt := 0;
+        bIdx := iroot4(value - 1);
+        a := 1;
+        while a < bIdx do
+          rem := value - pow4[a];
+          while bIdx > a and pow4[bIdx] > rem do
+            decr(bIdx);
+          end while;
+          if bIdx > a and pow4[bIdx] = rem then
+            incr(cnt);
+          end if;
+          incr(a);
+        end while;
+        total +:= cnt * mn;
+      end if;
+    end for;
+  end func;
+
+(*  e = 4 where the right side is a perfect cube (modular filtering).  *)
+const proc: countE4Cubes (in integer: n,
+                          in array integer: ppValues,
+                          in array integer: ppMult, in integer: uniqueCount,
+                          in array integer: ge5Values, in integer: ge5Unique,
+                          in array integer: pow4,
+                          inout integer: total) is func
+  local
+    var integer: limit4 is 0;
+    var array integer: a4 is 0 times 0;
+    var array integer: a4Res is 0 times 0;
+    var array integer: b4Res is 0 times 0;
+    var array integer: counts is 0 times 0;
+    var array integer: starts is 0 times 0;
+    var array integer: cursor is 0 times 0;
+    var array integer: bSorted is 0 times 0;
+    var array integer: presentRes is 0 times 0;
+    var array boolean: cubeOk is 0 times FALSE;
+    var integer: m is 0;
+    var integer: i is 0;
+    var integer: r is 0;
+    var integer: offset is 0;
+    var integer: residueCount is 0;
+    var integer: a is 0;
+    var integer: va is 0;
+    var integer: ra is 0;
+    var integer: ri is 0;
+    var integer: rb is 0;
+    var integer: bi is 0;
+    var integer: b is 0;
+    var integer: s is 0;
+    var integer: c is 0;
+  begin
+    limit4 := iroot(n, 4);
+    m := CUBE_MODULUS;
+    a4 := (limit4 + 1) times 0;
+    a4Res := (limit4 + 1) times 0;
+    b4Res := (limit4 + 1) times 0;
+
+    cubeOk := m times FALSE;
+    for i range 0 to m - 1 do
+      cubeOk[(i * i * i) mod m + 1] := TRUE;
+    end for;
+
+    counts := (m + 1) times 0;
+    for i range 1 to limit4 do
+      b := i;
+      s := b * b;
+      s := s * s;
+      b4Res[i] := s mod m;
+      counts[b4Res[i] + 1] +:= 1;
+    end for;
+
+    starts := (m + 1) times 0;
+    offset := 1;
+    for r range 0 to m - 1 do
+      starts[r + 1] := offset;
+      offset +:= counts[r + 1];
+    end for;
+
+    bSorted := limit4 times 0;
+    cursor := starts;
+    for i range 1 to limit4 do
+      r := b4Res[i];
+      bSorted[cursor[r + 1]] := i;
+      incr(cursor[r + 1]);
+    end for;
+
+    presentRes := (m + 1) times 0;
+    residueCount := 0;
+    for r range 0 to m - 1 do
+      if counts[r + 1] > 0 then
+        incr(residueCount);
+        presentRes[residueCount] := r;
+      end if;
+    end for;
+
+    for a range 1 to limit4 - 1 do
+      va := a * a;
+      va := va * va;
+      a4[a] := va;
+      ra := va mod m;
+      for ri range 1 to residueCount do
+        rb := presentRes[ri];
+        if cubeOk[(ra + rb) mod m + 1] then
+          for bi range starts[rb + 1] to starts[rb + 1] + counts[rb + 1] - 1 do
+            b := bSorted[bi];
+            if b > a then
+              s := va + pow4[b];
+              if s <= n then
+                c := icbrt(s);
+                if c * c * c = s and not isPresent(s, ge5Values, ge5Unique) then
+                  total +:= multOf(s, ppValues, ppMult, uniqueCount);
+                end if;
+              end if;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(*  e >= 5: brute force over the small bases.  *)
+const proc: countE5Plus (in integer: n,
+                         in array integer: ppValues,
+                         in array integer: ppMult, in integer: uniqueCount,
+                         inout integer: total) is func
+  local
+    var integer: e is 0;
+    var integer: lim is 0;
+    var array integer: pows is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: pi is 0;
+    var integer: p is 0;
+    var integer: s is 0;
+    var boolean: done is FALSE;
+    var boolean: innerDone is FALSE;
+  begin
+    e := 5;
+    done := FALSE;
+    while not done and e <= 60 do
+      lim := iroot(n, e);
+      if lim < 2 then
+        done := TRUE;
+      else
+        pows := (lim + 1) times 0;
+        for i range 1 to lim do
+          p := 1;
+          for k range 1 to e do
+            p *:= i;
+          end for;
+          pows[i] := p;
+        end for;
+        for i range 1 to lim - 1 do
+          pi := pows[i];
+          j := i + 1;
+          innerDone := FALSE;
+          while not innerDone and j <= lim do
+            s := pi + pows[j];
+            if s > n then
+              innerDone := TRUE;
+            else
+              total +:= multOf(s, ppValues, ppMult, uniqueCount);
+            end if;
+            incr(j);
+          end while;
+        end for;
+      end if;
+      incr(e);
+    end while;
+  end func;
+
+const func integer: countF (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: ppAll is 0 times 0;
+    var array integer: ppValues is 0 times 0;
+    var array integer: ppMult is 0 times 0;
+    var array integer: ge5All is 0 times 0;
+    var array integer: ge5Values is 0 times 0;
+    var array integer: spf is 0 times 0;
+    var array integer: pow4 is 0 times 0;
+    var array integer: facP is 0 times 0;
+    var array integer: facE is 0 times 0;
+    var array integer: divs is 0 times 0;
+    var array integer: nextDivs is 0 times 0;
+    var integer: facCount is 0;
+    var integer: ppCount is 0;
+    var integer: ge5Count is 0;
+    var integer: uniqueCount is 0;
+    var integer: ge5Unique is 0;
+    var integer: f is 0;
+    var integer: c is 0;
+    var integer: maxC is 0;
+    var integer: value is 0;
+    var boolean: done is FALSE;
+    var integer: idx is 0;
+    var integer: runValue is 0;
+    var integer: runCount is 0;
+    var integer: limit3 is 0;
+  begin
+    ppAll := POWER_CAPACITY times 0;
+    ge5All := POWER_CAPACITY times 0;
+
+    (*  All perfect powers c^f <= n with f >= 3.  *)
+    ppCount := 0;
+    ge5Count := 0;
+    f := 3;
+    done := FALSE;
+    while not done and f <= 60 do
+      maxC := iroot(n, f);
+      if maxC < 2 then
+        done := TRUE;
+      else
+        for c range 2 to maxC do
+          value := c ** f;
+          incr(ppCount);
+          ppAll[ppCount] := value;
+          if f >= 5 then
+            incr(ge5Count);
+            ge5All[ge5Count] := value;
+          end if;
+        end for;
+      end if;
+      incr(f);
+    end while;
+
+    (*  Sort and compact into (value, multiplicity) pairs.  *)
+    ppAll := sort(ppAll);
+    ppValues := POWER_CAPACITY times 0;
+    ppMult := POWER_CAPACITY times 0;
+    uniqueCount := 0;
+    idx := 1;
+    while idx <= length(ppAll) do
+      runValue := ppAll[idx];
+      runCount := 0;
+      while idx <= length(ppAll) and ppAll[idx] = runValue do
+        incr(runCount);
+        incr(idx);
+      end while;
+      if runValue <> 0 then
+        incr(uniqueCount);
+        ppValues[uniqueCount] := runValue;
+        ppMult[uniqueCount] := runCount;
+      end if;
+    end while;
+
+    (*  Sorted unique values having a representation with f >= 5.  *)
+    ge5All := sort(ge5All);
+    ge5Values := POWER_CAPACITY times 0;
+    ge5Unique := 0;
+    idx := 1;
+    while idx <= length(ge5All) do
+      runValue := ge5All[idx];
+      while idx <= length(ge5All) and ge5All[idx] = runValue do
+        incr(idx);
+      end while;
+      if runValue <> 0 then
+        incr(ge5Unique);
+        ge5Values[ge5Unique] := runValue;
+      end if;
+    end while;
+
+    (*  Smallest prime factors up to n^(1/3).  *)
+    limit3 := iroot(n, 3);
+    buildSpf(limit3, spf);
+    facP := 256 times 0;
+    facE := 256 times 0;
+
+    countE2(n, spf, facP, facE, facCount, total);
+
+    divs := 300000 times 0;
+    nextDivs := 300000 times 0;
+    countE3(n, spf, facP, facE, facCount, divs, nextDivs, total);
+
+    countE4High(n, ge5Values, ge5Unique, ppValues, ppMult, uniqueCount, pow4,
+                total);
+    countE4Cubes(n, ppValues, ppMult, uniqueCount, ge5Values, ge5Unique, pow4,
+                 total);
+    countE5Plus(n, ppValues, ppMult, uniqueCount, total);
+  end func;
+
+const proc: main is func
+  begin
+    check(countF(1000) = 7, "F(10^3) = 7");
+    check(countF(100000) = 53, "F(10^5) = 53");
+    check(countF(10000000) = 287, "F(10^7) = 287");
+    check(countF(1000000000000000000) = 1986065, "problem 678");
+    finishTests("problem_678");
+  end func;

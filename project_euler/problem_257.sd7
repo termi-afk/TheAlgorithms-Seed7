@@ -1,0 +1,134 @@
+(********************************************************************)
+(*  Angular Bisectors                                                *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_257/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+    var integer: help is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      help := x mod y;
+      x := y;
+      y := help;
+    end while;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: yMax is 0;
+    var integer: xMax is 0;
+    var integer: g0 is 0;
+    var integer: denom2 is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: p is 0;
+  begin
+    total := limit div 3;
+
+    (* Case k = 2 (t = 1). *)
+    xMax := trunc(sqrt(flt(limit) * 2.0 /
+        (3.0 + sqrt(2.0) + 2.0 / sqrt(2.0)))) + 10;
+    for x range 3 to xMax do
+      yMax := sqrt(2 * x * x);
+      for y range x + 1 to yMax do
+        if gcdInt(x, y) = 1 then
+          if y mod 2 <> 0 then
+            g0 := y;
+            a := g0 * x;
+            b := g0 * (x + y);
+            c := x * (2 * x + y);
+          else
+            g0 := y div 2;
+            a := g0 * x;
+            b := g0 * (x + y);
+            c := (x * (2 * x + y)) div 2;
+          end if;
+          p := a + b + c;
+          if p <= limit then
+            total +:= limit div p;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    (* Case k = 3 (t = 2). *)
+    xMax := trunc(sqrt(flt(limit) * 3.0 /
+        (1.0 + (1.0 + sqrt(3.0)) / 2.0 +
+         (3.0 + sqrt(3.0)) / (2.0 * sqrt(3.0))))) + 10;
+    for x range 2 to xMax do
+      yMax := sqrt(3 * x * x);
+      for y range x + 1 to yMax do
+        if gcdInt(x, y) = 1 then
+          if x mod 2 = 0 then
+            if y mod 3 = 0 then
+              denom2 := y div 3;
+            else
+              denom2 := y;
+            end if;
+          else
+            if y mod 2 = 0 then
+              if y mod 3 = 0 then
+                denom2 := (2 * y) div 3;
+              else
+                denom2 := 2 * y;
+              end if;
+            else
+              if y mod 3 = 0 then
+                denom2 := y div 3;
+              else
+                denom2 := y;
+              end if;
+            end if;
+          end if;
+          if (x + y) mod 2 = 0 then
+            g0 := denom2;
+          else
+            if denom2 mod 2 = 0 then
+              g0 := denom2;
+            else
+              g0 := 2 * denom2;
+            end if;
+          end if;
+          a := g0 * x;
+          b := g0 * (x + y) div 2;
+          c := g0 * x * (3 * x + y) div (2 * y);
+          p := a + b + c;
+          if p <= limit then
+            total +:= limit div p;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := solve(100000000);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(100) = 46, "triangles with perimeter <= 100");
+    check(solve(200) = 100, "triangles with perimeter <= 200");
+    check(solution = 139012411, "problem 257");
+    finishTests("problem_257");
+  end func;

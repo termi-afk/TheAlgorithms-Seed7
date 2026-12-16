@@ -1,0 +1,475 @@
+(********************************************************************)
+(*  Necklace of circles                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_428      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MEMO_SIZE is 1048576;
+const integer: HASH_MOD is 2147483647;
+
+var integer: curN is 0;
+var integer: curV is 0;
+var array integer: vals is 0 times 0;
+var array integer: id1 is 0 times 0;
+var array integer: id2 is 0 times 0;
+var array integer: piTbl is 0 times 0;
+var array integer: chiTbl is 0 times 0;
+var array integer: recPrimes is 0 times 0;
+var integer: recCount is 0;
+var array integer: fKeys is 0 times 0;
+var array integer: fVals is 0 times 0;
+var array integer: gKeys is 0 times 0;
+var array integer: gVals is 0 times 0;
+
+const func integer: chiMod3 (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: r is 0;
+  begin
+    r := n mod 3;
+    if r = 0 then
+      res := 0;
+    elsif r = 1 then
+      res := 1;
+    else
+      res := -1;
+    end if;
+  end func;
+
+const func integer: chiPrefix (in integer: x) is func
+  result
+    var integer: res is 0;
+  begin
+    res := (x + 2) div 3 - (x + 1) div 3;
+  end func;
+
+const func integer: idxOf (in integer: x) is func
+  result
+    var integer: idx is 0;
+  begin
+    if x <= curV then
+      idx := id1[x];
+    else
+      idx := id2[curN div x];
+    end if;
+  end func;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := trunc(sqrt(flt(n)));
+    while (r + 1) * (r + 1) <= n do
+      r := r + 1;
+    end while;
+    while r * r > n do
+      r := r - 1;
+    end while;
+  end func;
+
+const proc: initTables (in integer: n) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: v is 0;
+    var integer: m is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: piBefore is 0;
+    var integer: chiBefore is 0;
+    var integer: cp is 0;
+    var integer: idx is 0;
+    var integer: t is 0;
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var array integer: chiPref is 0 times 0;
+    var integer: piIdx is 0;
+  begin
+    curN := n;
+    curV := isqrt(n);
+
+    vals := 0 times 0;
+    i := 1;
+    while i <= n do
+      v := n div i;
+      vals &:= v;
+      i := n div v + 1;
+    end while;
+    m := length(vals);
+
+    id1 := (curV + 2) times 0;
+    id2 := (curV + 2) times 0;
+    for idx range 1 to m do
+      v := vals[idx];
+      if v <= curV then
+        id1[v] := idx;
+      else
+        id2[n div v] := idx;
+      end if;
+    end for;
+
+    piTbl := m times 0;
+    chiTbl := m times 0;
+    for idx range 1 to m do
+      v := vals[idx];
+      piTbl[idx] := v - 1;
+      chiTbl[idx] := chiPrefix(v) - 1;
+    end for;
+
+    composite := (curV + 2) times FALSE;
+    primes := 0 times 0;
+    i := 2;
+    while i <= curV do
+      if not composite[i] then
+        primes &:= i;
+        if i <= curV div i then
+          j := i * i;
+          while j <= curV do
+            composite[j] := TRUE;
+            j := j + i;
+          end while;
+        end if;
+      end if;
+      i := i + 1;
+    end while;
+
+    chiPref := (length(primes) + 2) times 0;
+    for piIdx range 1 to length(primes) do
+      chiPref[piIdx + 1] := chiPref[piIdx] + chiMod3(primes[piIdx]);
+    end for;
+
+    for piIdx range 1 to length(primes) do
+      p := primes[piIdx];
+      p2 := p * p;
+      if p2 <= n then
+        piBefore := piIdx - 1;
+        chiBefore := chiPref[piIdx];
+        cp := chiMod3(p);
+        idx := 1;
+        while idx <= m do
+          v := vals[idx];
+          if v < p2 then
+            idx := m + 1;
+          else
+            t := v div p;
+            j := idxOf(t);
+            piTbl[idx] := piTbl[idx] - (piTbl[j] - piBefore);
+            chiTbl[idx] := chiTbl[idx] - cp * (chiTbl[j] - chiBefore);
+            idx := idx + 1;
+          end if;
+        end while;
+      end if;
+    end for;
+
+    recPrimes := 0 times 0;
+    for i range 1 to length(primes) do
+      if primes[i] >= 5 then
+        recPrimes &:= primes[i];
+      end if;
+    end for;
+    recCount := length(recPrimes);
+
+    fKeys := MEMO_SIZE times -1;
+    fVals := MEMO_SIZE times 0;
+    gKeys := MEMO_SIZE times -1;
+    gVals := MEMO_SIZE times 0;
+  end func;
+
+const func integer: memoHash (in integer: aKey) is func
+  result
+    var integer: h is 0;
+  begin
+    h := ((aKey mod HASH_MOD) * 1103515245) mod HASH_MOD;
+    h := h mod MEMO_SIZE;
+  end func;
+
+const func integer: fGet (in integer: aKey, inout boolean: found) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: slot is 0;
+    var boolean: searching is TRUE;
+  begin
+    found := FALSE;
+    slot := memoHash(aKey);
+    while searching do
+      if fKeys[slot + 1] = -1 then
+        searching := FALSE;
+      elsif fKeys[slot + 1] = aKey then
+        value := fVals[slot + 1];
+        found := TRUE;
+        searching := FALSE;
+      else
+        slot := (slot + 1) mod MEMO_SIZE;
+      end if;
+    end while;
+  end func;
+
+const proc: fPut (in integer: aKey, in integer: value) is func
+  local
+    var integer: slot is 0;
+    var boolean: placed is FALSE;
+  begin
+    slot := memoHash(aKey);
+    while not placed do
+      if fKeys[slot + 1] = -1 then
+        fKeys[slot + 1] := aKey;
+        fVals[slot + 1] := value;
+        placed := TRUE;
+      elsif fKeys[slot + 1] = aKey then
+        fVals[slot + 1] := value;
+        placed := TRUE;
+      else
+        slot := (slot + 1) mod MEMO_SIZE;
+      end if;
+    end while;
+  end func;
+
+const func integer: gGet (in integer: aKey, inout boolean: found) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: slot is 0;
+    var boolean: searching is TRUE;
+  begin
+    found := FALSE;
+    slot := memoHash(aKey);
+    while searching do
+      if gKeys[slot + 1] = -1 then
+        searching := FALSE;
+      elsif gKeys[slot + 1] = aKey then
+        value := gVals[slot + 1];
+        found := TRUE;
+        searching := FALSE;
+      else
+        slot := (slot + 1) mod MEMO_SIZE;
+      end if;
+    end while;
+  end func;
+
+const proc: gPut (in integer: aKey, in integer: value) is func
+  local
+    var integer: slot is 0;
+    var boolean: placed is FALSE;
+  begin
+    slot := memoHash(aKey);
+    while not placed do
+      if gKeys[slot + 1] = -1 then
+        gKeys[slot + 1] := aKey;
+        gVals[slot + 1] := value;
+        placed := TRUE;
+      elsif gKeys[slot + 1] = aKey then
+        gVals[slot + 1] := value;
+        placed := TRUE;
+      else
+        slot := (slot + 1) mod MEMO_SIZE;
+      end if;
+    end while;
+  end func;
+
+const func integer: primeSumF (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: pi is 0;
+    var integer: c23 is 0;
+  begin
+    pi := piTbl[idxOf(x)];
+    c23 := 0;
+    if x >= 2 then
+      c23 := c23 + 1;
+    end if;
+    if x >= 3 then
+      c23 := c23 + 1;
+    end if;
+    res := 3 * (pi - c23);
+  end func;
+
+const func integer: primeSumG (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: pi is 0;
+    var integer: chiP is 0;
+    var integer: c23 is 0;
+    var integer: chiExcl is 0;
+  begin
+    pi := piTbl[idxOf(x)];
+    chiP := chiTbl[idxOf(x)];
+    c23 := 0;
+    if x >= 2 then
+      c23 := c23 + 1;
+    end if;
+    if x >= 3 then
+      c23 := c23 + 1;
+    end if;
+    chiExcl := chiP;
+    if x >= 2 then
+      chiExcl := chiExcl + 1;
+    end if;
+    res := (pi - c23) + 2 * chiExcl;
+  end func;
+
+const func integer: hF (in integer: n, in integer: idx) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: aKey is 0;
+    var boolean: found is FALSE;
+    var integer: prev is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: pe is 0;
+    var integer: e is 0;
+  begin
+    aKey := n * 10000 + idx;
+    res := fGet(aKey, found);
+    if not found then
+      prev := 1;
+      if idx > 0 then
+        prev := recPrimes[idx];
+      end if;
+      res := primeSumF(n) - primeSumF(prev);
+      k := idx;
+      while k < recCount do
+        p := recPrimes[k + 1];
+        p2 := p * p;
+        if p2 > n then
+          k := recCount;
+        else
+          pe := p;
+          e := 1;
+          while pe * p <= n do
+            res := res + (2 * e + 1) * hF(n div pe, k + 1)
+                       + (2 * (e + 1) + 1);
+            pe := pe * p;
+            e := e + 1;
+          end while;
+          k := k + 1;
+        end if;
+      end while;
+      fPut(aKey, res);
+    end if;
+  end func;
+
+const func integer: valG (in integer: p, in integer: e) is func
+  result
+    var integer: v is 0;
+  begin
+    if p mod 3 = 1 then
+      v := 2 * e + 1;
+    elsif odd(e) then
+      v := -1;
+    else
+      v := 1;
+    end if;
+  end func;
+
+const func integer: hG (in integer: n, in integer: idx) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: aKey is 0;
+    var boolean: found is FALSE;
+    var integer: prev is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: pe is 0;
+    var integer: e is 0;
+  begin
+    aKey := n * 10000 + idx;
+    res := gGet(aKey, found);
+    if not found then
+      prev := 1;
+      if idx > 0 then
+        prev := recPrimes[idx];
+      end if;
+      res := primeSumG(n) - primeSumG(prev);
+      k := idx;
+      while k < recCount do
+        p := recPrimes[k + 1];
+        p2 := p * p;
+        if p2 > n then
+          k := recCount;
+        else
+          pe := p;
+          e := 1;
+          while pe * p <= n do
+            res := res + valG(p, e) * hG(n div pe, k + 1)
+                       + valG(p, e + 1);
+            pe := pe * p;
+            e := e + 1;
+          end while;
+          k := k + 1;
+        end if;
+      end while;
+      gPut(aKey, res);
+    end if;
+  end func;
+
+const func integer: necklaceTriplets (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: pow2 is 1;
+    var integer: pow3 is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: x is 0;
+    var integer: fx is 0;
+    var integer: gx is 0;
+    var integer: sign is 1;
+  begin
+    initTables(n);
+    total := 0;
+    pow2 := 1;
+    i := 0;
+    while pow2 <= n do
+      pow3 := 1;
+      j := 0;
+      while pow2 * pow3 <= n do
+        x := n div (pow2 * pow3);
+        fx := 1 + hF(x, 0);
+        total := total + (2 * i + 2) * (2 * j + 1) * fx;
+        total := total + (2 * i + 3) * (2 * j + 2) * fx;
+        if j >= 1 then
+          total := total + (2 * j - 1) * (2 * i + 3) * fx;
+        end if;
+        pow3 := pow3 * 3;
+        j := j + 1;
+      end while;
+      pow2 := pow2 * 2;
+      i := i + 1;
+    end while;
+
+    pow2 := 1;
+    i := 0;
+    while pow2 <= n do
+      x := n div pow2;
+      fx := 1 + hF(x, 0);
+      gx := 1 + hG(x, 0);
+      if i mod 2 = 0 then
+        sign := 1;
+      else
+        sign := -1;
+      end if;
+      total := total + ((2 * i + 3) * fx - sign * gx) div 2;
+      pow2 := pow2 * 2;
+      i := i + 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(necklaceTriplets(1) = 9, "example n=1");
+    check(necklaceTriplets(20) = 732, "example n=20");
+    check(necklaceTriplets(3000) = 438106, "example n=3000");
+    check(necklaceTriplets(1000000000) = 747215561862, "problem 428");
+    finishTests("problem_428");
+  end func;

@@ -1,0 +1,202 @@
+(********************************************************************)
+(*  B-Trivisible Numbers                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_967      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const type: halfEntry is new struct
+    var integer: prod is 0;
+    var integer: sign is 1;
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+  end struct;
+
+const type: halfArray is array halfEntry;
+
+const func integer: compare (in halfEntry: entry1, in halfEntry: entry2) is
+  return compare(entry1.prod, entry2.prod);
+
+ENABLE_SORT(halfArray);
+
+const func array integer: primesUpto (in integer: bound) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    sieve := (bound + 1) times TRUE;
+    if bound >= 1 then
+      sieve[1] := FALSE;
+    end if;
+    while i * i <= bound do
+      if sieve[i] then
+        j := i * i;
+        while j <= bound do
+          sieve[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for i range 2 to bound do
+      if sieve[i] then
+        primes &:= i;
+      end if;
+    end for;
+  end func;
+
+(* Enumerate squarefree products <= limit from ascending primes, carrying
+   the sign t and the vector (s0,s1,s2) transformed modulo 3.             *)
+const proc: genHalfDfs (in array integer: primes, in integer: startIdx,
+                        in integer: prod, in integer: sign,
+                        in integer: s0, in integer: s1, in integer: s2,
+                        in integer: limit, inout halfArray: entries) is func
+  local
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: ns0 is 0;
+    var integer: ns1 is 0;
+    var integer: ns2 is 0;
+    var halfEntry: entry is halfEntry.value;
+  begin
+    entry.prod := prod;
+    entry.sign := sign;
+    entry.s0 := s0;
+    entry.s1 := s1;
+    entry.s2 := s2;
+    entries &:= entry;
+    for j range startIdx to length(primes) do
+      p := primes[j];
+      if prod <= limit div p then
+        if p mod 3 = 1 then
+          ns0 := s0 - s2;
+          ns1 := s1 - s0;
+          ns2 := s2 - s1;
+        else
+          ns0 := s0 - s1;
+          ns1 := s1 - s2;
+          ns2 := s2 - s0;
+        end if;
+        genHalfDfs(primes, succ(j), prod * p, -sign, ns0, ns1, ns2, limit, entries);
+      end if;
+    end for;
+  end func;
+
+const func halfArray: genHalf (in array integer: primes, in integer: limit) is func
+  result
+    var halfArray: entries is halfArray.value;
+  begin
+    genHalfDfs(primes, 1, 1, 1, 1, 0, 0, limit, entries);
+  end func;
+
+(* Number of elements <= value in arr[lo+1 .. hi] (0-based bisect_right). *)
+const func integer: bisectRight (in array integer: arr, in integer: value,
+                                 in integer: lo, in integer: hi) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: mid is 0;
+  begin
+    low := lo;
+    high := hi;
+    while low < high do
+      mid := (low + high) div 2;
+      if value < arr[mid + 1] then
+        high := mid;
+      else
+        low := mid + 1;
+      end if;
+    end while;
+    res := low;
+  end func;
+
+const func integer: solve (in integer: n, in integer: bound) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: allp is 0 times 0;
+    var array integer: leftp is 0 times 0;
+    var array integer: rightp is 0 times 0;
+    var halfArray: aEntries is halfArray.value;
+    var halfArray: bEntries is halfArray.value;
+    var array integer: bp is 0 times 0;
+    var array integer: pref0 is 0 times 0;
+    var array integer: pref1 is 0 times 0;
+    var array integer: pref2 is 0 times 0;
+    var bigInteger: total is 0_;
+    var integer: m is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: r is 0;
+    var integer: limitValue is 0;
+    var integer: v is 0;
+    var integer: maxb is 0;
+    var integer: sum0 is 0;
+    var integer: sum1 is 0;
+    var integer: sum2 is 0;
+    var integer: comb is 0;
+    var integer: mid is 0;
+    var halfEntry: aEntry is halfEntry.value;
+  begin
+    allp := primesUpto(bound);
+    for i range 1 to length(allp) do
+      if allp[i] <> 3 then
+        leftp &:= allp[i];
+      end if;
+    end for;
+    mid := length(leftp) div 2;
+    rightp := leftp[mid + 1 ..];
+    leftp := leftp[1 .. mid];
+    aEntries := genHalf(leftp, n);
+    bEntries := sort(genHalf(rightp, n));
+    m := length(bEntries);
+    bp := m times 0;
+    pref0 := (m + 2) times 0;
+    pref1 := (m + 2) times 0;
+    pref2 := (m + 2) times 0;
+    for i range 1 to m do
+      bp[i] := bEntries[i].prod;
+      pref0[i + 1] := pref0[i] + bEntries[i].sign * bEntries[i].s0;
+      pref1[i + 1] := pref1[i] + bEntries[i].sign * bEntries[i].s1;
+      pref2[i + 1] := pref2[i] + bEntries[i].sign * bEntries[i].s2;
+    end for;
+    for aEntry range aEntries do
+      limitValue := n div aEntry.prod;
+      r := bisectRight(bp, limitValue, 0, m);
+      i := 0;
+      while i < r do
+        v := limitValue div bp[i + 1];
+        if v = 0 then
+          i := r;
+        else
+          maxb := limitValue div v;
+          j := bisectRight(bp, maxb, i, r);
+          sum0 := pref0[j + 1] - pref0[i + 1];
+          sum1 := pref1[j + 1] - pref1[i + 1];
+          sum2 := pref2[j + 1] - pref2[i + 1];
+          comb := aEntry.s0 * sum0 + aEntry.s1 * sum2 + aEntry.s2 * sum1;
+          total +:= bigInteger(aEntry.sign * v) * bigInteger(comb);
+          i := j;
+        end if;
+      end while;
+    end for;
+    answer := integer(total);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10, 4) = 5, "F(10, 4) = 5");
+    check(solve(10, 10) = 3, "F(10, 10) = 3");
+    check(solve(100, 10) = 41, "F(100, 10) = 41");
+    check(solve(1000000000000000000, 120) = 357591131712034236, "problem 967");
+    finishTests("problem_967");
+  end func;

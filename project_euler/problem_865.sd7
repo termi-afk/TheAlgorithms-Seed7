@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Triplicate Numbers                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_865      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD865 is 998244353;
+const integer: K865 is 10;
+
+(* T(n) modulo modulus: count of triplicate numbers below 10^n. *)
+const func integer: triplicateCount (in integer: n, in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: mmax is 0;
+    var array integer: dp0 is 0 times 0;
+    var array integer: dp1 is 0 times 0;
+    var array integer: f is 0 times 0;
+    var array integer: mul is 0 times 0;
+    var array integer: pref is 0 times 0;
+    var integer: m is 0;
+    var integer: s is 0;
+    var integer: p is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: fp is 0;
+    var integer: d0p is 0;
+    var integer: d1p is 0;
+    var integer: fM is 0;
+    var integer: dp0M is 0;
+    var integer: dp1M is 0;
+    var integer: acc is 0;
+    var integer: a is 0;
+  begin
+    if n > 0 then
+      mmax := n div 3;
+      if mmax > 0 then
+        dp0 := mmax times 0;
+        dp1 := mmax times 0;
+        f := mmax times 0;
+        mul := mmax times 0;
+        pref := mmax times 0;
+
+        dp0[1] := K865;
+        dp1[1] := K865 - 1;
+        f[1] := K865 - 1;
+        pref[1] := dp1[1];
+
+        for m range 2 to mmax do
+          fM := ((K865 - 1) * f[m - 1]) mod modulus;
+          dp0M := (K865 * dp0[m - 1]) mod modulus;
+          dp1M := (K865 * dp1[m - 1]) mod modulus;
+
+          for s range 2 to m do
+            p := m - s;
+            x := f[s - 1];
+            if p = 0 then
+              fM := (fM + 2 * (K865 - 1) * x) mod modulus;
+              dp0M := (dp0M + 2 * K865 * x) mod modulus;
+              dp1M := (dp1M + 2 * (K865 - 1) * x) mod modulus;
+              if s >= 3 then
+                y := mul[s - 1];
+                fM := (fM + (K865 - 1) * y) mod modulus;
+                dp0M := (dp0M + K865 * y) mod modulus;
+                dp1M := (dp1M + (K865 - 1) * y) mod modulus;
+              end if;
+            else
+              fp := f[p];
+              d0p := dp0[p];
+              d1p := dp1[p];
+              fM := (fM + ((2 * (K865 - 1) * x) mod modulus) * fp) mod modulus;
+              dp0M := (dp0M + ((2 * K865 * x) mod modulus) * d0p) mod modulus;
+              dp1M := (dp1M + ((2 * K865 * x) mod modulus) * d1p) mod modulus;
+              if s >= 3 then
+                y := mul[s - 1];
+                fM := (fM + (((K865 - 1) * y) mod modulus) * fp) mod modulus;
+                dp0M := (dp0M + ((K865 * y) mod modulus) * d0p) mod modulus;
+                dp1M := (dp1M + ((K865 * y) mod modulus) * d1p) mod modulus;
+              end if;
+            end if;
+          end for;
+
+          f[m] := fM;
+          dp0[m] := dp0M;
+          dp1[m] := dp1M;
+
+          acc := 0;
+          for a range 1 to m - 1 do
+            acc := (acc + f[a] * f[m - a]) mod modulus;
+          end for;
+          mul[m] := acc;
+          pref[m] := (pref[m - 1] + dp1[m]) mod modulus;
+        end for;
+        answer := pref[mmax];
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(triplicateCount(6, MOD865) = 261, "T(6) = 261");
+    check(triplicateCount(30, MOD865) = 5576195181577716 mod MOD865,
+        "T(30) mod 998244353");
+    check(triplicateCount(10000, MOD865) = 761181918, "problem 865");
+    finishTests("problem_865");
+  end func;

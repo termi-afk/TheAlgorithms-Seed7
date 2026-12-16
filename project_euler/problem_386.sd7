@@ -1,0 +1,479 @@
+(********************************************************************)
+(*  Maximum length of an antichain                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_386      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 100000000;
+const integer: SIEVE_MAX is 1000000;
+
+const type: intHash is hash [integer] integer;
+
+const array integer: BASE_PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47);
+const array integer: EXPS30 is [] (1, 1, 1);
+
+var array integer: PRIMES is 80000 times 0;
+var integer: primeCount is 0;
+var array integer: PI_SMALL is 0 times 0;
+var intHash: phiCache is intHash.value;
+var intHash: piCache is intHash.value;
+
+const proc: initSieve is func
+  local
+    var array boolean: isOddPrime is 500000 times TRUE;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+    var integer: cnt is 0;
+    var integer: x is 0;
+  begin
+    isOddPrime[1] := FALSE;
+    for p range 3 to 1000 step 2 do
+      if isOddPrime[(p + 1) div 2] then
+        for m range p * p to SIEVE_MAX step 2 * p do
+          isOddPrime[(m + 1) div 2] := FALSE;
+        end for;
+      end if;
+    end for;
+
+    primeCount := 1;
+    PRIMES[1] := 2;
+    for idx range 2 to 500000 do
+      if isOddPrime[idx] then
+        incr(primeCount);
+        PRIMES[primeCount] := 2 * idx - 1;
+      end if;
+    end for;
+
+    PI_SMALL := (SIEVE_MAX + 1) times 0;
+    cnt := 0;
+    for x range 2 to SIEVE_MAX do
+      if x = 2 then
+        cnt := 1;
+      elsif x mod 2 = 1 and isOddPrime[(x + 1) div 2] then
+        incr(cnt);
+      end if;
+      PI_SMALL[x] := cnt;
+    end for;
+  end func;
+
+const func integer: isqrtInt (in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if value > 0 then
+      while high <= value div high do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if middle <= value div middle then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func integer: intPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: product is 1;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to exponent do
+      product *:= base;
+    end for;
+  end func;
+
+const func integer: iroot (in integer: n, in integer: k) is func
+  result
+    var integer: x is 0;
+  local
+    var float: approx is 0.0;
+  begin
+    if k <= 1 or n < 2 then
+      x := n;
+    elsif k = 2 then
+      x := isqrtInt(n);
+    else
+      approx := float(n) ** (1.0 / float(k));
+      x := trunc(approx);
+      while intPow(x + 1, k) <= n do
+        incr(x);
+      end while;
+      while intPow(x, k) > n do
+        decr(x);
+      end while;
+    end if;
+  end func;
+
+const func integer: phi (in integer: x, in integer: s) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: cacheKey is 0;
+  begin
+    if s = 0 then
+      res := x;
+    elsif s = 1 then
+      res := x - x div 2;
+    elsif x < 200000 and s < 100 then
+      cacheKey := x * 128 + s;
+      if cacheKey in phiCache then
+        res := phiCache[cacheKey];
+      else
+        res := phi(x, s - 1) - phi(x div PRIMES[s], s - 1);
+        phiCache @:= [cacheKey] res;
+      end if;
+    else
+      res := phi(x, s - 1) - phi(x div PRIMES[s], s - 1);
+    end if;
+  end func;
+
+const func integer: lehmerPi (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: w is 0;
+    var integer: lim is 0;
+  begin
+    if x <= SIEVE_MAX then
+      res := PI_SMALL[x];
+    elsif x in piCache then
+      res := piCache[x];
+    else
+      a := lehmerPi(iroot(x, 4));
+      b := lehmerPi(isqrtInt(x));
+      c := lehmerPi(iroot(x, 3));
+      res := phi(x, a) + (b + a - 2) * (b - a + 1) div 2;
+      for i range a + 1 to b do
+        p := PRIMES[i];
+        w := x div p;
+        res -:= lehmerPi(w);
+        if i <= c then
+          lim := lehmerPi(isqrtInt(w));
+          if i <= lim then
+            for j range i to lim do
+              res -:= lehmerPi(w div PRIMES[j]) - (j - 1);
+            end for;
+          end if;
+        end if;
+      end for;
+      piCache @:= [x] res;
+    end if;
+  end func;
+
+const func integer: primePi (in integer: x) is func
+  result
+    var integer: r is 0;
+  begin
+    if x <= 1 then
+      r := 0;
+    elsif x <= SIEVE_MAX then
+      r := PI_SMALL[x];
+    else
+      r := lehmerPi(x);
+    end if;
+  end func;
+
+const func integer: antichainWidth (in array integer: exps) is func
+  result
+    var integer: maxVal is 0;
+  local
+    var array integer: dp is [] (1);
+    var array integer: newDp is 0 times 0;
+    var integer: a is 0;
+    var integer: newLen is 0;
+    var integer: k is 0;
+    var integer: window is 0;
+    var integer: i is 0;
+  begin
+    for a range exps do
+      newLen := length(dp) + a;
+      newDp := newLen times 0;
+      window := 0;
+      for k range 1 to newLen do
+        if k <= length(dp) then
+          window +:= dp[k];
+        end if;
+        if k - (a + 1) >= 1 then
+          window -:= dp[k - (a + 1)];
+        end if;
+        newDp[k] := window;
+      end for;
+      dp := newDp;
+    end for;
+    maxVal := dp[1];
+    for i range 2 to length(dp) do
+      if dp[i] > maxVal then
+        maxVal := dp[i];
+      end if;
+    end for;
+  end func;
+
+const func boolean: isUsedPrime (in integer: p, in array integer: used) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: u is 0;
+  begin
+    for u range used do
+      if u = p then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func integer: lowerBoundPrime (in integer: start) is func
+  result
+    var integer: lo is 0;
+  local
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    if PRIMES[primeCount] < start then
+      lo := primeCount + 1;
+    else
+      lo := 1;
+      hi := primeCount;
+      while lo < hi do
+        mid := (lo + hi) div 2;
+        if PRIMES[mid] < start then
+          lo := mid + 1;
+        else
+          hi := mid;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: minimalProduct (in array integer: exps, in integer: startPos,
+                                    in array integer: used, in integer: extra,
+                                    in integer: limit) is func
+  result
+    var integer: prod is 1;
+  local
+    var integer: idx is 0;
+    var integer: e is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: piIdx is 1;
+    var integer: u is 0;
+    var boolean: found is FALSE;
+    var boolean: blocked is FALSE;
+  begin
+    prod := 1;
+    piIdx := 1;
+    for idx range startPos to length(exps) do
+      if prod <= limit then
+        e := exps[idx];
+        found := FALSE;
+        while piIdx <= primeCount and not found do
+          p := PRIMES[piIdx];
+          blocked := (p = extra);
+          if not blocked then
+            for u range used do
+              if u = p then
+                blocked := TRUE;
+              end if;
+            end for;
+          end if;
+          if blocked then
+            incr(piIdx);
+          else
+            found := TRUE;
+          end if;
+        end while;
+        if not found then
+          prod := limit + 1;
+        else
+          for k range 1 to e do
+            if prod > limit div p then
+              prod := limit + 1;
+            else
+              prod *:= p;
+            end if;
+          end for;
+          incr(piIdx);
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: countRec (in array integer: exps, in integer: pos,
+                              in integer: lim, in integer: lastInGroup,
+                              in array integer: used) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: r is 0;
+    var integer: e is 0;
+    var integer: remSame is 0;
+    var integer: minOther is 0;
+    var integer: maxP is 0;
+    var integer: start is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: pPow is 0;
+    var integer: minRest is 0;
+    var integer: nextLast is 0;
+    var integer: lo is 0;
+    var integer: cnt is 0;
+    var integer: u is 0;
+    var array integer: nextUsed is 0 times 0;
+  begin
+    r := length(exps);
+    if pos = r then
+      e := exps[r];
+      lo := 1;
+      if r > 1 and exps[r] = exps[r - 1] then
+        lo := lastInGroup;
+      end if;
+      maxP := iroot(lim, e);
+      if maxP <= lo then
+        total := 0;
+      else
+        cnt := primePi(maxP) - primePi(lo);
+        for u range used do
+          if u > lo and u <= maxP then
+            decr(cnt);
+          end if;
+        end for;
+        total := cnt;
+      end if;
+    else
+      e := exps[pos];
+      remSame := 1;
+      while pos + remSame <= r and exps[pos + remSame] = e do
+        incr(remSame);
+      end while;
+      minOther := minimalProduct(exps, pos + remSame, used, 0, lim);
+      if minOther > lim then
+        total := 0;
+      else
+        maxP := iroot(lim div minOther, e * remSame);
+        if pos > 1 and exps[pos] = exps[pos - 1] then
+          start := lastInGroup + 1;
+        else
+          start := 2;
+        end if;
+        if start > maxP then
+          total := 0;
+        else
+          i := lowerBoundPrime(start);
+          total := 0;
+          while i <= primeCount and PRIMES[i] <= maxP do
+            p := PRIMES[i];
+            if not isUsedPrime(p, used) then
+              pPow := p ** e;
+              if pPow > lim then
+                i := primeCount + 1;
+              else
+                minRest := minimalProduct(exps, pos + 1, used, p, lim);
+                if pPow * minRest <= lim then
+                  nextUsed := used;
+                  nextUsed &:= [] (p);
+                  nextLast := 0;
+                  if pos + 1 <= r and exps[pos + 1] = e then
+                    nextLast := p;
+                  end if;
+                  total +:= countRec(exps, pos + 1, lim div pPow, nextLast, nextUsed);
+                end if;
+              end if;
+            end if;
+            incr(i);
+          end while;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: countNumbersForPattern (in array integer: exps, in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: used is 0 times 0;
+  begin
+    if length(exps) = 1 then
+      total := primePi(iroot(limit, exps[1]));
+    else
+      total := countRec(exps, 1, limit, 0, used);
+    end if;
+  end func;
+
+const func integer: dfsPatterns (in integer: idxPrime, in integer: lastExp,
+                                 in integer: curVal, in array integer: exps) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: pPow is 0;
+    var integer: nxt is 0;
+    var integer: width is 0;
+    var integer: cnt is 0;
+    var boolean: stop is FALSE;
+    var array integer: nextExps is 0 times 0;
+  begin
+    if length(exps) > 0 then
+      width := antichainWidth(exps);
+      cnt := countNumbersForPattern(exps, LIMIT);
+      total := width * cnt;
+    end if;
+    if idxPrime <= length(BASE_PRIMES) then
+      p := BASE_PRIMES[idxPrime];
+      e := 1;
+      pPow := 1;
+      stop := FALSE;
+      while e <= lastExp and not stop do
+        pPow *:= p;
+        if pPow > LIMIT div curVal then
+          stop := TRUE;
+        else
+          nxt := curVal * pPow;
+          nextExps := exps;
+          nextExps &:= [] (e);
+          total +:= dfsPatterns(idxPrime + 1, e, nxt, nextExps);
+          incr(e);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: emptyExps is 0 times 0;
+  begin
+    total := 1;
+    total +:= dfsPatterns(1, 60, 1, emptyExps);
+  end func;
+
+const proc: main is func
+  begin
+    initSieve;
+    check(antichainWidth(EXPS30) = 3, "N(30) = 3");
+    check(solution = 528755790, "problem 386");
+    finishTests("problem_386");
+  end func;

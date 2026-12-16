@@ -1,0 +1,643 @@
+(********************************************************************)
+(*  Divisor Sums                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_608      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MOD_608 is 1000000007;
+const integer: HT_SIZE is 1048576;
+
+const func integer: isqrtInt (in integer: n) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    if n > 0 then
+      hi := 1;
+      while hi * hi <= n do
+        hi *:= 2;
+      end while;
+      while lo + 1 < hi do
+        mid := (lo + hi) div 2;
+        if mid * mid <= n then
+          lo := mid;
+        else
+          hi := mid;
+        end if;
+      end while;
+      root := lo;
+    end if;
+  end func;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: factor is 1;
+    var integer: power is 0;
+  begin
+    factor := base mod modulus;
+    power := exponent;
+    while power > 0 do
+      if power mod 2 = 1 then
+        value := value * factor mod modulus;
+      end if;
+      factor := factor * factor mod modulus;
+      power := power div 2;
+    end while;
+  end func;
+
+const func integer: modInverse (in integer: value, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  begin
+    inverse := modPow(value, modulus - 2, modulus);
+  end func;
+
+(*  Open addressing hash map with integer keys (0 means empty).     *)
+const func integer: hashSlot (in integer: searchKey, in integer: size) is func
+  result
+    var integer: slot is 0;
+  begin
+    slot := ((searchKey mod size) * 2654435761) mod size + 1;
+  end func;
+
+const func integer: hashGet (in array integer: htKeys,
+    in array integer: htVals, in integer: size,
+    in integer: searchKey) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: slot is 0;
+    var boolean: done is FALSE;
+  begin
+    slot := hashSlot(searchKey, size);
+    while not done do
+      if htKeys[slot] = 0 then
+        done := TRUE;
+      elsif htKeys[slot] = searchKey then
+        value := htVals[slot];
+        done := TRUE;
+      else
+        slot := slot mod size + 1;
+      end if;
+    end while;
+  end func;
+
+const proc: hashAdd (inout array integer: htKeys, inout array integer: htVals,
+    in integer: size, in integer: searchKey, in integer: delta) is func
+  local
+    var integer: slot is 0;
+    var boolean: done is FALSE;
+  begin
+    slot := hashSlot(searchKey, size);
+    while not done do
+      if htKeys[slot] = 0 then
+        htKeys[slot] := searchKey;
+        htVals[slot] := delta mod MOD_608;
+        done := TRUE;
+      elsif htKeys[slot] = searchKey then
+        htVals[slot] := (htVals[slot] + delta) mod MOD_608;
+        done := TRUE;
+      else
+        slot := slot mod size + 1;
+      end if;
+    end while;
+  end func;
+
+const proc: hashPut (inout array integer: htKeys, inout array integer: htVals,
+    in integer: size, in integer: searchKey, in integer: value) is func
+  local
+    var integer: slot is 0;
+    var boolean: done is FALSE;
+  begin
+    slot := hashSlot(searchKey, size);
+    while not done do
+      if htKeys[slot] = 0 then
+        htKeys[slot] := searchKey;
+        htVals[slot] := value;
+        done := TRUE;
+      elsif htKeys[slot] = searchKey then
+        htVals[slot] := value;
+        done := TRUE;
+      else
+        slot := slot mod size + 1;
+      end if;
+    end while;
+  end func;
+
+const func integer: vFactorial (in integer: n, in integer: p) is func
+  result
+    var integer: exponent is 0;
+  local
+    var integer: quotient is 0;
+  begin
+    quotient := n;
+    while quotient > 0 do
+      quotient := quotient div p;
+      exponent +:= quotient;
+    end while;
+  end func;
+
+const func array integer: primesUpto (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: p is 2;
+    var integer: multiple is 0;
+  begin
+    composite := (limit + 1) times FALSE;
+    for p range 2 to limit do
+      if not composite[p] then
+        primes &:= p;
+        if p * p <= limit then
+          multiple := p * p;
+          while multiple <= limit do
+            composite[multiple] := TRUE;
+            multiple +:= p;
+          end while;
+        end if;
+      end if;
+    end for;
+  end func;
+(*  Prefix sums of tau(k) for k = 1..bound with a linear sieve.     *)
+const func array integer: tauPrefixSummatory (in integer: bound) is func
+  result
+    var array integer: pref is 0 times 0;
+  local
+    var array integer: leastFactor is 0 times 0;
+    var array integer: expVal is 0 times 0;
+    var array integer: tauVal is 0 times 0;
+    var array integer: smallPrimes is 0 times 0;
+    var integer: i is 2;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: j is 1;
+    var integer: running is 0;
+    var integer: capacity is 1024;
+    var integer: spCount is 0;
+    var array integer: zeros is 0 times 0;
+  begin
+    pref := (bound + 1) times 0;
+    if bound > 0 then
+      leastFactor := (bound + 1) times 0;
+      expVal := (bound + 1) times 0;
+      tauVal := (bound + 1) times 0;
+      tauVal[1] := 1;
+      smallPrimes := capacity times 0;
+      spCount := 0;
+      for i range 2 to bound do
+        if leastFactor[i] = 0 then
+          leastFactor[i] := i;
+          expVal[i] := 1;
+          tauVal[i] := 2;
+          if spCount >= capacity then
+            capacity *:= 2;
+            zeros := (capacity div 2) times 0;
+            smallPrimes &:= zeros;
+          end if;
+          incr(spCount);
+          smallPrimes[spCount] := i;
+        end if;
+        j := 1;
+        while j <= spCount do
+          p := smallPrimes[j];
+          ip := i * p;
+          if ip > bound then
+            j := spCount + 1;
+          else
+            leastFactor[ip] := p;
+            if p = leastFactor[i] then
+              expVal[ip] := expVal[i] + 1;
+              tauVal[ip] := (tauVal[i] div (expVal[i] + 1)) * (expVal[i] + 2);
+              j := spCount + 1;
+            else
+              expVal[ip] := 1;
+              tauVal[ip] := tauVal[i] * 2;
+              incr(j);
+            end if;
+          end if;
+        end while;
+      end for;
+      running := 0;
+      for i range 1 to bound do
+        running +:= tauVal[i];
+        pref[i] := running;
+      end for;
+    end if;
+  end func;
+
+(*  Bottom-up merge sort of two parallel arrays over 1..count.       *)
+const proc: pairSort (inout array integer: sortKeys,
+    inout array integer: sortVals, in integer: count) is func
+  local
+    var array integer: tmpKeys is 0 times 0;
+    var array integer: tmpVals is 0 times 0;
+    var integer: width is 1;
+    var integer: lo is 1;
+    var integer: mid is 0;
+    var integer: hi is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+  begin
+    if count > 1 then
+      tmpKeys := count times 0;
+      tmpVals := count times 0;
+      width := 1;
+      while width < count do
+        lo := 1;
+        while lo <= count do
+          mid := lo + width - 1;
+          hi := lo + 2 * width - 1;
+          if mid > count then
+            mid := count;
+          end if;
+          if hi > count then
+            hi := count;
+          end if;
+          if mid < hi then
+            i := lo;
+            j := mid + 1;
+            k := lo;
+            while i <= mid and j <= hi do
+              if sortKeys[i] <= sortKeys[j] then
+                tmpKeys[k] := sortKeys[i];
+                tmpVals[k] := sortVals[i];
+                incr(i);
+              else
+                tmpKeys[k] := sortKeys[j];
+                tmpVals[k] := sortVals[j];
+                incr(j);
+              end if;
+              incr(k);
+            end while;
+            while i <= mid do
+              tmpKeys[k] := sortKeys[i];
+              tmpVals[k] := sortVals[i];
+              incr(i);
+              incr(k);
+            end while;
+            while j <= hi do
+              tmpKeys[k] := sortKeys[j];
+              tmpVals[k] := sortVals[j];
+              incr(j);
+              incr(k);
+            end while;
+            for k range lo to hi do
+              sortKeys[k] := tmpKeys[k];
+              sortVals[k] := tmpVals[k];
+            end for;
+          end if;
+          lo := lo + 2 * width;
+        end while;
+        width *:= 2;
+      end while;
+    end if;
+  end func;
+
+(*  Collect all squarefree products of genPrimes that are <= limit. *)
+const proc: genProducts (in integer: startIdx, in integer: prod,
+    in integer: limit, in array integer: genPrimes,
+    inout array integer: prods, inout integer: prodCount,
+    inout integer: capacity) is func
+  local
+    var integer: j is 1;
+    var array integer: zeros is 0 times 0;
+  begin
+    if prodCount >= capacity then
+      capacity *:= 2;
+      zeros := (capacity div 2) times 0;
+      prods &:= zeros;
+    end if;
+    incr(prodCount);
+    prods[prodCount] := prod;
+    j := startIdx;
+    while j <= length(genPrimes) and prod * genPrimes[j] <= limit do
+      genProducts(j + 1, prod * genPrimes[j], limit, genPrimes,
+          prods, prodCount, capacity);
+      incr(j);
+    end while;
+  end func;
+
+(*  For every squarefree product q <= yLimit add its weight to
+    sums[n div q].                                              *)
+const proc: accumulateSums (in integer: startIdx, in integer: prod,
+    in integer: w, in integer: yLimit, in integer: n,
+    in array integer: genPrimes, in array integer: genWeights,
+    inout array integer: htKeys, inout array integer: htVals) is func
+  local
+    var integer: j is 1;
+    var integer: nextProd is 0;
+  begin
+    hashAdd(htKeys, htVals, HT_SIZE, n div prod, w);
+    j := startIdx;
+    while j <= length(genPrimes) and prod * genPrimes[j] <= yLimit do
+      nextProd := prod * genPrimes[j];
+      accumulateSums(j + 1, nextProd, (w * genWeights[j]) mod MOD_608,
+          yLimit, n, genPrimes, genWeights, htKeys, htVals);
+      incr(j);
+    end while;
+  end func;
+
+const func integer: tSummatory (in integer: x, in array integer: pref,
+    in integer: bound, inout array integer: cacheKeys,
+    inout array integer: cacheVals) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: root is 0;
+    var integer: i is 1;
+    var integer: s is 0;
+  begin
+    if x <= bound then
+      value := pref[x] mod MOD_608;
+    else
+      value := hashGet(cacheKeys, cacheVals, HT_SIZE, x);
+      if value = 0 then
+        root := isqrtInt(x);
+        s := 0;
+        for i range 1 to root do
+          s +:= x div i;
+        end for;
+        value := (2 * s - root * root) mod MOD_608;
+        hashPut(cacheKeys, cacheVals, HT_SIZE, x, value);
+      end if;
+    end if;
+  end func;
+
+(*  Largest index i with prods1[i] <= u, returning pref1[i] (0 if none). *)
+const func integer: prefixOne (in array integer: prods1,
+    in array integer: pref1, in integer: u) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := length(prods1);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if prods1[mid] <= u then
+        value := pref1[mid];
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+  end func;
+
+const func integer: lookupX (in integer: x, in array integer: xVals,
+    in array integer: values) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := length(xVals);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if xVals[mid] = x then
+        value := values[mid];
+        lo := hi + 1;
+      elsif xVals[mid] < x then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+  end func;
+
+const func array integer: buildXValues (in integer: n,
+    in integer: yLimit, in integer: tmax) is func
+  result
+    var array integer: xVals is 0 times 0;
+  local
+    var array integer: raw is 0 times 0;
+    var integer: k is 1;
+    var integer: j is 1;
+    var integer: lastVal is 0;
+  begin
+    raw := (tmax + 2) times 0;
+    raw[1] := yLimit;
+    for k range 1 to tmax + 1 do
+      raw[k + 1] := n div k;
+    end for;
+    raw := sort(raw);
+    lastVal := 0;
+    for j range 1 to length(raw) do
+      if j = 1 or raw[j] <> lastVal then
+        xVals &:= raw[j];
+        lastVal := raw[j];
+      end if;
+    end for;
+  end func;
+
+const proc: prefixGMap (in array integer: xVals,
+    in array integer: prods1, in array integer: pref1,
+    in array integer: prods2, in array integer: wgts2,
+    inout array integer: gValues) is func
+  local
+    var integer: xi is 1;
+    var integer: bi is 1;
+    var integer: u is 0;
+    var integer: total is 0;
+    var integer: cached is 0;
+    var array integer: p1Keys is 0 times 0;
+    var array integer: p1Vals is 0 times 0;
+      begin
+    p1Keys := 4194304 times 0;
+    p1Vals := 4194304 times 0;
+    for xi range 1 to length(xVals) do
+      total := 0;
+      for bi range 1 to length(prods2) do
+        u := xVals[xi] div prods2[bi];
+        cached := hashGet(p1Keys, p1Vals, 4194304, u);
+        if cached = 0 then
+          cached := prefixOne(prods1, pref1, u);
+          hashPut(p1Keys, p1Vals, 4194304, u, cached);
+        end if;
+        total := (total + wgts2[bi] * cached) mod MOD_608;
+      end for;
+      gValues[xi] := total;
+    end for;
+  end func;
+(*  Second half of D: split the squarefree products in two halves,
+    build prefix sums for the first and sum intervals for the
+    x values n // k.                                              *)
+const proc: secondPart (in integer: n, in integer: yLimit,
+    in integer: tmax, in array integer: curPrimes,
+    in array integer: curWeights, in array integer: prefSmall,
+    in integer: bound, inout array integer: cacheKeys,
+    inout array integer: cacheVals, inout integer: hVal) is func
+  local
+    var array integer: prods1 is 0 times 0;
+    var array integer: prods2 is 0 times 0;
+    var array integer: wgts1 is 0 times 0;
+    var array integer: wgts2 is 0 times 0;
+    var integer: count1 is 0;
+    var integer: count2 is 0;
+    var integer: capacity1 is 1024;
+    var integer: capacity2 is 1024;
+    var integer: mid is 0;
+    var integer: remProd is 0;
+    var integer: w is 0;
+    var integer: j is 1;
+    var integer: p is 1;
+    var array integer: halfPrimes is 0 times 0;
+    var array integer: xVals is 0 times 0;
+    var array integer: gVals is 0 times 0;
+    var integer: t is 1;
+    var integer: rVal is 0;
+    var integer: lVal is 0;
+    var integer: leftBound is 0;
+  begin
+    mid := length(curPrimes) div 2;
+
+    halfPrimes := curPrimes[1 .. mid];
+    prods1 := capacity1 times 0;
+    genProducts(1, 1, n, halfPrimes, prods1, count1, capacity1);
+    prods1 := prods1[1 .. count1];
+    prods1 := sort(prods1);
+    wgts1 := count1 times 0;
+    for j range 1 to count1 do
+      remProd := prods1[j];
+      w := 1;
+      p := 1;
+      while p <= length(curPrimes) and remProd > 1 do
+        while remProd mod curPrimes[p] = 0 do
+          remProd := remProd div curPrimes[p];
+          w := w * curWeights[p] mod MOD_608;
+        end while;
+        incr(p);
+      end while;
+      wgts1[j] := w;
+    end for;
+    for j range 2 to count1 do
+      wgts1[j] := (wgts1[j] + wgts1[j - 1]) mod MOD_608;
+    end for;
+
+    halfPrimes := curPrimes[mid + 1 .. length(curPrimes)];
+    prods2 := capacity2 times 0;
+    genProducts(1, 1, n, halfPrimes, prods2, count2, capacity2);
+    prods2 := prods2[1 .. count2];
+    prods2 := sort(prods2);
+    wgts2 := count2 times 0;
+    for j range 1 to count2 do
+      remProd := prods2[j];
+      w := 1;
+      p := 1;
+      while p <= length(curPrimes) and remProd > 1 do
+        while remProd mod curPrimes[p] = 0 do
+          remProd := remProd div curPrimes[p];
+          w := w * curWeights[p] mod MOD_608;
+        end while;
+        incr(p);
+      end while;
+      wgts2[j] := w;
+    end for;
+
+    xVals := buildXValues(n, yLimit, tmax);
+    gVals := length(xVals) times 0;
+    prefixGMap(xVals, prods1, wgts1, prods2, wgts2, gVals);
+
+    for t range 1 to tmax do
+      rVal := lookupX(n div t, xVals, gVals);
+      leftBound := yLimit;
+      if n div (t + 1) > leftBound then
+        leftBound := n div (t + 1);
+      end if;
+      lVal := lookupX(leftBound, xVals, gVals);
+      hVal := (hVal + ((rVal - lVal) mod MOD_608) *
+          tSummatory(t, prefSmall, bound, cacheKeys, cacheVals)) mod MOD_608;
+    end for;
+  end func;
+
+const func integer: divisorSums (in integer: factorialArg,
+    in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: curPrimes is 0 times 0;
+    var array integer: curWeights is 0 times 0;
+    var integer: prodA is 1;
+    var integer: prodC is 1;
+    var integer: inv2 is 0;
+    var integer: kFactor is 0;
+    var integer: bound is 0;
+    var array integer: prefSmall is 0 times 0;
+    var integer: yLimit is 0;
+    var array integer: sumKeys is 0 times 0;
+    var array integer: sumVals is 0 times 0;
+    var array integer: cacheKeys is 0 times 0;
+    var array integer: cacheVals is 0 times 0;
+    var integer: hVal is 0;
+    var integer: slot is 1;
+    var integer: tmax is 0;
+    var integer: p is 1;
+    var integer: aExp is 0;
+  begin
+    curPrimes := primesUpto(factorialArg);
+    curWeights := 0 times 0;
+    prodA := 1;
+    prodC := 1;
+    for p range 1 to length(curPrimes) do
+      aExp := vFactorial(factorialArg, curPrimes[p]);
+      prodA := prodA * (aExp + 1) mod MOD_608;
+      prodC := prodC * (aExp + 2) mod MOD_608;
+      curWeights &:= (-aExp * modInverse(aExp + 2, MOD_608)) mod MOD_608;
+    end for;
+    inv2 := modInverse(2, MOD_608);
+    prodC := prodC * modPow(inv2, length(curPrimes), MOD_608) mod MOD_608;
+    kFactor := prodA * prodC mod MOD_608;
+
+    bound := isqrtInt(n);
+    prefSmall := tauPrefixSummatory(bound);
+    yLimit := n;
+    if yLimit > 1000000000 then
+      yLimit := 1000000000;
+    end if;
+
+    sumKeys := HT_SIZE times 0;
+    sumVals := HT_SIZE times 0;
+    accumulateSums(1, 1, 1, yLimit, n, curPrimes, curWeights, sumKeys, sumVals);
+    cacheKeys := HT_SIZE times 0;
+    cacheVals := HT_SIZE times 0;
+    hVal := 0;
+    for slot range 1 to HT_SIZE do
+      if sumKeys[slot] <> 0 then
+        hVal := (hVal + sumVals[slot] *
+            tSummatory(sumKeys[slot], prefSmall, bound,
+                cacheKeys, cacheVals)) mod MOD_608;
+      end if;
+    end for;
+
+    if yLimit < n then
+      tmax := n div yLimit;
+      secondPart(n, yLimit, tmax, curPrimes, curWeights, prefSmall, bound,
+          cacheKeys, cacheVals, hVal);
+    end if;
+
+    answer := kFactor * hVal mod MOD_608;
+  end func;
+
+const proc: main is func
+  begin
+    check(divisorSums(3, 100) = 3398, "D(3!, 10^2) = 3398");
+    check(divisorSums(4, 1000000) = 268882292, "D(4!, 10^6)");
+    check(divisorSums(200, 1000000000000) = 439689828, "problem 608");
+    finishTests("problem_608");
+  end func;

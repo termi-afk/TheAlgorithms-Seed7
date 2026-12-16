@@ -1,0 +1,144 @@
+(********************************************************************)
+(*  Freshman's Product                                              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000009;
+
+const type: matrixType is array array integer;
+
+const func integer: freshmanProduct (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: place is 1;
+  begin
+    x := a;
+    y := b;
+    while x > 0 or y > 0 do
+      res +:= ((x mod 10) * (y mod 10)) mod 10 * place;
+      place *:= 10;
+      x := x div 10;
+      y := y div 10;
+    end while;
+  end func;
+
+const func array integer: digitCountsUpto (in integer: n, in integer: pos) is func
+  result
+    var array integer: counts is 10 times 0;
+  local
+    var integer: base is 1;
+    var integer: higher is 0;
+    var integer: cur is 0;
+    var integer: lower is 0;
+    var integer: d is 0;
+    var integer: i is 0;
+  begin
+    for i range 1 to pos do
+      base *:= 10;
+    end for;
+    higher := n div (base * 10);
+    cur := (n div base) mod 10;
+    lower := n mod base;
+    for d range 0 to 9 do
+      counts[d + 1] := higher * base;
+    end for;
+    for d range 0 to cur - 1 do
+      counts[d + 1] +:= base;
+    end for;
+    counts[cur + 1] +:= lower + 1;
+  end func;
+
+const proc: matMul (in matrixType: A, in matrixType: B, inout matrixType: C) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: aik is 0;
+  begin
+    C := 10 times (10 times 0);
+    for i range 1 to 10 do
+      for k range 1 to 10 do
+        aik := A[i][k];
+        if aik <> 0 then
+          for j range 1 to 10 do
+            C[i][j] := (C[i][j] + aik * B[k][j]) mod MOD;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: matPow (in matrixType: A, in integer: exponent, inout matrixType: R) is func
+  local
+    var matrixType: base is 10 times (10 times 0);
+    var matrixType: acc is 10 times (10 times 0);
+    var matrixType: tmp is 10 times (10 times 0);
+    var integer: e is 0;
+    var integer: i is 0;
+  begin
+    base := A;
+    acc := 10 times (10 times 0);
+    for i range 1 to 10 do
+      acc[i][i] := 1;
+    end for;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        matMul(acc, base, tmp);
+        acc := tmp;
+      end if;
+      matMul(base, base, tmp);
+      base := tmp;
+      e := e div 2;
+    end while;
+    R := acc;
+  end func;
+
+const func integer: F (in integer: r, in integer: m) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: maxDigits is 0;
+    var integer: pos is 0;
+    var array integer: counts is 10 times 0;
+    var matrixType: A is 10 times (10 times 0);
+    var matrixType: P is 10 times (10 times 0);
+    var integer: s is 0;
+    var integer: d is 0;
+    var integer: t is 0;
+    var integer: digitSum is 0;
+    var integer: pow10 is 1;
+  begin
+    maxDigits := length(str(m));
+    for pos range 0 to maxDigits - 1 do
+      counts := digitCountsUpto(m, pos);
+      A := 10 times (10 times 0);
+      for s range 0 to 9 do
+        for d range 0 to 9 do
+          t := (s * d) mod 10;
+          A[s + 1][t + 1] := (A[s + 1][t + 1] + counts[d + 1]) mod MOD;
+        end for;
+      end for;
+      matPow(A, r, P);
+      digitSum := 0;
+      for d range 0 to 9 do
+        digitSum := (digitSum + d * P[2][d + 1]) mod MOD;
+      end for;
+      ans := (ans + digitSum * pow10) mod MOD;
+      pow10 := (pow10 * 10) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(freshmanProduct(234, 765) = 480, "234 box 765 = 480");
+    check(F(2, 7) = 204, "F(2, 7) = 204");
+    check(F(23, 76) = 5870548, "F(23, 76)");
+    check(F(234567, 765432) = 146133880, "problem 778");
+    finishTests("problem_778");
+  end func;

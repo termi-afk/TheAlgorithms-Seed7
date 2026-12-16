@@ -1,0 +1,173 @@
+(********************************************************************)
+(*  Sliders                                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_244/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "hashsetof.s7i";
+  include "test.s7i";
+
+const integer: MOD is 100000007;
+const integer: SIZE is 4;
+
+const integer: MOVE_UP is 85;
+const integer: MOVE_LEFT is 76;
+const integer: MOVE_DOWN is 68;
+const integer: MOVE_RIGHT is 82;
+
+const type: board is new struct
+    var string: pieces is "";
+    var integer: checksum is 0;
+  end struct;
+
+const func board: makeBoard (in string: pieces, in integer: checksum) is func
+  result
+    var board: result is board.value;
+  begin
+    result.pieces := pieces;
+    result.checksum := checksum;
+  end func;
+
+(* Move the empty square. Returns pieces = "" when the move is illegal. *)
+const func board: moveBoard (in board: b, in integer: move) is func
+  result
+    var board: result is board.value;
+  local
+    var integer: emptyPos is 0;
+    var integer: fromX is 0;
+    var integer: fromY is 0;
+    var integer: toX is 0;
+    var integer: toY is 0;
+    var integer: nextPos is 0;
+    var integer: lowPos is 0;
+    var integer: highPos is 0;
+    var boolean: valid is FALSE;
+    var string: newPieces is "";
+  begin
+    if b.pieces <> "" then
+      emptyPos := pos(b.pieces, '.');
+      if emptyPos > 0 then
+        fromX := (emptyPos - 1) mod SIZE;
+        fromY := (emptyPos - 1) div SIZE;
+        toX := fromX;
+        toY := fromY;
+        valid := TRUE;
+        if move = MOVE_UP then
+          if fromY = SIZE - 1 then
+            valid := FALSE;
+          else
+            incr(toY);
+          end if;
+        elsif move = MOVE_DOWN then
+          if fromY = 0 then
+            valid := FALSE;
+          else
+            decr(toY);
+          end if;
+        elsif move = MOVE_LEFT then
+          if fromX = SIZE - 1 then
+            valid := FALSE;
+          else
+            incr(toX);
+          end if;
+        elsif move = MOVE_RIGHT then
+          if fromX = 0 then
+            valid := FALSE;
+          else
+            decr(toX);
+          end if;
+        else
+          valid := FALSE;
+        end if;
+        if valid then
+          nextPos := toY * SIZE + toX + 1;
+          if emptyPos < nextPos then
+            lowPos := emptyPos;
+            highPos := nextPos;
+          else
+            lowPos := nextPos;
+            highPos := emptyPos;
+          end if;
+          newPieces := "";
+          if lowPos > 1 then
+            newPieces &:= b.pieces[1 .. lowPos - 1];
+          end if;
+          newPieces &:= b.pieces[highPos];
+          if highPos > lowPos + 1 then
+            newPieces &:= b.pieces[lowPos + 1 .. highPos - 1];
+          end if;
+          newPieces &:= b.pieces[lowPos];
+          if highPos < SIZE * SIZE then
+            newPieces &:= b.pieces[highPos + 1 .. SIZE * SIZE];
+          end if;
+          result.pieces := newPieces;
+          result.checksum := (b.checksum * 243 + move) mod MOD;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: search (in board: finalBoard) is func
+  result
+    var integer: result is 0;
+  local
+    var array board: todo is 0 times board.value;
+    var array board: nextLevel is 0 times board.value;
+    var hashset(string): history is hashset(string).value;
+    var board: current is board.value;
+    var board: moved is board.value;
+    var array integer: moves is 0 times 0;
+    var integer: i is 0;
+    var integer: m is 0;
+    var integer: levelIndex is 0;
+    var boolean: lastIteration is FALSE;
+  begin
+    todo := [] (makeBoard(".rbbrrbbrrbbrrbb", 0));
+    history := hashset(string).value;
+    moves := [] (MOVE_LEFT, MOVE_RIGHT, MOVE_UP, MOVE_DOWN);
+    while not lastIteration do
+      nextLevel := 0 times board.value;
+      for i range 1 to length(todo) do
+        current := todo[i];
+        if current.pieces = finalBoard.pieces then
+          lastIteration := TRUE;
+          result := result + current.checksum;
+        end if;
+        for m range moves do
+          moved := moveBoard(current, m);
+          if moved.pieces <> "" and moved.pieces not in history then
+            nextLevel &:= [] (moved);
+            incl(history, moved.pieces);
+          end if;
+        end for;
+      end for;
+      todo := nextLevel;
+    end while;
+  end func;
+
+const func integer: checksumForMoves (in string: moves) is func
+  result
+    var integer: checksum is 0;
+  local
+    var integer: i is 0;
+  begin
+    checksum := 0;
+    for i range 1 to length(moves) do
+      checksum := (checksum * 243 + ord(moves[i])) mod MOD;
+    end for;
+  end func;
+
+const func integer: solution (in string: finalPosition) is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := search(makeBoard(finalPosition, 0));
+  end func;
+
+const proc: main is func
+  begin
+    check(checksumForMoves("LULUR") = 19761398, "checksum LULUR");
+    check(solution(".brbbrbrrbrbbrbr") = 96356848, "problem 244");
+    finishTests("problem_244");
+  end func;

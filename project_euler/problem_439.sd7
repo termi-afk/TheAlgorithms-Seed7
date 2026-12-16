@@ -1,0 +1,207 @@
+(********************************************************************)
+(*  Sum of Sum of Divisors                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_439     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: TOTAL_N is 100000000000;
+const integer: MOD_439 is 1000000000;
+const integer: SIEVE_LIMIT is 3000000;
+const integer: PRIME_CAPACITY is 250000;
+const integer: CACHE_SIZE is 40000;
+
+const type: muArray is array [0 .. SIEVE_LIMIT] integer;
+const type: compArray is array [0 .. SIEVE_LIMIT] boolean;
+const type: primesArray is array [1 .. PRIME_CAPACITY] integer;
+const type: cacheArray is array [1 .. CACHE_SIZE] integer;
+
+var muArray: mu is muArray.value;
+var compArray: isComposite is compArray.value;
+var primesArray: primes is primesArray.value;
+var integer: primeCount is 0;
+var muArray: preImu is muArray.value;
+var muArray: hSmall is muArray.value;
+var cacheArray: imuCache is cacheArray.value;
+var integer: currentN is TOTAL_N;
+
+const proc: prepare439 is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: acc is 0;
+    var integer: d is 0;
+    var integer: m is 0;
+  begin
+    mu[1] := 1;
+    primeCount := 0;
+    for i range 1 to SIEVE_LIMIT do
+      isComposite[i] := FALSE;
+      mu[i] := 0;
+      preImu[i] := 0;
+      hSmall[i] := 0;
+    end for;
+    mu[1] := 1;
+    for i range 2 to SIEVE_LIMIT do
+      if not isComposite[i] then
+        incr(primeCount);
+        primes[primeCount] := i;
+        mu[i] := -1;
+      end if;
+      j := 1;
+      while j <= primeCount do
+        p := primes[j];
+        ip := i * p;
+        if ip > SIEVE_LIMIT then
+          j := primeCount + 1;
+        else
+          isComposite[ip] := TRUE;
+          if i mod p = 0 then
+            mu[ip] := 0;
+            j := primeCount + 1;
+          else
+            mu[ip] := -mu[i];
+            incr(j);
+          end if;
+        end if;
+      end while;
+    end for;
+
+    acc := 0;
+    for i range 1 to SIEVE_LIMIT do
+      acc := (acc + i * mu[i]) mod MOD_439;
+      preImu[i] := acc;
+    end for;
+
+    for d range 1 to SIEVE_LIMIT do
+      m := d;
+      while m <= SIEVE_LIMIT do
+        hSmall[m] +:= d;
+        m +:= d;
+      end while;
+    end for;
+    acc := 0;
+    for i range 1 to SIEVE_LIMIT do
+      acc := (acc + hSmall[i]) mod MOD_439;
+      hSmall[i] := acc;
+    end for;
+
+    for i range 1 to CACHE_SIZE do
+      imuCache[i] := -1;
+    end for;
+  end func;
+
+const func integer: rangeSumMod (in integer: lo, in integer: hi) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: cnt is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    cnt := hi - lo + 1;
+    if (lo + hi) mod 2 = 0 then
+      a := (lo + hi) div 2;
+      b := cnt;
+    else
+      a := lo + hi;
+      b := cnt div 2;
+    end if;
+    res := ((a mod MOD_439) * (b mod MOD_439)) mod MOD_439;
+  end func;
+
+const func integer: imu (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: idx is 0;
+    var integer: i is 0;
+    var integer: v is 0;
+    var integer: j is 0;
+    var integer: term is 0;
+  begin
+    if x <= SIEVE_LIMIT then
+      res := preImu[x];
+    else
+      idx := currentN div x;
+      if imuCache[idx] <> -1 then
+        res := imuCache[idx];
+      else
+        res := 1;
+        i := 2;
+        while i <= x do
+          v := x div i;
+          j := x div v;
+          term := rangeSumMod(i, j) * imu(v) mod MOD_439;
+          res := (res - term) mod MOD_439;
+          i := j + 1;
+        end while;
+        imuCache[idx] := res;
+      end if;
+    end if;
+  end func;
+
+const func integer: harmonicSigma (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 0;
+    var integer: v is 0;
+    var integer: j is 0;
+  begin
+    if x <= SIEVE_LIMIT then
+      res := hSmall[x];
+    else
+      res := 0;
+      i := 1;
+      while i <= x do
+        v := x div i;
+        j := x div v;
+        res := (res + (v mod MOD_439) * rangeSumMod(i, j)) mod MOD_439;
+        i := j + 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: solve439 (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: k is 1;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: prevImu is 0;
+    var integer: curImu is 0;
+    var integer: seg is 0;
+    var integer: hq is 0;
+    var integer: hq2 is 0;
+  begin
+    currentN := n;
+    answer := 0;
+    k := 1;
+    prevImu := 0;
+    while k <= n do
+      q := n div k;
+      r := n div q;
+      curImu := imu(r);
+      seg := (curImu - prevImu) mod MOD_439;
+      prevImu := curImu;
+      hq := harmonicSigma(q);
+      hq2 := hq * hq mod MOD_439;
+      answer := (answer + seg * hq2) mod MOD_439;
+      k := r + 1;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    prepare439;
+    check(solve439(3) = 59, "problem 439 S(3)");
+    check(solve439(1000) = 563576517282 mod MOD_439, "problem 439 S(1000)");
+    check(solve439(100000) = 215766508, "problem 439 S(100000)");
+    check(solve439(TOTAL_N) = 968697378, "problem 439");
+    finishTests("problem_439");
+  end func;

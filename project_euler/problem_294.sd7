@@ -1,0 +1,193 @@
+(********************************************************************)
+(*  Sum of Digits - Experience #23                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_294      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: BASE is 23;
+const integer: MAX_SUM is 23;
+const integer: DEG is 24;
+const integer: POLY_SIZE is 552;
+
+const func array integer: polyMul (in array integer: a, in array integer: b,
+                                   in boolean: useMod, in integer: mod) is func
+  result
+    var array integer: res is POLY_SIZE times 0;
+  local
+    var integer: da is 0;
+    var integer: db is 0;
+    var integer: ra is 0;
+    var integer: rb is 0;
+    var integer: baseA is 0;
+    var integer: baseB is 0;
+    var integer: baseR is 0;
+    var integer: av is 0;
+    var integer: bv is 0;
+    var integer: idx is 0;
+  begin
+    for da range 0 to DEG - 1 do
+      baseA := da * BASE + 1;
+      for db range 0 to DEG - 1 - da do
+        baseB := db * BASE + 1;
+        baseR := (da + db) * BASE + 1;
+        for ra range 0 to BASE - 1 do
+          av := a[baseA + ra];
+          if av <> 0 then
+            for rb range 0 to BASE - 1 do
+              bv := b[baseB + rb];
+              if bv <> 0 then
+                idx := baseR + ((ra + rb) mod BASE);
+                if useMod then
+                  res[idx] := (res[idx] + av * bv) mod mod;
+                else
+                  res[idx] +:= av * bv;
+                end if;
+              end if;
+            end for;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func array integer: makeH (in integer: weight) is func
+  result
+    var array integer: h is POLY_SIZE times 0;
+  local
+    var integer: d is 0;
+  begin
+    for d range 1 to 9 do
+      h[d * BASE + ((d * weight) mod BASE) + 1] +:= 1;
+    end for;
+  end func;
+
+const func integer: binomValue (in integer: n, in integer: m,
+                                in boolean: useMod, in integer: mod) is func
+  result
+    var integer: r is 0;
+  local
+    var bigInteger: c is 1_;
+    var integer: i is 1;
+  begin
+    if m >= 0 and m <= n then
+      for i range 1 to m do
+        c := c * bigInteger(n - i + 1) div bigInteger(i);
+      end for;
+      if useMod then
+        c := c mod bigInteger(mod);
+      end if;
+      r := integer(c);
+    end if;
+  end func;
+
+const func array integer: classPoly (in integer: nPositions,
+                                     in integer: weight,
+                                     in array array integer: hPows,
+                                     in boolean: useMod,
+                                     in integer: mod) is func
+  result
+    var array integer: res is POLY_SIZE times 0;
+  local
+    var integer: invW is 1;
+    var integer: m is 0;
+    var integer: c is 0;
+    var integer: deg is 0;
+    var integer: rem is 0;
+    var integer: baseRem is 0;
+    var integer: idx is 0;
+    var integer: hval is 0;
+  begin
+    while (weight * invW) mod BASE <> 1 do
+      incr(invW);
+    end while;
+    res[1] := 1;
+    for m range 1 to MAX_SUM do
+      if m <= nPositions then
+        c := binomValue(nPositions, m, useMod, mod);
+        if c <> 0 then
+          for deg range m to MAX_SUM do
+            for rem range 0 to BASE - 1 do
+              baseRem := (rem * invW) mod BASE;
+              hval := hPows[m + 1][deg * BASE + baseRem + 1];
+              if hval <> 0 then
+                idx := deg * BASE + rem + 1;
+                if useMod then
+                  res[idx] := (res[idx] + c * hval) mod mod;
+                else
+                  res[idx] +:= c * hval;
+                end if;
+              end if;
+            end for;
+          end for;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: sumDigits (in integer: n, in integer: mod) is func
+  result
+    var integer: answer is 0;
+  local
+    var boolean: useMod is FALSE;
+    var integer: modulus is 1;
+    var array array integer: hPows is 0 times (0 times 0);
+    var array integer: onePoly is 0 times 0;
+    var array integer: h is 0 times 0;
+    var array integer: acc is 0 times 0;
+    var array integer: pol is 0 times 0;
+    var array integer: weights is 22 times 0;
+    var array integer: counts is 22 times 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: w is 1;
+  begin
+    if n <= 0 then
+      answer := 0;
+    else
+      useMod := mod > 0;
+      if useMod then
+        modulus := mod;
+      end if;
+      onePoly := POLY_SIZE times 0;
+      onePoly[1] := 1;
+      h := makeH(1);
+      hPows := DEG times (0 times 0);
+      hPows[1] := onePoly;
+      hPows[2] := h;
+      for i range 2 to DEG - 1 do
+        hPows[i + 1] := polyMul(hPows[i], h, useMod, modulus);
+      end for;
+      q := n div 22;
+      r := n mod 22;
+      w := 1;
+      for i range 1 to 22 do
+        weights[i] := w;
+        if i - 1 < r then
+          counts[i] := q + 1;
+        else
+          counts[i] := q;
+        end if;
+        w := (w * 10) mod BASE;
+      end for;
+      acc := onePoly;
+      for i range 1 to 22 do
+        if counts[i] > 0 then
+          pol := classPoly(counts[i], weights[i], hPows, useMod, modulus);
+          acc := polyMul(acc, pol, useMod, modulus);
+        end if;
+      end for;
+      answer := acc[MAX_SUM * BASE + 1];
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(sumDigits(9, 0) = 263626, "S(9)");
+    check(sumDigits(42, 0) = 6377168878570056, "S(42)");
+    check(sumDigits(11 ** 12, 1000000000) = 789184709, "problem 294");
+    finishTests("problem_294");
+  end func;

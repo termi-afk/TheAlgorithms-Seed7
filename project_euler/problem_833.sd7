@@ -1,0 +1,255 @@
+(********************************************************************)
+(*  Square Triangle Products                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_833     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MOD is 136101521;
+
+const func integer: gcdInt (in integer: a0, in integer: b0) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := a0;
+    b := b0;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+    g := a;
+  end func;
+
+(* (U_i, U_j) of the Lucas U sequence with P = 4n + 2. *)
+const proc: lucasUPair (in bigInteger: n, in integer: i, in integer: j,
+    inout bigInteger: ui, inout bigInteger: uj) is func
+  local
+    var bigInteger: P is 0_;
+    var integer: kmax is 0;
+    var bigInteger: u0 is 0_;
+    var bigInteger: u1 is 0_;
+    var bigInteger: tmp is 0_;
+    var integer: k is 0;
+  begin
+    P := 4_ * n + 2_;
+    kmax := i;
+    if j > kmax then
+      kmax := j;
+    end if;
+    if kmax = 0 then
+      ui := 0_;
+      uj := 0_;
+    elsif kmax = 1 then
+      if i = 1 then
+        ui := 1_;
+      else
+        ui := 0_;
+      end if;
+      if j = 1 then
+        uj := 1_;
+      else
+        uj := 0_;
+      end if;
+    else
+      u0 := 0_;
+      u1 := 1_;
+      if i = 1 then
+        ui := 1_;
+      end if;
+      if j = 1 then
+        uj := 1_;
+      end if;
+      for k range 2 to kmax do
+        tmp := u1;
+        u1 := P * u1 - u0;
+        u0 := tmp;
+        if k = i then
+          ui := u1;
+        end if;
+        if k = j then
+          uj := u1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* c(n,i,j) = T(n) * U_i * U_j with T(n) = n(n+1)/2. *)
+const func bigInteger: cValue (in bigInteger: n, in integer: i,
+    in integer: j) is func
+  result
+    var bigInteger: c is 0_;
+  local
+    var bigInteger: t is 0_;
+    var bigInteger: ui is 0_;
+    var bigInteger: uj is 0_;
+  begin
+    t := n * (n + 1_) div 2_;
+    lucasUPair(n, i, j, ui, uj);
+    c := t * ui * uj;
+  end func;
+
+(* Largest n with c(n,i,j) <= N (c is strictly increasing for n >= 1). *)
+const func bigInteger: maxNForPair (in integer: i, in integer: j,
+    in bigInteger: N) is func
+  result
+    var bigInteger: lo is 0_;
+  local
+    var bigInteger: hi is 1_;
+    var bigInteger: mid is 0_;
+  begin
+    while cValue(hi, i, j) <= N do
+      hi := hi * 2_;
+    end while;
+    lo := hi div 2_;
+    while lo + 1_ < hi do
+      mid := (lo + hi) div 2_;
+      if cValue(mid, i, j) <= N then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+  end func;
+
+(* Newton coefficients a_m = Delta^m f(0) of the given values. *)
+const func array bigInteger: forwardDifferences (in array bigInteger: values) is func
+  result
+    var array bigInteger: coeffs is 0 times 0_;
+  local
+    var array bigInteger: cur is 0 times 0_;
+    var integer: d is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+  begin
+    d := length(values);
+    cur := values;
+    coeffs := d times 0_;
+    for j range 1 to d do
+      coeffs[j] := cur[1];
+      for i range 1 to d - j do
+        cur[i] := cur[i + 1] - cur[i];
+      end for;
+    end for;
+  end func;
+
+const func bigInteger: binomExact (in bigInteger: n, in integer: k0) is func
+  result
+    var bigInteger: res is 1_;
+  local
+    var integer: k is 0;
+    var integer: t is 0;
+  begin
+    k := k0;
+    if k < 0 or bigInteger(k) > n then
+      res := 0_;
+    elsif k <> 0 and bigInteger(k) <> n then
+      if bigInteger(k) > n - bigInteger(k) then
+        k := integer(n) - k;
+      end if;
+      for t range 1 to k do
+        res := res * (n - bigInteger(k) + bigInteger(t)) div bigInteger(t);
+      end for;
+    end if;
+  end func;
+
+(* sum_{n=0..M} f(n) via the Newton series of f. *)
+const func bigInteger: sumPolyPrefix (in array bigInteger: fvals,
+    in bigInteger: M) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var array bigInteger: a is 0 times 0_;
+    var bigInteger: Mp1 is 0_;
+    var integer: m is 0;
+  begin
+    a := forwardDifferences(fvals);
+    Mp1 := M + 1_;
+    total := 0_;
+    for m range 1 to length(a) do
+      total +:= a[m] * binomExact(Mp1, m);
+    end for;
+  end func;
+
+(* Largest j such that c(1,1,j) <= N. *)
+const func integer: maxJForN (in bigInteger: N) is func
+  result
+    var integer: maxj is 1;
+  local
+    var bigInteger: u0 is 0_;
+    var bigInteger: u1 is 1_;
+    var bigInteger: tmp is 0_;
+    var integer: k is 0;
+    var boolean: done is FALSE;
+  begin
+    maxj := 1;
+    u0 := 0_;
+    u1 := 1_;
+    k := 2;
+    while k <= 400 and not done do
+      tmp := u1;
+      u1 := 6_ * u1 - u0;
+      u0 := tmp;
+      if u1 > N then
+        done := TRUE;
+      else
+        maxj := k;
+      end if;
+      incr(k);
+    end while;
+  end func;
+
+const func bigInteger: sExact (in bigInteger: N) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: maxj is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var bigInteger: M is 0_;
+    var integer: deg is 0;
+    var array bigInteger: fvals is 0 times 0_;
+    var integer: n is 0;
+  begin
+    maxj := maxJForN(N);
+    total := 0_;
+    for i range 1 to maxj - 1 do
+      for j range i + 1 to maxj do
+        if gcdInt(i, j) = 1 then
+          if cValue(1_, i, j) <= N then
+            M := maxNForPair(i, j, N);
+            if M > 0_ then
+              deg := i + j;
+              fvals := (deg + 1) times 0_;
+              for n range 0 to deg do
+                fvals[n + 1] := cValue(bigInteger(n), i, j);
+              end for;
+              total +:= sumPolyPrefix(fvals, M);
+            end if;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: sMod (in bigInteger: N) is func
+  result
+    var integer: r is 0;
+  begin
+    r := integer(sExact(N) mod bigInteger(MOD));
+  end func;
+
+const proc: main is func
+  begin
+    check(sExact(bigInteger(100)) = 155_, "S(100)");
+    check(sExact(bigInteger(100000)) = 1479802_, "S(10^5)");
+    check(sExact(bigInteger(1000000000)) = 241614948794_, "S(10^9)");
+    check(sMod(bigInteger(10) ** 35) = 43884302, "problem 833");
+    finishTests("problem_833");
+  end func;

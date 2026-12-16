@@ -1,0 +1,245 @@
+(********************************************************************)
+(*  Circle and Tangent Line                                         *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_410/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: BLOCK_SIZE is 1024;
+
+const proc: buildTables (in integer: limit, inout array integer: omega,
+    inout array integer: evenPref, inout array integer: oddPref) is func
+  local
+    var integer: half is 0;
+    var integer: p is 3;
+    var integer: stepSize is 0;
+    var integer: m is 0;
+    var integer: numBlocks is 0;
+    var integer: s is 0;
+    var integer: oddpart is 0;
+    var integer: omS is 0;
+    var integer: i is 0;
+  begin
+    half := limit div 2;
+    omega := [0 .. half] times 0;
+    p := 3;
+    while p <= limit do
+      if omega[p >> 1] = 0 then
+        stepSize := p << 1;
+        m := p;
+        while m <= limit do
+          omega[m >> 1] +:= 1;
+          m +:= stepSize;
+        end while;
+      end if;
+      p +:= 2;
+    end while;
+
+    numBlocks := limit div BLOCK_SIZE + 1;
+    evenPref := [0 .. numBlocks] times 0;
+    oddPref := [0 .. numBlocks] times 0;
+
+    s := 2;
+    while s <= limit do
+      oddpart := s >> lowestSetBit(s);
+      evenPref[s div BLOCK_SIZE + 1] +:= 1 << omega[oddpart >> 1];
+      s +:= 2;
+    end while;
+
+    s := 3;
+    while s <= limit do
+      omS := omega[s >> 1];
+      if omS <> 0 then
+        oddPref[s div BLOCK_SIZE + 1] +:= 1 << (omS - 1);
+      end if;
+      s +:= 2;
+    end while;
+
+    for i range 1 to numBlocks do
+      evenPref[i] +:= evenPref[i - 1];
+      oddPref[i] +:= oddPref[i - 1];
+    end for;
+  end func;
+
+const func integer: sumEvenRange (in array integer: omega, in integer: L,
+    in integer: R) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: s is 0;
+    var integer: oddpart is 0;
+  begin
+    s := L;
+    if odd(s) then
+      incr(s);
+    end if;
+    while s <= R do
+      oddpart := s >> lowestSetBit(s);
+      res +:= 1 << omega[oddpart >> 1];
+      s +:= 2;
+    end while;
+  end func;
+
+const func integer: sumOddRange (in array integer: omega, in integer: L,
+    in integer: R) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: s is 0;
+    var integer: omS is 0;
+  begin
+    s := L;
+    if s mod 2 = 0 then
+      incr(s);
+    end if;
+    while s <= R do
+      omS := omega[s >> 1];
+      if omS <> 0 then
+        res +:= 1 << (omS - 1);
+      end if;
+      s +:= 2;
+    end while;
+  end func;
+
+const func integer: sumEven (in array integer: omega,
+    in array integer: evenPref, in integer: L, in integer: R) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: bL is 0;
+    var integer: bR is 0;
+  begin
+    if L > R then
+      res := 0;
+    else
+      bL := L div BLOCK_SIZE;
+      bR := R div BLOCK_SIZE;
+      if bL = bR then
+        res := sumEvenRange(omega, L, R);
+      else
+        res := evenPref[bR] - evenPref[bL + 1];
+        res +:= sumEvenRange(omega, L, (bL + 1) * BLOCK_SIZE - 1);
+        res +:= sumEvenRange(omega, bR * BLOCK_SIZE, R);
+      end if;
+    end if;
+  end func;
+
+const func integer: sumOdd (in array integer: omega,
+    in array integer: oddPref, in integer: L, in integer: R) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: bL is 0;
+    var integer: bR is 0;
+  begin
+    if L > R then
+      res := 0;
+    else
+      bL := L div BLOCK_SIZE;
+      bR := R div BLOCK_SIZE;
+      if bL = bR then
+        res := sumOddRange(omega, L, R);
+      else
+        res := oddPref[bR] - oddPref[bL + 1];
+        res +:= sumOddRange(omega, L, (bL + 1) * BLOCK_SIZE - 1);
+        res +:= sumOddRange(omega, bR * BLOCK_SIZE, R);
+      end if;
+    end if;
+  end func;
+
+const func integer: computeF (in integer: R, in integer: X,
+    in array integer: omega, in array integer: evenPref,
+    in array integer: oddPref) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: M is 0;
+    var integer: s is 0;
+    var integer: T is 0;
+    var integer: D is 0;
+    var integer: endPos is 0;
+    var integer: limitEnd is 0;
+    var integer: tEven is 0;
+    var integer: tOdd is 0;
+    var integer: oddCount is 0;
+    var integer: evenCount is 0;
+    var integer: perA is 0;
+    var integer: perB is 0;
+  begin
+    if R < X then
+      M := R;
+    else
+      M := X;
+    end if;
+    s := 1;
+    while s <= M do
+      T := R div s;
+      D := X div s;
+      endPos := M;
+      limitEnd := R div T;
+      if limitEnd < endPos then
+        endPos := limitEnd;
+      end if;
+      limitEnd := X div D;
+      if limitEnd < endPos then
+        endPos := limitEnd;
+      end if;
+
+      tEven := T div 2;
+      tOdd := (T + 1) div 2;
+      oddCount := (D + 1) div 2;
+      evenCount := D div 2;
+      perA := 4 * (oddCount * tOdd + evenCount * tEven);
+      perB := 4 * T * D;
+
+      res +:= perA * sumEven(omega, evenPref, s, endPos);
+      res +:= perB * sumOdd(omega, oddPref, s, endPos);
+      s := endPos + 1;
+    end while;
+    res +:= 2 * R * X;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: omega is 0 times 0;
+    var array integer: evenPref is 0 times 0;
+    var array integer: oddPref is 0 times 0;
+    var integer: r1 is 100000000;
+    var integer: x1 is 1000000000;
+    var integer: r2 is 1000000000;
+    var integer: x2 is 100000000;
+    var integer: limit is 0;
+  begin
+    limit := r1;
+    if x1 < limit then
+      limit := x1;
+    end if;
+    if r2 < limit then
+      limit := r2;
+    end if;
+    if x2 < limit then
+      limit := x2;
+    end if;
+    buildTables(limit, omega, evenPref, oddPref);
+    answer := computeF(r1, x1, omega, evenPref, oddPref)
+      + computeF(r2, x2, omega, evenPref, oddPref);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: omega is 0 times 0;
+    var array integer: evenPref is 0 times 0;
+    var array integer: oddPref is 0 times 0;
+  begin
+    buildTables(100, omega, evenPref, oddPref);
+    check(computeF(1, 5, omega, evenPref, oddPref) = 10, "F(1, 5) = 10");
+    check(computeF(2, 10, omega, evenPref, oddPref) = 52, "F(2, 10) = 52");
+    check(computeF(10, 100, omega, evenPref, oddPref) = 3384,
+      "F(10, 100) = 3384");
+    check(solution = 799999783589946560, "problem 410");
+    finishTests("problem_410");
+  end func;

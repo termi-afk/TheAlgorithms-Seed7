@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Rolling Ellipse                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_525      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(* Speed of the ellipse center at parameter t while rolling. *)
+const func float: speed (in float: t, in float: a, in float: b) is func
+  result
+    var float: res is 0.0;
+  local
+    var float: s is 0.0;
+    var float: c is 0.0;
+    var float: denom is 0.0;
+    var float: d is 0.0;
+    var float: theta is 0.0;
+    var float: thetap is 0.0;
+    var float: px is 0.0;
+    var float: py is 0.0;
+    var float: ppx is 0.0;
+    var float: ppy is 0.0;
+    var float: wx is 0.0;
+    var float: wy is 0.0;
+    var float: ct is 0.0;
+    var float: st is 0.0;
+    var float: dx is 0.0;
+    var float: dy is 0.0;
+  begin
+    s := sin(t);
+    c := cos(t);
+    denom := a * a * s * s + b * b * c * c;
+    d := sqrt(denom);
+    theta := atan2(b * c, a * s) - PI;
+    thetap := -a * b / denom;
+    px := a * c;
+    py := b * s;
+    ppx := -a * s;
+    ppy := b * c;
+    (* w = theta' * J p + p',  J p = (-py, px) *)
+    wx := thetap * (-py) + ppx;
+    wy := thetap * px + ppy;
+    ct := cos(theta);
+    st := sin(theta);
+    (* rotate w by theta and subtract from the contact point motion *)
+    dx := d - (wx * ct - wy * st);
+    dy := -(wx * st + wy * ct);
+    res := sqrt(dx * dx + dy * dy);
+  end func;
+
+(* Arc length of the center curve over one full roll, by composite Simpson. *)
+const func float: centerCurveLength (in float: a, in float: b,
+    in integer: intervals) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: t0 is 0.0;
+    var float: t1 is 0.0;
+    var float: h is 0.0;
+    var integer: i is 1;
+  begin
+    t0 := -PI / 2.0;
+    t1 := t0 + 2.0 * PI;
+    h := (t1 - t0) / float(intervals);
+    total := speed(t0, a, b) + speed(t1, a, b);
+    for i range 1 to intervals - 1 do
+      if odd(i) then
+        total +:= 4.0 * speed(t0 + float(i) * h, a, b);
+      else
+        total +:= 2.0 * speed(t0 + float(i) * h, a, b);
+      end if;
+    end for;
+    total := total * h / 3.0;
+  end func;
+
+const proc: main is func
+  local
+    var float: answer is 0.0;
+  begin
+    check(abs(centerCurveLength(2.0, 4.0, 100000) - 21.38816906) < 1.0E-8,
+          "C(2,4) ~ 21.38816906");
+    answer := centerCurveLength(1.0, 4.0, 100000) +
+              centerCurveLength(3.0, 4.0, 100000);
+    check(abs(answer - 44.69921807) < 1.0E-8, "problem 525");
+    finishTests("problem_525");
+  end func;

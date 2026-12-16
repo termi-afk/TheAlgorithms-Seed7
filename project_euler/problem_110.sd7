@@ -1,0 +1,139 @@
+(********************************************************************)
+(*  Diophantine reciprocals II                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_110      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29,
+    31, 37, 41, 43, 47);
+
+const func integer: numDistinctSolutions (in integer: number) is func
+  result
+    var integer: solutions is 1;
+  local
+    var integer: n is 0;
+    var integer: divisor is 2;
+    var integer: exponent is 0;
+  begin
+    n := number;
+    while divisor * divisor <= n do
+      if n mod divisor = 0 then
+        exponent := 0;
+        while n mod divisor = 0 do
+          n := n div divisor;
+          incr(exponent);
+        end while;
+        solutions *:= 2 * exponent + 1;
+      end if;
+      if divisor = 2 then
+        divisor := 3;
+      else
+        divisor +:= 2;
+      end if;
+    end while;
+    if n > 1 then
+      solutions *:= 3;
+    end if;
+    solutions := (solutions + 1) div 2;
+  end func;
+
+const func integer: cappedPow (in integer: base, in integer: exponent,
+    in integer: cap) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: e is 0;
+  begin
+    e := exponent;
+    while e > 0 and value < cap do
+      if value > cap div base then
+        value := cap;
+      else
+        value *:= base;
+      end if;
+      decr(e);
+    end while;
+  end func;
+
+const proc: search (in integer: index, in integer: maxExponent,
+    in integer: currentN, in integer: currentDivs,
+    in integer: targetDivs, in integer: maxNV, inout integer: best) is func
+  local
+    var integer: prime is 0;
+    var integer: value is 0;
+    var integer: pPower is 0;
+    var integer: exponent is 0;
+    var integer: remaining is 0;
+    var integer: bound is 0;
+  begin
+    if currentDivs >= targetDivs then
+      if currentN < best then
+        best := currentN;
+      end if;
+    elsif index <= length(PRIMES) and currentN < best then
+      remaining := length(PRIMES) - index + 1;
+      bound := cappedPow(2 * maxExponent + 1, remaining, targetDivs);
+      if currentDivs * bound >= targetDivs then
+        prime := PRIMES[index];
+        pPower := 1;
+        value := currentN;
+        exponent := 1;
+        while exponent <= maxExponent do
+          if pPower > (maxNV div currentN) div prime then
+            exponent := maxExponent + 1;
+          else
+            pPower *:= prime;
+            value := currentN * pPower;
+            if value >= best then
+              exponent := maxExponent + 1;
+            else
+              search(index + 1, exponent, value,
+                  currentDivs * (2 * exponent + 1), targetDivs, maxNV, best);
+              incr(exponent);
+            end if;
+          end if;
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func integer: leastNWithOverSolutions (in integer: targetSolutions) is func
+  result
+    var integer: best is 1;
+  local
+    var integer: targetDivs is 0;
+    var integer: squareFreeCount is 0;
+    var integer: maxExponent is 0;
+    var integer: i is 1;
+  begin
+    targetDivs := 2 * targetSolutions;
+
+    while 3 ** squareFreeCount < targetDivs do
+      incr(squareFreeCount);
+    end while;
+    for i range 1 to squareFreeCount do
+      best *:= PRIMES[i];
+    end for;
+
+    maxExponent := 0;
+    i := best;
+    while i > 0 do
+      incr(maxExponent);
+      i := i div 2;
+    end while;
+
+    search(1, maxExponent, 1, 1, targetDivs, best, best);
+  end func;
+
+const proc: main is func
+  local
+    var integer: answer is 0;
+  begin
+    check(numDistinctSolutions(1260) = 113, "example n = 1260");
+    answer := leastNWithOverSolutions(4000000);
+    check(answer = 9350130049860600, "problem 110");
+    check(numDistinctSolutions(answer) > 4000000, "problem 110 solutions");
+    finishTests("problem_110");
+  end func;

@@ -1,0 +1,111 @@
+(********************************************************************)
+(*  Incomplete Words                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_657      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: ALPHA is 10000000;
+const integer: TARGET_N is 1000000000000;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        r := (r * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(*  I(alpha, n) mod modulus:
+      I = sum_{s=1..alpha} (-1)^(s+1) C(alpha,s) G(alpha-s,n)
+    with G(r,n) = sum_{k=0..n} r^k.  The powers r^(n+1) are computed for all
+    r by a linear sieve, and the modular inverses by the standard
+    O(alpha) recurrence.                                              *)
+const func integer: incompleteWords (in integer: alpha, in integer: n,
+                                     in integer: modulus) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: pw is 0 times 0;
+    var array integer: inv is 0 times 0;
+    var array integer: primeList is 0 times 0;
+    var integer: x is 0;
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: e is 0;
+    var integer: comb is 0;
+    var integer: r is 0;
+    var integer: geo is 0;
+    var integer: s is 0;
+  begin
+    if alpha >= 1 then
+      e := (n + 1) mod (modulus - 1);
+      spf := (alpha + 1) times 0;
+      pw := (alpha + 1) times 0;
+      pw[1] := 1;
+      primeList := 0 times 0;
+      for x range 2 to alpha do
+        if spf[x] = 0 then
+          spf[x] := x;
+          primeList &:= x;
+          pw[x] := powMod(x, e, modulus);
+        end if;
+        i := 1;
+        while i <= length(primeList) and primeList[i] <= spf[x] and
+              x * primeList[i] <= alpha do
+          q := primeList[i];
+          spf[x * q] := q;
+          pw[x * q] := (pw[x] * pw[q]) mod modulus;
+          incr(i);
+        end while;
+      end for;
+      inv := (alpha + 1) times 0;
+      inv[1] := 1;
+      for x range 2 to alpha do
+        inv[x] := (modulus -
+                   (modulus div x) * inv[modulus mod x] mod modulus) mod modulus;
+      end for;
+      total := 0;
+      comb := 1;
+      for s range 1 to alpha do
+        comb := (comb * (alpha - s + 1)) mod modulus;
+        comb := (comb * inv[s]) mod modulus;
+        r := alpha - s;
+        if r = 0 then
+          geo := 1;
+        elsif r = 1 then
+          geo := (n + 1) mod modulus;
+        else
+          geo := ((pw[r] - 1) mod modulus) * inv[r - 1] mod modulus;
+        end if;
+        if odd(s) then
+          total := (total + comb * geo) mod modulus;
+        else
+          total := (total - comb * geo) mod modulus;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(incompleteWords(3, 0, MOD) = 1, "I(3, 0) = 1");
+    check(incompleteWords(3, 2, MOD) = 13, "I(3, 2) = 13");
+    check(incompleteWords(3, 4, MOD) = 79, "I(3, 4) = 79");
+    check(incompleteWords(ALPHA, TARGET_N, MOD) = 219493139, "problem 657");
+    finishTests("problem_657");
+  end func;

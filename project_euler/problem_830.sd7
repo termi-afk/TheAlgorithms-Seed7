@@ -1,0 +1,226 @@
+(********************************************************************)
+(*  Binomials and Powers                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_830      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: POWER is 3;
+const array integer: PRIMES is [] (83, 89, 97);
+
+(* Modular exponentiation; m < 10^6 so products fit into 64 bits. *)
+const func integer: powMod (in integer: base0, in integer: exp0,
+    in integer: m) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base0 mod m;
+    e := exp0;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := (r * b) mod m;
+      end if;
+      b := (b * b) mod m;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: modInv (in integer: a0, in integer: m) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: x0 is 1;
+    var integer: x1 is 0;
+    var integer: q is 0;
+    var integer: t is 0;
+  begin
+    a := a0 mod m;
+    b := m;
+    x0 := 1;
+    x1 := 0;
+    while b <> 0 do
+      q := a div b;
+      t := a - q * b;
+      a := b;
+      b := t;
+      t := x0 - q * x1;
+      x0 := x1;
+      x1 := t;
+    end while;
+    x := x0 mod m;
+    if x < 0 then
+      x +:= m;
+    end if;
+  end func;
+
+(* p-adic valuation of x; a large sentinel for x = 0. *)
+const func integer: vp (in integer: x0, in integer: p) is func
+  result
+    var integer: c is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := x0;
+    if x = 0 then
+      c := 1000000000000000000;
+    else
+      while x mod p = 0 do
+        x := x div p;
+        incr(c);
+      end while;
+    end if;
+  end func;
+
+(* Largest J with v_p(n * (n-1) * ... * (n-J+1)) < a. *)
+const func integer: maxJBefore (in integer: n, in integer: p,
+    in integer: a) is func
+  result
+    var integer: jj is 0;
+  local
+    var integer: v is 0;
+    var integer: j is 0;
+    var boolean: done is FALSE;
+  begin
+    if n <= 0 then
+      jj := 0;
+    else
+      v := 0;
+      j := 0;
+      while not done do
+        if v >= a then
+          jj := j - 1;
+          done := TRUE;
+        else
+          incr(j);
+          if j > n then
+            jj := n;
+            done := TRUE;
+          else
+            v +:= vp(n - j + 1, p);
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(* F[j] = forward difference Delta^j of i -> i^n at 0, for j = 0..J. *)
+const func array integer: forwardDifferences (in integer: n,
+    in integer: J, in integer: m) is func
+  result
+    var array integer: F is 0 times 0;
+  local
+    var array integer: arr is 0 times 0;
+    var integer: j is 0;
+    var integer: i is 0;
+  begin
+    F := (J + 1) times 0;
+    arr := (J + 1) times 0;
+    if n = 0 then
+      for i range 0 to J do
+        arr[i + 1] := 1 mod m;
+      end for;
+    else
+      arr[1] := 0;
+      for i range 1 to J do
+        arr[i + 1] := powMod(i, n, m);
+      end for;
+    end if;
+    for j range 0 to J do
+      F[j + 1] := arr[1];
+      for i range 0 to J - j - 1 do
+        arr[i + 1] := (arr[i + 2] - arr[i + 1]) mod m;
+      end for;
+    end for;
+  end func;
+
+(* [C(n,0), ..., C(n,J)] modulo m, using exact big integer updates. *)
+const func array integer: binomPrefix (in integer: n, in integer: J,
+    in integer: m) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var bigInteger: c is 1_;
+    var integer: j is 0;
+  begin
+    res := (J + 1) times 0;
+    res[1] := 1 mod m;
+    for j range 1 to J do
+      c := c * bigInteger(n - j + 1) div bigInteger(j);
+      res[j + 1] := integer(c mod bigInteger(m));
+    end for;
+  end func;
+
+const func integer: solveModPrimePower (in integer: n, in integer: p,
+    in integer: a) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: m is 0;
+    var integer: J is 0;
+    var array integer: fs is 0 times 0;
+    var array integer: choose is 0 times 0;
+    var integer: cur is 0;
+    var integer: inv2 is 0;
+    var integer: j is 0;
+  begin
+    m := p ** a;
+    if n = 0 then
+      res := 1 mod m;
+    else
+      J := maxJBefore(n, p, a);
+      if J > n then
+        J := n;
+      end if;
+      fs := forwardDifferences(n, J, m);
+      choose := binomPrefix(n, J, m);
+      cur := powMod(2, n, m);
+      inv2 := modInv(2, m);
+      res := 0;
+      for j range 0 to J do
+        res := (res + ((choose[j + 1] * fs[j + 1]) mod m) * cur) mod m;
+        cur := (cur * inv2) mod m;
+      end for;
+    end if;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: ans is 0;
+  local
+    var array integer: mods is 3 times 0;
+    var array integer: residues is 3 times 0;
+    var integer: i is 0;
+    var bigInteger: M is 1_;
+    var bigInteger: x is 0_;
+    var bigInteger: Mi is 0_;
+    var bigInteger: inv is 0_;
+  begin
+    for i range 1 to 3 do
+      mods[i] := PRIMES[i] ** POWER;
+      M := M * bigInteger(mods[i]);
+    end for;
+    for i range 1 to 3 do
+      residues[i] := solveModPrimePower(n, PRIMES[i], POWER);
+    end for;
+    x := 0_;
+    for i range 1 to 3 do
+      Mi := M div bigInteger(mods[i]);
+      inv := bigInteger(modInv(integer(Mi mod bigInteger(mods[i])), mods[i]));
+      x := (x + bigInteger(residues[i]) * Mi * inv) mod M;
+    end for;
+    ans := integer(x);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10) = 142469423360, "S(10)");
+    check(solve(1000000000000000000) = 254179446930484376, "problem 830");
+    finishTests("problem_830");
+  end func;

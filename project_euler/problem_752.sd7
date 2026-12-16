@@ -1,0 +1,271 @@
+(********************************************************************)
+(*  Powers of 1 + sqrt(7)                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_752      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    result := x;
+  end func;
+
+(*  Smallest prime factor sieve (linear sieve).                     *)
+const proc: buildSpf (in integer: limit, inout array integer: spf,
+                      inout array integer: primes) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: value is 0;
+    var boolean: stopped is FALSE;
+  begin
+    spf := (limit + 1) times 0;
+    primes := 0 times 0;
+    for i range 2 to limit do
+      if spf[i] = 0 then
+        spf[i] := i;
+        primes &:= i;
+      end if;
+      j := 1;
+      stopped := FALSE;
+      while j <= length(primes) and not stopped do
+        p := primes[j];
+        value := i * p;
+        if value > limit or p > spf[i] then
+          stopped := TRUE;
+        else
+          spf[value] := p;
+        end if;
+        incr(j);
+      end while;
+    end for;
+  end func;
+
+const proc: uniquePrimeFactors (in integer: n, in array integer: spf,
+                                 inout array integer: factors) is func
+  local
+    var integer: remaining is 0;
+    var integer: p is 0;
+  begin
+    remaining := n;
+    while remaining > 1 do
+      p := spf[remaining];
+      factors &:= p;
+      while remaining mod p = 0 do
+        remaining := remaining div p;
+      end while;
+    end while;
+  end func;
+
+(*  TRUE iff (1 + sqrt(7))^exponent = 1 (mod modulus).              *)
+const func boolean: isIdentity (in integer: exponent, in integer: modulus) is func
+  result
+    var boolean: result is FALSE;
+  local
+    var integer: ra is 1;
+    var integer: rb is 0;
+    var integer: ba is 1;
+    var integer: bb is 1;
+    var integer: e is 0;
+    var integer: na is 0;
+    var integer: nb is 0;
+  begin
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        na := (ba * ra + 7 * bb * rb) mod modulus;
+        nb := (ba * rb + bb * ra) mod modulus;
+        ra := na;
+        rb := nb;
+      end if;
+      na := (ba * ba + 7 * bb * bb) mod modulus;
+      nb := (2 * ba * bb) mod modulus;
+      ba := na;
+      bb := nb;
+      e := e div 2;
+    end while;
+    result := ra = 1 and rb = 0;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: primeOrder (in integer: p, in array integer: spf) is func
+  result
+    var integer: order is 0;
+  local
+    var array integer: factors is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: q is 0;
+    var boolean: seen is FALSE;
+  begin
+    if p = 7 then
+      order := 7;
+    else
+      if powMod(7, (p - 1) div 2, p) = 1 then
+        order := p - 1;
+        uniquePrimeFactors(p - 1, spf, factors);
+      else
+        order := (p - 1) * (p + 1);
+        uniquePrimeFactors(p - 1, spf, factors);
+        uniquePrimeFactors(p + 1, spf, factors);
+      end if;
+      for i range 1 to length(factors) do
+        q := factors[i];
+        seen := FALSE;
+        for j range 1 to i - 1 do
+          if factors[j] = q then
+            seen := TRUE;
+          end if;
+        end for;
+        if not seen then
+          while order mod q = 0 and isIdentity(order div q, p) do
+            order := order div q;
+          end while;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: buildPrimePowerOrders (in integer: limit, in array integer: spf,
+                                   in array integer: primes,
+                                   inout array integer: orders) is func
+  local
+    var integer: p is 0;
+    var integer: order is 0;
+    var integer: primePower is 0;
+    var integer: liftedOrder is 0;
+  begin
+    orders := (limit + 1) times 0;
+    for p range primes do
+      if p <= limit and p >= 5 then
+        order := primeOrder(p, spf);
+        primePower := p;
+        liftedOrder := order;
+        orders[primePower] := liftedOrder;
+        while primePower * p <= limit do
+          primePower *:= p;
+          if not isIdentity(liftedOrder, primePower) then
+            liftedOrder *:= p;
+          end if;
+          orders[primePower] := liftedOrder;
+        end while;
+      end if;
+    end for;
+  end func;
+
+(*  g(n) for a single n.                                           *)
+const func integer: gValue (in integer: n) is func
+  result
+    var integer: value is 1;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var array integer: orders is 0 times 0;
+    var integer: remaining is 0;
+    var integer: p is 0;
+    var integer: primePower is 0;
+    var integer: componentOrder is 0;
+  begin
+    if n mod 2 = 0 or n mod 3 = 0 then
+      value := 0;
+    else
+      buildSpf(n + 1, spf, primes);
+      buildPrimePowerOrders(n, spf, primes, orders);
+      remaining := n;
+      while remaining > 1 do
+        p := spf[remaining];
+        primePower := 1;
+        while remaining mod p = 0 do
+          remaining := remaining div p;
+          primePower *:= p;
+        end while;
+        componentOrder := orders[primePower];
+        value := (value div gcdInt(value, componentOrder)) * componentOrder;
+      end while;
+    end if;
+  end func;
+
+(*  G(N).                                                          *)
+const func integer: bigG (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var array integer: orders is 0 times 0;
+    var array integer: values is 0 times 0;
+    var integer: n is 0;
+    var integer: p is 0;
+    var integer: remaining is 0;
+    var integer: primePower is 0;
+    var integer: previous is 0;
+    var integer: componentOrder is 0;
+    var integer: value is 0;
+  begin
+    buildSpf(limit + 1, spf, primes);
+    buildPrimePowerOrders(limit, spf, primes, orders);
+    values := (limit + 1) times 0;
+    for n range 2 to limit do
+      if n mod 2 <> 0 and n mod 3 <> 0 then
+        p := spf[n];
+        remaining := n;
+        primePower := 1;
+        while remaining mod p = 0 do
+          remaining := remaining div p;
+          primePower *:= p;
+        end while;
+        if remaining > 1 then
+          previous := values[remaining];
+        else
+          previous := 1;
+        end if;
+        componentOrder := orders[primePower];
+        value := (previous div gcdInt(previous, componentOrder)) * componentOrder;
+        values[n] := value;
+        total +:= value;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(gValue(3) = 0, "g(3) = 0");
+    check(gValue(5) = 12, "g(5) = 12");
+    check(bigG(100) = 28891, "G(10^2)");
+    check(bigG(1000) = 13131583, "G(10^3)");
+    check(bigG(1000000) = 5610899769745488, "problem 752");
+    finishTests("problem_752");
+  end func;

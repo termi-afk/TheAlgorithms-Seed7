@@ -1,0 +1,337 @@
+(********************************************************************)
+(*  Solving I-equations                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_674      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "osfiles.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+
+(* Node storage: nodeVar > 0 marks a variable node, otherwise an I node. *)
+var array integer: nodeVar is 0 times 0;
+var array integer: nodeLeft is 0 times 0;
+var array integer: nodeRight is 0 times 0;
+var array integer: evalVal is 0 times 0;
+var array integer: evalStamp is 0 times 0;
+var array integer: occSeen is 0 times 0;
+
+const integer: MAX_VARS is 3000;
+var array integer: subst is 3000 times 0;
+var array integer: substStamp is 3000 times 0;
+var integer: curStamp is 0;
+var integer: curEvalStamp is 0;
+var integer: occStamp is 0;
+var integer: nextVarId is 0;
+var array integer: varMap is 19683 times 0;
+
+const integer: STACK_SIZE is 10000;
+var array integer: uniStackA is 10000 times 0;
+var array integer: uniStackB is 10000 times 0;
+var array integer: occStack is 10000 times 0;
+
+const func integer: addVarNode (in string: name) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: code is 0;
+    var integer: factor is 1;
+    var integer: i is 1;
+    var integer: vid is 0;
+  begin
+    code := 0;
+    factor := 1;
+    for i range 1 to length(name) do
+      code +:= (ord(name[i]) - ord('a') + 1) * factor;
+      factor *:= 27;
+    end for;
+    vid := varMap[code];
+    if vid = 0 then
+      incr(nextVarId);
+      vid := nextVarId;
+      varMap[code] := vid;
+    end if;
+    nodeVar &:= [] (vid);
+    nodeLeft &:= [] (0);
+    nodeRight &:= [] (0);
+    evalVal &:= [] (0);
+    evalStamp &:= [] (0);
+    occSeen &:= [] (0);
+    node := length(nodeVar);
+  end func;
+
+const func integer: addINode (in integer: left, in integer: right) is func
+  result
+    var integer: node is 0;
+  begin
+    nodeVar &:= [] (0);
+    nodeLeft &:= [] (left);
+    nodeRight &:= [] (right);
+    evalVal &:= [] (0);
+    evalStamp &:= [] (0);
+    occSeen &:= [] (0);
+    node := length(nodeVar);
+  end func;
+
+const func integer: parseTerm (in string: s, inout integer: pos) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: left is 0;
+    var integer: right is 0;
+    var string: name is "";
+  begin
+    if pos <= length(s) and s[pos] = 'I' then
+      if pos + 1 > length(s) or s[pos + 1] <> '(' then
+        raise RANGE_ERROR;
+      end if;
+      pos +:= 2;
+      left := parseTerm(s, pos);
+      if pos > length(s) or s[pos] <> ',' then
+        raise RANGE_ERROR;
+      end if;
+      incr(pos);
+      right := parseTerm(s, pos);
+      if pos > length(s) or s[pos] <> ')' then
+        raise RANGE_ERROR;
+      end if;
+      incr(pos);
+      node := addINode(left, right);
+    else
+      name := "";
+      while pos <= length(s) and s[pos] >= 'a' and s[pos] <= 'z' do
+        name &:= str(s[pos]);
+        incr(pos);
+      end while;
+      if length(name) = 0 then
+        raise RANGE_ERROR;
+      end if;
+      node := addVarNode(name);
+    end if;
+  end func;
+
+const func integer: parseString (in string: s) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: pos is 1;
+  begin
+    root := parseTerm(s, pos);
+    if pos <> length(s) + 1 then
+      raise RANGE_ERROR;
+    end if;
+  end func;
+
+const func integer: deref (in integer: term) is func
+  result
+    var integer: cur is 0;
+  local
+    var integer: v is 0;
+    var integer: old is 0;
+    var integer: t is 0;
+  begin
+    cur := term;
+    v := nodeVar[cur];
+    while v > 0 and substStamp[v] = curStamp do
+      cur := subst[v];
+      v := nodeVar[cur];
+    end while;
+    (* Light path compression. *)
+    t := term;
+    while t <> cur do
+      v := nodeVar[t];
+      old := subst[v];
+      subst[v] := cur;
+      t := old;
+    end while;
+  end func;
+
+const proc: setSubst (in integer: v, in integer: term) is func
+  begin
+    subst[v] := term;
+    substStamp[v] := curStamp;
+  end func;
+
+const func boolean: occurs (in integer: vId, in integer: term) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: top is 0;
+    var integer: cur is 0;
+    var integer: v is 0;
+  begin
+    incr(occStamp);
+    occStack[1] := term;
+    top := 1;
+    while top > 0 and not found do
+      cur := deref(occStack[top]);
+      decr(top);
+      v := nodeVar[cur];
+      if v > 0 then
+        if v = vId then
+          found := TRUE;
+        end if;
+      elsif occSeen[cur] <> occStamp then
+        occSeen[cur] := occStamp;
+        if nodeLeft[cur] > 0 then
+          incr(top);
+          occStack[top] := nodeLeft[cur];
+          incr(top);
+          occStack[top] := nodeRight[cur];
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func boolean: unify (in integer: t1, in integer: t2) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var integer: top is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: va is 0;
+    var integer: vb is 0;
+  begin
+    uniStackA[1] := t1;
+    uniStackB[1] := t2;
+    top := 1;
+    while top > 0 and ok do
+      a := deref(uniStackA[top]);
+      b := deref(uniStackB[top]);
+      decr(top);
+      if a <> b then
+        va := nodeVar[a];
+        vb := nodeVar[b];
+        if va > 0 then
+          if vb = 0 or va <> vb then
+            if occurs(va, b) then
+              ok := FALSE;
+            else
+              setSubst(va, b);
+            end if;
+          end if;
+        elsif vb > 0 then
+          if occurs(vb, a) then
+            ok := FALSE;
+          else
+            setSubst(vb, a);
+          end if;
+        elsif nodeLeft[a] > 0 and nodeLeft[b] > 0 then
+          incr(top);
+          uniStackA[top] := nodeLeft[a];
+          uniStackB[top] := nodeLeft[b];
+          incr(top);
+          uniStackA[top] := nodeRight[a];
+          uniStackB[top] := nodeRight[b];
+        else
+          ok := FALSE;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: evalNode (in integer: term) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: cur is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: s is 0;
+  begin
+    cur := deref(term);
+    if nodeVar[cur] > 0 then
+      value := 0;
+    elsif evalStamp[cur] = curEvalStamp then
+      value := evalVal[cur];
+    else
+      x := evalNode(nodeLeft[cur]);
+      y := evalNode(nodeRight[cur]);
+      s := (1 + x + y) mod MOD;
+      value := (s * s + y - x) mod MOD;
+      if value < 0 then
+        value +:= MOD;
+      end if;
+      evalStamp[cur] := curEvalStamp;
+      evalVal[cur] := value;
+    end if;
+  end func;
+
+const func integer: leastSimultaneous (in integer: t1, in integer: t2) is func
+  result
+    var integer: value is 0;
+  begin
+    incr(curStamp);
+    if unify(t1, t2) then
+      incr(curEvalStamp);
+      value := evalNode(t1);
+    end if;
+  end func;
+
+const proc: runAsserts is func
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: ab is 0;
+    var integer: ac is 0;
+    var integer: bc is 0;
+  begin
+    a := parseString("I(x,I(z,t))");
+    b := parseString("I(I(y,z),y)");
+    c := parseString("I(I(x,z),y)");
+    ab := leastSimultaneous(a, b);
+    ac := leastSimultaneous(a, c);
+    bc := leastSimultaneous(b, c);
+    check(ab = 23, "I-equation ab = 23");
+    check(ac = 0, "I-equation ac = 0");
+    check(ab + ac + bc = 26, "I-equation total = 26");
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+  local
+    var file: f is STD_NULL;
+    var string: line is "";
+    var array string: lines is 0 times "";
+    var array integer: roots is 0 times 0;
+    var integer: i is 1;
+    var integer: j is 2;
+    var integer: ti is 0;
+    var integer: value is 0;
+  begin
+    f := open("data/0674_i_expressions.txt", "r");
+    while not eof(f) do
+      line := trim(getln(f));
+      if length(line) > 0 then
+        lines &:= [] (line);
+      end if;
+    end while;
+    close(f);
+
+    for i range 1 to length(lines) do
+      roots &:= [] (parseString(lines[i]));
+    end for;
+
+    for i range 1 to length(roots) do
+      ti := roots[i];
+      for j range i + 1 to length(roots) do
+        incr(curStamp);
+        if unify(ti, roots[j]) then
+          incr(curEvalStamp);
+          value := evalNode(ti);
+          total := (total + value) mod MOD;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    runAsserts;
+    check(solve = 416678753, "problem 674");
+    finishTests("problem_674");
+  end func;

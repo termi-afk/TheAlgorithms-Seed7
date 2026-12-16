@@ -1,0 +1,125 @@
+(********************************************************************)
+(*  Three Similar Triangles                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_299      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    result := x;
+  end func;
+
+const proc: countIncenterNode (in integer: a, in integer: b,
+    in integer: c, in integer: target, inout integer: total) is func
+  local
+    var integer: s is 0;
+    var integer: a1 is 0;
+    var integer: b1 is 0;
+    var integer: c1 is 0;
+    var integer: a2 is 0;
+    var integer: b2 is 0;
+    var integer: c2 is 0;
+    var integer: a3 is 0;
+    var integer: b3 is 0;
+    var integer: c3 is 0;
+  begin
+    s := a + b;
+    if s <= target then
+      total +:= target div s;
+
+      a1 := a - 2 * b + 2 * c;
+      b1 := 2 * a - b + 2 * c;
+      c1 := 2 * a - 2 * b + 3 * c;
+
+      a2 := a + 2 * b + 2 * c;
+      b2 := 2 * a + b + 2 * c;
+      c2 := 2 * a + 2 * b + 3 * c;
+
+      a3 := -a + 2 * b + 2 * c;
+      b3 := -2 * a + b + 2 * c;
+      c3 := -2 * a + 2 * b + 3 * c;
+
+      countIncenterNode(a1, b1, c1, target, total);
+      countIncenterNode(a2, b2, c2, target, total);
+      countIncenterNode(a3, b3, c3, target, total);
+    end if;
+  end func;
+
+const func integer: countIncenter (in integer: limit) is func
+  result
+    var integer: total is 0;
+  begin
+    countIncenterNode(3, 4, 5, limit - 1, total);
+    total *:= 2;
+  end func;
+
+const func integer: countParallel (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: maxB is 0;
+    var integer: umax is 0;
+    var integer: disc is 0;
+    var integer: vMax is 0;
+    var integer: uu is 0;
+    var integer: baseB is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+  begin
+    maxB := (limit - 1) div 2;
+    umax := sqrt(2 * maxB) + 1;
+    for u range 1 to umax step 2 do
+      disc := 2 * maxB - u * u;
+      if disc >= 0 then
+        vMax := (sqrt(disc) - u) div 2;
+        if vMax >= 1 then
+          uu := u * u;
+          for v range 1 to vMax do
+            if gcdInt(u, v) = 1 then
+              baseB := uu + 2 * v * v + 2 * u * v;
+              total +:= maxB div baseB;
+            end if;
+          end for;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := countIncenter(limit) + countParallel(limit);
+  end func;
+
+const proc: main is func
+  local
+    var integer: b is 3;
+    var integer: d is 4;
+    var integer: s is 0;
+    var integer: a is 0;
+  begin
+    s := sqrt(b * b + d * d);
+    a := b + d - s;
+    check(s = 5, "example 3-4-5 right triangle");
+    check(a = 2 and a div 2 = 1, "example P=(1,1)");
+    check(solve(100) = 92, "example solve(100)");
+    check(solve(100000) = 320471, "example solve(100000)");
+    check(solve(100000000) = 549936643, "problem 299");
+    finishTests("problem_299");
+  end func;

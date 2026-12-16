@@ -1,0 +1,141 @@
+(********************************************************************)
+(*  Retractions C                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_447      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: INV2 is 500000004;
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  begin
+    if n > 0 then
+      root := trunc(sqrt(float(n)));
+      while (root + 1) * (root + 1) <= n do
+        root +:= 1;
+      end while;
+      while root * root > n do
+        root -:= 1;
+      end while;
+    end if;
+  end func;
+
+(*  Sum_{m <= x} sigma(m) modulo MOD, where sigma is the divisor sum.  *)
+const func integer: sigmaSummatory (in integer: x) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: s is 0;
+    var integer: qlim is 0;
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: term is 0;
+  begin
+    if x > 0 then
+      s := isqrt(x);
+      for i range 1 to s do
+        q := x div i;
+        term := (((q mod MOD) * ((q + 1) mod MOD)) mod MOD * INV2) mod MOD;
+        total := (total + term) mod MOD;
+      end for;
+      qlim := x div (s + 1);
+      for i range 1 to qlim do
+        q := x div i;
+        term := ((i mod MOD) * ((q - s) mod MOD)) mod MOD;
+        total := (total + term) mod MOD;
+      end for;
+    end if;
+  end func;
+
+(*  F(N) = sum_{n=2..N} (sigma*(n) - n) modulo MOD.                     *)
+(*  sigma* = (1 * id) * h, with h(k^2) = mu(k)*k, hence               *)
+(*  sum_{n<=N} sigma*(n) = sum_{k<=sqrt(N)} mu(k)*k * sum_{m<=N/k^2} sigma(m). *)
+const func integer: solution (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: limit is 0;
+    var integer: sqrtN is 0;
+    var array integer: mu is [0 .. 0] times 0;
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+    var integer: idxP is 0;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: k is 0;
+    var integer: r is 0;
+    var integer: q is 0;
+    var integer: j is 0;
+    var integer: blk is 0;
+    var integer: term is 0;
+    var integer: triangular is 0;
+  begin
+    if n >= 2 then
+      limit := isqrt(n);
+      mu := [0 .. limit] times 0;
+      composite := [0 .. limit] times FALSE;
+      mu[1] := 1;
+      for i range 2 to limit do
+        if not composite[i] then
+          primes &:= i;
+          mu[i] := -1;
+        end if;
+        idxP := 1;
+        while idxP <= length(primes) do
+          p := primes[idxP];
+          ip := i * p;
+          if ip > limit then
+            idxP := length(primes) + 1;
+          else
+            composite[ip] := TRUE;
+            if i mod p = 0 then
+              mu[ip] := 0;
+              idxP := length(primes) + 1;
+            else
+              mu[ip] := -mu[i];
+              idxP +:= 1;
+            end if;
+          end if;
+        end while;
+      end for;
+
+      k := 1;
+      while k <= limit do
+        q := n div (k * k);
+        r := isqrt(n div q);
+        if r > limit then
+          r := limit;
+        end if;
+        blk := 0;
+        for j range k to r do
+          if mu[j] <> 0 then
+            blk +:= mu[j] * j;
+          end if;
+        end for;
+        if blk <> 0 then
+          term := ((blk mod MOD) * sigmaSummatory(q)) mod MOD;
+          answer := (answer + term) mod MOD;
+        end if;
+        k := r + 1;
+      end while;
+
+      triangular := (((n mod MOD) * ((n + 1) mod MOD)) mod MOD * INV2) mod MOD;
+      answer := (answer - triangular) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(10) = 21, "F(10)");
+    check(solution(10000000) = 638042271, "F(10^7) mod 1000000007");
+    check(solution(100000000000000) = 530553372, "problem 447");
+    finishTests("problem_447");
+  end func;

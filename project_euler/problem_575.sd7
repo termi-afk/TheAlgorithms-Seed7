@@ -1,0 +1,145 @@
+(********************************************************************)
+(*  Wandering Robots                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_575      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const proc: countSquaresByClass (in integer: n, inout integer: interior,
+                                inout integer: edge, inout integer: corner) is func
+  local
+    var integer: s is 1;
+    var integer: x is 0;
+    var integer: r is 0;
+    var integer: c is 0;
+    var boolean: tb is FALSE;
+    var boolean: lr is FALSE;
+  begin
+    interior := 0;
+    edge := 0;
+    corner := 0;
+    for s range 1 to n do
+      x := s * s;
+      r := (x - 1) div n + 1;
+      c := (x - 1) mod n + 1;
+      tb := r = 1 or r = n;
+      lr := c = 1 or c = n;
+      if tb and lr then
+        incr(corner);
+      elsif tb or lr then
+        incr(edge);
+      else
+        incr(interior);
+      end if;
+    end for;
+  end func;
+
+const proc: stationaryProb (in integer: n, in integer: rule,
+                            inout integer: num, inout integer: den) is func
+  local
+    var integer: sqI is 0;
+    var integer: sqE is 0;
+    var integer: sqC is 0;
+    var integer: wI is 0;
+    var integer: wE is 0;
+    var integer: wC is 0;
+    var integer: totalWeight is 0;
+    var integer: squareWeight is 0;
+    var integer: g is 0;
+  begin
+    countSquaresByClass(n, sqI, sqE, sqC);
+    if rule = 1 then
+      wI := 5;
+      wE := 4;
+      wC := 3;
+    else
+      wI := 4;
+      wE := 3;
+      wC := 2;
+    end if;
+    totalWeight := wI * (n - 2) * (n - 2) + wE * 4 * (n - 2) + wC * 4;
+    squareWeight := sqI * wI + sqE * wE + sqC * wC;
+    g := gcdInt(squareWeight, totalWeight);
+    num := squareWeight div g;
+    den := totalWeight div g;
+  end func;
+
+const func string: solve575 (in integer: n) is func
+  result
+    var string: answer is "";
+  local
+    var integer: n1 is 0;
+    var integer: d1 is 0;
+    var integer: n2 is 0;
+    var integer: d2 is 0;
+    var integer: snum is 0;
+    var integer: sden is 0;
+    var integer: g is 0;
+    var integer: pnum is 0;
+    var integer: pden is 0;
+    var integer: scale is 1;
+    var integer: scaled is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: intPart is 0;
+    var integer: fracPart is 0;
+    var string: fracStr is "";
+    var integer: i is 0;
+  begin
+    stationaryProb(n, 1, n1, d1);
+    stationaryProb(n, 2, n2, d2);
+    snum := n1 * d2 + n2 * d1;
+    sden := d1 * d2;
+    g := gcdInt(snum, sden);
+    snum := snum div g;
+    sden := sden div g;
+    (* divide by 2 *)
+    sden := sden * 2;
+    g := gcdInt(snum, sden);
+    pnum := snum div g;
+    pden := sden div g;
+
+    (* format with 12 decimal places, round half up *)
+    for i range 1 to 12 do
+      scale *:= 10;
+    end for;
+    scaled := pnum * scale;
+    q := scaled div pden;
+    r := scaled mod pden;
+    if 2 * r >= pden then
+      incr(q);
+    end if;
+    intPart := q div scale;
+    fracPart := q mod scale;
+    fracStr := str(fracPart);
+    while length(fracStr) < 12 do
+      fracStr := "0" & fracStr;
+    end while;
+    answer := str(intPart) & "." & fracStr;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve575(5) = "0.177976190476", "example 5x5");
+    check(solve575(1000) = "0.000989640561", "problem 575");
+    finishTests("problem_575");
+  end func;

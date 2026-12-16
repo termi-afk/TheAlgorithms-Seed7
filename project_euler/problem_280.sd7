@@ -1,0 +1,177 @@
+(********************************************************************)
+(*  Ant and Seeds                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_280     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: GRID_SIZE is 5;
+const integer: HASH_COUNT is 51200;
+
+const func integer: makeHash (in integer: x, in integer: y,
+    in integer: carries, in integer: seedsTop,
+    in integer: seedsBottom) is func
+  result
+    var integer: hashValue is 0;
+  begin
+    hashValue := carries;
+    hashValue := (hashValue << GRID_SIZE) + seedsTop;
+    hashValue := (hashValue << GRID_SIZE) + seedsBottom;
+    hashValue := hashValue * GRID_SIZE + x;
+    hashValue := hashValue * GRID_SIZE + y;
+  end func;
+
+const func float: solution (in integer: seedsToMove) is func
+  result
+    var float: expected is 0.0;
+  local
+    var array float: last is 0 times 0.0;
+    var array float: nextProbs is 0 times 0.0;
+    var array integer: pop is 0 times 0;
+    var integer: allBits is 31;
+    var integer: initialX is 2;
+    var integer: initialY is 2;
+    var integer: initialHash is 0;
+    var integer: iteration is 1;
+    var integer: index is 1;
+    var integer: hashValue is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: carries is 0;
+    var integer: seedsTop is 0;
+    var integer: seedsBottom is 0;
+    var integer: q is 0;
+    var integer: mask is 0;
+    var integer: count is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var integer: ccarries is 0;
+    var integer: ctop is 0;
+    var integer: cbottom is 0;
+    var integer: moves is 0;
+    var integer: candidate is 0;
+    var boolean: ok is FALSE;
+    var boolean: finished is FALSE;
+    var float: probability is 0.0;
+    var float: contribution is 0.0;
+    var float: add is 0.0;
+  begin
+    pop := 32 times 0;
+    for mask range 0 to allBits do
+      count := 0;
+      q := mask;
+      while q > 0 do
+        count +:= q mod 2;
+        q := q div 2;
+      end while;
+      pop[mask + 1] := count;
+    end for;
+
+    initialHash := makeHash(initialX, initialY, 0, 0, allBits);
+
+    last := HASH_COUNT times 0.0;
+    last[initialHash + 1] := 1.0;
+
+    while not finished do
+      nextProbs := HASH_COUNT times 0.0;
+      add := 0.0;
+      for index range 1 to HASH_COUNT do
+        probability := last[index];
+        if probability <> 0.0 then
+          hashValue := index - 1;
+          y := hashValue mod GRID_SIZE;
+          q := hashValue div GRID_SIZE;
+          x := q mod GRID_SIZE;
+          q := q div GRID_SIZE;
+          seedsBottom := q mod 32;
+          q := q div 32;
+          seedsTop := q mod 32;
+          q := q div 32;
+          carries := q;
+          if not (pop[seedsTop + 1] = seedsToMove and carries = 0) then
+            moves := 4;
+            if x = 0 then
+              decr(moves);
+            end if;
+            if x = GRID_SIZE - 1 then
+              decr(moves);
+            end if;
+            if y = 0 then
+              decr(moves);
+            end if;
+            if y = GRID_SIZE - 1 then
+              decr(moves);
+            end if;
+            for candidate range 1 to 4 do
+              cx := x;
+              cy := y;
+              ok := TRUE;
+              if candidate = 1 then
+                if y = 0 then
+                  ok := FALSE;
+                else
+                  cy := y - 1;
+                end if;
+              elsif candidate = 2 then
+                if y = GRID_SIZE - 1 then
+                  ok := FALSE;
+                else
+                  cy := y + 1;
+                end if;
+              elsif candidate = 3 then
+                if x = 0 then
+                  ok := FALSE;
+                else
+                  cx := x - 1;
+                end if;
+              else
+                if x = GRID_SIZE - 1 then
+                  ok := FALSE;
+                else
+                  cx := x + 1;
+                end if;
+              end if;
+              if ok then
+                ccarries := carries;
+                ctop := seedsTop;
+                cbottom := seedsBottom;
+                if ccarries = 1 and cy = 0 and
+                    (ctop div (1 << cx)) mod 2 = 0 then
+                  ccarries := 0;
+                  ctop := ctop + (1 << cx);
+                end if;
+                if ccarries = 0 and cy = GRID_SIZE - 1 and
+                    (cbottom div (1 << cx)) mod 2 = 1 then
+                  ccarries := 1;
+                  cbottom := cbottom - (1 << cx);
+                end if;
+                hashValue := makeHash(cx, cy, ccarries, ctop, cbottom);
+                contribution := probability / float(moves);
+                nextProbs[hashValue + 1] +:= contribution;
+                if cy = 0 and pop[ctop + 1] = seedsToMove and
+                    ccarries = 0 then
+                  add +:= contribution;
+                end if;
+              end if;
+            end for;
+          end if;
+        end if;
+      end for;
+      last := nextProbs;
+      add *:= float(iteration);
+      expected +:= add;
+      if add < 1.0e-10 and expected > 1.0 then
+        finished := TRUE;
+      else
+        incr(iteration);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(solution(5) - 430.088247) < 1.0e-6, "problem 280");
+    finishTests("problem_280");
+  end func;

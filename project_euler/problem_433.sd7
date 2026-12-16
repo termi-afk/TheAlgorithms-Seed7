@@ -1,0 +1,247 @@
+(********************************************************************)
+(*  Steps in Euclid's Algorithm                                     *)
+(*  Ported from D:/code/_pe_ref/solvers/433.py                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: isqrtInt (in integer: n) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: next is 0;
+  begin
+    if n > 0 then
+      r := n;
+      next := (r + n div r) div 2;
+      while next < r do
+        r := next;
+        next := (r + n div r) div 2;
+      end while;
+    end if;
+  end func;
+
+const func integer: floorDiv (in integer: a, in integer: b) is func
+  result
+    var integer: r is 0;
+  begin
+    if a >= 0 then
+      r := a div b;
+    else
+      r := -(((-a) + b - 1) div b);
+    end if;
+  end func;
+
+const func integer: euclidSteps (in integer: x0, in integer: y0) is func
+  result
+    var integer: steps is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: r is 0;
+  begin
+    x := x0;
+    y := y0;
+    while y <> 0 do
+      r := x mod y;
+      x := y;
+      y := r;
+      incr(steps);
+    end while;
+  end func;
+
+const proc: floorSumPair (in integer: p0, in integer: q0, in integer: m0,
+    in integer: s10, in integer: s20,
+    inout integer: sum1, inout integer: sum2) is func
+  local
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: m is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+    var integer: sign is 1;
+    var integer: t is 0;
+    var integer: temp is 0;
+    var boolean: done is FALSE;
+  begin
+    p := p0;
+    q := q0;
+    m := m0;
+    s1 := s10;
+    s2 := s20;
+    sum1 := 0;
+    sum2 := 0;
+    while not done do
+      t := floorDiv(m, q);
+      m -:= t * q;
+      sum1 +:= sign * t * s1;
+      sum2 +:= sign * t * s2;
+
+      t := floorDiv(p, q);
+      p -:= t * q;
+      sum1 +:= sign * t * s1 * (s1 + 1) div 2;
+      sum2 +:= sign * t * s2 * (s2 + 1) div 2;
+
+      if p = 0 then
+        done := TRUE;
+      else
+        t := (p * s1 + m) div q;
+        sum1 +:= sign * s1 * t;
+        s1 := t;
+
+        t := (p * s2 + m) div q;
+        sum2 +:= sign * s2 * t;
+        s2 := t;
+
+        temp := p;
+        p := q;
+        q := temp;
+        m := -m - 1;
+        sign := -sign;
+      end if;
+    end while;
+  end func;
+
+const func integer: calcSmart (in integer: valueToUse) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: maxXY is 0;
+    var integer: result1 is 0;
+    var integer: result2 is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: vOverX is 0;
+    var integer: split is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+    var integer: b1 is 0;
+    var integer: b2 is 0;
+    var integer: tri is 0;
+  begin
+    maxXY := isqrtInt(valueToUse);
+    for x range 2 to maxXY do
+      vOverX := valueToUse div x;
+      for y range 1 to x - 1 do
+        split := valueToUse div (x + y);
+        tri := split * (split - 1) div 2;
+        result1 +:= tri;
+        s1 := vOverX - split;
+        if split <= maxXY then
+          s2 := maxXY - split;
+        else
+          s2 := 0;
+        end if;
+        floorSumPair(-x, y, valueToUse - split * x, s1, s2, b1, b2);
+        result1 +:= b1;
+        if split <= maxXY then
+          result2 +:= tri + b2;
+        else
+          result2 +:= maxXY * (maxXY - 1) div 2;
+        end if;
+      end for;
+    end for;
+    res := 2 * result1 - result2;
+  end func;
+
+const proc: buildMobiusPrefix (in integer: limit,
+    inout array integer: prefixMu) is func
+  local
+    var array integer: lp is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: v is 0;
+    var integer: running is 0;
+  begin
+    lp := (limit + 1) times 0;
+    prefixMu := (limit + 1) times 0;
+    if limit >= 1 then
+      prefixMu[1] := 1;
+    end if;
+    for i range 2 to limit do
+      if lp[i] = 0 then
+        lp[i] := i;
+        primes &:= i;
+        prefixMu[i] := -1;
+      end if;
+      j := 1;
+      while j <= length(primes) do
+        p := primes[j];
+        v := i * p;
+        if v > limit then
+          j := length(primes) + 1;
+        else
+          lp[v] := p;
+          if p = lp[i] then
+            prefixMu[v] := 0;
+            j := length(primes) + 1;
+          else
+            prefixMu[v] := -prefixMu[i];
+            incr(j);
+          end if;
+        end if;
+      end while;
+    end for;
+    running := 0;
+    for i range 1 to limit do
+      running +:= prefixMu[i];
+      prefixMu[i] := running;
+    end for;
+  end func;
+
+const func integer: computeS (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: limit is 0;
+    var array integer: prefixMu is 0 times 0;
+    var integer: m is 0;
+    var integer: result is 0;
+    var integer: l is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: muSum is 0;
+  begin
+    limit := n div 5;
+    buildMobiusPrefix(limit, prefixMu);
+    m := n div 2;
+    if n mod 2 = 0 then
+      result := (3 * m - 2) * m;
+    else
+      result := 3 * m * m + m;
+    end if;
+    l := 1;
+    while l <= limit do
+      q := n div l;
+      r := n div q;
+      if r > limit then
+        r := limit;
+      end if;
+      if l = 1 then
+        muSum := prefixMu[r];
+      else
+        muSum := prefixMu[r] - prefixMu[l - 1];
+      end if;
+      if muSum <> 0 and q > 1 then
+        result +:= 2 * muSum * calcSmart(q);
+      end if;
+      l := r + 1;
+    end while;
+    total := 2 * result + n * (n + 1) div 2;
+  end func;
+
+const proc: main is func
+  begin
+    check(euclidSteps(1, 1) = 1, "E(1,1) = 1");
+    check(euclidSteps(10, 6) = 3, "E(10,6) = 3");
+    check(euclidSteps(6, 10) = 4, "E(6,10) = 4");
+    check(computeS(1) = 1, "S(1) = 1");
+    check(computeS(10) = 221, "S(10) = 221");
+    check(computeS(100) = 39826, "S(100) = 39826");
+    check(computeS(1000) = 5893024, "S(1000) = 5893024");
+    check(computeS(5000000) = 326624372659664, "problem 433");
+    finishTests("problem_433");
+  end func;

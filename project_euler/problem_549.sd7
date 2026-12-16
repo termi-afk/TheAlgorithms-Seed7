@@ -1,0 +1,138 @@
+(********************************************************************)
+(*  Divisibility of factorials                                      *)
+(*  s(n) is the smallest m such that n divides m!, S(n) = sum s(i). *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: factorialValuation (in integer: n, in integer: p) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: value is 0;
+  begin
+    value := n;
+    while value > 0 do
+      value := value div p;
+      total +:= value;
+    end while;
+  end func;
+
+(* Smallest m with p^exponent dividing m! *)
+const func integer: primePowerThreshold (in integer: p, in integer: exponent) is func
+  result
+    var integer: threshold is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := p * exponent;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if factorialValuation(mid, p) >= exponent then
+        hi := mid;
+      else
+        lo := mid + 1;
+      end if;
+    end while;
+    threshold := lo;
+  end func;
+
+const proc: applyPrimePowers (in integer: p, in integer: limit,
+                             inout array integer: values) is func
+  local
+    var integer: power is 0;
+    var integer: exponent is 0;
+    var integer: threshold is 0;
+    var integer: multiple is 0;
+  begin
+    power := p * p;
+    exponent := 2;
+    while power <= limit do
+      threshold := primePowerThreshold(p, exponent);
+      for multiple range power to limit step power do
+        if values[multiple] < threshold then
+          values[multiple] := threshold;
+        end if;
+      end for;
+      power *:= p;
+      incr(exponent);
+    end while;
+  end func;
+
+const func integer: solveUpTo (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var array boolean: oddPrime is 0 times TRUE;
+    var array integer: values is 0 times 0;
+    var integer: idx is 1;
+    var integer: p is 3;
+    var integer: multiple is 0;
+  begin
+    oddPrime := (limit div 2 + 1) times TRUE;
+    values := (limit + 1) times 0;
+    oddPrime[1] := FALSE;
+    p := 3;
+    while p * p <= limit do
+      idx := (p + 1) div 2;
+      if oddPrime[idx] then
+        multiple := (p * p + 1) div 2;
+        while multiple <= limit div 2 + 1 do
+          oddPrime[multiple] := FALSE;
+          multiple +:= p;
+        end while;
+      end if;
+      p +:= 2;
+    end while;
+
+    for multiple range 2 to limit step 2 do
+      values[multiple] := 2;
+    end for;
+    for idx range 2 to limit div 2 + 1 do
+      if oddPrime[idx] then
+        p := 2 * idx - 1;
+        for multiple range p to limit step p do
+          values[multiple] := p;
+        end for;
+      end if;
+    end for;
+
+    applyPrimePowers(2, limit, values);
+    p := 3;
+    while p * p <= limit do
+      idx := (p + 1) div 2;
+      if oddPrime[idx] then
+        applyPrimePowers(p, limit, values);
+      end if;
+      p +:= 2;
+    end while;
+
+    for idx range 2 to limit do
+      answer +:= values[idx];
+    end for;
+  end func;
+
+(* Direct definition, used for the small statement examples. *)
+const func integer: naive (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: factorial is 1;
+  begin
+    while factorial mod n <> 0 do
+      incr(answer);
+      factorial := (factorial * answer) mod n;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(naive(10) = 5, "s(10) = 5");
+    check(naive(25) = 10, "s(25) = 10");
+    check(solveUpTo(100) = 2012, "S(100) = 2012");
+    check(solveUpTo(100000000) = 476001479068717, "problem 549");
+    finishTests("problem_549");
+  end func;

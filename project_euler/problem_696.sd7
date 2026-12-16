@@ -1,0 +1,495 @@
+(********************************************************************)
+(*  Mahjong                                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_696      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(* -------------------- automaton globals -------------------- *)
+
+var array bitset: nfaTrans is 0 times EMPTY_SET;   # 50 NFA states x 5 symbols
+var array bitset: dfaStates is 0 times EMPTY_SET;
+var array integer: dfaTrans is 0 times 0;          # dfaCount x 5
+var array integer: delta0 is 0 times 0;
+var integer: dfaCount is 0;
+var integer: boundary0 is 0;
+var integer: boundary1 is 0;
+
+(* NFA state (a, b, p) with a, b in 0..4, p in 0..1; 1-based index. *)
+const func integer: nfaIndex (in integer: a, in integer: b, in integer: p) is
+  return (a * 5 + b) * 2 + p + 1;
+
+(* Possible NFA successors for one symbol c (tile count 0..4). *)
+const func bitset: nfaNext (in integer: a, in integer: b, in integer: p,
+                            in integer: c) is func
+  result
+    var bitset: nxt is EMPTY_SET;
+  local
+    var integer: r is 0;
+    var integer: r2 is 0;
+    var integer: z is 0;
+    var integer: y is 0;
+    var integer: x is 0;
+  begin
+    if a + b <= c then
+      r := c - (a + b);
+      for z range 0 to 1 - p do
+        if 2 * z <= r then
+          r2 := r - 2 * z;
+          for y range 0 to 1 do
+            if 3 * y <= r2 then
+              x := r2 - 3 * y;
+              if x >= 0 and x <= 4 then
+                incl(nxt, nfaIndex(x, a, p + z - p * z));
+              end if;
+            end if;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: buildDfa is func
+  local
+    var bitset: init is EMPTY_SET;
+    var bitset: curSet is EMPTY_SET;
+    var bitset: nxtSet is EMPTY_SET;
+    var bitset: single is EMPTY_SET;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: p is 0;
+    var integer: si is 0;
+    var integer: c is 0;
+    var integer: j is 0;
+    var integer: found is 0;
+  begin
+    nfaTrans := (50 * 5) times EMPTY_SET;
+    for a range 0 to 4 do
+      for b range 0 to 4 do
+        for p range 0 to 1 do
+          si := nfaIndex(a, b, p);
+          for c range 0 to 4 do
+            nfaTrans[(si - 1) * 5 + c + 1] := nfaNext(a, b, p, c);
+          end for;
+        end for;
+      end for;
+    end for;
+
+    init := EMPTY_SET;
+    incl(init, nfaIndex(0, 0, 0));
+    dfaStates := 0 times EMPTY_SET;
+    dfaStates &:= init;
+    dfaTrans := 5 times 0;
+    si := 1;
+    while si <= length(dfaStates) do
+      curSet := dfaStates[si];
+      for c range 0 to 4 do
+        nxtSet := EMPTY_SET;
+        for j range 1 to 50 do
+          if j in curSet then
+            nxtSet := nxtSet | nfaTrans[(j - 1) * 5 + c + 1];
+          end if;
+        end for;
+        found := 0;
+        for j range 1 to length(dfaStates) do
+          if found = 0 and dfaStates[j] = nxtSet then
+            found := j;
+          end if;
+        end for;
+        if found = 0 then
+          dfaStates &:= nxtSet;
+          found := length(dfaStates);
+          for j range 1 to 5 do
+            dfaTrans &:= 0;
+          end for;
+        end if;
+        dfaTrans[(si - 1) * 5 + c + 1] := found;
+      end for;
+      incr(si);
+    end while;
+    dfaCount := length(dfaStates);
+
+    delta0 := dfaCount times 0;
+    for si range 1 to dfaCount do
+      delta0[si] := dfaTrans[(si - 1) * 5 + 1];
+    end for;
+
+    single := EMPTY_SET;
+    incl(single, nfaIndex(0, 0, 0));
+    boundary0 := 0;
+    for j range 1 to dfaCount do
+      if boundary0 = 0 and dfaStates[j] = single then
+        boundary0 := j;
+      end if;
+    end for;
+    single := EMPTY_SET;
+    incl(single, nfaIndex(0, 0, 1));
+    boundary1 := 0;
+    for j range 1 to dfaCount do
+      if boundary1 = 0 and dfaStates[j] = single then
+        boundary1 := j;
+      end if;
+    end for;
+  end func;
+
+(* -------------------- block tables -------------------- *)
+
+var array integer: hTermTile is 0 times 0;
+var array integer: hTermVal is 0 times 0;
+var array integer: hStart is 0 times 0;
+var array integer: jTermTile is 0 times 0;
+var array integer: jTermVal is 0 times 0;
+var array integer: jStart is 0 times 0;
+
+const proc: buildBlockTables (in integer: maxLen, in integer: maxTiles) is func
+  local
+    var array integer: hh is 0 times 0;
+    var array integer: jj is 0 times 0;
+    var array integer: dp is 0 times 0;
+    var array integer: dp2 is 0 times 0;
+    var integer: rowSize is 0;
+    var integer: l is 0;
+    var integer: st is 0;
+    var integer: c is 0;
+    var integer: nxt is 0;
+    var integer: t is 0;
+    var integer: v is 0;
+    var integer: bnd is 0;
+  begin
+    rowSize := maxTiles + 1;
+    hh := (maxLen + 1) * rowSize times 0;
+    jj := (maxLen + 1) * rowSize times 0;
+    dp := dfaCount * rowSize times 0;
+    dp[(boundary0 - 1) * rowSize + 1] := 1;
+    for l range 1 to maxLen do
+      dp2 := dfaCount * rowSize times 0;
+      for st range 1 to dfaCount do
+        for c range 1 to 4 do
+          nxt := dfaTrans[(st - 1) * 5 + c + 1];
+          for t range 0 to maxTiles - c do
+            v := dp[(st - 1) * rowSize + t + 1];
+            if v <> 0 then
+              dp2[(nxt - 1) * rowSize + t + c + 1] :=
+                  (dp2[(nxt - 1) * rowSize + t + c + 1] + v) mod MOD;
+            end if;
+          end for;
+        end for;
+      end for;
+      dp := dp2;
+      for st range 1 to dfaCount do
+        bnd := delta0[st];
+        if bnd = boundary0 or bnd = boundary1 then
+          for t range 0 to maxTiles do
+            v := dp[(st - 1) * rowSize + t + 1];
+            if v <> 0 then
+              if bnd = boundary0 then
+                hh[l * rowSize + t + 1] := (hh[l * rowSize + t + 1] + v) mod MOD;
+              else
+                jj[l * rowSize + t + 1] := (jj[l * rowSize + t + 1] + v) mod MOD;
+              end if;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+
+    hTermTile := 0 times 0;
+    hTermVal := 0 times 0;
+    hStart := (maxLen + 2) times 0;
+    jTermTile := 0 times 0;
+    jTermVal := 0 times 0;
+    jStart := (maxLen + 2) times 0;
+    hStart[1] := 1;
+    jStart[1] := 1;
+    for l range 0 to maxLen do
+      for t range 0 to maxTiles do
+        v := hh[l * rowSize + t + 1];
+        if v <> 0 then
+          hTermTile &:= t;
+          hTermVal &:= v;
+        end if;
+        v := jj[l * rowSize + t + 1];
+        if v <> 0 then
+          jTermTile &:= t;
+          jTermVal &:= v;
+        end if;
+      end for;
+      hStart[l + 1] := length(hTermTile) + 1;
+      jStart[l + 1] := length(jTermTile) + 1;
+    end for;
+  end func;
+
+(* Convolution in (length, tiles) with a sparse second operand. *)
+const func array integer: convolveLenTiles (in array integer: aArr,
+                                            in array integer: startB,
+                                            in array integer: bTile,
+                                            in array integer: bVal,
+                                            in integer: maxLen,
+                                            in integer: maxTiles) is func
+  result
+    var array integer: cArr is 0 times 0;
+  local
+    var integer: rowSize is 0;
+    var integer: l1 is 0;
+    var integer: l2 is 0;
+    var integer: t1 is 0;
+    var integer: idx is 0;
+    var integer: t2 is 0;
+    var integer: tt is 0;
+    var integer: v1 is 0;
+    var integer: v2 is 0;
+    var integer: pos is 0;
+    var boolean: rowUsed is FALSE;
+  begin
+    rowSize := maxTiles + 1;
+    cArr := (maxLen + 1) * rowSize times 0;
+    for l1 range 0 to maxLen do
+      rowUsed := FALSE;
+      for t1 range 0 to maxTiles do
+        if aArr[l1 * rowSize + t1 + 1] <> 0 then
+          rowUsed := TRUE;
+        end if;
+      end for;
+      if rowUsed then
+        for l2 range 1 to maxLen - l1 do
+          for t1 range 0 to maxTiles do
+            v1 := aArr[l1 * rowSize + t1 + 1];
+            if v1 <> 0 then
+              for idx range startB[l2] to startB[l2 + 1] - 1 do
+                t2 := bTile[idx];
+                tt := t1 + t2;
+                if tt <= maxTiles then
+                  v2 := bVal[idx];
+                  pos := (l1 + l2) * rowSize + tt + 1;
+                  cArr[pos] := (cArr[pos] + v1 * v2) mod MOD;
+                end if;
+              end for;
+            end if;
+          end for;
+        end for;
+      end if;
+    end for;
+  end func;
+
+(* -------------------- modular helpers -------------------- *)
+
+const func integer: modPow (in integer: base0, in integer: exp) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: base is 0;
+    var integer: e is 0;
+  begin
+    base := base0 mod MOD;
+    e := exp;
+    while e > 0 do
+      if e mod 2 = 1 then
+        value := (value * base) mod MOD;
+      end if;
+      base := (base * base) mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+(* C(N, K) mod MOD for small K; works for any integer N. *)
+const func integer: nCkSmall (in integer: nn, in integer: kk,
+                              in array integer: invfact) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: num is 1;
+    var integer: i is 0;
+  begin
+    if kk >= 0 then
+      if kk = 0 then
+        value := 1;
+      elsif nn >= kk then
+        for i range 0 to kk - 1 do
+          num := (num * ((nn - i) mod MOD)) mod MOD;
+        end for;
+        value := (num * invfact[kk + 1]) mod MOD;
+      end if;
+    end if;
+  end func;
+
+(* -------------------- per-suit generating polynomial -------------------- *)
+
+(* A[k] = ways a suit contributes k Triples and no Pair.        *)
+(* B[k] = ways a suit contributes k Triples and exactly one Pair. *)
+const proc: perSuitAB (in integer: nn, in integer: tt,
+                       inout array integer: aRes, inout array integer: bRes) is func
+  local
+    var integer: maxTiles is 0;
+    var integer: maxLen is 0;
+    var integer: rowSize is 0;
+    var array integer: fact is 0 times 0;
+    var array integer: invfact is 0 times 0;
+    var array integer: pp is 0 times 0;
+    var array integer: g0 is 0 times 0;
+    var array integer: g1 is 0 times 0;
+    var array integer: rr is 0 times 0;
+    var integer: b is 0;
+    var integer: l is 0;
+    var integer: t is 0;
+    var integer: v is 0;
+    var integer: bigN is 0;
+    var integer: comb is 0;
+    var integer: factor is 0;
+    var integer: i is 0;
+  begin
+    maxTiles := 3 * tt + 2;
+    maxLen := maxTiles;
+    if nn < maxLen then
+      maxLen := nn;
+    end if;
+    buildBlockTables(maxLen, maxTiles);
+    rowSize := maxTiles + 1;
+
+    fact := (maxLen + 1) times 1;
+    for i range 1 to maxLen do
+      fact[i + 1] := (fact[i] * i) mod MOD;
+    end for;
+    invfact := (maxLen + 1) times 0;
+    invfact[maxLen + 1] := modPow(fact[maxLen + 1], MOD - 2);
+    for i range maxLen downto 1 do
+      invfact[i] := (invfact[i + 1] * i) mod MOD;
+    end for;
+
+    pp := (maxLen + 1) * rowSize times 0;
+    pp[1] := 1;
+    g0 := rowSize times 0;
+    g1 := rowSize times 0;
+
+    for b range 0 to maxLen do
+      for l range 0 to maxLen do
+        bigN := nn - l + 1;
+        comb := nCkSmall(bigN, b, invfact);
+        if comb <> 0 then
+          for t range 0 to maxTiles do
+            v := pp[l * rowSize + t + 1];
+            if v <> 0 then
+              g0[t + 1] := (g0[t + 1] + v * comb) mod MOD;
+            end if;
+          end for;
+        end if;
+      end for;
+
+      if b + 1 <= maxLen then
+        rr := convolveLenTiles(pp, jStart, jTermTile, jTermVal, maxLen, maxTiles);
+        for l range 0 to maxLen do
+          bigN := nn - l + 1;
+          comb := nCkSmall(bigN, b + 1, invfact);
+          if comb <> 0 then
+            factor := (comb * (b + 1)) mod MOD;
+            for t range 0 to maxTiles do
+              v := rr[l * rowSize + t + 1];
+              if v <> 0 then
+                g1[t + 1] := (g1[t + 1] + v * factor) mod MOD;
+              end if;
+            end for;
+          end if;
+        end for;
+      end if;
+
+      if b <> maxLen then
+        pp := convolveLenTiles(pp, hStart, hTermTile, hTermVal, maxLen, maxTiles);
+      end if;
+    end for;
+
+    aRes := (tt + 1) times 0;
+    bRes := (tt + 1) times 0;
+    for i range 0 to tt do
+      aRes[i + 1] := g0[3 * i + 1];
+      bRes[i + 1] := g1[3 * i + 2 + 1];
+    end for;
+  end func;
+
+(* -------------------- polynomial helpers -------------------- *)
+
+const func array integer: polyMul (in array integer: pa, in array integer: pb,
+                                   in integer: deg) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: ij is 0;
+    var integer: lim is 0;
+  begin
+    res := (deg + 1) times 0;
+    for i range 1 to length(pa) do
+      if pa[i] <> 0 then
+        lim := deg - (i - 1) + 1;
+        if lim > length(pb) then
+          lim := length(pb);
+        end if;
+        for j range 1 to lim do
+          if pb[j] <> 0 then
+            ij := (i - 1) + (j - 1);
+            res[ij + 1] := (res[ij + 1] + pa[i] * pb[j]) mod MOD;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array integer: polyPow (in array integer: base, in integer: exp,
+                                   in integer: deg) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var array integer: bb is 0 times 0;
+    var integer: e is 0;
+  begin
+    res := (deg + 1) times 0;
+    res[1] := 1;
+    bb := base;
+    e := exp;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := polyMul(res, bb, deg);
+      end if;
+      e := e div 2;
+      if e > 0 then
+        bb := polyMul(bb, bb, deg);
+      end if;
+    end while;
+  end func;
+
+(* -------------------- main function -------------------- *)
+
+const func integer: wValue (in integer: nn, in integer: ss, in integer: tt) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: aa is 0 times 0;
+    var array integer: bb is 0 times 0;
+    var array integer: aPow is 0 times 0;
+    var integer: k is 0;
+  begin
+    perSuitAB(nn, tt, aa, bb);
+    if ss <= 1 then
+      aPow := (tt + 1) times 0;
+      aPow[1] := 1;
+    else
+      aPow := polyPow(aa, ss - 1, tt);
+    end if;
+    for k range 0 to tt do
+      total := (total + bb[k + 1] * aPow[tt - k + 1]) mod MOD;
+    end for;
+    total := (total * (ss mod MOD)) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    buildDfa;
+    check(wValue(4, 1, 1) = 20, "w(4,1,1)");
+    check(wValue(9, 1, 4) = 13259, "w(9,1,4)");
+    check(wValue(9, 3, 4) = 5237550, "w(9,3,4)");
+    check(wValue(1000, 1000, 5) = 107662178, "w(1000,1000,5)");
+    check(wValue(100000000, 100000000, 30) = 436944244, "problem 696");
+    finishTests("problem_696");
+  end func;

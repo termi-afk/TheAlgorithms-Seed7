@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  Prime Guessing                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_869      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  All primes not exceeding limit.  *)
+const func array integer: primesUpTo (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var integer: oddCount is 0;
+    var array boolean: isPrime is 0 times TRUE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: o is 0;
+    var integer: primeCount is 0;
+    var integer: slot is 0;
+  begin
+    if limit >= 2 then
+      incr(primeCount);
+    end if;
+    if limit >= 3 then
+      oddCount := (limit + 1) div 2;
+      isPrime := (oddCount + 1) times TRUE;
+      isPrime[1] := FALSE;
+      i := 2;
+      o := 3;
+      while o * o <= limit do
+        if isPrime[i] then
+          j := o * o;
+          while j <= limit do
+            isPrime[(j + 1) div 2] := FALSE;
+            j +:= 2 * o;
+          end while;
+        end if;
+        incr(i);
+        o := 2 * i - 1;
+      end while;
+      for i range 1 to oddCount do
+        o := 2 * i - 1;
+        if o >= 3 and isPrime[i] then
+          incr(primeCount);
+        end if;
+      end for;
+    end if;
+    primes := primeCount times 0;
+    slot := 1;
+    if limit >= 2 then
+      primes[slot] := 2;
+      incr(slot);
+    end if;
+    if limit >= 3 then
+      for i range 1 to oddCount do
+        o := 2 * i - 1;
+        if o >= 3 and isPrime[i] then
+          primes[slot] := o;
+          incr(slot);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(*
+   The primes, written in binary from the least significant bit, form a
+   trie.  Guessing optimally at every node yields max(#left, #right)
+   points there.  The trie is processed level by level: the primes are
+   kept grouped by their low d bits, every group is split by bit d, and
+   the group sizes for the next level are recorded.  Primes whose top
+   bit is reached are dropped.  A group that has shrunk to one prime
+   contributes one point per remaining level, which is accounted for
+   directly.
+*)
+const func integer: primeGuessingPoints (in integer: limit) is func
+  result
+    var integer: points is 0;
+  local
+    var array integer: valsIn is 0 times 0;
+    var array integer: valsOut is 0 times 0;
+    var array integer: swapArr is 0 times 0;
+    var array integer: sizes is 0 times 0;
+    var array integer: newSizes is 0 times 0;
+    var integer: d is 0;
+    var integer: nextMask is 0;
+    var integer: g is 0;
+    var integer: start is 0;
+    var integer: stop is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: zCount is 0;
+    var integer: oTotal is 0;
+    var integer: writePos is 0;
+    var integer: zWrite is 0;
+    var integer: oWrite is 0;
+    var integer: remaining is 0;
+    var integer: newCount is 0;
+  begin
+    valsIn := primesUpTo(limit);
+    valsOut := length(valsIn) times 0;
+    sizes := 0 times 0;
+    sizes &:= length(valsIn);
+    d := 0;
+    remaining := length(valsIn);
+    while remaining > 0 do
+      nextMask := (1 << d) << 1;
+      newSizes := 2 * length(sizes) times 0;
+      newCount := 0;
+      writePos := 1;
+      start := 1;
+      for g range 1 to length(sizes) do
+        stop := start + sizes[g] - 1;
+        if sizes[g] = 1 then
+          (* A lone prime: one point for every level until its top bit. *)
+          p := valsIn[start];
+          points +:= bitLength(p) - d;
+        else
+          zCount := 0;
+          oTotal := 0;
+          for idx range start to stop do
+            p := valsIn[idx];
+            if (p >> d) mod 2 = 0 then
+              incr(zCount);
+            else
+              incr(oTotal);
+            end if;
+          end for;
+          if zCount > oTotal then
+            points +:= zCount;
+          else
+            points +:= oTotal;
+          end if;
+          zWrite := writePos;
+          oWrite := writePos + zCount;
+          for idx range start to stop do
+            p := valsIn[idx];
+            if (p >> d) mod 2 = 0 then
+              valsOut[zWrite] := p;
+              incr(zWrite);
+            elsif p >= nextMask then
+              valsOut[oWrite] := p;
+              incr(oWrite);
+            end if;
+          end for;
+          if zCount > 0 then
+            incr(newCount);
+            newSizes[newCount] := zCount;
+          end if;
+          if oWrite > writePos + zCount then
+            incr(newCount);
+            newSizes[newCount] := oWrite - (writePos + zCount);
+          end if;
+          writePos := oWrite;
+        end if;
+        start := stop + 1;
+      end for;
+      swapArr := valsIn;
+      valsIn := valsOut;
+      valsOut := swapArr;
+      if newCount = 0 then
+        sizes := 0 times 0;
+      else
+        sizes := newSizes[1 .. newCount];
+      end if;
+      remaining := 0;
+      for g range 1 to length(sizes) do
+        remaining +:= sizes[g];
+      end for;
+      incr(d);
+    end while;
+  end func;
+
+(* E(limit) scaled by 10^8, rounded. *)
+const func integer: expectedScore (in integer: limit) is func
+  result
+    var integer: scaled is 0;
+  local
+    var integer: points is 0;
+    var integer: count is 0;
+    var integer: q is 0;
+  begin
+    points := primeGuessingPoints(limit);
+    count := length(primesUpTo(limit));
+    q := points * 100000000;
+    scaled := q div count;
+    if 2 * (q mod count) >= count then
+      incr(scaled);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(expectedScore(10) = 200000000, "E(10) = 2");
+    check(expectedScore(30) = 290000000, "E(30) = 2.9");
+    check(expectedScore(100000000) = 1497696693, "problem 869");
+    finishTests("problem_869");
+  end func;

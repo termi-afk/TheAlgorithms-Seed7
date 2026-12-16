@@ -1,0 +1,306 @@
+(********************************************************************)
+(*  Irregular Star Polygons                                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_842      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "array.s7i";
+  include "math.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := power * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: binomMod (in integer: n, in integer: k,
+    in array integer: inv) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: i is 0;
+  begin
+    if k < 0 or k > n then
+      res := 0;
+    else
+      for i range 1 to k do
+        res := res * (n - k + i) mod MOD * inv[i] mod MOD;
+      end for;
+    end if;
+  end func;
+
+(*  Number of undirected Hamiltonian cycles on n vertices that use at
+    least two edges of a fixed matching of size m (mod MOD).           *)
+const func integer: cyclesAtLeastTwo (in integer: n, in integer: m,
+    in array integer: fact, in array integer: inv) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: total is 0;
+    var integer: c0 is 0;
+    var integer: c1 is 0;
+    var integer: k is 0;
+    var integer: ak is 0;
+    var integer: term is 0;
+    var integer: inv2 is 0;
+  begin
+    if m < 2 then
+      res := 0;
+    else
+      inv2 := (MOD + 1) div 2;
+      total := fact[n] * inv2 mod MOD;   (* fact[n] = (n-1)! *)
+      c0 := 0;
+      for k range 0 to m do
+        if k = 0 then
+          ak := total;
+        else
+          ak := ((1 << (k - 1)) mod MOD) * fact[n - k] mod MOD;
+        end if;
+        term := binomMod(m, k, inv) * ak mod MOD;
+        if k mod 2 = 0 then
+          c0 := (c0 + term) mod MOD;
+        else
+          c0 := (c0 - term) mod MOD;
+        end if;
+      end for;
+      c1 := 0;
+      for k range 1 to m do
+        ak := ((1 << (k - 1)) mod MOD) * fact[n - k] mod MOD;
+        term := k * binomMod(m, k, inv) mod MOD * ak mod MOD;
+        if (k - 1) mod 2 = 0 then
+          c1 := (c1 + term) mod MOD;
+        else
+          c1 := (c1 - term) mod MOD;
+        end if;
+      end for;
+      res := (total - c0 - c1) mod MOD;
+    end if;
+  end func;
+
+(*  Multiplicity distribution of the interior intersection points of
+    the diagonals of the regular n-gon.  Points are clustered with
+    epsilon 1e-9 through a spatial hash grid; the number of diagonals
+    through a point is recovered from the triangular number of the
+    cluster size.  T(n) is then accumulated modulo MOD.                 *)
+const proc: solveForN (in integer: n, in array integer: fact,
+    in array integer: inv, inout integer: tMod, inout integer: badCount) is func
+  local
+    const float: CELL is 0.000001;
+    const float: EPS2 is 0.000000000000000001;
+    var array float: xs is 0 times 0.0;
+    var array float: ys is 0 times 0.0;
+    var array float: pointX is 0 times 0.0;
+    var array float: pointY is 0 times 0.0;
+    var array float: repsX is 0 times 0.0;
+    var array float: repsY is 0 times 0.0;
+    var array integer: repsCnt is 0 times 0;
+    var array integer: repNext is 0 times 0;
+    var array integer: cellHead is 0 times 0;
+    var array integer: cellKeyTab is 0 times 0;
+    var array integer: dist is 61 times 0;
+    var integer: maxEntries is 0;
+    var integer: tableSize is 1;
+    var integer: numReps is 0;
+    var integer: used is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var float: tau is 0.0;
+    var float: x1 is 0.0;
+    var float: y1 is 0.0;
+    var float: x2 is 0.0;
+    var float: y2 is 0.0;
+    var float: x3 is 0.0;
+    var float: y3 is 0.0;
+    var float: x4 is 0.0;
+    var float: y4 is 0.0;
+    var float: abx is 0.0;
+    var float: aby is 0.0;
+    var float: dx12 is 0.0;
+    var float: dy12 is 0.0;
+    var float: dx34 is 0.0;
+    var float: dy34 is 0.0;
+    var float: denom is 0.0;
+    var float: t is 0.0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var integer: ix is 0;
+    var integer: iy is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: ck is 0;
+    var integer: slot is 0;
+    var integer: rep is 0;
+    var boolean: found is FALSE;
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: m is 0;
+    var integer: r is 0;
+  begin
+    tMod := 0;
+    maxEntries := (n * (n - 1) * (n - 2) * (n - 3)) div 24;
+    if maxEntries > 0 then
+      tau := 2.0 * PI;
+      xs := n times 0.0;
+      ys := n times 0.0;
+      for i range 1 to n do
+        xs[i] := cos(tau * flt(i - 1) / flt(n));
+        ys[i] := sin(tau * flt(i - 1) / flt(n));
+      end for;
+      pointX := maxEntries times 0.0;
+      pointY := maxEntries times 0.0;
+      used := 0;
+      for a range 0 to n - 4 do
+        x1 := xs[a + 1];
+        y1 := ys[a + 1];
+        for b range a + 1 to n - 3 do
+          x3 := xs[b + 1];
+          y3 := ys[b + 1];
+          abx := x3 - x1;
+          aby := y3 - y1;
+          for c range b + 1 to n - 2 do
+            x2 := xs[c + 1];
+            y2 := ys[c + 1];
+            dx12 := x2 - x1;
+            dy12 := y2 - y1;
+            for d range c + 1 to n - 1 do
+              x4 := xs[d + 1];
+              y4 := ys[d + 1];
+              dx34 := x4 - x3;
+              dy34 := y4 - y3;
+              denom := dx12 * dy34 - dy12 * dx34;
+              if abs(denom) >= 1.0e-18 then
+                t := (abx * dy34 - aby * dx34) / denom;
+                x := x1 + t * dx12;
+                y := y1 + t * dy12;
+                incr(used);
+                pointX[used] := x;
+                pointY[used] := y;
+              end if;
+            end for;
+          end for;
+        end for;
+      end for;
+
+      tableSize := 1;
+      while tableSize < 2 * maxEntries do
+        tableSize *:= 2;
+      end while;
+      cellHead := tableSize times 0;
+      cellKeyTab := tableSize times 0;
+      repsX := maxEntries times 0.0;
+      repsY := maxEntries times 0.0;
+      repsCnt := maxEntries times 0;
+      repNext := maxEntries times 0;
+      numReps := 0;
+      for i range 1 to used do
+        x := pointX[i];
+        y := pointY[i];
+        ix := trunc(floor(x / CELL));
+        iy := trunc(floor(y / CELL));
+        found := FALSE;
+        dx := -1;
+        while dx <= 1 and not found do
+          dy := -1;
+          while dy <= 1 and not found do
+            ck := (ix + dx + 1000001) * 2000003 + (iy + dy + 1000001);
+            slot := ck mod tableSize + 1;
+            while cellHead[slot] <> 0 and cellKeyTab[slot] <> ck do
+              slot := slot mod tableSize + 1;
+            end while;
+            rep := cellHead[slot];
+            while rep <> 0 and not found do
+              if (x - repsX[rep]) * (x - repsX[rep]) +
+                  (y - repsY[rep]) * (y - repsY[rep]) <= EPS2 then
+                incr(repsCnt[rep]);
+                found := TRUE;
+              end if;
+              rep := repNext[rep];
+            end while;
+            incr(dy);
+          end while;
+          incr(dx);
+        end while;
+        if not found then
+          incr(numReps);
+          repsX[numReps] := x;
+          repsY[numReps] := y;
+          repsCnt[numReps] := 1;
+          repNext[numReps] := 0;
+          ck := (ix + 1000001) * 2000003 + (iy + 1000001);
+          slot := ck mod tableSize + 1;
+          while cellHead[slot] <> 0 do
+            slot := slot mod tableSize + 1;
+          end while;
+          cellKeyTab[slot] := ck;
+          cellHead[slot] := numReps;
+        end if;
+      end for;
+      dist := 61 times 0;
+      for i range 1 to numReps do
+        q := repsCnt[i];
+        r := sqrt(8 * q + 1);
+        if r * r <> 8 * q + 1 then
+          incr(badCount);
+        else
+          m := (1 + r) div 2;
+          if m <= 60 then
+            dist[m] +:= 1;
+          end if;
+        end if;
+      end for;
+      for m range 2 to 60 do
+        if dist[m] <> 0 then
+          tMod := (tMod + dist[m] * cyclesAtLeastTwo(n, m, fact, inv)) mod MOD;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: fact is 62 times 0;
+    var array integer: inv is 62 times 0;
+    var integer: i is 0;
+    var integer: n is 0;
+    var integer: tMod is 0;
+    var integer: ansMod is 0;
+    var integer: badCount is 0;
+  begin
+    fact[1] := 1;
+    for i range 1 to 61 do
+      fact[i + 1] := fact[i] * i mod MOD;
+      inv[i] := modPow(i, MOD - 2, MOD);
+    end for;
+    ansMod := 0;
+    badCount := 0;
+    for n range 3 to 60 do
+      solveForN(n, fact, inv, tMod, badCount);
+      ansMod := (ansMod + tMod) mod MOD;
+    end for;
+    tMod := 0;
+    solveForN(5, fact, inv, tMod, badCount);
+    check(tMod = 20, "T(5) = 20");
+    solveForN(8, fact, inv, tMod, badCount);
+    check(tMod = 14640, "T(8) = 14640");
+    check(badCount = 0, "all intersection counts triangular");
+    check(ansMod = 885226002, "problem 842");
+    finishTests("problem_842");
+  end func;

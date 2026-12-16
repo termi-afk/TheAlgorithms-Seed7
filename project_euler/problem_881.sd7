@@ -1,0 +1,237 @@
+(********************************************************************)
+(*  Divisor Graph Width                                             *)
+(*  Ported from the Python reference solver: project_euler/problem_881 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array integer: primes is 0 times 0;
+var integer: bestN is 0;
+var integer: targetWidth is 0;
+
+const proc: sievePrimes (in integer: limit) is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    composite := (limit + 1) times FALSE;
+    primes := 0 times 0;
+    for i range 2 to limit do
+      if not composite[i] then
+        primes &:= i;
+        if i <= limit div i then
+          j := i * i;
+          while j <= limit do
+            composite[j] := TRUE;
+            j +:= i;
+          end while;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* poly * (1 + x + ... + x^e), as a sliding-window sum. *)
+const func array integer: convolveWithOnes (in array integer: poly,
+                                            in integer: e) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var array integer: pref is 0 times 0;
+    var integer: running is 0;
+  begin
+    n := length(poly);
+    pref := (n + 1) times 0;
+    for i range 1 to n do
+      running +:= poly[i];
+      pref[i + 1] := running;
+    end for;
+    res := (n + e) times 0;
+    for j range 1 to n + e do
+      lo := j - e;
+      if lo < 1 then
+        lo := 1;
+      end if;
+      hi := j;
+      if hi > n then
+        hi := n;
+      end if;
+      if lo <= hi then
+        res[j] := pref[hi + 1] - pref[lo];
+      end if;
+    end for;
+  end func;
+
+const func integer: maxOf (in array integer: values) is func
+  result
+    var integer: maximum is 0;
+  local
+    var integer: i is 0;
+  begin
+    maximum := values[1];
+    for i range 2 to length(values) do
+      if values[i] > maximum then
+        maximum := values[i];
+      end if;
+    end for;
+  end func;
+
+const proc: dfs (in integer: idx, in integer: prevE, in array integer: poly,
+                 in integer: peak, in integer: n) is func
+  local
+    var integer: p is 0;
+    var integer: maxE is 0;
+    var integer: t is 0;
+    var integer: e is 0;
+    var array integer: powers is 0 times 0;
+    var integer: ppow is 0;
+    var integer: n2 is 0;
+    var array integer: poly2 is 0 times 0;
+    var integer: peak2 is 0;
+    var boolean: stop is FALSE;
+  begin
+    if n < bestN then
+      if peak >= targetWidth then
+        bestN := n;
+      elsif idx <= length(primes) then
+        p := primes[idx];
+        maxE := 0;
+        t := n;
+        stop := FALSE;
+        while maxE < prevE and not stop do
+          if t > (bestN - 1) div p then
+            stop := TRUE;
+          else
+            t *:= p;
+            incr(maxE);
+          end if;
+        end while;
+        if maxE > 0 then
+          powers := (maxE + 1) times 0;
+          powers[1] := 1;
+          ppow := 1;
+          for e range 1 to maxE do
+            ppow *:= p;
+            powers[e + 1] := ppow;
+          end for;
+          e := maxE;
+          while e >= 1 do
+            n2 := n * powers[e + 1];
+            if n2 < bestN then
+              poly2 := convolveWithOnes(poly, e);
+              peak2 := maxOf(poly2);
+              dfs(idx + 1, e, poly2, peak2, n2);
+            end if;
+            e := e - 1;
+          end while;
+        end if;
+      end if;
+    end if;
+  end func;
+
+(* Smallest n built as (product of the first m primes) * 2^e whose
+   width reaches the target; used as the initial branch-and-bound
+   upper limit (all intermediate values fit into an integer). *)
+const func integer: initialUpperBound is func
+  result
+    var integer: bound is 9223372036854775807;
+  local
+    var integer: m is 0;
+    var integer: e is 0;
+    var integer: prod is 1;
+    var integer: n is 0;
+    var array integer: polyOthers is 0 times 0;
+    var array integer: poly is 0 times 0;
+    var integer: peak is 0;
+    var boolean: stop is FALSE;
+  begin
+    (* polyOthers is (1+x)^(m-1): the other primes have exponent 1,
+       while the exponent of 2 is e+1. *)
+    polyOthers := [] (1);
+    prod := 1;
+    m := 1;
+    stop := FALSE;
+    while m <= length(primes) and not stop do
+      if prod > integer.last div primes[m] then
+        stop := TRUE;
+      else
+        prod *:= primes[m];
+        n := prod;
+        e := 0;
+        while n < bound do
+          poly := convolveWithOnes(polyOthers, e + 1);
+          peak := maxOf(poly);
+          if peak >= targetWidth and n < bound then
+            bound := n;
+          end if;
+          if n > integer.last div 2 then
+            n := integer.last;
+          else
+            n *:= 2;
+            incr(e);
+          end if;
+        end while;
+        polyOthers := convolveWithOnes(polyOthers, 1);
+        incr(m);
+      end if;
+    end while;
+  end func;
+
+(* g(n) for a concrete n: factor n and take the largest coefficient of
+   the product of (1 + x + ... + x^e) over its exponents. *)
+const func integer: gOfN (in integer: n) is func
+  result
+    var integer: width is 0;
+  local
+    var array integer: exponents is 0 times 0;
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var array integer: poly is 0 times 0;
+  begin
+    x := n;
+    exponents := 0 times 0;
+    for p range primes do
+      if p * p <= x and x mod p = 0 then
+        e := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(e);
+        end while;
+        exponents &:= e;
+      end if;
+    end for;
+    if x > 1 then
+      exponents &:= 1;
+    end if;
+    poly := [] (1);
+    for e range exponents do
+      poly := convolveWithOnes(poly, e);
+    end for;
+    width := maxOf(poly);
+  end func;
+
+const func integer: solve (in integer: target) is func
+  result
+    var integer: answer is 0;
+  begin
+    targetWidth := target;
+    bestN := initialUpperBound;
+    dfs(1, 60, [] (1), 1, 1);
+    answer := bestN;
+  end func;
+
+const proc: main is func
+  begin
+    sievePrimes(400);
+    check(gOfN(45) = 2, "g(45) = 2");
+    check(gOfN(5040) = 12, "g(5040) = 12");
+    check(solve(10000) = 205702861096933200, "problem 881");
+    finishTests("problem_881");
+  end func;

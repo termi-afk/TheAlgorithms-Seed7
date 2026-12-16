@@ -1,0 +1,143 @@
+(********************************************************************)
+(*  Divisor Square Sum                                              *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_211/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bitset.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: divisorSquareSum (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: d is 1;
+  begin
+    for d range 1 to n do
+      if n mod d = 0 then
+        total +:= d * d;
+      end if;
+    end for;
+  end func;
+
+const func integer: integerSqrt (in integer: value) is func
+  result
+    var integer: root is 0;
+  begin
+    root := round(sqrt(flt(value)));
+    while root > 0 and root * root > value do
+      decr(root);
+    end while;
+    while (root + 1) * (root + 1) <= value do
+      incr(root);
+    end while;
+  end func;
+
+const func boolean: isSquare (in integer: value) is func
+  result
+    var boolean: square is FALSE;
+  local
+    var integer: root is 0;
+  begin
+    root := integerSqrt(value);
+    square := root * root = value;
+  end func;
+
+(*
+ *  Generate each prime factorization below maxN once, carrying
+ *  sigma_2(n) multiplicatively:
+ *      sigma_2(p^e) = 1 + p^2 + ... + p^(2e)
+ *      sigma_2(p^(e+1)) = p^2 * sigma_2(p^e) + 1
+ *)
+const func integer: visit (in bitset: primes, in integer: lastPrime,
+                           in integer: maxN, in integer: maxPrime,
+                           in integer: currentSigma,
+                           in integer: currentN) is forward;
+
+const func integer: visit (in bitset: primes, in integer: lastPrime,
+                           in integer: maxN, in integer: maxPrime,
+                           in integer: currentSigma,
+                           in integer: currentN) is func
+  result
+    var integer: subtotal is 0;
+  local
+    var integer: p is 0;
+    var integer: primeSquare is 0;
+    var integer: primePower is 0;
+    var integer: sigmaFactor is 0;
+    var integer: candidateN is 0;
+    var integer: candidateSigma is 0;
+    var boolean: done is FALSE;
+  begin
+    p := lastPrime;
+    done := FALSE;
+    while p < maxPrime and not done do
+      p := next(primes, p);
+      if currentN > maxN div p then
+        done := TRUE;
+      else
+        primeSquare := p * p;
+        primePower := p;
+        sigmaFactor := 1;
+
+        while currentN <= maxN div primePower do
+          candidateN := currentN * primePower;
+          sigmaFactor := sigmaFactor * primeSquare + 1;
+          candidateSigma := currentSigma * sigmaFactor;
+
+          if isSquare(candidateSigma) then
+            subtotal +:= candidateN;
+          end if;
+
+          subtotal +:= visit(primes, p, maxN, maxPrime,
+                             candidateSigma, candidateN);
+
+          if primePower > maxN div p then
+            primePower := maxN + 1;
+          else
+            primePower *:= p;
+          end if;
+        end while;
+      end if;
+    end while;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxN is 0;
+    var integer: root is 0;
+    var integer: candidate is 0;
+    var integer: multiple is 0;
+    var integer: maxPrime is 0;
+    var bitset: primes is EMPTY_SET;
+  begin
+    maxN := limit - 1;
+    answer := 1;  (* sigma_2(1) = 1 *)
+    if maxN >= 2 then
+      primes := {2 .. maxN};
+      root := integerSqrt(maxN);
+      for candidate range 2 to root do
+        if candidate in primes then
+          multiple := candidate * candidate;
+          while multiple <= maxN do
+            excl(primes, multiple);
+            multiple +:= candidate;
+          end while;
+        end if;
+      end for;
+      maxPrime := max(primes);
+      answer +:= visit(primes, 1, maxN, maxPrime, 1, 1);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(divisorSquareSum(10) = 130, "sigma_2(10) = 130");
+    check(solution(11) = 1, "small limit");
+    check(solution(64000000) = 1922364685, "problem 211");
+    finishTests("problem_211");
+  end func;

@@ -1,0 +1,592 @@
+(********************************************************************)
+(*  Colouring a Loop                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_671      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000004321;
+
+(* State: (vPrev, tState, bState, topColor, bottomColor), encoded base 5. *)
+const integer: MAX_STATE_CODE is 3125;   (* 5 ** 5 *)
+var array integer: stateIndex is MAX_STATE_CODE times 0;
+
+const func integer: encode5 (in array integer: st) is func
+  result
+    var integer: code is 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to 5 do
+      code := code * 5 + st[i];
+    end for;
+  end func;
+
+const func array integer: decode5 (in integer: code) is func
+  result
+    var array integer: st is 5 times 0;
+  local
+    var integer: c is 0;
+    var integer: i is 0;
+  begin
+    c := code;
+    for i range 5 downto 1 do
+      st[i] := c mod 5;
+      c := c div 5;
+    end for;
+  end func;
+
+const func boolean: containsInt (in array integer: values, in integer: x) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: i is 1;
+  begin
+    while i <= length(values) and not found do
+      if values[i] = x then
+        found := TRUE;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: validState (in array integer: st) is func
+  result
+    var boolean: ok is TRUE;
+  begin
+    if st[2] < 0 or st[2] > 2 or st[3] < 0 or st[3] > 2 then
+      ok := FALSE;
+    elsif st[1] = 1 then
+      if st[2] <> 0 or st[3] <> 0 or st[4] <> st[5] then
+        ok := FALSE;
+      end if;
+    elsif st[4] = st[5] then
+      ok := FALSE;
+    end if;
+  end func;
+
+const func integer: nextFromIncoming (in integer: rowState) is func
+  result
+    var integer: nextState is 0;
+  begin
+    if rowState = 1 then
+      nextState := 0;
+    elsif rowState = 2 then
+      nextState := 1;
+    end if;
+  end func;
+
+const func integer: nextFromLength (in integer: tileLength) is func
+  result
+    var integer: nextState is 0;
+  begin
+    if tileLength = 1 then
+      nextState := 0;
+    elsif tileLength = 2 then
+      nextState := 1;
+    elsif tileLength = 3 then
+      nextState := 2;
+    end if;
+  end func;
+
+(* Canonical renaming of colours: all colours < fixed keep their name,
+   the other colours are numbered starting at fixed. *)
+const proc: normalizeColors (in integer: fixed, in integer: top,
+                             in integer: bottom,
+                             inout integer: newTop,
+                             inout integer: newBottom) is func
+  local
+    var array integer: mapping is 10 times 0;
+    var integer: nextLabel is 0;
+  begin
+    mapping := 10 times 0;
+    nextLabel := fixed;
+    if top < fixed then
+      newTop := top;
+    else
+      if mapping[top] = 0 then
+        mapping[top] := nextLabel;
+        incr(nextLabel);
+      end if;
+      newTop := mapping[top];
+    end if;
+    if bottom < fixed then
+      newBottom := bottom;
+    else
+      if mapping[bottom] = 0 then
+        mapping[bottom] := nextLabel;
+        incr(nextLabel);
+      end if;
+      newBottom := mapping[bottom];
+    end if;
+  end func;
+
+const proc: mergeAdd671 (inout array integer: keys, inout array integer: ways,
+                         in integer: stateCode, in integer: weight) is func
+  local
+    var integer: i is 1;
+    var boolean: found is FALSE;
+  begin
+    while i <= length(keys) and not found do
+      if keys[i] = stateCode then
+        ways[i] := (ways[i] + weight) mod MOD;
+        found := TRUE;
+      end if;
+      incr(i);
+    end while;
+    if not found then
+      keys &:= [] (stateCode);
+      ways &:= [] (weight mod MOD);
+    end if;
+  end func;
+
+const proc: addTrans671 (in integer: vPrev, in integer: vCur,
+                         in integer: tNext, in integer: bNext,
+                         in integer: newTop, in integer: newBottom,
+                         in integer: weight, in integer: inT, in integer: inB,
+                         in integer: fixed,
+                         inout array integer: outKeys,
+                         inout array integer: outWays) is func
+  local
+    var integer: topN is 0;
+    var integer: bottomN is 0;
+    var array integer: ns is 5 times 0;
+  begin
+    if weight > 0 then
+      if not (vPrev = 0 and vCur = 0 and inT = 0 and inB = 0) then
+        if not (vCur = 1 and (tNext <> 0 or bNext <> 0)) then
+          normalizeColors(fixed, newTop, newBottom, topN, bottomN);
+          ns[1] := vCur;
+          ns[2] := tNext;
+          ns[3] := bNext;
+          ns[4] := topN;
+          ns[5] := bottomN;
+          mergeAdd671(outKeys, outWays, encode5(ns), weight);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: singleChoices (in array integer: existingLabels,
+                           in array integer: forbidden,
+                           in integer: unusedOther,
+                           inout array integer: labels,
+                           inout array integer: mults,
+                           inout array boolean: isNew) is func
+  local
+    var integer: i is 1;
+  begin
+    labels := 0 times 0;
+    mults := 0 times 0;
+    isNew := 0 times FALSE;
+    for i range 1 to length(existingLabels) do
+      if not containsInt(forbidden, existingLabels[i]) then
+        labels &:= [] (existingLabels[i]);
+        mults &:= [] (1);
+        isNew &:= [] (FALSE);
+      end if;
+    end for;
+    if unusedOther > 0 then
+      labels &:= [] (-1);
+      mults &:= [] (unusedOther);
+      isNew &:= [] (TRUE);
+    end if;
+  end func;
+
+const proc: pairChoices (in array integer: existingLabels,
+                         in array integer: forbidTop,
+                         in array integer: forbidBottom,
+                         in integer: unusedOther,
+                         inout array integer: ctList,
+                         inout array integer: cbList,
+                         inout array integer: mults) is func
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    ctList := 0 times 0;
+    cbList := 0 times 0;
+    mults := 0 times 0;
+    for i range 1 to length(existingLabels) do
+      if not containsInt(forbidTop, existingLabels[i]) then
+        for j range 1 to length(existingLabels) do
+          if not containsInt(forbidBottom, existingLabels[j]) and
+             existingLabels[i] <> existingLabels[j] then
+            ctList &:= [] (existingLabels[i]);
+            cbList &:= [] (existingLabels[j]);
+            mults &:= [] (1);
+          end if;
+        end for;
+      end if;
+    end for;
+    if unusedOther > 0 then
+      for i range 1 to length(existingLabels) do
+        if not containsInt(forbidTop, existingLabels[i]) then
+          ctList &:= [] (existingLabels[i]);
+          cbList &:= [] (-1);
+          mults &:= [] (unusedOther);
+        end if;
+      end for;
+      for j range 1 to length(existingLabels) do
+        if not containsInt(forbidBottom, existingLabels[j]) then
+          ctList &:= [] (-1);
+          cbList &:= [] (existingLabels[j]);
+          mults &:= [] (unusedOther);
+        end if;
+      end for;
+      if unusedOther > 1 then
+        ctList &:= [] (-1);
+        cbList &:= [] (-1);
+        mults &:= [] (unusedOther * (unusedOther - 1));
+      end if;
+    end if;
+  end func;
+
+const proc: transitions671 (in array integer: st, in integer: k,
+                            in integer: fixed,
+                            inout array integer: outKeys,
+                            inout array integer: outWays) is func
+  local
+    var integer: vPrev is 0;
+    var integer: tState is 0;
+    var integer: bState is 0;
+    var integer: topColor is 0;
+    var integer: bottomColor is 0;
+    var boolean: inT is FALSE;
+    var boolean: inB is FALSE;
+    var integer: totalOther is 0;
+    var array integer: otherLabels is 0 times 0;
+    var integer: m is 0;
+    var integer: unusedOther is 0;
+    var array integer: existingLabels is 0 times 0;
+    var array integer: forbidden is 0 times 0;
+    var array integer: choiceLabels is 0 times 0;
+    var array integer: choiceMults is 0 times 0;
+    var array boolean: choiceIsNew is 0 times FALSE;
+    var array integer: ctList is 0 times 0;
+    var array integer: cbList is 0 times 0;
+    var array integer: pairMults is 0 times 0;
+    var integer: i is 1;
+    var integer: c is 0;
+    var integer: lengthTile is 0;
+    var integer: lt is 0;
+    var integer: lb is 0;
+    var integer: tNext is 0;
+    var integer: bNext is 0;
+    var integer: ct is 0;
+    var integer: cb is 0;
+    var integer: ctLabel is 0;
+    var integer: cbLabel is 0;
+  begin
+    outKeys := 0 times 0;
+    outWays := 0 times 0;
+    if validState(st) then
+      vPrev := st[1];
+      tState := st[2];
+      bState := st[3];
+      topColor := st[4];
+      bottomColor := st[5];
+      inT := tState <> 0;
+      inB := bState <> 0;
+
+      totalOther := k - fixed;
+      otherLabels := 0 times 0;
+      if topColor >= fixed then
+        otherLabels &:= [] (topColor);
+      end if;
+      if bottomColor >= fixed and bottomColor <> topColor then
+        otherLabels &:= [] (bottomColor);
+      end if;
+      if length(otherLabels) = 2 and otherLabels[1] > otherLabels[2] then
+        c := otherLabels[1];
+        otherLabels[1] := otherLabels[2];
+        otherLabels[2] := c;
+      end if;
+      m := length(otherLabels);
+      unusedOther := totalOther - m;
+
+      existingLabels := 0 times 0;
+      for i range 0 to fixed - 1 do
+        existingLabels &:= [] (i);
+      end for;
+      for i range 1 to m do
+        existingLabels &:= [] (otherLabels[i]);
+      end for;
+
+      if inT and inB then
+        addTrans671(vPrev, 0, nextFromIncoming(tState),
+                    nextFromIncoming(bState), topColor, bottomColor, 1,
+                    1, 1, fixed, outKeys, outWays);
+      elsif inT and not inB then
+        forbidden := [] (bottomColor, topColor);
+        singleChoices(existingLabels, forbidden, unusedOther,
+                      choiceLabels, choiceMults, choiceIsNew);
+        tNext := nextFromIncoming(tState);
+        for i range 1 to length(choiceLabels) do
+          if choiceIsNew[i] then
+            c := fixed + m;
+          else
+            c := choiceLabels[i];
+          end if;
+          for lengthTile range 1 to 3 do
+            bNext := nextFromLength(lengthTile);
+            addTrans671(vPrev, 0, tNext, bNext, topColor, c, choiceMults[i],
+                        1, 0, fixed, outKeys, outWays);
+          end for;
+        end for;
+      elsif inB and not inT then
+        forbidden := [] (topColor, bottomColor);
+        singleChoices(existingLabels, forbidden, unusedOther,
+                      choiceLabels, choiceMults, choiceIsNew);
+        bNext := nextFromIncoming(bState);
+        for i range 1 to length(choiceLabels) do
+          if choiceIsNew[i] then
+            c := fixed + m;
+          else
+            c := choiceLabels[i];
+          end if;
+          for lengthTile range 1 to 3 do
+            tNext := nextFromLength(lengthTile);
+            addTrans671(vPrev, 0, tNext, bNext, c, bottomColor, choiceMults[i],
+                        0, 1, fixed, outKeys, outWays);
+          end for;
+        end for;
+      else
+        (* Both rows free. *)
+        forbidden := [] (topColor, bottomColor);
+        singleChoices(existingLabels, forbidden, unusedOther,
+                      choiceLabels, choiceMults, choiceIsNew);
+        for i range 1 to length(choiceLabels) do
+          if choiceIsNew[i] then
+            c := fixed + m;
+          else
+            c := choiceLabels[i];
+          end if;
+          (* Vertical domino. *)
+          addTrans671(vPrev, 1, 0, 0, c, c, choiceMults[i],
+                      0, 0, fixed, outKeys, outWays);
+        end for;
+
+        (* Two horizontal tiles. *)
+        pairChoices(existingLabels, [] (topColor), [] (bottomColor),
+                    unusedOther, ctList, cbList, pairMults);
+        for lt range 1 to 3 do
+          tNext := nextFromLength(lt);
+          for lb range 1 to 3 do
+            bNext := nextFromLength(lb);
+            for i range 1 to length(ctList) do
+              ct := ctList[i];
+              cb := cbList[i];
+              if ct = -1 then
+                ctLabel := fixed + m;
+              else
+                ctLabel := ct;
+              end if;
+              if cb = -1 then
+                if ct = -1 then
+                  cbLabel := fixed + m + 1;
+                else
+                  cbLabel := fixed + m;
+                end if;
+              else
+                cbLabel := cb;
+              end if;
+              addTrans671(vPrev, 0, tNext, bNext, ctLabel, cbLabel, pairMults[i],
+                          0, 0, fixed, outKeys, outWays);
+            end for;
+          end for;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: matMul671 (in array array integer: a, in array array integer: b,
+                       inout array array integer: c) is func
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: k is 1;
+    var integer: j is 1;
+    var integer: aik is 0;
+  begin
+    n := length(a);
+    c := n times n times 0;
+    for i range 1 to n do
+      for k range 1 to n do
+        aik := a[i][k];
+        if aik <> 0 then
+          for j range 1 to n do
+            c[i][j] := (c[i][j] + aik * b[k][j]) mod MOD;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: matPow671 (in array array integer: base, in integer: exponent,
+                       inout array array integer: res) is func
+  local
+    var array array integer: power is 0 times 0 times 0;
+    var array array integer: temp is 0 times 0 times 0;
+    var integer: e is 0;
+    var integer: n is 0;
+    var integer: i is 1;
+  begin
+    n := length(base);
+    power := base;
+    res := n times n times 0;
+    for i range 1 to n do
+      res[i][i] := 1;
+    end for;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        matMul671(res, power, temp);
+        res := temp;
+      end if;
+      e := e div 2;
+      if e > 0 then
+        matMul671(power, power, temp);
+        power := temp;
+      end if;
+    end while;
+  end func;
+
+const func integer: modInverse (in integer: a, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: t0 is 0;
+    var integer: t1 is 1;
+    var integer: r0 is 0;
+    var integer: r1 is 0;
+    var integer: q is 0;
+    var integer: tmp is 0;
+  begin
+    r0 := modulus;
+    r1 := a mod modulus;
+    while r1 <> 0 do
+      q := r0 div r1;
+      tmp := r0 - q * r1;
+      r0 := r1;
+      r1 := tmp;
+      tmp := t0 - q * t1;
+      t0 := t1;
+      t1 := tmp;
+    end while;
+    inverse := t0 mod modulus;
+  end func;
+
+const proc: buildMatrix671 (in integer: k, in integer: fixed,
+                            in array array integer: startStates,
+                            inout array array integer: matrix,
+                            inout array integer: startIndices) is func
+  local
+    var array array integer: states is 0 times 0 times 0;
+    var array integer: ns is 5 times 0;
+    var array integer: outKeys is 0 times 0;
+    var array integer: outWays is 0 times 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: code is 0;
+    var integer: idx is 0;
+    var integer: qIndex is 1;
+    var integer: top is 0;
+    var integer: bottom is 0;
+    var integer: s is 0;
+  begin
+    stateIndex := MAX_STATE_CODE times 0;
+    states := 0 times 0 times 0;
+    startIndices := 0 times 0;
+    for i range 1 to length(startStates) do
+      normalizeColors(fixed, startStates[i][4], startStates[i][5], top, bottom);
+      ns := [] (startStates[i][1], startStates[i][2], startStates[i][3],
+                top, bottom);
+      if validState(ns) then
+        code := encode5(ns);
+        if stateIndex[code] = 0 then
+          states &:= [] (ns);
+          stateIndex[code] := length(states);
+        end if;
+        startIndices &:= [] (stateIndex[code]);
+      else
+        startIndices &:= [] (0);
+      end if;
+    end for;
+    qIndex := 1;
+    while qIndex <= length(states) do
+      transitions671(states[qIndex], k, fixed, outKeys, outWays);
+      for j range 1 to length(outKeys) do
+        code := outKeys[j];
+        if stateIndex[code] = 0 then
+          states &:= [] (decode5(code));
+          stateIndex[code] := length(states);
+        end if;
+      end for;
+      incr(qIndex);
+    end while;
+
+    s := length(states);
+    matrix := s times s times 0;
+    for i range 1 to s do
+      transitions671(states[i], k, fixed, outKeys, outWays);
+      for j range 1 to length(outKeys) do
+        idx := stateIndex[outKeys[j]];
+        matrix[i][idx] := (matrix[i][idx] + outWays[j]) mod MOD;
+      end for;
+    end for;
+  end func;
+
+const func integer: countLoop (in integer: k, in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array array integer: matrix is 0 times 0 times 0;
+    var array array integer: powered is 0 times 0 times 0;
+    var array integer: startIndices is 0 times 0;
+    var array array integer: startStates is 0 times 0 times 0;
+    var integer: sameCount is 0;
+    var integer: diffCount is 0;
+    var integer: marked is 0;
+    var integer: invN is 0;
+    var integer: i is 1;
+    var integer: t is 0;
+    var integer: b is 0;
+  begin
+    (* Case 1: the two boundary colours are equal (fixed colour A). *)
+    startStates := 0 times 0 times 0;
+    startStates &:= [] ([] (1, 0, 0, 0, 0));
+    buildMatrix671(k, 1, startStates, matrix, startIndices);
+    matPow671(matrix, n, powered);
+    sameCount := powered[startIndices[1]][startIndices[1]];
+
+    (* Case 2: the boundary colours differ (fixed colours A and B). *)
+    startStates := 0 times 0 times 0;
+    for t range 0 to 2 do
+      for b range 0 to 2 do
+        startStates &:= [] ([] (0, t, b, 0, 1));
+      end for;
+    end for;
+    buildMatrix671(k, 2, startStates, matrix, startIndices);
+    matPow671(matrix, n, powered);
+    diffCount := 0;
+    for i range 1 to length(startIndices) do
+      if startIndices[i] <> 0 then
+        diffCount := (diffCount + powered[startIndices[i]][startIndices[i]]) mod MOD;
+      end if;
+    end for;
+
+    marked := (k * sameCount + k * (k - 1) * diffCount) mod MOD;
+    invN := modInverse(n mod MOD, MOD);
+    answer := (marked * invN) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(countLoop(4, 3) = 104, "F_4(3)");
+    check(countLoop(5, 7) = 3327300, "F_5(7)");
+    check(countLoop(6, 101) = 75309980, "F_6(101)");
+    check(countLoop(10, 10004003002001) = 946106780, "problem 671");
+    finishTests("problem_671");
+  end func;

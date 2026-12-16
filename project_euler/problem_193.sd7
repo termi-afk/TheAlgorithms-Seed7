@@ -1,0 +1,76 @@
+(********************************************************************)
+(*  Squarefree Numbers                                              *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_193/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+(**
+ *  Count squarefree positive integers below ``limit`` using
+ *  inclusion-exclusion over square divisors.
+ *)
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: root is 0;
+    var array boolean: isComposite is 0 times FALSE;
+    var array boolean: oddPrimeFactors is 0 times FALSE;
+    var array boolean: ignore is 0 times FALSE;
+    var integer: prime is 0;
+    var integer: j is 0;
+    var integer: square is 0;
+    var integer: base is 0;
+    var integer: numMultiples is 0;
+    var integer: notSquarefree is 0;
+  begin
+    root := sqrt(limit);
+    isComposite := root times FALSE;
+    oddPrimeFactors := root times FALSE;
+    ignore := root times FALSE;
+
+    for prime range 2 to root - 1 do
+      if not isComposite[prime] then
+        for j range prime to root - 1 step prime do
+          oddPrimeFactors[j] := not oddPrimeFactors[j];
+        end for;
+        j := prime * prime;
+        while j < root do
+          isComposite[j] := TRUE;
+          j +:= prime;
+        end while;
+
+        square := prime * prime;
+        if square < root then
+          for j range square to root - 1 step square do
+            ignore[j] := TRUE;
+          end for;
+        end if;
+      end if;
+    end for;
+
+    notSquarefree := 0;
+    for base range 2 to root - 1 do
+      if not ignore[base] then
+        square := base * base;
+        numMultiples := limit div square;
+        if oddPrimeFactors[base] then
+          notSquarefree +:= numMultiples;
+        else
+          notSquarefree -:= numMultiples;
+        end if;
+      end if;
+    end for;
+
+    answer := limit - notSquarefree;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(1024) = 624, "limit 2^10");
+    check(solution(1125899906842624) = 684465067343069, "problem 193");
+    finishTests("problem_193");
+  end func;

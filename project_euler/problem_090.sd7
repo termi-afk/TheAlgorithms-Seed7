@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Cube digit pairs                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_090      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func boolean: hasDigit (in integer: mask, in integer: digit) is func
+  result
+    var boolean: present is FALSE;
+  begin
+    present := (mask div (2 ** digit)) mod 2 = 1;
+  end func;
+
+const func integer: expand69 (in integer: mask) is func
+  result
+    var integer: expanded is 0;
+  begin
+    expanded := mask;
+    if hasDigit(mask, 6) or hasDigit(mask, 9) then
+      if not hasDigit(expanded, 6) then
+        expanded +:= 64;
+      end if;
+      if not hasDigit(expanded, 9) then
+        expanded +:= 512;
+      end if;
+    end if;
+  end func;
+
+const func boolean: canDisplay (in integer: maskA, in integer: maskB,
+                                in integer: x, in integer: y) is func
+  result
+    var boolean: ok is FALSE;
+  begin
+    ok := (hasDigit(maskA, x) and hasDigit(maskB, y)) or
+          (hasDigit(maskA, y) and hasDigit(maskB, x));
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: masks is 211 times 0;
+    var array integer: expanded is 211 times 0;
+    var array integer: requiredX is 9 times 0;
+    var array integer: requiredY is 9 times 0;
+    var integer: n is 0;
+    var integer: mask is 0;
+    var integer: bits is 0;
+    var integer: d is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var boolean: ok is FALSE;
+  begin
+    requiredX[1] := 0; requiredY[1] := 1;
+    requiredX[2] := 0; requiredY[2] := 4;
+    requiredX[3] := 0; requiredY[3] := 9;
+    requiredX[4] := 1; requiredY[4] := 6;
+    requiredX[5] := 2; requiredY[5] := 5;
+    requiredX[6] := 3; requiredY[6] := 6;
+    requiredX[7] := 4; requiredY[7] := 9;
+    requiredX[8] := 6; requiredY[8] := 4;
+    requiredX[9] := 8; requiredY[9] := 1;
+
+    n := 0;
+    for mask range 0 to 1023 do
+      bits := 0;
+      for d range 0 to 9 do
+        if hasDigit(mask, d) then
+          incr(bits);
+        end if;
+      end for;
+      if bits = 6 then
+        incr(n);
+        masks[n] := mask;
+        expanded[n] := expand69(mask);
+      end if;
+    end for;
+
+    answer := 0;
+    for i range 1 to n do
+      for j range i to n do
+        ok := TRUE;
+        p := 1;
+        while p <= 9 and ok do
+          if not canDisplay(expanded[i], expanded[j],
+                            requiredX[p], requiredY[p]) then
+            ok := FALSE;
+          end if;
+          incr(p);
+        end while;
+        if ok then
+          incr(answer);
+        end if;
+      end for;
+    end for;
+
+  end func;
+
+const proc: main is func
+  begin
+    check(solve = 1217, "problem 90");
+    finishTests("problem_090");
+  end func;

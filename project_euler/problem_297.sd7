@@ -1,0 +1,60 @@
+(********************************************************************)
+(*  Zeckendorf Representation                                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_297      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func bigInteger: searchZeckendorf (in bigInteger: x,
+    in array bigInteger: fibonacci, in array bigInteger: fiboSum) is func
+  result
+    var bigInteger: result is 0_;
+  local
+    var integer: pos is 1;
+    var bigInteger: reduced is 0_;
+  begin
+    while pos < length(fibonacci) and fibonacci[pos + 1] <= x do
+      incr(pos);
+    end while;
+    reduced := x - fibonacci[pos];
+    if reduced = 0_ then
+      result := fiboSum[pos];
+    else
+      result := fiboSum[pos] + reduced +
+          searchZeckendorf(reduced, fibonacci, fiboSum);
+    end if;
+  end func;
+
+const func bigInteger: solve (in bigInteger: limit) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var array bigInteger: fibonacci is 0 times 0_;
+    var array bigInteger: fiboSum is 0 times 0_;
+    var bigInteger: nextFibo is 0_;
+    var bigInteger: nextSum is 0_;
+  begin
+    fibonacci &:= [] (1_);
+    fibonacci &:= [] (2_);
+    fiboSum &:= [] (1_);
+    fiboSum &:= [] (2_);
+    while fibonacci[length(fibonacci)] < limit do
+      nextFibo := fibonacci[length(fibonacci)] +
+                  fibonacci[length(fibonacci) - 1];
+      nextSum := fiboSum[length(fiboSum)] + fiboSum[length(fiboSum) - 1] +
+                 fibonacci[length(fibonacci) - 1] - 1_;
+      fibonacci &:= [] (nextFibo);
+      fiboSum &:= [] (nextSum);
+    end while;
+    answer := searchZeckendorf(limit - 1_, fibonacci, fiboSum);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000000_) = 7894453_, "example sum z(n), n < 10^6");
+    check(solve(100000000000000000_) = 2252639041804718029_,
+          "problem 297");
+    finishTests("problem_297");
+  end func;

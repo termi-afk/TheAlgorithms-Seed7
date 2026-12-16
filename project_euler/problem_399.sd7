@@ -1,0 +1,471 @@
+(********************************************************************)
+(*  Squarefree Fibonacci Numbers                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_399      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: HASH_SIZE is 65536;
+
+var integer: g_nmax is 0;
+var array integer: g_mods is 0 times 0;
+var array integer: g_keys is 0 times 0;
+var array integer: g_vals is 0 times 0;
+
+const func integer: powMod (in integer: baseValue, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: factor is 0;
+    var integer: remaining is 0;
+  begin
+    factor := baseValue mod modulus;
+    remaining := exponent;
+    value := 1;
+    while remaining > 0 do
+      if remaining mod 2 = 1 then
+        value := (value * factor) mod modulus;
+      end if;
+      factor := (factor * factor) mod modulus;
+      remaining := remaining div 2;
+    end while;
+  end func;
+
+const func integer: fibModSmall (in integer: n, in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 1;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: t is 0;
+    var integer: bit is 0;
+  begin
+    a := 0;
+    b := 1;
+    if n > 0 then
+      bit := log2(n);
+      while bit >= 0 do
+        c := (a * ((2 * b - a) mod modulus)) mod modulus;
+        d := ((a * a) + (b * b)) mod modulus;
+        if (n >> bit) mod 2 = 1 then
+          t := c + d;
+          if t >= modulus then
+            t -:= modulus;
+          end if;
+          a := d;
+          b := t;
+        else
+          a := c;
+          b := d;
+        end if;
+        decr(bit);
+      end while;
+    end if;
+    answer := a;
+  end func;
+
+const func bigInteger: fibModBig (in integer: n, in bigInteger: modulus) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var bigInteger: a is 0_;
+    var bigInteger: b is 1_;
+    var bigInteger: c is 0_;
+    var bigInteger: d is 0_;
+    var bigInteger: t is 0_;
+    var bigInteger: twoBMinusA is 0_;
+    var integer: bit is 0;
+  begin
+    a := 0_;
+    b := 1_;
+    if n > 0 then
+      bit := log2(n);
+      while bit >= 0 do
+        twoBMinusA := (b + b - a) mod modulus;
+        c := (a * twoBMinusA) mod modulus;
+        d := ((a * a) + (b * b)) mod modulus;
+        if (n >> bit) mod 2 = 1 then
+          t := (c + d) mod modulus;
+          a := d;
+          b := t;
+        else
+          a := c;
+          b := d;
+        end if;
+        decr(bit);
+      end while;
+    end if;
+    answer := a;
+  end func;
+
+const func array integer: uniquePrimeFactorsSmall (in integer: n,
+    in array integer: smallPrimes) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: x is 0;
+    var integer: p is 0;
+  begin
+    x := n;
+    for p range smallPrimes do
+      if p * p <= x then
+        if x mod p = 0 then
+          factors &:= p;
+          while x mod p = 0 do
+            x := x div p;
+          end while;
+        end if;
+      end if;
+    end for;
+    if x > 1 then
+      factors &:= x;
+    end if;
+  end func;
+
+const func integer: legendreSymbol5 (in integer: p) is func
+  result
+    var integer: symbol is 0;
+  local
+    var integer: r is 0;
+  begin
+    r := powMod(5, (p - 1) div 2, p);
+    if r = 1 then
+      symbol := 1;
+    else
+      symbol := -1;
+    end if;
+  end func;
+
+const func integer: rankOfApparitionPrime (in integer: p,
+    in array integer: smallPrimes) is func
+  result
+    var integer: d is 0;
+  local
+    var integer: cand is 0;
+    var array integer: factors is 0 times 0;
+    var integer: q is 0;
+    var boolean: divisible is FALSE;
+  begin
+    if p = 2 then
+      d := 3;
+    elsif p = 5 then
+      d := 5;
+    else
+      if legendreSymbol5(p) = 1 then
+        cand := p - 1;
+      else
+        cand := p + 1;
+      end if;
+      d := cand;
+      factors := uniquePrimeFactorsSmall(cand, smallPrimes);
+      for q range factors do
+        divisible := (d mod q = 0);
+        while divisible do
+          if fibModSmall(d div q, p) = 0 then
+            d := d div q;
+            divisible := (d mod q = 0);
+          else
+            divisible := FALSE;
+          end if;
+        end while;
+      end for;
+    end if;
+  end func;
+
+const func integer: primeUpperBoundForModuli (in integer: nmax) is func
+  result
+    var integer: best is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 1;
+    var integer: nextA is 0;
+    var integer: fk is 0;
+    var integer: candidate is 0;
+    var integer: k is 0;
+    var boolean: done is FALSE;
+  begin
+    a := 0;
+    b := 1;
+    best := 0;
+    k := 1;
+    while k <= 199 and not done do
+      nextA := b;
+      b := a + b;
+      a := nextA;
+      fk := a;
+      candidate := nmax div k;
+      if fk < candidate then
+        candidate := fk;
+      end if;
+      if candidate > best then
+        best := candidate;
+      end if;
+      if k > 60 and (nmax div k) <= best then
+        done := TRUE;
+      end if;
+      incr(k);
+    end while;
+  end func;
+
+const func array integer: buildModuli (in integer: nmax) is func
+  result
+    var array integer: filtered is 0 times 0;
+  local
+    var integer: pmax is 0;
+    var array boolean: sieve is 0 times FALSE;
+    var array integer: smallPrimes is 0 times 0;
+    var array integer: mods is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: zp is 0;
+    var integer: m is 0;
+    var integer: k is 0;
+    var integer: limitRoot is 0;
+    var integer: smallLimit is 0;
+    var boolean: redundant is FALSE;
+  begin
+    pmax := primeUpperBoundForModuli(nmax);
+    sieve := (pmax + 1) times TRUE;
+    sieve[1] := FALSE;
+    sieve[2] := FALSE;
+    limitRoot := sqrt(pmax);
+    for i range 2 to limitRoot do
+      if sieve[i + 1] then
+        j := i * i;
+        while j <= pmax do
+          sieve[j + 1] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+
+    smallLimit := limitRoot + 1;
+    for i range 2 to smallLimit do
+      if sieve[i + 1] then
+        smallPrimes &:= i;
+      end if;
+    end for;
+
+    for p range 2 to pmax do
+      if sieve[p + 1] then
+        zp := rankOfApparitionPrime(p, smallPrimes);
+        m := p * zp;
+        if m <= nmax then
+          mods &:= m;
+        end if;
+      end if;
+    end for;
+
+    mods := sort(mods);
+    for m range mods do
+      redundant := FALSE;
+      k := 1;
+      while k <= length(filtered) and not redundant do
+        if m mod filtered[k] = 0 then
+          redundant := TRUE;
+        end if;
+        incr(k);
+      end while;
+      if not redundant then
+        filtered &:= m;
+      end if;
+    end for;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    result := x;
+  end func;
+
+const proc: hashAdd (in integer: hashKey, in integer: delta) is func
+  local
+    var integer: idx is 0;
+  begin
+    idx := ((hashKey * 2654435761) mod HASH_SIZE) + 1;
+    while g_keys[idx] <> 0 and g_keys[idx] <> hashKey do
+      incr(idx);
+      if idx > HASH_SIZE then
+        idx := 1;
+      end if;
+    end while;
+    if g_keys[idx] = 0 then
+      g_keys[idx] := hashKey;
+      g_vals[idx] := delta;
+    else
+      g_vals[idx] +:= delta;
+    end if;
+  end func;
+
+const proc: buildDfs (in integer: start, in integer: lcmValue,
+    in integer: sign) is func
+  local
+    var integer: i is 0;
+    var integer: m is 0;
+    var integer: g is 0;
+    var integer: nextLcm is 0;
+    var integer: nextSign is 0;
+  begin
+    if start <= length(g_mods) then
+      for i range start to length(g_mods) do
+        m := g_mods[i];
+        if lcmValue mod m <> 0 then
+          g := gcdInt(lcmValue, m);
+          nextLcm := (lcmValue div g) * m;
+          if nextLcm <= g_nmax then
+            nextSign := -sign;
+            hashAdd(nextLcm, nextSign);
+            buildDfs(i + 1, nextLcm, nextSign);
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: buildLcmCoefficients (in integer: nmax,
+    in array integer: mods) is func
+  begin
+    g_nmax := nmax;
+    g_mods := mods;
+    g_keys := HASH_SIZE times 0;
+    g_vals := HASH_SIZE times 0;
+    hashAdd(1, 1);
+    buildDfs(1, 1, 1);
+  end func;
+
+const func integer: countSquarefreeIndicesUpto (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to HASH_SIZE do
+      if g_keys[i] <> 0 then
+        total +:= g_vals[i] * (n div g_keys[i]);
+      end if;
+    end for;
+  end func;
+
+const func integer: kthSquarefreeIndex (in integer: k,
+    in integer: nmax) is func
+  result
+    var integer: lo is 1;
+  local
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := nmax;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if countSquarefreeIndicesUpto(mid) >= k then
+        hi := mid;
+      else
+        lo := mid + 1;
+      end if;
+    end while;
+  end func;
+
+const func string: formatFibonacciAnswer (in integer: n) is func
+  result
+    var string: answer is "";
+  local
+    var bigInteger: last16 is 0_;
+    var bigInteger: modulus is 10000000000000000_;
+    var float: logPhi is 0.0;
+    var float: logSqrt5 is 0.0;
+    var float: log10F is 0.0;
+    var float: mant is 0.0;
+    var integer: exp is 0;
+    var integer: tenths is 0;
+    var string: mantissa is "";
+  begin
+    last16 := fibModBig(n, modulus);
+    logPhi := log10((1.0 + sqrt(5.0)) / 2.0);
+    logSqrt5 := 0.5 * log10(5.0);
+    log10F := float(n) * logPhi - logSqrt5;
+    exp := trunc(floor(log10F));
+    mant := 10.0 ** (log10F - floor(log10F));
+    tenths := round(mant * 10.0);
+    if tenths >= 100 then
+      tenths := 10;
+      incr(exp);
+    end if;
+    mantissa := str(tenths div 10) & "." & str(tenths mod 10);
+    answer := (str(last16) lpad0 16) & "," & mantissa & "e" & str(exp);
+  end func;
+
+const func boolean: isSquarefreeInt (in integer: x) is func
+  result
+    var boolean: squarefree is TRUE;
+  local
+    var integer: p is 2;
+  begin
+    while p * p <= x and squarefree do
+      if x mod (p * p) = 0 then
+        squarefree := FALSE;
+      end if;
+      incr(p);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var integer: nmax is 200000000;
+    var integer: k is 100000000;
+    var array integer: mods is 0 times 0;
+    var integer: n200 is 0;
+    var string: answer is "";
+    var integer: a is 1;
+    var integer: b is 1;
+    var integer: t is 0;
+    var integer: count is 0;
+    var integer: i is 0;
+  begin
+    mods := buildModuli(nmax);
+    buildLcmCoefficients(nmax, mods);
+
+    a := 1;
+    b := 1;
+    count := 0;
+    for i range 1 to 15 do
+      if isSquarefreeInt(a) then
+        incr(count);
+      end if;
+      t := a + b;
+      a := b;
+      b := t;
+    end for;
+    check(count = 13, "example first 13 squarefree Fibonacci numbers");
+    check(not isSquarefreeInt(8) and not isSquarefreeInt(144),
+          "example 8 and 144 not squarefree");
+
+    n200 := kthSquarefreeIndex(200, nmax);
+    check(n200 = 260, "example 200th squarefree index");
+    check(formatFibonacciAnswer(n200) = "1608739584170445,9.7e53",
+          "example 200th squarefree Fibonacci");
+
+    answer := formatFibonacciAnswer(kthSquarefreeIndex(k, nmax));
+    check(answer = "1508395636674243,6.5e27330467", "problem 399");
+    finishTests("problem_399");
+  end func;

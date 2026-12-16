@@ -1,0 +1,61 @@
+(********************************************************************)
+(*  Crazy Function                                                  *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func bigInteger: crazyF (in bigInteger: n, in bigInteger: a,
+                               in bigInteger: b, in bigInteger: c) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var bigInteger: k is 0_;
+  begin
+    if n > b then
+      value := n - c;
+    else
+      k := (b - n) div a;
+      value := 4_ * (k + 1_) * a + n - (3_ * k + 4_) * c;
+    end if;
+  end func;
+
+const func bigInteger: crazyS (in bigInteger: a, in bigInteger: b,
+                               in bigInteger: c, in bigInteger: modulus) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var bigInteger: k is 0_;
+    var bigInteger: am is 0_;
+    var bigInteger: bm is 0_;
+    var bigInteger: cm is 0_;
+    var bigInteger: term is 0_;
+  begin
+    k := b div a;
+    am := a mod modulus;
+    bm := b mod modulus;
+    cm := c mod modulus;
+
+    total := (((bm + 1_) * bm) div 2_) mod modulus;
+    term := ((((k - 1_) * k) div 2_) *
+             (4_ * am * am - 3_ * am * cm)) mod modulus;
+    term := (term + (4_ * am * k * (am - cm)) mod modulus) mod modulus;
+    total := (total + term) mod modulus;
+    term := ((bm - k * am + 1_) *
+             (4_ * (k + 1_) * am - (3_ * k + 4_) * cm)) mod modulus;
+    total := (total + term) mod modulus;
+    if total < 0_ then
+      total +:= modulus;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(crazyF(0_, 50_, 2000_, 40_) = 3240_, "example F(0)");
+    check(crazyF(2000_, 50_, 2000_, 40_) = 2040_, "example F(2000)");
+    check(crazyS(50_, 2000_, 40_, 10_ ** 18) = 5204240_, "example S(50,2000,40)");
+    check(integer(crazyS(21_ ** 7, 7_ ** 21, 12_ ** 7, 10_ ** 9)) = 291504964,
+          "problem 340");
+    finishTests("problem_340");
+  end func;

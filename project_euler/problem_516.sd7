@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  5-smooth totients                                               *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_516                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array integer: basePrimes is 0 times 0;
+
+const proc: buildBasePrimes (in integer: maxValue) is func
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: n is 0;
+  begin
+    basePrimes := 0 times 0;
+    sieve := maxValue times TRUE;
+    if maxValue >= 1 then
+      sieve[1] := FALSE;
+    end if;
+    p := 2;
+    while p * p <= maxValue do
+      if sieve[p] then
+        multiple := p * p;
+        while multiple <= maxValue do
+          sieve[multiple] := FALSE;
+          multiple +:= p;
+        end while;
+      end if;
+      incr(p);
+    end while;
+    for n range 2 to maxValue do
+      if sieve[n] then
+        basePrimes &:= n;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPrime (in integer: x) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: i is 1;
+    var integer: p is 0;
+    var boolean: done is FALSE;
+  begin
+    if x < 2 then
+      prime := FALSE;
+    elsif (x mod 2) = 0 and x <> 2 then
+      prime := FALSE;
+    else
+      while not done and i <= length(basePrimes) do
+        p := basePrimes[i];
+        if p * p > x then
+          done := TRUE;
+        else
+          if (x mod p) = 0 then
+            prime := FALSE;
+            done := TRUE;
+          end if;
+          incr(i);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: hamming is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var integer: two is 1;
+    var integer: three is 1;
+    var integer: five is 1;
+    var integer: current is 0;
+    var array integer: todoNum is 0 times 0;
+    var array integer: todoLP is 0 times 0;
+    var integer: sp is 1;
+    var integer: number is 0;
+    var integer: largestPrime is 0;
+    var integer: nextValue is 0;
+    var integer: i is 0;
+    var integer: idx is 0;
+    var integer: j is 0;
+    var integer: prime is 0;
+  begin
+    buildBasePrimes(1000000);
+    two := 1;
+    while two <= limit do
+      three := 1;
+      while two * three <= limit do
+        five := 1;
+        while two * three * five <= limit do
+          current := two * three * five;
+          hamming &:= current;
+          if current > 5 and isPrime(current + 1) then
+            primes &:= current + 1;
+          end if;
+          five *:= 5;
+        end while;
+        three *:= 3;
+      end while;
+      two *:= 2;
+    end while;
+
+    hamming := sort(hamming);
+    primes := sort(primes);
+
+    todoNum &:= 1;
+    todoLP &:= 1;
+    sp := 1;
+    total := 0;
+    while sp > 0 do
+      number := todoNum[sp];
+      largestPrime := todoLP[sp];
+      decr(sp);
+
+      i := 1;
+      while i <= length(hamming) and hamming[i] <= limit div number do
+        nextValue := hamming[i] * number;
+        total := (total + nextValue) mod 4294967296;
+        incr(i);
+      end while;
+
+      idx := 0;
+      while idx < length(primes) and primes[idx + 1] <= largestPrime do
+        incr(idx);
+      end while;
+      j := idx + 1;
+      while j <= length(primes) and primes[j] <= limit div number do
+        prime := primes[j];
+        nextValue := prime * number;
+        incr(sp);
+        if sp > length(todoNum) then
+          todoNum &:= nextValue;
+          todoLP &:= prime;
+        else
+          todoNum[sp] := nextValue;
+          todoLP[sp] := prime;
+        end if;
+        incr(j);
+      end while;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(100) = 3728, "example limit 100");
+    check(solution(1000000000000) = 939087315, "problem 516");
+    finishTests("problem_516");
+  end func;

@@ -1,0 +1,294 @@
+(********************************************************************)
+(*  The Mouse on the Moon                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_314/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: N is 250;
+const integer: STRIDE is 251;
+const float: NEG_INF is -1.0e300;
+const float: NEG_HALF is -5.0e299;
+
+var array float: gDist is 0 times 0.0;
+
+const proc: buildDist is func
+  local
+    var integer: dx is 0;
+    var integer: dy is 0;
+  begin
+    gDist := (STRIDE * STRIDE) times 0.0;
+    for dx range 0 to N do
+      for dy range 0 to N do
+        gDist[dx * STRIDE + dy + 1] := sqrt(float(dx * dx + dy * dy));
+      end for;
+    end for;
+  end func;
+
+const func float: squareRatio is func
+  result
+    var float: ratio is 0.0;
+  begin
+    ratio := 250000.0 / 2000.0;
+  end func;
+
+const func float: triangleCutRatio is func
+  result
+    var float: ratio is 0.0;
+  local
+    var float: area is 0.0;
+    var float: peri is 0.0;
+  begin
+    area := 250000.0 - 4.0 * (75.0 * 75.0 / 2.0);
+    peri := 4.0 * (500.0 - 2.0 * 75.0) +
+            4.0 * sqrt(75.0 * 75.0 + 75.0 * 75.0);
+    ratio := area / peri;
+  end func;
+
+const func integer: intersect (in integer: a, in float: Sa,
+                               in integer: b, in float: Sb,
+                               in integer: dx, in float: r) is func
+  result
+    var integer: j0 is 0;
+  local
+    var integer: k is 0;
+    var float: dS is 0.0;
+    var float: C is 0.0;
+    var float: A is 0.0;
+    var float: u is 0.0;
+    var float: fb is 0.0;
+    var float: fa is 0.0;
+    var boolean: found is FALSE;
+  begin
+    k := b - a;
+    dS := Sb - Sa;
+    if dS >= 0.0 then
+      j0 := b;
+    elsif dS + r * float(k) <= 0.0 then
+      j0 := N + 1;
+    else
+      C := (Sa - Sb) / r;
+      A := float(k) * float(k) - C * C;
+      u := (-float(k) + C * sqrt(1.0 + (4.0 * float(dx * dx)) / A)) * 0.5;
+      j0 := b + trunc(u);
+      if j0 < b then
+        j0 := b;
+      end if;
+      while j0 <= N and not found do
+        fb := Sb - r * gDist[dx * STRIDE + (j0 - b) + 1];
+        fa := Sa - r * gDist[dx * STRIDE + (j0 - a) + 1];
+        if fb >= fa - 1.0e-13 then
+          found := TRUE;
+        else
+          j0 +:= 1;
+        end if;
+      end while;
+      if j0 > N then
+        j0 := N + 1;
+      end if;
+    end if;
+  end func;
+
+const func array float: solveForRatio (in float: r) is func
+  result
+    var array float: values is 2 times 0.0;
+  local
+    var array float: dp is (STRIDE * STRIDE) times 0.0;
+    var array integer: parx is (STRIDE * STRIDE) times 0;
+    var array integer: pary is (STRIDE * STRIDE) times 0;
+    var array float: best is STRIDE times 0.0;
+    var array integer: bestPx is STRIDE times 0;
+    var array integer: bestPy is STRIDE times 0;
+    var array integer: sites is STRIDE times 0;
+    var array integer: starts is STRIDE times 0;
+    var array float: vals is STRIDE times 0.0;
+    var array integer: pathX is (N + 2) times 0;
+    var array integer: pathY is (N + 2) times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: dx is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+    var integer: yLast is 0;
+    var integer: yb is 0;
+    var integer: j0 is 0;
+    var integer: px is 0;
+    var integer: py is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var integer: count is 0;
+    var integer: t is 0;
+    var integer: x1 is 0;
+    var integer: y1 is 0;
+    var integer: x2 is 0;
+    var integer: y2 is 0;
+    var integer: dy is 0;
+    var integer: tempX is 0;
+    var integer: tempY is 0;
+    var float: halfdx is 0.0;
+    var float: v is 0.0;
+    var float: Sy is 0.0;
+    var float: SLast is 0.0;
+    var float: score is 0.0;
+    var float: y0 is 0.0;
+    var float: area is 0.0;
+    var float: peri is 0.0;
+    var boolean: stopPop is FALSE;
+  begin
+    for y range 0 to N do
+      dp[y + 1] := -r * float(y);
+    end for;
+
+    for i range 1 to N do
+      for j range 0 to N do
+        best[j + 1] := NEG_INF;
+        bestPx[j + 1] := -1;
+        bestPy[j + 1] := -1;
+      end for;
+
+      for x range 0 to i - 1 do
+        dx := i - x;
+        halfdx := 0.5 * float(dx);
+        m := 0;
+
+        for y range 0 to N do
+          v := dp[x * STRIDE + y + 1];
+          if v > NEG_HALF then
+            Sy := v + halfdx * float(y);
+            if m = 0 then
+              m := 1;
+              sites[1] := y;
+              vals[1] := Sy;
+              starts[1] := y;
+            else
+              stopPop := FALSE;
+              while m > 0 and not stopPop do
+                yLast := sites[m];
+                SLast := vals[m];
+                j0 := intersect(yLast, SLast, y, Sy, dx, r);
+                if j0 <= starts[m] then
+                  m -:= 1;
+                else
+                  stopPop := TRUE;
+                end if;
+              end while;
+              if m = 0 then
+                m := 1;
+                sites[1] := y;
+                vals[1] := Sy;
+                starts[1] := y;
+              else
+                m +:= 1;
+                sites[m] := y;
+                vals[m] := Sy;
+                starts[m] := j0;
+              end if;
+            end if;
+          end if;
+        end for;
+
+        idx := 1;
+        for j range 0 to N do
+          while idx < m and j >= starts[idx + 1] do
+            idx +:= 1;
+          end while;
+          yb := sites[idx];
+          if yb <= j then
+            score := vals[idx] - r * gDist[dx * STRIDE + (j - yb) + 1]
+                     + halfdx * float(j);
+            if score > best[j + 1] then
+              best[j + 1] := score;
+              bestPx[j + 1] := x;
+              bestPy[j + 1] := yb;
+            end if;
+          end if;
+        end for;
+      end for;
+
+      for j range 0 to N do
+        dp[i * STRIDE + j + 1] := best[j + 1];
+        parx[i * STRIDE + j + 1] := bestPx[j + 1];
+        pary[i * STRIDE + j + 1] := bestPy[j + 1];
+      end for;
+    end for;
+
+    count := 0;
+    cx := N;
+    cy := N;
+    while cx <> 0 do
+      count +:= 1;
+      pathX[count] := cx;
+      pathY[count] := cy;
+      px := parx[cx * STRIDE + cy + 1];
+      py := pary[cx * STRIDE + cy + 1];
+      cx := px;
+      cy := py;
+    end while;
+    count +:= 1;
+    pathX[count] := 0;
+    pathY[count] := cy;
+
+    for t range 1 to count div 2 do
+      tempX := pathX[t];
+      tempY := pathY[t];
+      pathX[t] := pathX[count + 1 - t];
+      pathY[t] := pathY[count + 1 - t];
+      pathX[count + 1 - t] := tempX;
+      pathY[count + 1 - t] := tempY;
+    end for;
+
+    y0 := float(pathY[1]);
+    area := 0.0;
+    peri := y0;
+    for t range 1 to count - 1 do
+      x1 := pathX[t];
+      y1 := pathY[t];
+      x2 := pathX[t + 1];
+      y2 := pathY[t + 1];
+      dx := x2 - x1;
+      dy := abs(y2 - y1);
+      area +:= float(y1 + y2) * float(dx) * 0.5;
+      peri +:= gDist[dx * STRIDE + dy + 1];
+    end for;
+
+    values[1] := area;
+    values[2] := peri;
+  end func;
+
+const func float: solve is func
+  result
+    var float: r is 0.0;
+  local
+    var array float: pair is 2 times 0.0;
+    var float: newR is 0.0;
+    var integer: iteration is 0;
+    var boolean: converged is FALSE;
+  begin
+    buildDist;
+    r := triangleCutRatio;
+    while iteration < 12 and not converged do
+      iteration +:= 1;
+      pair := solveForRatio(r);
+      newR := pair[1] / pair[2];
+      if abs(newR - r) < 5.0e-13 then
+        converged := TRUE;
+      end if;
+      r := newR;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(squareRatio - 125.0) < 1.0e-12,
+          "statement example square ratio 125");
+    check(abs(triangleCutRatio - 130.87) < 0.01,
+          "statement example triangle cut ratio 130.87");
+    check(abs(solve - 132.52756426) < 1.0e-7, "problem 314");
+    finishTests("problem_314");
+  end func;

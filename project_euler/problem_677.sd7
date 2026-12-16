@@ -1,0 +1,370 @@
+(********************************************************************)
+(*  Coloured Graphs                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_677     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: INV2 is 500000004;
+const integer: INV6 is 166666668;
+const integer: INV24 is 41666667;
+const integer: GRAPH_LIMIT is 10000;
+
+(*  coefficient of x^d in series(x)^2 (series has no constant term).  *)
+const func integer: coeffSquare (in array integer: series, in integer: degree) is func
+  result
+    var integer: coeff is 0;
+  local
+    var integer: half is 0;
+    var integer: mid is 0;
+    var integer: i is 0;
+    var integer: sum is 0;
+  begin
+    if degree >= 2 then
+      half := degree div 2;
+      sum := 0;
+      if odd(degree) then
+        for i range 1 to half do
+          sum := (sum + 2 * series[i] * series[degree - i]) mod MOD;
+        end for;
+      else
+        mid := series[half];
+        sum := mid * mid mod MOD;
+        for i range 1 to half - 1 do
+          sum := (sum + 2 * series[i] * series[degree - i]) mod MOD;
+        end for;
+      end if;
+      coeff := sum;
+    end if;
+  end func;
+
+(*  Planted trees (root has a parent edge), by root colour, up to size N.  *)
+const proc: computePlanted (in integer: nLimit,
+                            inout array integer: pr, inout array integer: pb,
+                            inout array integer: py, inout array integer: a,
+                            inout array integer: b, inout array integer: sqA,
+                            inout array integer: sqB) is func
+  local
+    var integer: n is 0;
+    var integer: d is 0;
+    var integer: half is 0;
+    var integer: mid is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: sum is 0;
+    var integer: sqa is 0;
+    var integer: sqb is 0;
+    var integer: cube is 0;
+    var integer: prod is 0;
+    var integer: f2 is 0;
+    var integer: f2n is 0;
+    var integer: tmp is 0;
+    var integer: t3 is 0;
+    var integer: f3 is 0;
+    var integer: bn is 0;
+  begin
+    for n range 1 to nLimit do
+      d := n - 1;
+
+      (*  Square coefficients of the planted series (degrees 0..n-1).  *)
+      sqa := 0;
+      sqb := 0;
+      if d >= 2 then
+        half := d div 2;
+        sum := 0;
+        if odd(d) then
+          for i range 1 to half do
+            sum := (sum + 2 * a[i] * a[d - i]) mod MOD;
+          end for;
+        else
+          mid := a[half];
+          sum := mid * mid mod MOD;
+          for i range 1 to half - 1 do
+            sum := (sum + 2 * a[i] * a[d - i]) mod MOD;
+          end for;
+        end if;
+        sqa := sum;
+
+        sum := 0;
+        if odd(d) then
+          for i range 1 to half do
+            sum := (sum + 2 * b[i] * b[d - i]) mod MOD;
+          end for;
+        else
+          mid := b[half];
+          sum := mid * mid mod MOD;
+          for i range 1 to half - 1 do
+            sum := (sum + 2 * b[i] * b[d - i]) mod MOD;
+          end for;
+        end if;
+        sqb := sum;
+      end if;
+      sqA[d + 1] := sqa;
+      sqB[d + 1] := sqb;
+
+      (*  Cube coefficient of A^3 at degree d.  *)
+      cube := 0;
+      if d >= 3 then
+        sum := 0;
+        for i range 1 to d - 1 do
+          sum := (sum + a[i] * sqA[d - i + 1]) mod MOD;
+        end for;
+        cube := sum;
+      end if;
+
+      (*  Coefficient of A(x)*A(x^2) at degree d.  *)
+      prod := 0;
+      if d >= 3 then
+        sum := 0;
+        j := 1;
+        while j <= d div 2 do
+          i := d - 2 * j;
+          if i > 0 then
+            sum := (sum + a[i] * a[j]) mod MOD;
+          end if;
+          incr(j);
+        end while;
+        prod := sum;
+      end if;
+
+      (*  F2(A) = 1 + A + SET_2(A) at degree d.  *)
+      f2 := 0;
+      if d >= 1 then
+        f2 := a[d];
+      end if;
+      tmp := sqa;
+      if not odd(d) then
+        if d div 2 >= 1 then
+          tmp := (tmp + a[d div 2]) mod MOD;
+        end if;
+      end if;
+      f2 := (f2 + tmp * INV2) mod MOD;
+      if d = 0 then
+        f2 := (f2 + 1) mod MOD;
+      end if;
+
+      (*  F2(B) where B is the series of non-yellow rooted trees.  *)
+      f2n := 0;
+      if d >= 1 then
+        f2n := b[d];
+      end if;
+      tmp := sqb;
+      if not odd(d) then
+        if d div 2 >= 1 then
+          tmp := (tmp + b[d div 2]) mod MOD;
+        end if;
+      end if;
+      f2n := (f2n + tmp * INV2) mod MOD;
+      if d = 0 then
+        f2n := (f2n + 1) mod MOD;
+      end if;
+
+      (*  SET_3(A) via its cycle index.  *)
+      t3 := (cube + 3 * prod) mod MOD;
+      if d mod 3 = 0 and d div 3 >= 1 then
+        t3 := (t3 + 2 * a[d div 3]) mod MOD;
+      end if;
+      t3 := t3 * INV6 mod MOD;
+
+      f3 := (f2 + t3) mod MOD;
+
+      pr[n] := f3;
+      pb[n] := f2;
+      py[n] := f2n;
+
+      bn := (f3 + f2) mod MOD;
+      b[n] := bn;
+      a[n] := (bn + f2n) mod MOD;
+    end for;
+  end func;
+
+(*  Coefficient of x^d in SET_4(A).  *)
+const func integer: set4Total (in integer: d, in array integer: a,
+                               in array integer: sqA) is func
+  result
+    var integer: term is 0;
+  local
+    var integer: half is 0;
+    var integer: mid is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: sum is 0;
+    var integer: a14 is 0;
+    var integer: a12a2 is 0;
+    var integer: a22 is 0;
+    var integer: a1a3 is 0;
+    var integer: a4 is 0;
+  begin
+    if d >= 4 then
+      half := d div 2;
+      sum := 0;
+      if odd(d) then
+        for i range 1 to half do
+          sum := (sum + 2 * sqA[i + 1] * sqA[d - i + 1]) mod MOD;
+        end for;
+      else
+        mid := sqA[half + 1];
+        sum := mid * mid mod MOD;
+        for i range 1 to half - 1 do
+          sum := (sum + 2 * sqA[i + 1] * sqA[d - i + 1]) mod MOD;
+        end for;
+      end if;
+      a14 := sum;
+
+      sum := 0;
+      for k range 1 to d div 2 do
+        sum := (sum + sqA[d - 2 * k + 1] * a[k]) mod MOD;
+      end for;
+      a12a2 := sum;
+
+      a22 := 0;
+      if not odd(d) then
+        a22 := sqA[d div 2 + 1];
+      end if;
+
+      sum := 0;
+      for k range 1 to d div 3 do
+        if d - 3 * k >= 1 then
+          sum := (sum + a[d - 3 * k] * a[k]) mod MOD;
+        end if;
+      end for;
+      a1a3 := sum;
+
+      a4 := 0;
+      if d mod 4 = 0 and d div 4 >= 1 then
+        a4 := a[d div 4];
+      end if;
+
+      term := (a14 + 6 * a12a2 + 3 * a22 + 8 * a1a3 + 6 * a4) mod MOD;
+      term := term * INV24 mod MOD;
+    end if;
+  end func;
+
+(*  Coefficient of x^d in F3 where children come from the non-yellow series.  *)
+const func integer: f3NonYAtDegree (in integer: d, in integer: n,
+                                     in array integer: b,
+                                     in array integer: sqB,
+                                     in array integer: py) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: sum is 0;
+    var integer: cube is 0;
+    var integer: prod is 0;
+    var integer: t3 is 0;
+  begin
+    value := py[n];
+    if d >= 3 then
+      sum := 0;
+      for i range 1 to d - 1 do
+        sum := (sum + b[i] * sqB[d - i + 1]) mod MOD;
+      end for;
+      cube := sum;
+
+      sum := 0;
+      j := 1;
+      while j <= d div 2 do
+        i := d - 2 * j;
+        if i > 0 then
+          sum := (sum + b[i] * b[j]) mod MOD;
+        end if;
+        incr(j);
+      end while;
+      prod := sum;
+
+      t3 := (cube + 3 * prod) mod MOD;
+      if d mod 3 = 0 and d div 3 >= 1 then
+        t3 := (t3 + 2 * b[d div 3]) mod MOD;
+      end if;
+      t3 := t3 * INV6 mod MOD;
+
+      value := (value + t3) mod MOD;
+    end if;
+  end func;
+
+const func integer: colouredGraphs (in integer: n,
+                                    in array integer: pr,
+                                    in array integer: py,
+                                    in array integer: a,
+                                    in array integer: b,
+                                    in array integer: sqA,
+                                    in array integer: sqB) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: d is 0;
+    var integer: f3Total is 0;
+    var integer: f4Total is 0;
+    var integer: f3NonY is 0;
+    var integer: vertexRooted is 0;
+    var integer: sqA_n is 0;
+    var integer: sqPy_n is 0;
+    var integer: a2_n is 0;
+    var integer: py2_n is 0;
+    var integer: directed is 0;
+    var integer: undirected is 0;
+  begin
+    d := n - 1;
+    f3Total := pr[n];
+    f4Total := (f3Total + set4Total(d, a, sqA)) mod MOD;
+    f3NonY := f3NonYAtDegree(d, n, b, sqB, py);
+    vertexRooted := (f4Total + f3Total + f3NonY) mod MOD;
+
+    sqA_n := sqA[n + 1];
+    if sqA_n = 0 then
+      sqA_n := coeffSquare(a, n);
+    end if;
+    sqPy_n := coeffSquare(py, n);
+
+    a2_n := 0;
+    if not odd(n) and n div 2 >= 1 then
+      a2_n := a[n div 2];
+    end if;
+    py2_n := 0;
+    if not odd(n) and n div 2 >= 1 then
+      py2_n := py[n div 2];
+    end if;
+
+    directed := (sqA_n - sqPy_n) mod MOD;
+    undirected := ((sqA_n + a2_n - sqPy_n - py2_n) mod MOD) * INV2 mod MOD;
+
+    answer := (vertexRooted + undirected - directed) mod MOD;
+    if answer < 0 then
+      answer +:= MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: pr is 0 times 0;
+    var array integer: pb is 0 times 0;
+    var array integer: py is 0 times 0;
+    var array integer: a is 0 times 0;
+    var array integer: b is 0 times 0;
+    var array integer: sqA is 0 times 0;
+    var array integer: sqB is 0 times 0;
+  begin
+    pr := (GRAPH_LIMIT + 1) times 0;
+    pb := (GRAPH_LIMIT + 1) times 0;
+    py := (GRAPH_LIMIT + 1) times 0;
+    a := (GRAPH_LIMIT + 1) times 0;
+    b := (GRAPH_LIMIT + 1) times 0;
+    sqA := (GRAPH_LIMIT + 2) times 0;
+    sqB := (GRAPH_LIMIT + 2) times 0;
+    computePlanted(GRAPH_LIMIT, pr, pb, py, a, b, sqA, sqB);
+    sqA[GRAPH_LIMIT + 1] := coeffSquare(a, GRAPH_LIMIT);
+
+    check(colouredGraphs(2, pr, py, a, b, sqA, sqB) = 5, "g(2) = 5");
+    check(colouredGraphs(3, pr, py, a, b, sqA, sqB) = 15, "g(3) = 15");
+    check(colouredGraphs(4, pr, py, a, b, sqA, sqB) = 57, "g(4) = 57");
+    check(colouredGraphs(10, pr, py, a, b, sqA, sqB) = 710249, "g(10)");
+    check(colouredGraphs(100, pr, py, a, b, sqA, sqB) = 919747298, "g(100)");
+    check(colouredGraphs(GRAPH_LIMIT, pr, py, a, b, sqA, sqB) = 984183023,
+          "problem 677");
+    finishTests("problem_677");
+  end func;

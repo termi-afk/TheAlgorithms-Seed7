@@ -1,0 +1,122 @@
+(********************************************************************)
+(*  Spilling the beans                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_334      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: xorInt (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: bitValue is 1;
+  begin
+    x := a;
+    y := b;
+    while x > 0 or y > 0 do
+      if (x mod 2) <> (y mod 2) then
+        result +:= bitValue;
+      end if;
+      x := x div 2;
+      y := y div 2;
+      bitValue *:= 2;
+    end while;
+  end func;
+
+const func array integer: generateB (in integer: count) is func
+  result
+    var array integer: values is 0 times 0;
+  local
+    var integer: t is 123456;
+    var integer: index is 1;
+  begin
+    for index range 1 to count do
+      if t mod 2 = 0 then
+        t := t div 2;
+      else
+        t := xorInt(t div 2, 926252);
+      end if;
+      values &:= [] ((t mod 2048) + 1);
+    end for;
+  end func;
+
+const func integer: simulateAdjacent (in integer: first, in integer: second) is func
+  result
+    var integer: moves is 0;
+  local
+    var integer: offset is 10000;
+    var array integer: bowls is 0 times 0;
+    var array integer: queue is 0 times 0;
+    var integer: head is 1;
+    var integer: i is 0;
+    var integer: t is 0;
+  begin
+    bowls := 20001 times 0;
+    bowls[offset + 1] := first;
+    bowls[offset + 2] := second;
+    queue &:= [] (0);
+    queue &:= [] (1);
+    while head <= length(queue) do
+      i := queue[head];
+      incr(head);
+      if bowls[i + offset + 1] >= 2 then
+        t := bowls[i + offset + 1] div 2;
+        bowls[i + offset + 1] -:= 2 * t;
+        bowls[i - 1 + offset + 1] +:= t;
+        bowls[i + 1 + offset + 1] +:= t;
+        moves +:= t;
+        queue &:= [] (i - 1);
+        queue &:= [] (i);
+        queue &:= [] (i + 1);
+      end if;
+    end while;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: moves is 0;
+  local
+    var array integer: b is 0 times 0;
+    var integer: i is 0;
+    var integer: totalBeans is 0;
+    var integer: s1 is 0;
+    var integer: s2init is 0;
+    var integer: sumk is 0;
+    var integer: sumk2 is 0;
+    var integer: left is 0;
+    var integer: hole is 0;
+    var integer: intervalS2 is 0;
+    var integer: s2final is 0;
+  begin
+    b := generateB(1500);
+    for i range 0 to 1499 do
+      totalBeans +:= b[i + 1];
+      s1 +:= i * b[i + 1];
+      s2init +:= i * i * b[i + 1];
+    end for;
+
+    sumk := totalBeans * (totalBeans + 1) div 2;
+    sumk2 := totalBeans * (totalBeans + 1) * (2 * totalBeans + 1) div 6;
+
+    left := (s1 - sumk) mdiv totalBeans;
+    hole := (totalBeans + 1) * left + sumk - s1;
+    if hole < left or hole > left + totalBeans then
+      incr(left);
+      hole := (totalBeans + 1) * left + sumk - s1;
+    end if;
+
+    intervalS2 := (totalBeans + 1) * left * left + 2 * left * sumk + sumk2;
+    s2final := intervalS2 - hole * hole;
+    moves := (s2final - s2init) div 2;
+  end func;
+
+const proc: main is func
+  begin
+    check(simulateAdjacent(2, 3) = 8, "problem statement example");
+    check(generateB(2) = [] (289, 145), "b1 b2");
+    check(solve = 150320021261690835, "problem 334");
+    finishTests("problem_334");
+  end func;

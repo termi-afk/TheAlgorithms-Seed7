@@ -1,0 +1,281 @@
+(********************************************************************)
+(*  Clock Grid                                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_790      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: GRID is 50515093;
+const integer: RNG_SEED is 290797;
+const integer: EV_SHIFT is 2097152;   (* 2^21 *)
+
+var array integer: yVals is 0 times 0;
+var array integer: seg is 0 times 0;
+var array integer: lazy is 0 times 0;
+
+const func integer: indexOf (in array integer: a, in integer: value) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var boolean: found is FALSE;
+  begin
+    lo := 1;
+    hi := length(a);
+    while lo <= hi and not found do
+      mid := (lo + hi) div 2;
+      if a[mid] < value then
+        lo := mid + 1;
+      elsif a[mid] > value then
+        hi := mid - 1;
+      else
+        idx := mid;
+        found := TRUE;
+      end if;
+    end while;
+  end func;
+
+const func array integer: sortedUnique (in array integer: a) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to length(a) do
+      if length(res) = 0 then
+        res &:= a[i];
+      elsif res[length(res)] <> a[i] then
+        res &:= a[i];
+      end if;
+    end for;
+  end func;
+
+(* --- Segment tree over y-intervals; 12 residue buckets per node. --- *)
+
+const proc: pull (in integer: node) is func
+  local
+    var integer: base is 0;
+    var integer: leftBase is 0;
+    var integer: rightBase is 0;
+    var integer: i is 0;
+  begin
+    base := (node - 1) * 12 + 1;
+    leftBase := (2 * node - 1) * 12 + 1;
+    rightBase := (2 * node) * 12 + 1;
+    for i range 0 to 11 do
+      seg[base + i] := seg[leftBase + i] + seg[rightBase + i];
+    end for;
+  end func;
+
+const proc: applyShift (in integer: node, in integer: shift) is func
+  local
+    var integer: base is 0;
+    var integer: s is 0;
+    var integer: i is 0;
+    var array integer: temp is 12 times 0;
+  begin
+    s := shift mod 12;
+    if s <> 0 then
+      base := (node - 1) * 12 + 1;
+      if s = 1 then
+        temp[1] := seg[base + 11];
+        for i range 11 downto 1 do
+          seg[base + i] := seg[base + i - 1];
+        end for;
+        seg[base] := temp[1];
+      elsif s = 11 then
+        temp[1] := seg[base];
+        for i range 1 to 11 do
+          seg[base + i - 1] := seg[base + i];
+        end for;
+        seg[base + 11] := temp[1];
+      else
+        for i range 0 to 11 do
+          temp[i + 1] := seg[base + (i - s + 12) mod 12];
+        end for;
+        for i range 0 to 11 do
+          seg[base + i] := temp[i + 1];
+        end for;
+      end if;
+      lazy[node] := (lazy[node] + s) mod 12;
+    end if;
+  end func;
+
+const proc: push (in integer: node) is func
+  local
+    var integer: s is 0;
+  begin
+    s := lazy[node];
+    if s <> 0 then
+      applyShift(2 * node, s);
+      applyShift(2 * node + 1, s);
+      lazy[node] := 0;
+    end if;
+  end func;
+
+const proc: build (in integer: node, in integer: l, in integer: r) is func
+  local
+    var integer: base is 0;
+    var integer: mid is 0;
+  begin
+    base := (node - 1) * 12 + 1;
+    if r - l = 1 then
+      seg[base] := yVals[l + 1] - yVals[l];
+    else
+      mid := (l + r) div 2;
+      build(2 * node, l, mid);
+      build(2 * node + 1, mid, r);
+      pull(node);
+    end if;
+  end func;
+
+const proc: update (in integer: node, in integer: l, in integer: r,
+                    in integer: ql, in integer: qr, in integer: shift) is func
+  local
+    var integer: mid is 0;
+  begin
+    if ql <= l and r <= qr then
+      applyShift(node, shift);
+    else
+      push(node);
+      mid := (l + r) div 2;
+      if ql < mid then
+        update(2 * node, l, mid, ql, qr, shift);
+      end if;
+      if qr > mid then
+        update(2 * node + 1, mid, r, ql, qr, shift);
+      end if;
+      pull(node);
+    end if;
+  end func;
+
+const func integer: computeC (in integer: t) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: xAll is 0 times 0;
+    var array integer: yAll is 0 times 0;
+    var array integer: xVals is 0 times 0;
+    var array integer: evX is 0 times 0;
+    var array integer: evShift is 0 times 0;
+    var array integer: evYl is 0 times 0;
+    var array integer: evYh is 0 times 0;
+    var array integer: codes is 0 times 0;
+    var array integer: counts is 12 times 0;
+    var integer: s is 0;
+    var integer: i is 0;
+    var integer: x1 is 0;
+    var integer: x2 is 0;
+    var integer: y1 is 0;
+    var integer: y2 is 0;
+    var integer: xl is 0;
+    var integer: xh is 0;
+    var integer: yl is 0;
+    var integer: yh is 0;
+    var integer: width is 0;
+    var integer: evPos is 0;
+    var integer: evIdx is 0;
+    var integer: r is 0;
+    var integer: leafCount is 0;
+    var boolean: pending is FALSE;
+  begin
+    if t = 0 then
+      total := 12 * GRID * GRID;
+    else
+      xAll := (2 * t + 2) times 0;
+      yAll := (2 * t + 2) times 0;
+      evX := (2 * t) times 0;
+      evShift := (2 * t) times 0;
+      evYl := (2 * t) times 0;
+      evYh := (2 * t) times 0;
+      xAll[1] := 0;
+      xAll[2] := GRID;
+      yAll[1] := 0;
+      yAll[2] := GRID;
+      s := RNG_SEED;
+      for i range 1 to t do
+        x1 := s; s := s * s mod GRID;
+        x2 := s; s := s * s mod GRID;
+        y1 := s; s := s * s mod GRID;
+        y2 := s; s := s * s mod GRID;
+        if x1 <= x2 then
+          xl := x1; xh := x2;
+        else
+          xl := x2; xh := x1;
+        end if;
+        if y1 <= y2 then
+          yl := y1; yh := y2;
+        else
+          yl := y2; yh := y1;
+        end if;
+        xAll[2 * i + 1] := xl;
+        xAll[2 * i + 2] := xh + 1;
+        yAll[2 * i + 1] := yl;
+        yAll[2 * i + 2] := yh + 1;
+        evX[2 * i - 1] := xl;
+        evShift[2 * i - 1] := 1;
+        evYl[2 * i - 1] := yl;
+        evYh[2 * i - 1] := yh + 1;
+        evX[2 * i] := xh + 1;
+        evShift[2 * i] := 11;
+        evYl[2 * i] := yl;
+        evYh[2 * i] := yh + 1;
+      end for;
+      xAll := sort(xAll);
+      yAll := sort(yAll);
+      xVals := sortedUnique(xAll);
+      yVals := sortedUnique(yAll);
+      for i range 1 to 2 * t do
+        evX[i] := indexOf(xVals, evX[i]);
+        evYl[i] := indexOf(yVals, evYl[i]);
+        evYh[i] := indexOf(yVals, evYh[i]);
+      end for;
+      codes := (2 * t) times 0;
+      for i range 1 to 2 * t do
+        codes[i] := evX[i] * EV_SHIFT + i;
+      end for;
+      codes := sort(codes);
+
+      leafCount := length(yVals) - 1;
+      seg := (12 * (4 * leafCount + 5)) times 0;
+      lazy := (4 * leafCount + 5) times 0;
+      build(1, 1, leafCount + 1);
+
+      counts := 12 times 0;
+      evPos := 1;
+      for i range 1 to length(xVals) - 1 do
+        pending := evPos <= 2 * t;
+        while pending do
+          if codes[evPos] div EV_SHIFT = i then
+            evIdx := codes[evPos] mod EV_SHIFT;
+            update(1, 1, leafCount + 1, evYl[evIdx], evYh[evIdx], evShift[evIdx]);
+            incr(evPos);
+            pending := evPos <= 2 * t;
+          else
+            pending := FALSE;
+          end if;
+        end while;
+        width := xVals[i + 1] - xVals[i];
+        for r range 0 to 11 do
+          counts[r + 1] +:= width * seg[r + 1];
+        end for;
+      end for;
+      total := 12 * counts[1];
+      for r range 1 to 11 do
+        total +:= r * counts[r + 1];
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeC(0) = 30621295449583788, "C(0)");
+    check(computeC(1) = 30613048345941659, "C(1)");
+    check(computeC(10) = 21808930308198471, "C(10)");
+    check(computeC(100) = 16190667393984172, "C(100)");
+    check(computeC(100000) = 16585056588495119, "problem 790");
+    finishTests("problem_790");
+  end func;

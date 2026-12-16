@@ -1,0 +1,243 @@
+(********************************************************************)
+(*  Fractional sequences                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_343      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 2000000;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+  end func;
+
+const func integer: fSimple (in integer: n) is func
+  result
+    var integer: x is 1;
+  local
+    var integer: y is 0;
+    var integer: g is 0;
+  begin
+    y := n;
+    while y <> 1 do
+      incr(x);
+      decr(y);
+      g := gcd(x, y);
+      x := x div g;
+      y := y div g;
+    end while;
+  end func;
+
+const func integer: modPow (in integer: base,
+                            in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if (e mod 2) <> 0 then
+        value := (value * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: tonelliShanks (in integer: a, in integer: p) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: aa is 0;
+    var integer: q is 0;
+    var integer: s is 0;
+    var integer: z is 0;
+    var integer: m is 0;
+    var integer: c is 0;
+    var integer: t is 0;
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: t2 is 0;
+    var integer: b is 0;
+  begin
+    aa := a mod p;
+    if aa = 0 then
+      root := 0;
+    elsif p mod 4 = 3 then
+      root := modPow(aa, (p + 1) div 4, p);
+    else
+      q := p - 1;
+      s := 0;
+      while q mod 2 = 0 do
+        q := q div 2;
+        incr(s);
+      end while;
+      z := 2;
+      while modPow(z, (p - 1) div 2, p) <> p - 1 do
+        incr(z);
+      end while;
+      m := s;
+      c := modPow(z, q, p);
+      t := modPow(aa, q, p);
+      r := modPow(aa, (q + 1) div 2, p);
+      while t <> 1 do
+        i := 1;
+        t2 := (t * t) mod p;
+        while t2 <> 1 do
+          t2 := (t2 * t2) mod p;
+          incr(i);
+        end while;
+        b := modPow(c, 1 << (m - i - 1), p);
+        r := (r * b) mod p;
+        t := (t * b) mod p;
+        t := (t * b) mod p;
+        c := (b * b) mod p;
+        m := i;
+      end while;
+      root := r;
+    end if;
+  end func;
+
+const proc: stripPrimeFromClass (inout array integer: rem,
+                                 inout array integer: lpf,
+                                 in integer: limit,
+                                 in integer: p,
+                                 in integer: root) is func
+  local
+    var integer: start is 0;
+    var integer: value is 0;
+    var integer: k is 0;
+  begin
+    start := root;
+    if start = 0 then
+      start := p;
+    end if;
+    for k range start to limit step p do
+      value := rem[k];
+      if value mod p = 0 then
+        while value mod p = 0 do
+          value := value div p;
+        end while;
+        rem[k] := value;
+        lpf[k] := p;
+      end if;
+    end for;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: limitP is 0;
+    var integer: rootLimit is 0;
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: primeCount is 0;
+    var array integer: lpfSmall is 0 times 0;
+    var array integer: lpfQ is 0 times 0;
+    var array integer: rem is 0 times 0;
+    var integer: p is 0;
+    var integer: sqrtDisc is 0;
+    var integer: inv2 is 0;
+    var integer: root1 is 0;
+    var integer: root2 is 0;
+    var integer: k is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: maximum is 0;
+    var integer: i is 0;
+    var integer: multiple is 0;
+    var integer: pi is 0;
+  begin
+    limitP := limit + 1;
+    composite := (limitP + 2) times FALSE;
+    rootLimit := sqrt(limitP);
+    for i range 2 to rootLimit do
+      if not composite[i] then
+        for multiple range i * i to limitP step i do
+          composite[multiple] := TRUE;
+        end for;
+      end if;
+    end for;
+    for i range 2 to limitP do
+      if not composite[i] then
+        primes &:= i;
+      end if;
+    end for;
+    primeCount := length(primes);
+
+    lpfSmall := (limit + 2) times 0;
+    for pi range 1 to primeCount do
+      p := primes[pi];
+      for multiple range p to limit + 1 step p do
+        lpfSmall[multiple] := p;
+      end for;
+    end for;
+
+    rem := (limit + 1) times 0;
+    lpfQ := (limit + 1) times 1;
+    for k range 1 to limit do
+      rem[k] := k * k - k + 1;
+    end for;
+    for pi range 1 to primeCount do
+      p := primes[pi];
+      if p = 2 then
+        # no roots
+      elsif p = 3 then
+        stripPrimeFromClass(rem, lpfQ, limit, 3, 2);
+      elsif p mod 3 = 1 then
+        sqrtDisc := tonelliShanks(p - 3, p);
+        inv2 := (p + 1) div 2;
+        root1 := ((1 + sqrtDisc) * inv2) mod p;
+        root2 := (((1 - sqrtDisc) mod p) * inv2) mod p;
+        stripPrimeFromClass(rem, lpfQ, limit, p, root1);
+        if root2 <> root1 then
+          stripPrimeFromClass(rem, lpfQ, limit, p, root2);
+        end if;
+      end if;
+    end for;
+    for k range 1 to limit do
+      if rem[k] > 1 then
+        lpfQ[k] := rem[k];
+      end if;
+    end for;
+
+    for k range 1 to limit do
+      a := lpfSmall[k + 1];
+      b := lpfQ[k];
+      if b > a then
+        maximum := b;
+      else
+        maximum := a;
+      end if;
+      total +:= maximum - 1;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(fSimple(1) = 1, "f(1) = 1");
+    check(fSimple(2) = 2, "f(2) = 2");
+    check(fSimple(3) = 1, "f(3) = 1");
+    check(fSimple(20) = 6, "f(20) = 6");
+    check(solve(100) = 118937, "solve(100)");
+    check(solve(2000000) = 269533451410884183, "problem 343");
+    finishTests("problem_343");
+  end func;

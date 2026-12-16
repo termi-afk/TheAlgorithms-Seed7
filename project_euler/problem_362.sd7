@@ -1,0 +1,526 @@
+(********************************************************************)
+(*  Squarefree Factors                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_362      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: SIEVE_LIMIT is 5000000;
+const integer: PHI_CACHE_X_MAX is 10000;
+const integer: PHI_CACHE_STRIDE is 10001;
+const integer: MAX_PHI_S is 100;
+const integer: PI_HASH_SIZE is 32768;
+
+const array integer: FIRST_PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29);
+const array integer: BELL is [] (1, 1, 2, 5, 15, 52, 203, 877, 4140, 21147, 115975);
+
+var array integer: gPrimes is 0 times 0;
+var array integer: gPiSmall is 0 times 0;
+var array integer: gPhiCache is 0 times 0;
+var array integer: gPiHashKeys is 0 times 0;
+var array integer: gPiHashVals is 0 times 0;
+var array integer: gPatKeys is 0 times 0;
+var array integer: gPatVals is 0 times 0;
+var array integer: gGenSeq is 10 times 0;
+var integer: gGenLen is 0;
+var array integer: gTupleExps is 0 times 0;
+var integer: gTotal is 0;
+
+const proc: initTables is func
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: count is 0;
+  begin
+    sieve := (SIEVE_LIMIT + 1) times TRUE;
+    sieve[1] := FALSE;
+    sieve[2] := FALSE;
+    i := 2;
+    while i * i <= SIEVE_LIMIT do
+      if sieve[i + 1] then
+        j := i * i;
+        while j <= SIEVE_LIMIT do
+          sieve[j + 1] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+
+    gPrimes := 0 times 0;
+    gPiSmall := (SIEVE_LIMIT + 1) times 0;
+    count := 0;
+    gPiSmall[1] := 0;
+    for i range 1 to SIEVE_LIMIT do
+      if sieve[i + 1] then
+        incr(count);
+        gPrimes &:= i;
+      end if;
+      gPiSmall[i + 1] := count;
+    end for;
+
+    gPhiCache := ((MAX_PHI_S + 1) * PHI_CACHE_STRIDE) times 0;
+    gPiHashKeys := PI_HASH_SIZE times 0;
+    gPiHashVals := PI_HASH_SIZE times 0;
+    gPatKeys := 0 times 0;
+    gPatVals := 0 times 0;
+    gGenSeq := 10 times 0;
+    gGenLen := 0;
+    gTupleExps := 0 times 0;
+  end func;
+
+const func integer: iroot (in integer: n, in integer: k) is func
+  result
+    var integer: x is 0;
+  begin
+    if k = 1 then
+      x := n;
+    elsif n <= 0 then
+      x := 0;
+    else
+      x := trunc(float(n) ** (1.0 / float(k)));
+      while (x + 1) ** k <= n do
+        incr(x);
+      end while;
+      while x ** k > n do
+        decr(x);
+      end while;
+    end if;
+  end func;
+
+const func integer: piCacheGet (in integer: cacheKey) is func
+  result
+    var integer: value is -1;
+  local
+    var integer: slot is 0;
+    var integer: stored is 0;
+  begin
+    slot := cacheKey mod PI_HASH_SIZE;
+    stored := gPiHashKeys[slot + 1];
+    while stored <> 0 and stored <> cacheKey do
+      slot := (slot + 1) mod PI_HASH_SIZE;
+      stored := gPiHashKeys[slot + 1];
+    end while;
+    if stored = cacheKey then
+      value := gPiHashVals[slot + 1];
+    end if;
+  end func;
+
+const proc: piCachePut (in integer: cacheKey, in integer: value) is func
+  local
+    var integer: slot is 0;
+    var integer: stored is 0;
+  begin
+    slot := cacheKey mod PI_HASH_SIZE;
+    stored := gPiHashKeys[slot + 1];
+    while stored <> 0 and stored <> cacheKey do
+      slot := (slot + 1) mod PI_HASH_SIZE;
+      stored := gPiHashKeys[slot + 1];
+    end while;
+    gPiHashKeys[slot + 1] := cacheKey;
+    gPiHashVals[slot + 1] := value;
+  end func;
+
+const func integer: phi (in integer: x, in integer: s) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: keyIdx is 0;
+    var integer: cached is 0;
+  begin
+    if s = 0 then
+      value := x;
+    elsif s = 1 then
+      value := x - x div 2;
+    elsif s = 2 then
+      value := x - x div 2 - x div 3 + x div 6;
+    elsif x = 0 then
+      value := 0;
+    else
+      if x < PHI_CACHE_X_MAX and s <= MAX_PHI_S then
+        keyIdx := s * PHI_CACHE_STRIDE + x + 1;
+        cached := gPhiCache[keyIdx];
+        if cached > 0 then
+          value := cached;
+        else
+          value := phi(x, s - 1) - phi(x div gPrimes[s], s - 1);
+          gPhiCache[keyIdx] := value;
+        end if;
+      else
+        value := phi(x, s - 1) - phi(x div gPrimes[s], s - 1);
+      end if;
+    end if;
+  end func;
+
+const func integer: piLehmer (in integer: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: cached is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: w is 0;
+    var integer: lim is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if x < 2 then
+      count := 0;
+    elsif x < SIEVE_LIMIT then
+      count := gPiSmall[x + 1];
+    else
+      cached := piCacheGet(x);
+      if cached >= 0 then
+        count := cached;
+      else
+        a := piLehmer(iroot(x, 4));
+        b := piLehmer(sqrt(x));
+        c := piLehmer(iroot(x, 3));
+        count := phi(x, a) + ((b + a - 2) * (b - a + 1)) div 2;
+        i := a;
+        while i < b do
+          w := x div gPrimes[i + 1];
+          count -:= piLehmer(w);
+          if i < c then
+            lim := piLehmer(sqrt(w));
+            j := i;
+            while j < lim do
+              count -:= piLehmer(w div gPrimes[j + 1]) - j;
+              incr(j);
+            end while;
+          end if;
+          incr(i);
+        end while;
+        piCachePut(x, count);
+      end if;
+    end if;
+  end func;
+
+const func integer: primePi (in integer: x) is func
+  result
+    var integer: count is 0;
+  begin
+    if x < 2 then
+      count := 0;
+    elsif x < SIEVE_LIMIT then
+      count := gPiSmall[x + 1];
+    else
+      count := piLehmer(x);
+    end if;
+  end func;
+
+const func integer: fsfFromSortedExponents (in array integer: exps) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: s is 0;
+    var integer: allOne is 1;
+    var array integer: bases is 0 times 0;
+    var array integer: mult is 0 times 0;
+    var integer: totalStates is 0;
+    var array integer: digits is 0 times 0;
+    var array integer: dp is 0 times 0;
+    var integer: mask is 0;
+    var integer: maskLimit is 0;
+    var integer: delta is 0;
+    var integer: prev is 0;
+    var integer: targetIdx is 0;
+    var boolean: ok is TRUE;
+  begin
+    k := length(exps);
+    if k = 0 then
+      answer := 0;
+    elsif k = 1 then
+      answer := 1;
+    else
+      allOne := 1;
+      for i range 1 to k do
+        if exps[i] <> 1 then
+          allOne := 0;
+        end if;
+      end for;
+      if allOne = 1 then
+        answer := BELL[k + 1];
+      else
+        bases := k times 0;
+        mult := k times 0;
+        for i range 1 to k do
+          bases[i] := exps[i] + 1;
+        end for;
+        mult[1] := 1;
+        for i range 2 to k do
+          mult[i] := mult[i - 1] * bases[i - 1];
+        end for;
+        totalStates := mult[k] * bases[k];
+
+        digits := (k * totalStates) times 0;
+        for i range 1 to k do
+          for s range 0 to totalStates - 1 do
+            digits[(i - 1) * totalStates + s + 1] :=
+              (s div mult[i]) mod bases[i];
+          end for;
+        end for;
+
+        dp := totalStates times 0;
+        dp[1] := 1;
+        maskLimit := 1 << k;
+        for mask range 1 to maskLimit - 1 do
+          delta := 0;
+          for i range 1 to k do
+            if odd(mask >> (i - 1)) then
+              delta +:= mult[i];
+            end if;
+          end for;
+          if delta < totalStates then
+            for s range delta to totalStates - 1 do
+              prev := s - delta;
+              ok := TRUE;
+              for i range 1 to k do
+                if odd(mask >> (i - 1)) then
+                  if digits[(i - 1) * totalStates + prev + 1] >= exps[i] then
+                    ok := FALSE;
+                  end if;
+                end if;
+              end for;
+              if ok then
+                dp[s + 1] +:= dp[prev + 1];
+              end if;
+            end for;
+          end if;
+        end for;
+
+        targetIdx := 0;
+        for i range 1 to k do
+          targetIdx +:= exps[i] * mult[i];
+        end for;
+        answer := dp[targetIdx + 1];
+      end if;
+    end if;
+  end func;
+
+const func integer: fsfForPattern (in array integer: pattern) is func
+  result
+    var integer: weight is 0;
+  local
+    var integer: cacheKey is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: found is FALSE;
+  begin
+    cacheKey := 0;
+    for i range 1 to length(pattern) do
+      cacheKey := cacheKey * 34 + pattern[i];
+    end for;
+    j := 1;
+    while j <= length(gPatKeys) and not found do
+      if gPatKeys[j] = cacheKey then
+        weight := gPatVals[j];
+        found := TRUE;
+      end if;
+      incr(j);
+    end while;
+    if not found then
+      weight := fsfFromSortedExponents(pattern);
+      gPatKeys &:= cacheKey;
+      gPatVals &:= weight;
+    end if;
+  end func;
+
+const func array integer: factorExponents (in integer: n) is func
+  result
+    var array integer: exps is 0 times 0;
+  local
+    var integer: x is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var boolean: done is FALSE;
+  begin
+    x := n;
+    idx := 1;
+    while idx <= length(gPrimes) and not done do
+      p := gPrimes[idx];
+      if p * p > x then
+        done := TRUE;
+      else
+        if x mod p = 0 then
+          e := 0;
+          while x mod p = 0 do
+            x := x div p;
+            incr(e);
+          end while;
+          exps &:= e;
+        end if;
+        incr(idx);
+      end if;
+    end while;
+    if x > 1 then
+      exps &:= 1;
+    end if;
+  end func;
+
+const func integer: minSuffixProduct (in integer: pos,
+                                      in integer: startIdx) is func
+  result
+    var integer: prod is 1;
+  local
+    var integer: j is 0;
+    var integer: idx is 0;
+  begin
+    idx := startIdx;
+    for j range pos to length(gTupleExps) do
+      prod *:= gPrimes[idx] ** gTupleExps[j];
+      incr(idx);
+    end for;
+  end func;
+
+const func integer: cappedPow (in integer: base, in integer: exponent,
+                               in integer: cap) is func
+  result
+    var integer: prod is 1;
+  local
+    var integer: i is 1;
+    var boolean: over is FALSE;
+  begin
+    while i <= exponent and not over do
+      if prod > cap div base then
+        over := TRUE;
+      else
+        prod := prod * base;
+      end if;
+      incr(i);
+    end while;
+    if over then
+      prod := cap + 1;
+    end if;
+  end func;
+
+const func integer: countTuples (in integer: pos, in integer: startIdx,
+                                 in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: remLen is 0;
+    var integer: e is 0;
+    var integer: e0 is 0;
+    var integer: maxP is 0;
+    var integer: res is 0;
+    var integer: maxI is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: pPow is 0;
+    var integer: newLimit is 0;
+    var boolean: stopped is FALSE;
+  begin
+    remLen := length(gTupleExps) - pos + 1;
+    if remLen <= 0 then
+      total := 1;
+    elsif limit < 2 then
+      total := 0;
+    elsif remLen = 1 then
+      e := gTupleExps[pos];
+      if e = 1 then
+        maxP := limit;
+      else
+        maxP := iroot(limit, e);
+      end if;
+      if maxP >= 2 then
+        res := primePi(maxP) - startIdx + 1;
+        if res > 0 then
+          total := res;
+        end if;
+      end if;
+    else
+      e0 := gTupleExps[pos];
+      maxI := length(gPrimes) - remLen + 1;
+      i := startIdx;
+      while i <= maxI and not stopped do
+        p := gPrimes[i];
+        pPow := cappedPow(p, e0, limit);
+        if pPow > limit then
+          stopped := TRUE;
+        else
+          newLimit := limit div pPow;
+          if minSuffixProduct(pos + 1, i + 1) > newLimit then
+            stopped := TRUE;
+          else
+            total +:= countTuples(pos + 1, i + 1, newLimit);
+          end if;
+        end if;
+        incr(i);
+      end while;
+    end if;
+  end func;
+
+const proc: processSequence (in integer: k, in integer: limit) is func
+  local
+    var array integer: pattern is 0 times 0;
+    var integer: weight is 0;
+    var integer: count is 0;
+  begin
+    gTupleExps := gGenSeq[1 .. k];
+    pattern := sort(gTupleExps);
+    weight := fsfForPattern(pattern);
+    count := countTuples(1, 1, limit);
+    gTotal +:= weight * count;
+  end func;
+
+const proc: genRec (in integer: primeIdx, in integer: prod,
+                    in integer: limit) is func
+  local
+    var integer: p is 0;
+    var integer: pe is 0;
+    var integer: e is 1;
+    var boolean: over is FALSE;
+  begin
+    if gGenLen > 0 then
+      processSequence(gGenLen, limit);
+    end if;
+    if primeIdx <= 10 then
+      p := FIRST_PRIMES[primeIdx];
+      e := 1;
+      pe := p;
+      while not over and prod <= limit div pe do
+        incr(gGenLen);
+        gGenSeq[gGenLen] := e;
+        genRec(primeIdx + 1, prod * pe, limit);
+        decr(gGenLen);
+        e +:= 1;
+        if pe > limit div p then
+          over := TRUE;
+        else
+          pe := pe * p;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: S (in integer: limit) is func
+  result
+    var integer: total is 0;
+  begin
+    gTotal := 0;
+    gGenLen := 0;
+    genRec(1, 1, limit);
+    total := gTotal;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: pattern is 0 times 0;
+  begin
+    initTables();
+    pattern := sort(factorExponents(54));
+    check(fsfFromSortedExponents(pattern) = 2, "example Fsf(54)");
+    check(S(100) = 193, "example S(100)");
+    check(S(10000000000) = 457895958010, "problem 362");
+    finishTests("problem_362");
+  end func;

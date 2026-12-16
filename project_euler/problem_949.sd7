@@ -1,0 +1,386 @@
+(********************************************************************)
+(*  Left vs Right II                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_949      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODU is 1001001011;
+
+(*  floor(x / 2^s) for possibly negative x.                            *)
+const func integer: floorDivPow2 (in integer: x, in integer: s) is func
+  result
+    var integer: q is 0;
+  local
+    var integer: d is 1;
+  begin
+    if s = 0 then
+      q := x;
+    else
+      d := 1 << s;
+      if x >= 0 then
+        q := x div d;
+      else
+        q := -((-x + d - 1) div d);
+      end if;
+    end if;
+  end func;
+
+(*  ceil(x / 2^s) for possibly negative x.                             *)
+const func integer: ceilDivPow2 (in integer: x, in integer: s) is func
+  result
+    var integer: q is 0;
+  local
+    var integer: d is 1;
+  begin
+    if s = 0 then
+      q := x;
+    else
+      d := 1 << s;
+      if x >= 0 then
+        q := (x + d - 1) div d;
+      else
+        q := -((-x) div d);
+      end if;
+    end if;
+  end func;
+
+(*  Simplest integer m with u < m < d scaled to the 2^e lattice.       *)
+const func integer: simplestBetween (in integer: u, in integer: d,
+                                     in integer: e) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: mm is 0;
+    var integer: s is 0;
+    var integer: pMin is 0;
+    var integer: pMax is 0;
+    var integer: p is 0;
+    var boolean: done is FALSE;
+  begin
+    for mm range 0 to e do
+      if not done then
+        s := e - mm;
+        pMin := floorDivPow2(u, s) + 1;
+        pMax := ceilDivPow2(d, s) - 1;
+        if pMin <= pMax then
+          if pMin > 0 then
+            p := pMin;
+          elsif pMax < 0 then
+            p := pMax;
+          else
+            p := 0;
+          end if;
+          if mm > 0 and p <> 0 and abs(p) mod 2 = 0 then
+            if p + 1 <= pMax and abs(p + 1) mod 2 = 1 then
+              p := p + 1;
+            elsif p - 1 >= pMin and abs(p - 1) mod 2 = 1 then
+              p := p - 1;
+            end if;
+          end if;
+          res := p * (1 << s);
+          done := TRUE;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(*  Compute the interval values u(bits) and the hot flags for length n. *)
+const proc: computeUHot (in integer: n, inout array integer: uFull,
+                         inout array boolean: hot) is func
+  local
+    var integer: e is 0;
+    var integer: scale is 0;
+    var integer: total is 0;
+    var array integer: dpU is 0 times 0;
+    var array integer: dpD is 0 times 0;
+    var integer: length is 0;
+    var integer: size is 0;
+    var integer: start is 0;
+    var integer: bits is 0;
+    var integer: uRaw is 0;
+    var integer: dRaw is 0;
+    var integer: sLen is 0;
+    var integer: suf is 0;
+    var integer: cand is 0;
+    var integer: pLen is 0;
+    var integer: pre is 0;
+    var integer: idx is 0;
+    var integer: x is 0;
+    var integer: startN is 0;
+    var integer: i is 0;
+  begin
+    e := n;
+    scale := 1 << e;
+    total := (1 << (n + 1)) - 1;
+    dpU := total times 0;
+    dpD := total times 0;
+    dpU[1] := scale;
+    dpD[1] := scale;
+    dpU[2] := -scale;
+    dpD[2] := -scale;
+    hot := (1 << n) times FALSE;
+    for length range 2 to n do
+      size := 1 << length;
+      start := size - 1;
+      for bits range 0 to size - 1 do
+        uRaw := -(1 << 31);
+        for sLen range 1 to length - 1 do
+          suf := bits mod (1 << sLen);
+          cand := dpD[(1 << sLen) - 1 + suf];
+          if cand > uRaw then
+            uRaw := cand;
+          end if;
+        end for;
+        dRaw := (1 << 31) - 1;
+        for pLen range 1 to length - 1 do
+          pre := bits div (1 << (length - pLen));
+          cand := dpU[(1 << pLen) - 1 + pre];
+          if cand < dRaw then
+            dRaw := cand;
+          end if;
+        end for;
+        idx := start + bits;
+        if uRaw < dRaw then
+          x := simplestBetween(uRaw, dRaw, e);
+          dpU[idx] := x;
+          dpD[idx] := x;
+          if length = n then
+            hot[bits + 1] := FALSE;
+          end if;
+        else
+          dpU[idx] := uRaw;
+          dpD[idx] := dRaw;
+          if length = n then
+            hot[bits + 1] := TRUE;
+          end if;
+        end if;
+      end for;
+    end for;
+    startN := (1 << n) - 1;
+    uFull := (1 << n) times 0;
+    for i range 1 to 1 << n do
+      uFull[i] := dpU[startN + i - 1];
+    end for;
+  end func;
+
+(*  Histogram of values (as value/count arrays), values in [-scale,scale]. *)
+const proc: histFromValues (in array integer: values, in integer: md,
+                            in integer: scale,
+                            inout array integer: hv, inout array integer: hc) is func
+  local
+    var array integer: tally is 0 times 0;
+    var integer: i is 1;
+    var integer: v is 1;
+  begin
+    tally := (2 * scale + 1) times 0;
+    for i range 1 to length(values) do
+      v := values[i] + scale + 1;
+      tally[v] := (tally[v] + 1) mod md;
+    end for;
+    hv := 0 times 0;
+    hc := 0 times 0;
+    for i range 1 to 2 * scale + 1 do
+      if tally[i] <> 0 then
+        hv &:= i - scale - 1;
+        hc &:= tally[i];
+      end if;
+    end for;
+  end func;
+
+var array integer: convAcc is 0 times 0;
+var array boolean: convSeen is 0 times FALSE;
+var integer: convOffset is 0;
+
+const proc: convolve (in array integer: av, in array integer: ac,
+                      in array integer: bv, in array integer: bc,
+                      in integer: md,
+                      inout array integer: ov, inout array integer: oc) is func
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: k is 1;
+    var integer: s is 0;
+    var integer: prod is 0;
+    var integer: idx is 0;
+  begin
+    ov := 0 times 0;
+    oc := 0 times 0;
+    for i range 1 to length(av) do
+      for j range 1 to length(bv) do
+        s := av[i] + bv[j];
+        prod := (ac[i] * bc[j]) mod md;
+        idx := s + convOffset + 1;
+        if not convSeen[idx] then
+          convSeen[idx] := TRUE;
+          ov &:= s;
+          convAcc[idx] := prod;
+        else
+          convAcc[idx] := (convAcc[idx] + prod) mod md;
+        end if;
+      end for;
+    end for;
+    for k range 1 to length(ov) do
+      idx := ov[k] + convOffset + 1;
+      oc &:= convAcc[idx];
+      convAcc[idx] := 0;
+      convSeen[idx] := FALSE;
+    end for;
+    (* Drop entries whose count vanished modulo md. *)
+    j := 1;
+    for k range 1 to length(ov) do
+      if oc[k] <> 0 then
+        ov[j] := ov[k];
+        oc[j] := oc[k];
+        incr(j);
+      end if;
+    end for;
+    if j > 1 then
+      ov := ov[1 .. j - 1];
+      oc := oc[1 .. j - 1];
+    else
+      ov := 0 times 0;
+      oc := 0 times 0;
+    end if;
+  end func;
+
+const proc: powSmall (in array integer: hv, in array integer: hc,
+                      in integer: t, in integer: md,
+                      inout array integer: ov, inout array integer: oc) is func
+  local
+    var integer: i is 1;
+    var array integer: tv is 0 times 0;
+    var array integer: tc is 0 times 0;
+  begin
+    if t = 0 then
+      ov := [] (0);
+      oc := [] (1);
+    else
+      ov := hv;
+      oc := hc;
+      for i range 2 to t do
+        convolve(ov, oc, hv, hc, md, tv, tc);
+        ov := tv;
+        oc := tc;
+      end for;
+    end if;
+  end func;
+
+const func integer: countSumLtZero (in array integer: av, in array integer: ac,
+                                    in array integer: bv, in array integer: bc,
+                                    in integer: md) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+    var integer: idx is 1;
+    var integer: run is 0;
+    var integer: sum is 0;
+  begin
+    for i range 1 to length(bv) do
+      idx := bv[i] + convOffset + 1;
+      convAcc[idx] := (convAcc[idx] + bc[i]) mod md;
+    end for;
+    run := 0;
+    for idx range 1 to length(convAcc) do
+      run := (run + convAcc[idx]) mod md;
+      convAcc[idx] := run;
+    end for;
+    for i range 1 to length(av) do
+      idx := convOffset - av[i];
+      if idx >= 1 and idx <= length(convAcc) then
+        sum := convAcc[idx];
+      else
+        sum := 0;
+      end if;
+      total := (total + ac[i] * sum) mod md;
+    end for;
+    convAcc := length(convAcc) times 0;
+  end func;
+
+const func integer: countSumEqZero (in array integer: av, in array integer: ac,
+                                    in array integer: bv, in array integer: bc,
+                                    in integer: md) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+    var integer: idx is 1;
+  begin
+    for i range 1 to length(bv) do
+      convAcc[bv[i] + convOffset + 1] := bc[i];
+    end for;
+    for i range 1 to length(av) do
+      idx := -av[i] + convOffset + 1;
+      if idx >= 1 and idx <= length(convAcc) then
+        total := (total + ac[i] * convAcc[idx]) mod md;
+      end if;
+    end for;
+    for i range 1 to length(bv) do
+      convAcc[bv[i] + convOffset + 1] := 0;
+    end for;
+  end func;
+
+const func integer: gValue (in integer: n, in integer: k,
+                            in integer: md) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: uFull is 0 times 0;
+    var array boolean: hot is 0 times FALSE;
+    var integer: scale is 0;
+    var array integer: uv is 0 times 0;
+    var array integer: uc is 0 times 0;
+    var array integer: cv is 0 times 0;
+    var array integer: cc is 0 times 0;
+    var array integer: cold is 0 times 0;
+    var integer: i is 1;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: kk is 1;
+    var array integer: daV is 0 times 0;
+    var array integer: daC is 0 times 0;
+    var array integer: dbV is 0 times 0;
+    var array integer: dbC is 0 times 0;
+    var array integer: caV is 0 times 0;
+    var array integer: caC is 0 times 0;
+    var array integer: cbV is 0 times 0;
+    var array integer: cbC is 0 times 0;
+    var integer: neg is 0;
+    var integer: zeroCold is 0;
+  begin
+    scale := 1 << n;
+    convOffset := 4 * scale;
+    convAcc := (8 * scale + 1) times 0;
+    convSeen := (8 * scale + 1) times FALSE;
+    computeUHot(n, uFull, hot);
+    histFromValues(uFull, md, scale, uv, uc);
+    cold := (1 << n) times 0;
+    i := 1;
+    for kk range 1 to 1 << n do
+      if not hot[kk] then
+        cold[i] := uFull[kk];
+        incr(i);
+      end if;
+    end for;
+    cold := cold[1 .. i - 1];
+    histFromValues(cold, md, scale, cv, cc);
+    a := k div 2;
+    b := k - a;
+    powSmall(uv, uc, a, md, daV, daC);
+    powSmall(uv, uc, b, md, dbV, dbC);
+    neg := countSumLtZero(daV, daC, dbV, dbC, md);
+    powSmall(cv, cc, a, md, caV, caC);
+    powSmall(cv, cc, b, md, cbV, cbC);
+    zeroCold := countSumEqZero(caV, caC, cbV, cbC, md);
+    answer := (neg + zeroCold) mod md;
+  end func;
+
+const proc: main is func
+  begin
+    check(gValue(2, 3, MODU) = 14, "G(2,3) = 14");
+    check(gValue(4, 3, MODU) = 496, "G(4,3) = 496");
+    check(gValue(20, 7, MODU) = 726010935, "problem 949");
+    finishTests("problem_949");
+  end func;

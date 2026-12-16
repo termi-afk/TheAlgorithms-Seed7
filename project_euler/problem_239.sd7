@@ -1,0 +1,72 @@
+(********************************************************************)
+(*  Twenty-two Foolish Primes                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_239/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+var array array float: memoDer is 130 times (130 times -1.0);
+
+const func float: factorial (in integer: n) is func
+  result
+    var float: result is 1.0;
+  local
+    var integer: i is 2;
+  begin
+    for i range 2 to n do
+      result *:= float(i);
+    end for;
+  end func;
+
+const func float: choose (in integer: n, in integer: k) is func
+  result
+    var float: result is 0.0;
+  begin
+    result := factorial(n) / (factorial(n - k) * factorial(k));
+  end func;
+
+const func float: derangements (in integer: moveArg, in integer: dontCare) is func
+  result
+    var float: result is 0.0;
+  local
+    var integer: m is 0;
+  begin
+    if moveArg < 1 then
+      result := factorial(dontCare);
+    elsif memoDer[moveArg][dontCare] >= 0.0 then
+      result := memoDer[moveArg][dontCare];
+    else
+      m := moveArg - 1;
+      result := float(dontCare) * derangements(m, dontCare);
+      if m > 0 then
+        result +:= float(m) * derangements(m - 1, dontCare + 1);
+      end if;
+      memoDer[moveArg][dontCare] := result;
+    end if;
+  end func;
+
+const func float: solve (in integer: moved) is func
+  result
+    var float: result is 0.0;
+  local
+    var integer: disks is 100;
+    var integer: primes is 25;
+    var integer: unchanged is 0;
+  begin
+    if moved <= primes then
+      unchanged := primes - moved;
+      result := derangements(moved, disks - primes);
+      result *:= choose(primes, unchanged);
+      result /:= factorial(disks);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(solve(22) - 0.001887854841) < 1.0e-12, "problem 239");
+    finishTests("problem_239");
+  end func;

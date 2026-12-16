@@ -1,0 +1,439 @@
+(********************************************************************)
+(*  Matchsticks                                                     *)
+(*  Ported from the Python reference solver: project_euler/problem_893 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "math.s7i";
+
+const integer: N_MAX is 1000000;
+const integer: MAX_COST is 60;
+(* Matchstick cost of the digits 0 .. 9. *)
+const array integer: DIGIT_COST is [](6, 2, 5, 5, 4, 5, 6, 3, 7, 6);
+const integer: OP_COST is 2;
+
+const func array integer: computeDigitCosts (in integer: nMax) is func
+  result
+    var array integer: dc is 0 times 0;
+  local
+    var integer: n is 1;
+  begin
+    dc := nMax times 0;
+    for n range 1 to nMax do
+      if n < 10 then
+        dc[n] := DIGIT_COST[n + 1];
+      else
+        dc[n] := dc[n div 10] + DIGIT_COST[n mod 10 + 1];
+      end if;
+    end for;
+  end func;
+
+const func array integer: computeSpf (in integer: nMax) is func
+  result
+    var array integer: spf is 0 times 0;
+  local
+    var integer: i is 2;
+    var integer: j is 0;
+    var integer: limit is 0;
+  begin
+    spf := nMax times 0;
+    for i range 1 to nMax do
+      spf[i] := i;
+    end for;
+    limit := sqrt(nMax);
+    for i range 2 to limit do
+      if spf[i] = i then
+        j := i * i;
+        while j <= nMax do
+          if spf[j] = j then
+            spf[j] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+  end func;
+
+(* P(n): fewest matchsticks for n using digits and multiplication only. *)
+const func array integer: computeP (in integer: nMax) is func
+  result
+    var array integer: p is 0 times 0;
+  local
+    var array integer: spf is 0 times 0;
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: prime is 0;
+    var integer: exponent is 0;
+    var array integer: primes is 0 times 0;
+    var array integer: exponents is 0 times 0;
+    var array integer: divs is 256 times 0;
+    var array integer: prev is 256 times 0;
+    var integer: divCount is 1;
+    var integer: prevCount is 0;
+    var integer: pe is 0;
+    var integer: k is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: best is 0;
+    var integer: d is 0;
+    var integer: cand is 0;
+  begin
+    p := computeDigitCosts(nMax);
+    spf := computeSpf(nMax);
+    for n range 2 to nMax do
+      if spf[n] <> n then
+        m := n;
+        primes := 0 times 0;
+        exponents := 0 times 0;
+        while m > 1 do
+          prime := spf[m];
+          exponent := 0;
+          while m mod prime = 0 do
+            m := m div prime;
+            incr(exponent);
+          end while;
+          primes &:= prime;
+          exponents &:= exponent;
+        end while;
+        divs[1] := 1;
+        divCount := 1;
+        for k range 1 to length(primes) do
+          prev := divs;
+          prevCount := divCount;
+          divCount := 0;
+          pe := 1;
+          for i range 1 to exponents[k] + 1 do
+            for j range 1 to prevCount do
+              incr(divCount);
+              divs[divCount] := prev[j] * pe;
+            end for;
+            pe *:= primes[k];
+          end for;
+        end for;
+        best := p[n];
+        for i range 1 to divCount do
+          d := divs[i];
+          if d > 1 and d < n then
+            cand := p[d] + p[n div d] + OP_COST;
+            if cand < best then
+              best := cand;
+            end if;
+          end if;
+        end for;
+        p[n] := best;
+      end if;
+    end for;
+  end func;
+
+(* Sort the numbers 1..nMax by their P cost into byCost, recording the
+   index range of every cost class.  Cost c lives at index c + 1. *)
+const proc: buildBuckets (in integer: nMax, in array integer: p,
+                          inout array integer: byCost,
+                          inout array integer: startIdx,
+                          inout array integer: costCount) is func
+  local
+    var integer: x is 0;
+    var integer: c is 0;
+    var integer: pos is 0;
+    var array integer: fillAt is 0 times 0;
+  begin
+    costCount := (MAX_COST + 2) times 0;
+    for x range 1 to nMax do
+      incr(costCount[p[x] + 1]);
+    end for;
+    startIdx := (MAX_COST + 2) times 0;
+    fillAt := (MAX_COST + 2) times 0;
+    pos := 1;
+    for c range 1 to MAX_COST + 2 do
+      startIdx[c] := pos;
+      fillAt[c] := pos;
+      pos +:= costCount[c];
+    end for;
+    byCost := nMax times 0;
+    for x range 1 to nMax do
+      c := p[x] + 1;
+      byCost[fillAt[c]] := x;
+      incr(fillAt[c]);
+    end for;
+  end func;
+
+(* M(n) = min(P(n), min_{a+b=n} P(a)+P(b)+2), then the 3-term fix-up. *)
+const func array integer: computeM (in integer: nMax) is func
+  result
+    var array integer: m is 0 times 0;
+  local
+    var array integer: p is 0 times 0;
+    var array integer: byCost is 0 times 0;
+    var array integer: startIdx is 0 times 0;
+    var array integer: costCount is 0 times 0;
+    var array integer: best2 is 0 times 0;
+    var array integer: cheap is 0 times 0;
+    var array integer: smallR is 0 times 0;
+    var integer: c1 is 0;
+    var integer: c2 is 0;
+    var integer: psum is 0;
+    var integer: candCost is 0;
+    var integer: base1 is 0;
+    var integer: base2 is 0;
+    var integer: cnt1 is 0;
+    var integer: cnt2 is 0;
+    var integer: outerBase is 0;
+    var integer: outerCnt is 0;
+    var integer: innerBase is 0;
+    var integer: innerCnt is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: hi is 0;
+    var integer: a is 0;
+    var integer: maxB is 0;
+    var integer: s is 0;
+    var integer: x is 0;
+    var integer: n is 0;
+    var integer: c is 0;
+    var integer: r is 0;
+    var integer: v is 0;
+    var integer: pc is 0;
+    var integer: cur is 0;
+    var integer: target is 0;
+    var integer: psumLimit is 0;
+    var integer: best is 0;
+    var integer: cand is 0;
+    var integer: half is 0;
+  begin
+    p := computeP(nMax);
+    buildBuckets(nMax, p, byCost, startIdx, costCount);
+    m := p;
+
+    (* Two-term optimum with total P cost at most 32. *)
+    for c1 range 2 to 32 do
+      for c2 range c1 to 32 - c1 do
+        candCost := c1 + c2 + OP_COST;
+        base1 := startIdx[c1 + 1];
+        cnt1 := costCount[c1 + 1];
+        base2 := startIdx[c2 + 1];
+        cnt2 := costCount[c2 + 1];
+        if cnt1 > 0 and cnt2 > 0 then
+          if c1 = c2 then
+            hi := cnt1;
+            i := 1;
+            while i <= cnt1 do
+              a := byCost[base1 + i - 1];
+              maxB := nMax - a;
+              while hi >= i and byCost[base2 + hi - 1] > maxB do
+                decr(hi);
+              end while;
+              for j range i to hi do
+                s := a + byCost[base2 + j - 1];
+                if candCost < m[s] then
+                  m[s] := candCost;
+                end if;
+              end for;
+              incr(i);
+            end while;
+          else
+            if cnt1 <= cnt2 then
+              outerBase := base1;
+              outerCnt := cnt1;
+              innerBase := base2;
+              innerCnt := cnt2;
+            else
+              outerBase := base2;
+              outerCnt := cnt2;
+              innerBase := base1;
+              innerCnt := cnt1;
+            end if;
+            hi := innerCnt;
+            for i range 1 to outerCnt do
+              a := byCost[outerBase + i - 1];
+              maxB := nMax - a;
+              while hi >= 1 and byCost[innerBase + hi - 1] > maxB do
+                decr(hi);
+              end while;
+              for j range 1 to hi do
+                s := a + byCost[innerBase + j - 1];
+                if candCost < m[s] then
+                  m[s] := candCost;
+                end if;
+              end for;
+            end for;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    (* Fallback scan for the remaining high-cost cases, using the cheap
+       summands with P(a) <= 18. *)
+    for c1 range 3 to 19 do
+      for i range 1 to costCount[c1] do
+        cheap &:= byCost[startIdx[c1] + i - 1];
+      end for;
+    end for;
+    cheap := sort(cheap);
+    for n range 1 to nMax do
+      if m[n] > 34 then
+        best := m[n];
+        half := n div 2;
+        i := 1;
+        while i <= length(cheap) and cheap[i] <= half do
+          a := cheap[i];
+          cand := p[a] + p[n - a] + OP_COST;
+          if cand < best then
+            best := cand;
+          end if;
+          incr(i);
+        end while;
+        m[n] := best;
+      end if;
+    end for;
+    cheap := 0 times 0;
+
+    (* best2[s] = min_{a+b=s} P(a)+P(b) for cost sums at most 30. *)
+    best2 := (nMax + 1) times 255;
+    for c1 range 2 to 30 do
+      for c2 range c1 to 30 - c1 do
+        psum := c1 + c2;
+        base1 := startIdx[c1 + 1];
+        cnt1 := costCount[c1 + 1];
+        base2 := startIdx[c2 + 1];
+        cnt2 := costCount[c2 + 1];
+        if cnt1 > 0 and cnt2 > 0 then
+          if c1 = c2 then
+            hi := cnt1;
+            i := 1;
+            while i <= cnt1 do
+              a := byCost[base1 + i - 1];
+              maxB := nMax - a;
+              while hi >= i and byCost[base2 + hi - 1] > maxB do
+                decr(hi);
+              end while;
+              for j range i to hi do
+                s := a + byCost[base2 + j - 1];
+                if psum < best2[s] then
+                  best2[s] := psum;
+                end if;
+              end for;
+              incr(i);
+            end while;
+          else
+            if cnt1 <= cnt2 then
+              outerBase := base1;
+              outerCnt := cnt1;
+              innerBase := base2;
+              innerCnt := cnt2;
+            else
+              outerBase := base2;
+              outerCnt := cnt2;
+              innerBase := base1;
+              innerCnt := cnt1;
+            end if;
+            hi := innerCnt;
+            for i range 1 to outerCnt do
+              a := byCost[outerBase + i - 1];
+              maxB := nMax - a;
+              while hi >= 1 and byCost[innerBase + hi - 1] > maxB do
+                decr(hi);
+              end while;
+              for j range 1 to hi do
+                s := a + byCost[innerBase + j - 1];
+                if psum < best2[s] then
+                  best2[s] := psum;
+                end if;
+              end for;
+            end for;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    (* Cheap summands: numbers with P <= 20, sorted numerically. *)
+    for c1 range 1 to 21 do
+      for i range 1 to costCount[c1] do
+        cheap &:= byCost[startIdx[c1] + i - 1];
+      end for;
+    end for;
+    cheap := sort(cheap);
+
+    (* Small remainders with best2[r] <= 8, sorted numerically. *)
+    for r range 2 to nMax do
+      if best2[r] <= 8 then
+        smallR &:= r;
+      end if;
+    end for;
+    smallR := sort(smallR);
+
+    (* Three-term fix-up. *)
+    for n range 1 to nMax do
+      cur := m[n];
+      if cur >= 33 then
+        target := cur - 1;
+        psumLimit := target - 4;
+        if psumLimit >= 6 then
+          best := cur;
+          i := 1;
+          while i <= length(cheap) and best <> target do
+            c := cheap[i];
+            if c >= n then
+              i := length(cheap) + 1;
+            else
+              pc := p[c];
+              if pc <= psumLimit then
+                r := n - c;
+                v := best2[r];
+                if v <> 255 and v + pc <= psumLimit then
+                  cand := v + pc + 4;
+                  if cand < best then
+                    best := cand;
+                  end if;
+                end if;
+              end if;
+              incr(i);
+            end if;
+          end while;
+          if best > target then
+            i := 1;
+            while i <= length(smallR) and best <> target do
+              r := smallR[i];
+              if r >= n then
+                i := length(smallR) + 1;
+              else
+                v := best2[r];
+                c := n - r;
+                pc := p[c];
+                if v + pc <= psumLimit then
+                  cand := v + pc + 4;
+                  if cand < best then
+                    best := cand;
+                  end if;
+                end if;
+                incr(i);
+              end if;
+            end while;
+          end if;
+          m[n] := best;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: sumM (in array integer: m, in integer: nMax) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: n is 1;
+  begin
+    for n range 1 to nMax do
+      total +:= m[n];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: m is 0 times 0;
+  begin
+    m := computeM(N_MAX);
+    check(m[28] = 9, "M(28) = 9");
+    check(sumM(m, 100) = 916, "T(100) = 916");
+    check(sumM(m, N_MAX) = 26688208, "problem 893");
+    finishTests("problem_893");
+  end func;

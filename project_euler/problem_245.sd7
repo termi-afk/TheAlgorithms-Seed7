@@ -1,0 +1,448 @@
+(********************************************************************)
+(*  Coresilience                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_245/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+  include "hashsetof.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 200000000000;
+
+const array integer: SMALL_PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23,
+                                         29, 31, 37);
+const array integer: MR_BASES is [] (2, 3, 5, 7, 11, 13);
+
+var array integer: primes is 0 times 0;
+var hashset(bigInteger): solutions is hashset(bigInteger).value;
+var integer: solutionSum is 0;
+
+(* Modular multiplication that never overflows 64 bits for n <= 2*10^11. *)
+const func integer: mulMod (in integer: a, in integer: b,
+                            in integer: modulus) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: hi is 0;
+    var integer: lo is 0;
+  begin
+    hi := a div 1048576;
+    lo := a mod 1048576;
+    r := ((hi * b) mod modulus * 1048576 + lo * b) mod modulus;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    r := 1;
+    while e > 0 do
+      if (e mod 2) = 1 then
+        r := mulMod(r, b, modulus);
+      end if;
+      b := mulMod(b, b, modulus);
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+  end func;
+
+const func boolean: isProbablePrime (in integer: n) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: a is 0;
+    var integer: x is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: composite is FALSE;
+  begin
+    if n < 2 then
+      prime := FALSE;
+    else
+      for i range 1 to length(SMALL_PRIMES) do
+        a := SMALL_PRIMES[i];
+        if prime and n mod a = 0 then
+          prime := (n = a);
+        end if;
+      end for;
+      if prime then
+        d := n - 1;
+        s := 0;
+        while d mod 2 = 0 do
+          d := d div 2;
+          incr(s);
+        end while;
+        for i range 1 to length(MR_BASES) do
+          a := MR_BASES[i];
+          if prime and a < n then
+            x := powMod(a, d, n);
+            if x <> 1 and x <> n - 1 then
+              composite := TRUE;
+              for j range 2 to s do
+                if composite then
+                  x := mulMod(x, x, n);
+                  if x = n - 1 then
+                    composite := FALSE;
+                  end if;
+                end if;
+              end for;
+              if composite then
+                prime := FALSE;
+              end if;
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func integer: pollardRho (in integer: n) is func
+  result
+    var integer: d is 0;
+  local
+    var integer: c is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: diff is 0;
+  begin
+    if n mod 2 = 0 then
+      d := 2;
+    elsif n mod 3 = 0 then
+      d := 3;
+    else
+      c := 1;
+      d := 0;
+      while d = 0 do
+        x := 2;
+        y := 2;
+        d := 1;
+        while d = 1 do
+          x := (mulMod(x, x, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          diff := abs(x - y);
+          d := gcdInt(diff, n);
+        end while;
+        if d = n then
+          d := 0;
+          incr(c);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: factor (inout array integer: res, in integer: n) is func
+  local
+    var integer: d is 0;
+  begin
+    if n > 1 then
+      if isProbablePrime(n) then
+        res &:= [] (n);
+      else
+        d := pollardRho(n);
+        factor(res, d);
+        factor(res, n div d);
+      end if;
+    end if;
+  end func;
+
+const func array integer: divisorsFromFactors (in array integer: factorsIn) is func
+  result
+    var array integer: divs is 0 times 0;
+  local
+    var array integer: fac is 0 times 0;
+    var array integer: old is 0 times 0;
+    var array integer: cur is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: exp is 0;
+    var integer: mult is 0;
+    var integer: e is 0;
+  begin
+    fac := sort(factorsIn);
+    divs := [] (1);
+    i := 1;
+    while i <= length(fac) do
+      p := fac[i];
+      exp := 0;
+      while i <= length(fac) and fac[i] = p do
+        incr(exp);
+        incr(i);
+      end while;
+      old := divs;
+      cur := divs;
+      mult := 1;
+      for e range 1 to exp do
+        mult := mult * p;
+        for j range 1 to length(old) do
+          cur &:= [] (old[j] * mult);
+        end for;
+      end for;
+      divs := cur;
+    end while;
+  end func;
+
+const func boolean: powerLE (in integer: base, in integer: exp,
+                             in integer: limit) is func
+  result
+    var boolean: le is TRUE;
+  local
+    var integer: value is 1;
+    var integer: i is 0;
+  begin
+    if base = 0 then
+      le := TRUE;
+    else
+      for i range 1 to exp do
+        if le then
+          if value > limit div base then
+            le := FALSE;
+          else
+            value := value * base;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: intRoot (in integer: n, in integer: k) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    if k = 1 then
+      r := n;
+    elsif k = 2 then
+      r := sqrt(n);
+    elsif n <= 1 then
+      r := n;
+    else
+      lo := 0;
+      hi := sqrt(n) + 1;
+      while lo + 1 < hi do
+        mid := (lo + hi) div 2;
+        if powerLE(mid, k, n) then
+          lo := mid;
+        else
+          hi := mid;
+        end if;
+      end while;
+      r := lo;
+    end if;
+  end func;
+
+const proc: addSolution (in integer: n) is func
+  local
+    var bigInteger: solKey is 0_;
+  begin
+    solKey := bigInteger(n);
+    if solKey not in solutions then
+      incl(solutions, solKey);
+      solutionSum := solutionSum + n;
+    end if;
+  end func;
+
+const proc: tryLastPrime (in integer: A, in integer: B,
+                          in integer: lastP) is func
+  local
+    var integer: D is 0;
+    var integer: rMax is 0;
+    var integer: numMin is 0;
+    var integer: denMin is 0;
+    var integer: uMin is 0;
+    var integer: numMax is 0;
+    var integer: denMax is 0;
+    var integer: uMax is 0;
+    var integer: u is 0;
+    var integer: denom is 0;
+    var integer: numer is 0;
+    var integer: r is 0;
+    var integer: n is 0;
+    var integer: phi is 0;
+  begin
+    D := A - B;
+    if D > 0 then
+      rMax := LIMIT div A;
+      if rMax > lastP then
+        numMin := B * (lastP - 1) - 1;
+        denMin := B + lastP * D;
+        uMin := numMin div denMin + 1;
+        if uMin < 1 then
+          uMin := 1;
+        end if;
+        numMax := B * (rMax - 1) - 1;
+        if numMax >= 0 then
+          denMax := B + rMax * D;
+          uMax := numMax div denMax;
+          if uMax > (B - 1) div D then
+            uMax := (B - 1) div D;
+          end if;
+          if uMax >= uMin then
+            for u range uMin to uMax do
+              denom := B - u * D;
+              if denom > 0 then
+                numer := B * (u + 1) + 1;
+                if numer mod denom = 0 then
+                  r := numer div denom;
+                  if r > lastP and A <= LIMIT div r then
+                    if isProbablePrime(r) then
+                      n := A * r;
+                      phi := B * (r - 1);
+                      if (n - 1) mod (n - phi) = 0 then
+                        addSolution(n);
+                      end if;
+                    end if;
+                  end if;
+                end if;
+              end if;
+            end for;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: dfs (in integer: idx, in integer: remaining,
+                 in integer: A, in integer: B,
+                 in integer: lastP) is func
+  local
+    var integer: maxPLocal is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+  begin
+    if remaining = 0 then
+      tryLastPrime(A, B, lastP);
+    else
+      maxPLocal := intRoot(LIMIT div A, remaining + 1);
+      i := idx;
+      while i <= length(primes) do
+        p := primes[i];
+        if p > maxPLocal then
+          i := length(primes) + 1;
+        else
+          dfs(i + 1, remaining - 1, A * p, B * (p - 1), p);
+          incr(i);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxP is 0;
+    var array boolean: bs is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: s is 0;
+    var array integer: fac is 0 times 0;
+    var array integer: divs is 0 times 0;
+    var integer: d is 0;
+    var integer: q is 0;
+    var integer: prod is 0;
+    var integer: maxK is 0;
+    var integer: k is 0;
+    var integer: m is 0;
+  begin
+    solutions := hashset(bigInteger).value;
+    solutionSum := 0;
+    maxP := sqrt(LIMIT) + 1;
+    bs := (maxP + 1) times TRUE;
+    bs[1] := FALSE;
+    bs[2] := FALSE;
+    primes := 0 times 0;
+    for i range 2 to maxP do
+      if bs[i] then
+        if i >= 3 then
+          primes &:= [] (i);
+        end if;
+        if i <= maxP div i then
+          j := i * i;
+          while j <= maxP do
+            bs[j] := FALSE;
+            j := j + i;
+          end while;
+        end if;
+      end if;
+    end for;
+
+    (* k = 2 (semiprime) case via divisors of p^2 - p + 1. *)
+    for i range 1 to length(primes) do
+      p := primes[i];
+      s := p * p - p + 1;
+      fac := 0 times 0;
+      factor(fac, s);
+      divs := divisorsFromFactors(fac);
+      for j range 1 to length(divs) do
+        d := divs[j];
+        if d >= 2 * p - 1 then
+          q := d - p + 1;
+          if q > p and p <= LIMIT div q then
+            if isProbablePrime(q) then
+              addSolution(p * q);
+            end if;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    prod := 1;
+    maxK := 0;
+    i := 1;
+    while i <= length(primes) do
+      p := primes[i];
+      if prod > LIMIT div p then
+        i := length(primes) + 1;
+      else
+        prod := prod * p;
+        incr(maxK);
+        incr(i);
+      end if;
+    end while;
+
+    for k range 3 to maxK do
+      m := k - 1;
+      if m >= 2 then
+        dfs(1, m, 1, 1, 2);
+      end if;
+    end for;
+    answer := solutionSum;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve = 288084712410001, "problem 245");
+    finishTests("problem_245");
+  end func;

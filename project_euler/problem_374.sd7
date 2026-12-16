@@ -1,0 +1,205 @@
+(********************************************************************)
+(*  Maximum Integer Partition Product                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_374      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: SOLVE_MOD is 982451653;
+const integer: TARGET_N is 100000000000000;
+
+const func integer: maxBaseK (in integer: n) is func
+  result
+    var integer: k is 0;
+  local
+    var integer: s is 0;
+  begin
+    s := sqrt(1 + 8 * (n + 1));
+    k := (s - 1) div 2;
+    while k * (k + 1) div 2 - 1 > n do
+      decr(k);
+    end while;
+    while (k + 1) * (k + 2) div 2 - 1 <= n do
+      incr(k);
+    end while;
+  end func;
+
+const func array integer: bestPartition (in integer: n) is func
+  result
+    var array integer: parts is 0 times 0;
+  local
+    var integer: k is 0;
+    var integer: t is 0;
+    var integer: r is 0;
+    var integer: q is 0;
+    var integer: s is 0;
+    var integer: i is 0;
+  begin
+    if n = 1 then
+      parts &:= 1;
+    elsif n >= 2 then
+      k := maxBaseK(n);
+      if k = 2 then
+        parts &:= n;
+      else
+        for i range 2 to k do
+          parts &:= i;
+        end for;
+        t := k - 1;
+        r := n - (k * (k + 1) div 2 - 1);
+        q := r div t;
+        s := r mod t;
+        if q <> 0 then
+          for i range 1 to t do
+            parts[i] := parts[i] + q;
+          end for;
+        end if;
+        if s <> 0 then
+          for i range 0 to s - 1 do
+            parts[t - i] := parts[t - i] + 1;
+          end for;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func array integer: fAndM (in integer: n) is func
+  result
+    var array integer: result is 2 times 0;
+  local
+    var array integer: parts is 0 times 0;
+    var integer: prod is 1;
+    var integer: i is 1;
+  begin
+    parts := bestPartition(n);
+    for i range 1 to length(parts) do
+      prod := prod * parts[i];
+    end for;
+    result[1] := prod;
+    result[2] := length(parts);
+  end func;
+
+const func integer: sumFmExact (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: fm is 2 times 0;
+    var integer: n is 1;
+  begin
+    for n range 1 to limit do
+      fm := fAndM(n);
+      total := total + fm[1] * fm[2];
+    end for;
+  end func;
+
+const func integer: solve (in integer: limit, in integer: mod) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: inv2 is 0;
+    var integer: kLast is 0;
+    var integer: rMax is 0;
+    var array integer: inv is 0 times 0;
+    var integer: i is 0;
+    var integer: upto is 0;
+    var integer: k is 0;
+    var integer: fact is 0;
+    var integer: sumInv3 is 0;
+    var integer: prefixLm1 is 0;
+    var integer: captureK is 0;
+    var boolean: needPrefix is FALSE;
+    var integer: tmp is 0;
+    var integer: sumFBlock is 0;
+    var integer: sumF is 0;
+    var integer: sumInvRange is 0;
+  begin
+    if limit < 1 then
+      answer := 0;
+    else
+      inv2 := (mod + 1) div 2;
+      answer := 1;
+      if limit = 1 then
+        answer := answer mod mod;
+      else
+        kLast := maxBaseK(limit);
+        rMax := limit - (kLast * (kLast + 1) div 2 - 1);
+        inv := (kLast + 1) times 0;
+        inv[1] := 1;
+        for i range 2 to kLast do
+          inv[i] := mod - ((mod div i) * inv[mod mod i]) mod mod;
+        end for;
+
+        if limit >= 4 then
+          upto := 4;
+        else
+          upto := limit;
+        end if;
+        if upto >= 2 then
+          answer := answer + (2 + upto) * (upto - 1) div 2;
+        end if;
+        answer := answer mod mod;
+
+        if kLast >= 3 then
+          fact := 2;
+          sumInv3 := 0;
+          prefixLm1 := 0;
+          needPrefix := rMax >= 1 and rMax <= kLast - 2;
+          captureK := kLast - rMax;
+
+          for k range 3 to kLast - 1 do
+            fact := (fact * k) mod mod;
+            sumInv3 := sumInv3 + inv[k];
+            if sumInv3 >= mod then
+              sumInv3 := sumInv3 - mod;
+            end if;
+            tmp := (1 + (k + 1) * sumInv3 + (2 * k + 3) * inv2) mod mod;
+            sumFBlock := (fact * tmp) mod mod;
+            answer := (answer + (k - 1) * sumFBlock) mod mod;
+            if needPrefix and k = captureK then
+              prefixLm1 := sumInv3;
+            end if;
+          end for;
+
+          k := kLast;
+          fact := (fact * k) mod mod;
+          sumInv3 := sumInv3 + inv[k];
+          if sumInv3 >= mod then
+            sumInv3 := sumInv3 - mod;
+          end if;
+
+          if rMax <= k - 2 then
+            if rMax = 0 then
+              sumF := fact;
+            else
+              sumInvRange := (sumInv3 - prefixLm1) mod mod;
+              tmp := (1 + (k + 1) * sumInvRange) mod mod;
+              sumF := (fact * tmp) mod mod;
+            end if;
+          elsif rMax = k - 1 then
+            tmp := (1 + (k + 1) * sumInv3 + (k + 1) * inv2) mod mod;
+            sumF := (fact * tmp) mod mod;
+          else
+            tmp := (1 + (k + 1) * sumInv3 + (2 * k + 3) * inv2) mod mod;
+            sumF := (fact * tmp) mod mod;
+          end if;
+
+          answer := (answer + (k - 1) * sumF) mod mod;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: fm is 2 times 0;
+  begin
+    fm := fAndM(5);
+    check(fm[1] = 6 and fm[2] = 2, "problem statement n=5");
+    fm := fAndM(10);
+    check(fm[1] = 30 and fm[2] = 3, "problem statement n=10");
+    check(sumFmExact(100) = 1683550844462, "exact sum to 100");
+    check(solve(100, SOLVE_MOD) = 611162873, "modular sum to 100");
+    check(solve(TARGET_N, SOLVE_MOD) = 334420941, "problem 374");
+    finishTests("problem_374");
+  end func;

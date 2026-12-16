@@ -1,0 +1,224 @@
+(********************************************************************)
+(*  Divisible Palindromes                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_655      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: inv10 is 0;
+
+const func integer: gcdOf (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: modInverse (in integer: a, in integer: m) is func
+  result
+    var integer: inv is 0;
+  local
+    var integer: oldR is 0;
+    var integer: r is 0;
+    var integer: oldS is 0;
+    var integer: s is 0;
+    var integer: q is 0;
+    var integer: t is 0;
+  begin
+    oldR := a mod m;
+    r := m;
+    oldS := 1;
+    s := 0;
+    while r <> 0 do
+      q := oldR div r;
+      t := oldR - q * r;
+      oldR := r;
+      r := t;
+      t := oldS - q * s;
+      oldS := s;
+      s := t;
+    end while;
+    inv := oldS mod m;
+  end func;
+
+const func boolean: isPalindrome (in integer: n) is func
+  result
+    var boolean: pal is TRUE;
+  local
+    var string: digits is "";
+    var integer: i is 1;
+  begin
+    digits := str(n);
+    while pal and i <= length(digits) div 2 do
+      if digits[i] <> digits[length(digits) - i + 1] then
+        pal := FALSE;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+(*  Given dp for palindromic strings of length L (leading zeros allowed),
+    overwrite dp with the counts for length L+2 after adding an outer
+    digit pair (d ... d), d = 0..9.  Residues r are stored at index r+1.  *)
+const proc: extendAll (inout array integer: dp, inout array integer: tmp,
+                       in integer: m, in integer: c) is func
+  local
+    var integer: src is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: r is 0;
+    var integer: base is 0;
+    var integer: s is 0;
+    var integer: idx is 0;
+    var integer: v is 0;
+    var integer: old is 0;
+    var integer: pos is 0;
+    var integer: d is 0;
+    var array integer: window is 10 times 0;
+  begin
+    src := 0;
+    for j range 1 to m do
+      tmp[j] := dp[src + 1];
+      src := src + inv10;
+      if src >= m then
+        src -:= m;
+      end if;
+    end for;
+    if c = 0 then
+      for i range 1 to m do
+        dp[i] := tmp[i] * 10;
+      end for;
+    elsif gcdOf(c, m) <> 1 then
+      for r range 0 to m - 1 do
+        s := 0;
+        base := r;
+        for d range 1 to 10 do
+          s +:= tmp[base + 1];
+          base := (base - c) mod m;
+        end for;
+        dp[r + 1] := s;
+      end for;
+    else
+      idx := (m - (10 * c) mod m) mod m;
+      s := 0;
+      for d range 1 to 10 do
+        v := tmp[idx + 1];
+        window[d] := v;
+        s +:= v;
+        idx := idx + c;
+        if idx >= m then
+          idx -:= m;
+        end if;
+      end for;
+      idx := 0;
+      pos := 1;
+      for i range 1 to m do
+        v := tmp[idx + 1];
+        old := window[pos];
+        s := s + v - old;
+        window[pos] := v;
+        pos := pos mod 10 + 1;
+        dp[idx + 1] := s;
+        idx := idx + c;
+        if idx >= m then
+          idx -:= m;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(*  Count positive palindromes with at most maxLen digits divisible by m
+    (requires gcd(m, 10) = 1).                                         *)
+const func integer: countPalindromes (in integer: maxLen, in integer: m) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: pow10 is 0 times 0;
+    var array integer: dp is 0 times 0;
+    var array integer: tmp is 0 times 0;
+    var integer: i is 0;
+    var integer: curLen is 0;
+    var integer: newLen is 0;
+    var integer: c is 0;
+    var integer: prevZero is 0;
+    var integer: d is 0;
+  begin
+    if maxLen >= 1 then
+      inv10 := modInverse(10, m);
+      pow10 := (maxLen + 1) times 0;
+      pow10[1] := 1;
+      for i range 1 to maxLen do
+        pow10[i + 1] := (pow10[i] * 10) mod m;
+      end for;
+      total := 0;
+      for d range 1 to 9 do
+        if d mod m = 0 then
+          incr(total);
+        end if;
+      end for;
+      dp := (m + 1) times 0;
+      tmp := (m + 1) times 0;
+      dp[1] := 1;
+      curLen := 0;
+      while curLen + 2 <= maxLen do
+        newLen := curLen + 2;
+        c := (pow10[newLen] + 1) mod m;
+        prevZero := dp[1];
+        extendAll(dp, tmp, m, c);
+        total +:= dp[1] - prevZero;
+        curLen := newLen;
+      end while;
+      dp := (m + 1) times 0;
+      tmp := (m + 1) times 0;
+      for d range 0 to 9 do
+        dp[d mod m + 1] +:= 1;
+      end for;
+      curLen := 1;
+      while curLen + 2 <= maxLen do
+        newLen := curLen + 2;
+        c := (pow10[newLen] + 1) mod m;
+        prevZero := dp[1];
+        extendAll(dp, tmp, m, c);
+        total +:= dp[1] - prevZero;
+        curLen := newLen;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: firstThree is 0 times 0;
+    var integer: x is 0;
+    var integer: brute is 0;
+  begin
+    x := 109;
+    while length(firstThree) < 3 and x <= 20000 do
+      if isPalindrome(x) then
+        firstThree &:= x;
+      end if;
+      x +:= 109;
+    end while;
+    check(firstThree = [] (545, 5995, 15151), "three smallest palindromes divisible by 109");
+    brute := 0;
+    for x range 1 to 99999 do
+      if x mod 109 = 0 and isPalindrome(x) then
+        incr(brute);
+      end if;
+    end for;
+    check(brute = 9, "nine palindromes below 100000 divisible by 109");
+    check(countPalindromes(5, 109) = 9, "count below 10^5 for 109");
+    check(countPalindromes(32, 10000019) = 2000008332, "problem 655");
+    finishTests("problem_655");
+  end func;

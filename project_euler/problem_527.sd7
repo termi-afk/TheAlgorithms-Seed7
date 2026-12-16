@@ -1,0 +1,108 @@
+(********************************************************************)
+(*  Randomized Binary Search                                        *)
+(*                                                                  *)
+(*  B(n): expected guesses for standard binary search.              *)
+(*  R(n): expected guesses for the randomized variant.              *)
+(*  Find R(10^10) - B(10^10) rounded to 8 decimal places.            *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: EULER_GAMMA is
+  0.57721566490153286060651209008240243104215933593992;
+
+(* Memoization of B(n): at every recursion depth at most two         *)
+(* distinct interval sizes occur, so a small linear cache suffices.  *)
+var array integer: cacheKey is 200 times 0;
+var array float: cacheValue is 200 times 0.0;
+var integer: cacheLength is 0;
+
+(* H(n) = 1 + 1/2 + ... + 1/n.  Exact for small n, asymptotic        *)
+(* expansion (ln n + gamma + 1/(2n) - 1/(12n^2) + ...) for large n.   *)
+const func float: harmonic (in integer: n) is func
+  result
+    var float: h is 0.0;
+  local
+    var integer: k is 1;
+    var float: inv is 0.0;
+    var float: inv2 is 0.0;
+    var float: inv4 is 0.0;
+  begin
+    if n <= 0 then
+      h := 0.0;
+    elsif n < 2000000 then
+      for k range 1 to n do
+        h +:= 1.0 / float(k);
+      end for;
+    else
+      inv := 1.0 / float(n);
+      inv2 := inv * inv;
+      inv4 := inv2 * inv2;
+      h := log(float(n)) + EULER_GAMMA + 0.5 * inv - inv2 / 12.0 +
+           inv4 / 120.0 - inv4 * inv2 / 252.0 + inv4 * inv4 / 240.0;
+    end if;
+  end func;
+
+(* B(n) = 1 + (left/n) B(left) + (right/n) B(right),                   *)
+(* with g = floor((1+n)/2), left = g-1, right = n-g.                  *)
+const func float: expectedStandard (in integer: n) is func
+  result
+    var float: r is 0.0;
+  local
+    var integer: i is 1;
+    var integer: g is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+    var boolean: found is FALSE;
+  begin
+    if n <= 1 then
+      r := float(n);
+    else
+      i := 1;
+      found := FALSE;
+      while i <= cacheLength and not found do
+        if cacheKey[i] = n then
+          found := TRUE;
+        else
+          incr(i);
+        end if;
+      end while;
+      if found then
+        r := cacheValue[i];
+      else
+        g := (n + 1) div 2;
+        left := g - 1;
+        right := n - g;
+        r := 1.0 + float(left) / float(n) * expectedStandard(left) +
+             float(right) / float(n) * expectedStandard(right);
+        incr(cacheLength);
+        cacheKey[cacheLength] := n;
+        cacheValue[cacheLength] := r;
+      end if;
+    end if;
+  end func;
+
+(* R(n) = 2 (n+1)/n H(n) - 3. *)
+const func float: expectedRandom (in integer: n) is func
+  result
+    var float: r is 0.0;
+  begin
+    r := 2.0 * float(n + 1) / float(n) * harmonic(n) - 3.0;
+  end func;
+
+const proc: main is func
+  local
+    var integer: n is 10000000000;
+    var float: answer is 0.0;
+  begin
+    check(((expectedStandard(6)) digits 8) = "2.33333333",
+          "B(6) = 2.33333333");
+    check(((expectedRandom(6)) digits 8) = "2.71666667",
+          "R(6) = 2.71666667");
+    answer := expectedRandom(n) - expectedStandard(n);
+    check(((answer) digits 8) = "11.92412011", "problem 527");
+    finishTests("problem_527");
+  end func;

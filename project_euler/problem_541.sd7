@@ -1,0 +1,377 @@
+(********************************************************************)
+(*  Divisibility of Harmonic Number Denominators                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_541      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: S_MAX is 12;
+const integer: POW_CACHE_SIZE is 8191;
+
+var integer: gP is 0;
+var array array integer: gBinom is 13 times (13 times 0);
+var array array bigInteger: gPrefixPows is 140 times (14 times 0_);
+var array bigInteger: gDigitPows is 14 times 0_;
+var array integer: gHa is 140 times 0;
+
+var array integer: gPowKeys is POW_CACHE_SIZE times 0;
+var array bigInteger: gPowVals is POW_CACHE_SIZE times 0_;
+
+var array array bigInteger: gCmVals is 10 times (10 times 0_);
+var array boolean: gCmReady is 10 times FALSE;
+
+const func integer: invModInt (in integer: a, in integer: modulus) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: t is 0;
+    var integer: newT is 1;
+    var integer: r is 0;
+    var integer: newR is 0;
+    var integer: q is 0;
+    var integer: tmp is 0;
+  begin
+    r := modulus;
+    newR := a mod modulus;
+    while newR <> 0 do
+      q := r div newR;
+      tmp := newT;
+      newT := t - q * newT;
+      t := tmp;
+      tmp := newR;
+      newR := r - q * newR;
+      r := tmp;
+    end while;
+    inverse := t mod modulus;
+  end func;
+
+const func bigInteger: powModBig (in bigInteger: base, in integer: exponent,
+    in bigInteger: modulus) is func
+  result
+    var bigInteger: value is 1_;
+  local
+    var bigInteger: factor is 0_;
+    var integer: e is 0;
+  begin
+    factor := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        value := (value * factor) mod modulus;
+      end if;
+      factor := (factor * factor) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const proc: prepare (in integer: p) is func
+  local
+    var integer: n is 0;
+    var integer: k is 0;
+    var integer: r is 0;
+    var integer: b is 0;
+    var integer: a is 0;
+    var integer: s is 0;
+    var integer: idx is 0;
+    var bigInteger: term is 0_;
+    var array integer: invs is 140 times 0;
+  begin
+    gP := p;
+
+    for n range 0 to S_MAX do
+      for k range 0 to S_MAX do
+        gBinom[n + 1][k + 1] := 0;
+      end for;
+    end for;
+    gBinom[1][1] := 1;
+    for n range 1 to S_MAX do
+      gBinom[n + 1][1] := 1;
+      gBinom[n + 1][n + 1] := 1;
+      for k range 1 to n - 1 do
+        gBinom[n + 1][k + 1] := gBinom[n][k] + gBinom[n][k + 1];
+      end for;
+    end for;
+
+    for r range 0 to p do
+      for k range 0 to S_MAX do
+        gPrefixPows[r + 1][k + 1] := 0_;
+      end for;
+    end for;
+    for r range 1 to p do
+      b := r - 1;
+      for k range 0 to S_MAX do
+        if k = 0 then
+          term := 1_;
+        else
+          term := bigInteger(b) ** k;
+        end if;
+        gPrefixPows[r + 1][k + 1] := gPrefixPows[r][k + 1] + term;
+      end for;
+    end for;
+    for k range 0 to S_MAX do
+      gDigitPows[k + 1] := gPrefixPows[p + 1][k + 1];
+    end for;
+
+    for a range 1 to p - 1 do
+      invs[a] := invModInt(a, p);
+    end for;
+    gHa[1] := 0;
+    s := 0;
+    for a range 1 to p - 1 do
+      s := (s + invs[a]) mod p;
+      gHa[a + 1] := s;
+    end for;
+
+    for idx range 1 to POW_CACHE_SIZE do
+      gPowKeys[idx] := 0;
+    end for;
+    for idx range 1 to 9 do
+      gCmReady[idx] := FALSE;
+    end for;
+  end func;
+
+const proc: ensureCm (in integer: s) is func
+  local
+    var bigInteger: mod is 0_;
+    var bigInteger: invj is 0_;
+    var bigInteger: pw is 0_;
+    var integer: j is 0;
+    var integer: m is 0;
+  begin
+    if not gCmReady[s] then
+      mod := bigInteger(gP) ** s;
+      for m range 0 to s - 1 do
+        gCmVals[s][m + 1] := 0_;
+      end for;
+      for j range 1 to gP - 1 do
+        invj := modInverse(bigInteger(j), mod);
+        pw := invj;
+        for m range 0 to s - 1 do
+          gCmVals[s][m + 1] := (gCmVals[s][m + 1] + pw) mod mod;
+          pw := (pw * invj) mod mod;
+        end for;
+      end for;
+      gCmReady[s] := TRUE;
+    end if;
+  end func;
+
+const func bigInteger: powSum (in integer: m, in integer: q, in integer: s) is func
+  result
+    var bigInteger: res is 0_;
+  local
+    var integer: cacheKey is 0;
+    var integer: idx is 0;
+    var bigInteger: mod is 0_;
+    var integer: Q is 0;
+    var integer: R is 0;
+    var integer: t is 0;
+    var bigInteger: term is 0_;
+    var bigInteger: base is 0_;
+  begin
+    if q <= 0 then
+      res := 0_;
+    else
+      cacheKey := ((q * 16 + m) * 16 + s) + 1;
+      idx := (cacheKey mod POW_CACHE_SIZE) + 1;
+      while gPowKeys[idx] <> 0 and gPowKeys[idx] <> cacheKey do
+        incr(idx);
+        if idx > POW_CACHE_SIZE then
+          idx := 1;
+        end if;
+      end while;
+      if gPowKeys[idx] = cacheKey then
+        res := gPowVals[idx];
+      else
+        mod := bigInteger(gP) ** s;
+        if q <= gP then
+          res := gPrefixPows[q + 1][m + 1] mod mod;
+        else
+          Q := q div gP;
+          R := q mod gP;
+          res := 0_;
+          for t range 0 to m do
+            term := bigInteger(gBinom[m + 1][t + 1]) *
+                    powModBig(bigInteger(gP), t, mod) mod mod;
+            term := (term * powSum(t, Q, s)) mod mod;
+            term := (term * (gDigitPows[m - t + 1] mod mod)) mod mod;
+            res := (res + term) mod mod;
+          end for;
+          base := bigInteger(Q * gP) mod mod;
+          for t range 0 to m do
+            term := bigInteger(gBinom[m + 1][t + 1]) *
+                    powModBig(base, t, mod) mod mod;
+            term := (term * (gPrefixPows[R + 1][m - t + 1] mod mod)) mod mod;
+            res := (res + term) mod mod;
+          end for;
+        end if;
+        idx := (cacheKey mod POW_CACHE_SIZE) + 1;
+        while gPowKeys[idx] <> 0 and gPowKeys[idx] <> cacheKey do
+          incr(idx);
+          if idx > POW_CACHE_SIZE then
+            idx := 1;
+          end if;
+        end while;
+        if gPowKeys[idx] <> cacheKey then
+          gPowKeys[idx] := cacheKey;
+          gPowVals[idx] := res;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: unitInverseSum (in integer: N, in integer: s) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: m is 0;
+    var integer: j is 0;
+    var bigInteger: mod is 0_;
+    var bigInteger: term is 0_;
+    var bigInteger: sm is 0_;
+    var bigInteger: inv is 0_;
+    var bigInteger: base is 0_;
+  begin
+    if N <= 0 then
+      total := 0_;
+    else
+      p := gP;
+      mod := bigInteger(p) ** s;
+      q := N div p;
+      r := N mod p;
+      ensureCm(s);
+      total := 0_;
+      if q > 0 then
+        for m range 0 to s - 1 do
+          sm := powSum(m, q, s);
+          term := powModBig(bigInteger(p), m, mod);
+          term := (term * sm) mod mod;
+          term := (term * gCmVals[s][m + 1]) mod mod;
+          if odd(m) then
+            if term <> 0_ then
+              term := mod - term;
+            end if;
+          end if;
+          total := (total + term) mod mod;
+        end for;
+      end if;
+      base := bigInteger(q * p);
+      for j range 1 to r do
+        inv := modInverse((base + bigInteger(j)) mod mod, mod);
+        total := (total + inv) mod mod;
+      end for;
+    end if;
+  end func;
+
+const func bigInteger: V (in integer: e, in integer: m, in integer: modPower) is func
+  result
+    var bigInteger: vResult is 0_;
+  local
+    var bigInteger: mod is 0_;
+    var bigInteger: coeff is 0_;
+    var integer: t is 0;
+    var integer: divisor is 1;
+    var integer: N is 0;
+  begin
+    mod := bigInteger(gP) ** modPower;
+    vResult := 0_;
+    divisor := 1;
+    for t range 1 to e do
+      coeff := bigInteger(gP) ** (e - t);
+      N := m div divisor;
+      vResult := (vResult + coeff * unitInverseSum(N, modPower)) mod mod;
+      divisor *:= gP;
+    end for;
+  end func;
+
+const func integer: computeM3 is func
+  result
+    var integer: best is 0;
+  local
+    var bigInteger: num is 0_;
+    var bigInteger: den is 1_;
+    var bigInteger: g is 0_;
+    var integer: n is 0;
+  begin
+    for n range 1 to 500 do
+      num := num * bigInteger(n) + den;
+      den := den * bigInteger(n);
+      g := gcd(num, den);
+      num := num div g;
+      den := den div g;
+      if den mod 3_ <> 0_ then
+        best := n;
+      end if;
+    end for;
+  end func;
+
+const func integer: computeM (in integer: p) is func
+  result
+    var integer: best is 0;
+  local
+    var array integer: current is 0 times 0;
+    var array integer: nextSet is 0 times 0;
+    var integer: a is 0;
+    var integer: e is 1;
+    var integer: q is 0;
+    var integer: maxA is 0;
+    var integer: cand is 0;
+    var integer: digit is 0;
+    var integer: target is 0;
+    var bigInteger: vVal is 0_;
+    var bigInteger: pPowE is 0_;
+  begin
+    if p = 3 then
+      best := computeM3;
+    else
+      prepare(p);
+      best := p - 1;
+      for a range 1 to p - 1 do
+        if gHa[a + 1] = 0 then
+          current &:= a;
+        end if;
+      end for;
+      while length(current) > 0 and e <= 30 do
+        maxA := 0;
+        for q range current do
+          if q > maxA then
+            maxA := q;
+          end if;
+        end for;
+        if p * maxA + (p - 1) > best then
+          best := p * maxA + (p - 1);
+        end if;
+        nextSet := 0 times 0;
+        pPowE := bigInteger(p) ** e;
+        for q range current do
+          vVal := V(e, q, e + 1);
+          digit := integer((vVal div pPowE) mod bigInteger(p));
+          if digit = 0 then
+            target := 0;
+          else
+            target := p - digit;
+          end if;
+          for a range 0 to p - 1 do
+            if gHa[a + 1] = target then
+              cand := q * p + a;
+              nextSet &:= cand;
+            end if;
+          end for;
+        end for;
+        current := nextSet;
+        incr(e);
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeM(3) = 68, "M(3) = 68");
+    check(computeM(7) = 719102, "M(7) = 719102");
+    check(computeM(137) = 4580726482872451, "problem 541");
+    finishTests("problem_541");
+  end func;

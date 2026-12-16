@@ -1,0 +1,325 @@
+(********************************************************************)
+(*  Kolakoski Sequence                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_943      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 2233222333;
+
+const type: resultRec is new struct
+    var integer: countA is 0;
+    var integer: countB is 0;
+    var integer: nextState is 0;
+  end struct;
+
+(* Current run lengths (the two symbols of the sequence). *)
+var integer: runA is 2;
+var integer: runB is 3;
+
+(* Memo table with open addressing (0 marks an empty slot). *)
+var array integer: hKeys is 0 times 0;
+var array integer: hCA is 0 times 0;
+var array integer: hCB is 0 times 0;
+var array integer: hNS is 0 times 0;
+var array integer: hUsed is 0 times 0;
+var integer: hUsedCount is 0;
+var integer: hSize is 0;
+var array integer: tableSizes is 0 times 0;
+var integer: hSizeIdx is 0;
+
+const func integer: hashOf (in integer: cacheKey) is func
+  result
+    var integer: x is 0;
+  begin
+    (* Fold the key to 32 bits and scramble with an odd multiplier. *)
+    x := (cacheKey mod 4294967296) + (cacheKey div 4294967296);
+    x := (x * 1103515245) mod 4294967296;
+  end func;
+
+const proc: initSizes is func
+  begin
+    tableSizes := 0 times 0;
+    tableSizes &:= 1021;
+    tableSizes &:= 2039;
+    tableSizes &:= 4093;
+    tableSizes &:= 8191;
+    tableSizes &:= 16381;
+    tableSizes &:= 32749;
+    tableSizes &:= 65521;
+    tableSizes &:= 131071;
+    tableSizes &:= 262139;
+    tableSizes &:= 524287;
+    tableSizes &:= 1048573;
+    tableSizes &:= 2097143;
+    tableSizes &:= 4194301;
+    tableSizes &:= 8388593;
+    tableSizes &:= 16777213;
+    tableSizes &:= 33554393;
+    tableSizes &:= 67108859;
+    hSizeIdx := 1;
+  end func;
+
+const proc: ensureCache is func
+  begin
+    if hSize = 0 then
+      initSizes;
+      hSize := tableSizes[1];
+      hKeys := hSize times 0;
+      hCA := hSize times 0;
+      hCB := hSize times 0;
+      hNS := hSize times 0;
+      hUsed := hSize times 0;
+      hUsedCount := 0;
+    end if;
+  end func;
+
+const proc: resetCache is func
+  local
+    var integer: i is 1;
+  begin
+    ensureCache;
+    for i range 1 to hUsedCount do
+      hKeys[hUsed[i]] := 0;
+    end for;
+    hUsedCount := 0;
+  end func;
+
+const proc: growCache is func
+  local
+    var array integer: oldKeys is 0 times 0;
+    var array integer: oldCA is 0 times 0;
+    var array integer: oldCB is 0 times 0;
+    var array integer: oldNS is 0 times 0;
+    var array integer: oldUsed is 0 times 0;
+    var integer: oldUsedCount is 0;
+    var integer: i is 1;
+    var integer: h is 1;
+  begin
+    oldKeys := hKeys;
+    oldCA := hCA;
+    oldCB := hCB;
+    oldNS := hNS;
+    oldUsed := hUsed;
+    oldUsedCount := hUsedCount;
+    incr(hSizeIdx);
+    hSize := tableSizes[hSizeIdx];
+    hKeys := hSize times 0;
+    hCA := hSize times 0;
+    hCB := hSize times 0;
+    hNS := hSize times 0;
+    hUsed := hSize times 0;
+    hUsedCount := 0;
+    for i range 1 to oldUsedCount do
+      h := hashOf(oldKeys[oldUsed[i]]) mod hSize + 1;
+      while hKeys[h] <> 0 do
+        h := h mod hSize + 1;
+      end while;
+      hKeys[h] := oldKeys[oldUsed[i]];
+      hCA[h] := oldCA[oldUsed[i]];
+      hCB[h] := oldCB[oldUsed[i]];
+      hNS[h] := oldNS[oldUsed[i]];
+      incr(hUsedCount);
+      hUsed[hUsedCount] := h;
+    end for;
+  end func;
+
+
+const func boolean: cacheGet (in integer: cacheKey, inout integer: ca,
+                              inout integer: cb, inout integer: ns) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: h is 1;
+  begin
+    h := hashOf(cacheKey) mod hSize + 1;
+    while hKeys[h] <> 0 and not found do
+      if hKeys[h] = cacheKey then
+        ca := hCA[h];
+        cb := hCB[h];
+        ns := hNS[h];
+        found := TRUE;
+      else
+        h := h mod hSize + 1;
+      end if;
+    end while;
+  end func;
+
+const proc: cachePut (in integer: cacheKey, in integer: ca,
+                      in integer: cb, in integer: ns) is func
+  local
+    var integer: h is 1;
+    var boolean: found is FALSE;
+  begin
+    if (hUsedCount + 1) * 10 >= hSize * 7 then
+      growCache;
+    end if;
+    h := hashOf(cacheKey) mod hSize + 1;
+    while hKeys[h] <> 0 and not found do
+      if hKeys[h] = cacheKey then
+        found := TRUE;
+      else
+        h := h mod hSize + 1;
+      end if;
+    end while;
+    if not found then
+      hKeys[h] := cacheKey;
+      incr(hUsedCount);
+      hUsed[hUsedCount] := h;
+    end if;
+    hCA[h] := ca;
+    hCB[h] := cb;
+    hNS[h] := ns;
+  end func;
+
+const func resultRec: calc (in integer: stateIn, in integer: level,
+                            in integer: maxlen) is func
+  result
+    var resultRec: res is resultRec.value;
+  local
+    var integer: state is 0;
+    var integer: runLen is 0;
+    var integer: count is 0;
+    var integer: substate is 0;
+    var integer: childKey is 0;
+    var integer: childTotal is 0;
+    var resultRec: child is resultRec.value;
+    var integer: producedA is 0;
+    var integer: producedB is 0;
+    var integer: i is 0;
+    var integer: ca is 0;
+    var boolean: bitSet is FALSE;
+    var integer: cb is 0;
+    var integer: ns is 0;
+  begin
+    state := stateIn;
+    if maxlen <= 0 then
+      res := resultRec.value;
+      res.nextState := state;
+    elsif level = 0 then
+      if (state >> 1) mod 2 = 1 then
+        runLen := runB;
+      else
+        runLen := runA;
+      end if;
+      if runLen < maxlen then
+        count := runLen;
+      else
+        count := maxlen;
+      end if;
+      res := resultRec.value;
+      if state mod 2 = 0 then
+        res.countA := count;
+        res.nextState := state + 1;
+      else
+        res.countB := count;
+        res.nextState := state - 1;
+      end if;
+    else
+      bitSet := (state >> (level + 1)) mod 2 = 1;
+      if bitSet then
+        runLen := runB;
+        substate := state - (1 << (level + 1));
+      else
+        runLen := runA;
+        substate := state;
+      end if;
+      if runLen < maxlen then
+        count := runLen;
+      else
+        count := maxlen;
+      end if;
+      producedA := 0;
+      producedB := 0;
+      for i range 1 to count do
+        childKey := substate + (1 << (level + 1));
+        if cacheGet(childKey, ca, cb, ns) then
+          childTotal := ca + cb;
+          if producedA + producedB + childTotal <= maxlen then
+            child := resultRec.value;
+            child.countA := ca;
+            child.countB := cb;
+            child.nextState := ns;
+          else
+            child := calc(substate, level - 1, maxlen - (producedA + producedB));
+          end if;
+        else
+          child := calc(substate, level - 1, maxlen - (producedA + producedB));
+        end if;
+        producedA +:= child.countA;
+        producedB +:= child.countB;
+        substate := child.nextState;
+      end for;
+      res := resultRec.value;
+      res.countA := producedA;
+      res.countB := producedB;
+      (* next_state = substate ^ bit ^ (1 << level) *)
+      if bitSet then
+        if (substate >> (level + 1)) mod 2 = 1 then
+          substate -:= (1 << (level + 1));
+        else
+          substate +:= (1 << (level + 1));
+        end if;
+      end if;
+      if (substate >> level) mod 2 = 1 then
+        substate -:= (1 << level);
+      else
+        substate +:= (1 << level);
+      end if;
+      res.nextState := substate;
+      cachePut(state + (1 << (level + 2)), res.countA, res.countB, res.nextState);
+    end if;
+  end func;
+
+(* T(a, b, limit) = sum of the first `limit` elements of the sequence. *)
+const func integer: computeT (in integer: a, in integer: b,
+                              in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: level is 0;
+    var resultRec: res is resultRec.value;
+    var boolean: done is FALSE;
+  begin
+    runA := a;
+    runB := b;
+    resetCache;
+    level := 0;
+    res := resultRec.value;
+    while not done do
+      res := calc(0, level, limit);
+      incr(level);
+      if res.countA + res.countB >= limit or level >= 64 then
+        done := TRUE;
+      end if;
+    end while;
+    total := (res.countA * a + res.countB * b) mod MOD;
+  end func;
+
+const proc: main is func
+  local
+    var integer: total is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: bigN is 0;
+  begin
+    check(computeT(2, 3, 10) = 25, "T(2,3,10) = 25");
+    check(computeT(4, 2, 10000) = 30004, "T(4,2,10000) = 30004");
+    check(computeT(5, 8, 1000000) = 6499871, "T(5,8,10^6) = 6499871");
+    bigN := 22332223332233;
+    total := 0;
+    for a range 2 to 223 do
+      for b range 2 to 223 do
+        if a <> b then
+          total := (total + computeT(a, b, bigN)) mod MOD;
+        end if;
+      end for;
+    end for;
+    check(total = 1038733707, "problem 943");
+    finishTests("problem_943");
+  end func;
+
+
+
+

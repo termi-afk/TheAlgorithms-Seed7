@@ -1,0 +1,214 @@
+(********************************************************************)
+(*  Pivotal Square Sums                                             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := trunc(sqrt(float(n)));
+    while (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const func array integer: buildSpf (in integer: n) is func
+  result
+    var array integer: spf is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: root is 0;
+  begin
+    spf := (n + 1) times 0;
+    for i range 0 to n do
+      spf[i + 1] := i;
+    end for;
+    root := isqrt(n);
+    for i range 2 to root do
+      if spf[i + 1] = i then
+        j := i * i;
+        while j <= n do
+          if spf[j + 1] = j then
+            spf[j + 1] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const proc: squarefreeAndSqrt (in integer: value,
+                               in array integer: spf,
+                               inout integer: sf,
+                               inout integer: sq) is func
+  local
+    var integer: n is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+  begin
+    n := value;
+    sf := 1;
+    sq := 1;
+    while n > 1 do
+      p := spf[n + 1];
+      e := 0;
+      while n mod p = 0 do
+        n := n div p;
+        incr(e);
+      end while;
+      if e mod 2 = 1 then
+        sf *:= p;
+      end if;
+      sq *:= p ** (e div 2);
+    end while;
+  end func;
+
+const proc: pellFundamental (in integer: D,
+                             inout integer: xOut,
+                             inout integer: yOut) is func
+  local
+    var integer: a0 is 0;
+    var integer: m is 0;
+    var integer: d is 0;
+    var integer: a is 0;
+    var integer: num1 is 0;
+    var integer: num is 0;
+    var integer: den1 is 0;
+    var integer: den is 0;
+    var integer: num2 is 0;
+    var integer: den2 is 0;
+  begin
+    a0 := isqrt(D);
+    m := 0;
+    d := 1;
+    a := a0;
+    num1 := 1;
+    num := a;
+    den1 := 0;
+    den := 1;
+    while num * num - D * den * den <> 1 do
+      m := d * a - m;
+      d := (D - m * m) div d;
+      a := (a0 + m) div d;
+      num2 := num1;
+      num1 := num;
+      den2 := den1;
+      den1 := den;
+      num := a * num1 + num2;
+      den := a * den1 + den2;
+    end while;
+    xOut := num;
+    yOut := den;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: mmax is 0;
+    var integer: m is 0;
+    var integer: s is 0;
+    var integer: p is 0;
+    var integer: g is 0;
+    var integer: r is 0;
+    var integer: D is 0;
+    var integer: x1 is 0;
+    var integer: y1 is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: q is 0;
+    var integer: numerator is 0;
+    var integer: k is 0;
+    var integer: u is 0;
+    var integer: t is 0;
+    var integer: n is 0;
+    var integer: newX is 0;
+    var integer: newY is 0;
+    var boolean: done is FALSE;
+    var array integer: spf is 0 times 0;
+    var array integer: pivots is 0 times 0;
+    var array integer: sortedPivots is 0 times 0;
+    var integer: i is 0;
+    var boolean: found4 is FALSE;
+    var boolean: found21 is FALSE;
+    var boolean: found24 is FALSE;
+    var boolean: found110 is FALSE;
+  begin
+    mmax := (isqrt(1 + 2 * limit) - 1) div 2;
+    spf := buildSpf(mmax + 2);
+    pivots := 0 times 0;
+
+    for m range 1 to mmax do
+      squarefreeAndSqrt(m, spf, s, p);
+      squarefreeAndSqrt(m + 1, spf, g, r);
+      D := s * g;
+      pellFundamental(D, x1, y1);
+      x := g * r;
+      y := p;
+
+      done := FALSE;
+      while not done do
+        q := y;
+        numerator := s * p * (p + q);
+        if numerator div 2 > limit and q > p then
+          done := TRUE;
+        else
+          if numerator mod 2 = 0 then
+            k := numerator div 2;
+            if k <= limit and k >= 2 * m * (m + 1) then
+              u := x div g;
+              t := g * r * u;
+              if (t - m - 1) mod 2 = 0 then
+                n := (t - m - 1) div 2;
+                if n >= k then
+                  pivots &:= k;
+                end if;
+              end if;
+            end if;
+          end if;
+          newX := x * x1 + y * y1 * D;
+          newY := x * y1 + y * x1;
+          x := newX;
+          y := newY;
+        end if;
+      end while;
+    end for;
+
+    sortedPivots := sort(pivots);
+    for i range 1 to length(sortedPivots) do
+      if sortedPivots[i] = 4 then
+        found4 := TRUE;
+      elsif sortedPivots[i] = 21 then
+        found21 := TRUE;
+      elsif sortedPivots[i] = 24 then
+        found24 := TRUE;
+      elsif sortedPivots[i] = 110 then
+        found110 := TRUE;
+      end if;
+    end for;
+    check(found4, "4 is a square-pivot");
+    check(found21, "21 is a square-pivot");
+    check(found24, "24 is a square-pivot");
+    check(found110, "110 is a square-pivot");
+    answer := 0;
+    for i range 1 to length(sortedPivots) do
+      if i = 1 or sortedPivots[i] <> sortedPivots[i - 1] then
+        answer +:= sortedPivots[i];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(10000000000) = 238890850232021, "problem 261");
+    finishTests("problem_261");
+  end func;

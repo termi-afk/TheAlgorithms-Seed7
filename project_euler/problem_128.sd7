@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  Hexagonal tile differences                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var array integer: sieve is 0 times 0;
+
+const func boolean: isPrime (in integer: x) is func
+  result
+    var boolean: prime is FALSE;
+  begin
+    if x mod 2 = 0 then
+      prime := x = 2;
+    else
+      prime := sieve[(x >> 1) + 1] <> 0;
+    end if;
+  end func;
+
+const proc: fillSieve (in integer: size) is func
+  local
+    var integer: half is 0;
+    var integer: i is 1;
+    var integer: current is 0;
+    var integer: stepSize is 0;
+    var integer: index is 1;
+  begin
+    half := size >> 1;
+    sieve := half times 0;
+    for index range 1 to half do
+      sieve[index] := 1;
+    end for;
+    sieve[1] := 0;
+    i := 1;
+    while 2 * i * i < half do
+      if sieve[i + 1] <> 0 then
+        current := 3 * i + 1;
+        stepSize := 2 * i + 1;
+        while current < half do
+          sieve[current + 1] := 0;
+          current +:= stepSize;
+        end while;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func array integer: generate (in integer: limit) is func
+  result
+    var array integer: found is 0 times 0;
+  local
+    var integer: numFound is 2;
+    var integer: first is 8;
+    var integer: ring is 2;
+    var integer: incrementFrom is 0;
+    var integer: incrementTo is 0;
+    var integer: incrementTo2 is 0;
+  begin
+    fillSieve(835000);
+    found &:= 1;
+    found &:= 2;
+    while numFound < limit do
+      incrementFrom := (ring - 1) * 6;
+      incrementTo := ring * 6;
+      incrementTo2 := (ring + 1) * 6 + incrementTo;
+      if isPrime(incrementTo - 1) then
+        if isPrime(incrementTo + 1) and isPrime(incrementTo2 - 1) then
+          incr(numFound);
+          found &:= first;
+        end if;
+        if isPrime(incrementFrom + incrementTo - 1) and
+           isPrime(incrementTo2 - incrementTo - 1) then
+          incr(numFound);
+          found &:= first + incrementTo - 1;
+        end if;
+      end if;
+      first +:= incrementTo;
+      incr(ring);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: firstTen is 0 times 0;
+    var array integer: found is 0 times 0;
+  begin
+    firstTen := generate(10);
+    check(showInts(firstTen) = "[1, 2, 8, 19, 20, 37, 61, 128, 217, 271]",
+          "example first ten tiles");
+    check(firstTen[10] = 271, "example tenth tile");
+    found := generate(2000);
+    check(found[2000] = 14516824220, "problem 128");
+    finishTests("problem_128");
+  end func;

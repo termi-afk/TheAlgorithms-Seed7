@@ -1,0 +1,362 @@
+(********************************************************************)
+(*  Sum of the smaller sides of minimum-square triangles             *)
+(*  For every m below the limit the Pythagorean partners are listed, *)
+(*  then all lattice triangles whose minimum bounding square has     *)
+(*  side m are generated edge-aligned or balanced and summed.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+
+const integer: SIDE_BITS is 21;
+const integer: SIDE_BASE is 2097152;   (* 1 << SIDE_BITS *)
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: t is 0;
+  begin
+    p := a;
+    q := b;
+    while q <> 0 do
+      t := p mod q;
+      p := q;
+      q := t;
+    end while;
+    g := p;
+  end func;
+
+const func integer: encodeSides (in integer: a, in integer: b,
+                                in integer: c) is func
+  result
+    var integer: code is 0;
+  begin
+    code := (a * SIDE_BASE + b) * SIDE_BASE + c;
+  end func;
+
+const proc: sortThree (inout integer: a, inout integer: b,
+                       inout integer: c) is func
+  local
+    var integer: t is 0;
+  begin
+    if a > b then
+      t := a; a := b; b := t;
+    end if;
+    if b > c then
+      t := b; b := c; c := t;
+    end if;
+    if a > b then
+      t := a; a := b; b := t;
+    end if;
+  end func;
+
+(* Exact check that a triangle's minimum bounding square has this side. *)
+const func boolean: isMinimumSquare (in integer: s1, in integer: s2,
+                                     in integer: s3, in integer: twiceArea,
+                                     in integer: squareSide) is func
+  result
+    var boolean: hasEqualCandidate is FALSE;
+  local
+    var array integer: sides is 3 times 0;
+    var integer: m is 0;
+    var integer: dArea is 0;
+    var integer: i is 0;
+    var integer: d is 0;
+    var integer: e is 0;
+    var integer: f is 0;
+    var integer: den is 0;
+    var integer: tNum is 0;
+    var integer: dNum is 0;
+    var integer: widthNum is 0;
+    var integer: widthCmp is 0;
+    var integer: heightCmp is 0;
+    var boolean: smallerFound is FALSE;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: kNum is 0;
+    var integer: rDenPart is 0;
+    var integer: p2 is 0;
+    var integer: q2 is 0;
+    var bigInteger: num is 0_;
+    var bigInteger: bigDen is 0_;
+    var bigInteger: target is 0_;
+  begin
+    sides[1] := s1; sides[2] := s2; sides[3] := s3;
+    m := squareSide;
+    dArea := twiceArea;
+
+    (* Candidate 1: a square side parallel to a triangle side. *)
+    for i range 1 to 3 do
+      d := sides[i];
+      e := sides[i mod 3 + 1];
+      f := sides[(i + 1) mod 3 + 1];
+      den := 2 * d;
+      tNum := d * d + e * e - f * f;
+      dNum := d * den;
+      widthNum := max(0, max(dNum, tNum)) - min(0, min(dNum, tNum));
+      widthCmp := widthNum - m * den;
+      heightCmp := dArea - m * d;
+      if widthCmp < 0 and heightCmp < 0 then
+        smallerFound := TRUE;
+      elsif widthCmp <= 0 and heightCmp <= 0 and
+            (widthCmp = 0 or heightCmp = 0) then
+        hasEqualCandidate := TRUE;
+      end if;
+    end for;
+    if smallerFound then
+      hasEqualCandidate := FALSE;
+    else
+      (* Candidate 2: all four sides of the square are touched. *)
+      for i range 1 to 3 do
+        r := sides[i];
+        p := sides[i mod 3 + 1];
+        q := sides[(i + 1) mod 3 + 1];
+        kNum := p * p + q * q - r * r;
+        rDenPart := p * p + q * q - 2 * dArea;
+        if kNum > 0 and rDenPart > 0 then
+          num := bigInteger(kNum) * bigInteger(kNum);
+          bigDen := bigInteger(4 * rDenPart);
+          p2 := p * p;
+          q2 := q * q;
+          if num >= bigInteger(dArea) * bigDen and
+             num <= bigInteger(p2) * bigDen and
+             num <= bigInteger(q2) * bigDen and
+             bigInteger(p2) * bigDen <= bigInteger(2) * num and
+             bigInteger(q2) * bigDen <= bigInteger(2) * num then
+            target := bigInteger(m * m) * bigDen;
+            if num < target then
+              smallerFound := TRUE;
+            elsif num = target then
+              hasEqualCandidate := TRUE;
+            end if;
+          end if;
+        end if;
+      end for;
+      if smallerFound then
+        hasEqualCandidate := FALSE;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: counts is 0 times 0;
+    var array integer: start is 0 times 0;
+    var array integer: cursor is 0 times 0;
+    var array integer: data is 0 times 0;
+    var array integer: row is 0 times 0;
+    var array integer: hRow is 0 times 0;
+    var array integer: codes is 0 times 0;
+    var integer: maxR is 0;
+    var integer: r is 0;
+    var integer: s is 0;
+    var integer: rr is 0;
+    var integer: legA is 0;
+    var integer: legB is 0;
+    var integer: bigLeg is 0;
+    var integer: smallLeg is 0;
+    var integer: km is 0;
+    var integer: entryCount is 0;
+    var integer: nextStart is 0;
+    var integer: m is 0;
+    var integer: idx is 0;
+    var integer: j is 0;
+    var integer: threshold is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: value is 0;
+    var integer: rowLen is 0;
+    var integer: maxRowLen is 1;
+    var integer: mm is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: hx is 0;
+    var integer: hy is 0;
+    var integer: base is 0;
+    var integer: sa is 0;
+    var integer: sb is 0;
+    var integer: sc is 0;
+    var integer: code is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: hu is 0;
+    var integer: hv is 0;
+    var integer: twiceArea is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: third2 is 0;
+    var integer: third is 0;
+  begin
+    maxR := sqrt(2 * limit) + 2;
+
+    (* Pass 1: count the partners of every m. *)
+    counts := limit times 0;
+    for r range 2 to maxR do
+      rr := r * r;
+      for s range 1 to r - 1 do
+        if odd(r - s) and gcdInt(r, s) = 1 then
+          legA := rr - s * s;
+          legB := 2 * r * s;
+          if legA > legB then
+            bigLeg := legA; smallLeg := legB;
+          else
+            bigLeg := legB; smallLeg := legA;
+          end if;
+          if bigLeg <= limit then
+            km := bigLeg;
+            while km <= limit do
+              incr(counts[km]);
+              km +:= bigLeg;
+            end while;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    (* Prefix sums and pass 2: fill the partner data. *)
+    start := limit times 0;
+    entryCount := 0;
+    for m range 1 to limit do
+      start[m] := entryCount + 1;
+      if counts[m] > maxRowLen then
+        maxRowLen := counts[m];
+      end if;
+      entryCount +:= counts[m];
+    end for;
+    data := entryCount times 0;
+    cursor := start;
+    for r range 2 to maxR do
+      rr := r * r;
+      for s range 1 to r - 1 do
+        if odd(r - s) and gcdInt(r, s) = 1 then
+          legA := rr - s * s;
+          legB := 2 * r * s;
+          if legA > legB then
+            bigLeg := legA; smallLeg := legB;
+          else
+            bigLeg := legB; smallLeg := legA;
+          end if;
+          if bigLeg <= limit then
+            km := bigLeg;
+            while km <= limit do
+              data[cursor[km]] := (km div bigLeg) * smallLeg;
+              incr(cursor[km]);
+              km +:= bigLeg;
+            end while;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    (* Sort every row with an insertion sort. *)
+    for m range 1 to limit do
+      base := start[m];
+      for idx range 2 to counts[m] do
+        value := data[base + idx - 1];
+        j := idx - 1;
+        while j >= 1 and data[base + j - 1] > value do
+          data[base + j] := data[base + j - 1];
+          decr(j);
+        end while;
+        data[base + j] := value;
+      end for;
+    end for;
+
+    row := (maxRowLen + 1) times 0;
+    hRow := (maxRowLen + 1) times 0;
+
+    for m range 1 to limit do
+      mm := m * m;
+      rowLen := counts[m] + 1;
+      row[1] := 0;
+      hRow[1] := m;
+      for idx range 1 to counts[m] do
+        x := data[start[m] + idx - 1];
+        row[idx + 1] := x;
+        hRow[idx + 1] := sqrt(mm + x * x);
+      end for;
+
+      (* Edge-aligned minima.  The pair of conditions                    *)
+      (*   x + y <= m  and  x * y >= m * (m - x - y)                       *)
+      (* describe a contiguous range of the sorted partner row.          *)
+      for idx range 1 to rowLen do
+        x := row[idx];
+        hx := hRow[idx];
+        threshold := (m * (m - x) + (m + x) - 1) div (m + x);
+        lo := idx;
+        hi := rowLen + 1;
+        while lo < hi do
+          mid := (lo + hi) div 2;
+          if row[mid] < threshold then
+            lo := mid + 1;
+          else
+            hi := mid;
+          end if;
+        end while;
+        j := lo;
+        while j <= rowLen and row[j] <= m - x do
+          y := row[j];
+          hy := sqrt(mm + y * y);
+          sa := x + y; sb := hx; sc := hy;
+          sortThree(sa, sb, sc);
+          codes &:= encodeSides(sa, sb, sc);
+          incr(j);
+        end while;
+      end for;
+
+      (* Four-sided, balanced minima. *)
+      for idx range 1 to rowLen do
+        u := row[idx];
+        p := m - u;
+        for j range idx to rowLen do
+          v := row[j];
+          twiceArea := mm - u * v;
+          if twiceArea > 0 then
+            q := m - v;
+            third2 := p * p + q * q;
+            third := sqrt(third2);
+            if third * third = third2 and third <> 0 then
+              hu := hRow[idx];
+              hv := hRow[j];
+              sa := third; sb := hu; sc := hv;
+              sortThree(sa, sb, sc);
+              if isMinimumSquare(sa, sb, sc, twiceArea, m) then
+                codes &:= encodeSides(sa, sb, sc);
+              end if;
+            end if;
+          end if;
+        end for;
+      end for;
+    end for;
+
+    (* Deduplicate the collected triangles. *)
+    codes := sort(codes);
+    code := -1;
+    for idx range 1 to length(codes) do
+      if codes[idx] <> code then
+        code := codes[idx];
+        sc := code mod SIDE_BASE;
+        sb := (code div SIDE_BASE) mod SIDE_BASE;
+        sa := code div (SIDE_BASE * SIDE_BASE);
+        total +:= sa + sb + sc;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(40) = 346, "limit 40");
+    check(solve(400) = 76402, "limit 400");
+    check(solve(2000) = 3237036, "limit 2000");
+    check(solve(1000000) = 4439835458570, "problem 998");
+    finishTests("problem_998");
+  end func;

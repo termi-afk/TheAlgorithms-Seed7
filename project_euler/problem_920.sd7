@@ -1,0 +1,494 @@
+(********************************************************************)
+(*  Tau Numbers                                                      *)
+(*  tau(n) = number of divisors; tau number: tau(n) divides n          *)
+(*  m(k) = smallest tau number x with tau(x) = k                      *)
+(*  M(n) = sum of m(k) for m(k) <= 10^n, compute M(16)                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT is 10000000000000000;
+const integer: MAX_PRIME_IDX is 16;   # primes <= 53
+
+var array integer: primes is 0 times 0;
+var array integer: primesLb is 0 times 0;
+var array integer: bestK is 0 times 0;
+var array integer: bestM is 0 times 0;
+
+# working state of the exponent-vector enumeration
+var array integer: exps is 0 times 0;
+var array integer: reqExp is MAX_PRIME_IDX times 0;
+var integer: kVal is 1;
+
+# working state of the minimal-tau-number search
+var array integer: mtExps is 0 times 0;
+var array integer: mtReqIdx is 0 times 0;
+var array integer: mtReqExp is 0 times 0;
+var array integer: mtFillers is 0 times 0;
+var integer: mtLimit is 0;
+var integer: mtBestInt is 0;
+var integer: mtBestVal is 0;
+var array boolean: mtUsed is 0 times FALSE;
+
+const proc: initPrimes is func
+  local
+    var integer: candidate is 0;
+    var boolean: isPrime is TRUE;
+    var integer: i is 0;
+    var integer: prod is 0;
+  begin
+    primes := 0 times 0;
+    for candidate range 2 to 200 do
+      isPrime := TRUE;
+      i := 1;
+      while i <= length(primes) and primes[i] * primes[i] <= candidate do
+        if candidate mod primes[i] = 0 then
+          isPrime := FALSE;
+        end if;
+        incr(i);
+      end while;
+      if isPrime then
+        primes &:= candidate;
+      end if;
+    end for;
+    primesLb := 0 times 0;
+    prod := 1;
+    i := 1;
+    while i <= length(primes) and prod <= LIMIT div primes[i] do
+      prod *:= primes[i];
+      primesLb &:= primes[i];
+      incr(i);
+    end while;
+  end func;
+
+const func array integer: sortAsc (in array integer: arr) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: tmp is 0;
+  begin
+    sorted := arr;
+    for i range 2 to length(sorted) do
+      tmp := sorted[i];
+      j := i - 1;
+      while j >= 1 and sorted[j] > tmp do
+        sorted[j + 1] := sorted[j];
+        decr(j);
+      end while;
+      sorted[j + 1] := tmp;
+    end for;
+  end func;
+
+const func array integer: sortDesc (in array integer: arr) is func
+  result
+    var array integer: sorted is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: tmp is 0;
+  begin
+    sorted := arr;
+    for i range 2 to length(sorted) do
+      tmp := sorted[i];
+      j := i - 1;
+      while j >= 1 and sorted[j] < tmp do
+        sorted[j + 1] := sorted[j];
+        decr(j);
+      end while;
+      sorted[j + 1] := tmp;
+    end for;
+  end func;
+
+# p^e capped at cap: returns cap + 1 when it would exceed cap
+const func integer: powLimited (in integer: p, in integer: e,
+    in integer: cap) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 0;
+    var boolean: overflow is FALSE;
+  begin
+    i := 0;
+    while i < e and not overflow do
+      if value > cap div p then
+        overflow := TRUE;
+      else
+        value *:= p;
+      end if;
+      incr(i);
+    end while;
+    if overflow then
+      value := cap + 1;
+    end if;
+  end func;
+
+const proc: addFactorization (in integer: x) is func
+  local
+    var integer: n is 0;
+    var integer: pi is 0;
+    var integer: e is 0;
+  begin
+    n := x;
+    for pi range 1 to MAX_PRIME_IDX do
+      e := 0;
+      while n mod primes[pi] = 0 do
+        n := n div primes[pi];
+        incr(e);
+      end while;
+      if e > 0 then
+        reqExp[pi] +:= e;
+      end if;
+    end for;
+  end func;
+
+const proc: subFactorization (in integer: x) is func
+  local
+    var integer: n is 0;
+    var integer: pi is 0;
+    var integer: e is 0;
+  begin
+    n := x;
+    for pi range 1 to MAX_PRIME_IDX do
+      e := 0;
+      while n mod primes[pi] = 0 do
+        n := n div primes[pi];
+        incr(e);
+      end while;
+      if e > 0 then
+        reqExp[pi] -:= e;
+      end if;
+    end for;
+  end func;
+
+const proc: recordBest (in integer: k, in integer: v) is func
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: pos is 0;
+  begin
+    hi := length(bestK);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if bestK[mid] < k then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+    pos := lo;
+    if pos <= length(bestK) and bestK[pos] = k then
+      if v < bestM[pos] then
+        bestM[pos] := v;
+      end if;
+    else
+      bestK := (bestK[.. pos - 1] & [] (k)) & bestK[pos ..];
+      bestM := (bestM[.. pos - 1] & [] (v)) & bestM[pos ..];
+    end if;
+  end func;
+
+const func integer: lookupBest (in integer: k) is func
+  result
+    var integer: v is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(bestK);
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if bestK[mid] < k then
+        lo := mid + 1;
+      elsif bestK[mid] > k then
+        hi := mid - 1;
+      else
+        v := bestM[mid];
+        hi := 0;
+        lo := 1;
+      end if;
+    end while;
+  end func;
+
+const proc: mtDfs (in integer: reqPos, in integer: currentProd) is func
+  local
+    var array integer: remExps is 0 times 0;
+    var array integer: remPrimes is 0 times 0;
+    var integer: i is 0;
+    var integer: total is 0;
+    var boolean: ok is TRUE;
+    var integer: p is 0;
+    var integer: need is 0;
+    var integer: e is 0;
+    var integer: prevE is -1;
+    var integer: pe is 0;
+    var integer: nxt is 0;
+    var integer: lb is 0;
+    var integer: j is 0;
+  begin
+    if currentProd < mtBestInt then
+      if reqPos > length(mtReqIdx) then
+        # Assign remaining exponents to the filler primes.
+        remExps := 0 times 0;
+        for i range 1 to length(mtExps) do
+          if not mtUsed[i] then
+            remExps &:= mtExps[i];
+          end if;
+        end for;
+        remExps := sortDesc(remExps);
+        total := currentProd;
+        i := 1;
+        while ok and i <= length(mtFillers) do
+          pe := powLimited(mtFillers[i], remExps[i], mtBestInt - 1);
+          if pe > mtBestInt - 1 or total > (mtBestInt - 1) div pe then
+            ok := FALSE;
+          else
+            total *:= pe;
+          end if;
+          incr(i);
+        end while;
+        if ok and total <= mtLimit and total < mtBestInt then
+          mtBestInt := total;
+          mtBestVal := total;
+        end if;
+      else
+        # Cheap lower bound for pruning.
+        remExps := 0 times 0;
+        for i range 1 to length(mtExps) do
+          if not mtUsed[i] then
+            remExps &:= mtExps[i];
+          end if;
+        end for;
+        remExps := sortDesc(remExps);
+        remPrimes := 0 times 0;
+        for i range 1 to length(mtFillers) do
+          remPrimes &:= mtFillers[i];
+        end for;
+        for i range reqPos to length(mtReqIdx) do
+          remPrimes &:= primes[mtReqIdx[i]];
+        end for;
+        remPrimes := sortAsc(remPrimes);
+
+        lb := currentProd;
+        j := 1;
+        while ok and j <= length(remPrimes) and j <= length(remExps) do
+          pe := powLimited(remPrimes[j], remExps[j], mtBestInt - 1);
+          if pe > mtBestInt - 1 or lb > (mtBestInt - 1) div pe then
+            ok := FALSE;
+          else
+            lb *:= pe;
+          end if;
+          incr(j);
+        end while;
+
+        if ok then
+          p := primes[mtReqIdx[reqPos]];
+          need := mtReqExp[mtReqIdx[reqPos]];
+          prevE := -1;
+          for i range 1 to length(mtExps) do
+            if not mtUsed[i] then
+              e := mtExps[i];
+              if e >= need and e <> prevE then
+                prevE := e;
+                pe := powLimited(p, e, mtBestInt - 1);
+                if pe <= mtBestInt - 1 and
+                    currentProd <= (mtBestInt - 1) div pe then
+                  nxt := currentProd * pe;
+                  if nxt < mtBestInt and nxt <= mtLimit then
+                    mtUsed[i] := TRUE;
+                    mtDfs(reqPos + 1, nxt);
+                    mtUsed[i] := FALSE;
+                  end if;
+                end if;
+              end if;
+            end if;
+          end for;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: minTauForExponents (in array integer: expsDesc,
+    in array integer: reqExpIn, in integer: limit) is func
+  result
+    var integer: bestVal is 0;
+  local
+    var integer: r is 0;
+    var integer: pi is 0;
+    var integer: s is 0;
+    var integer: maxExp is 0;
+    var integer: needed is 0;
+    var integer: i is 0;
+    var boolean: isRequired is FALSE;
+    var array integer: avail is 0 times 0;
+    var integer: prod is 0;
+    var integer: pe is 0;
+    var integer: foundIdx is 0;
+    var boolean: none is FALSE;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: need is 0;
+  begin
+    r := length(expsDesc);
+    if r = 0 then
+      bestVal := 1;
+    else
+      mtExps := expsDesc;
+      mtReqExp := reqExpIn;
+      mtLimit := limit;
+      mtReqIdx := 0 times 0;
+      for pi range MAX_PRIME_IDX downto 1 do
+        if mtReqExp[pi] > 0 then
+          mtReqIdx &:= pi;
+        end if;
+      end for;
+      s := length(mtReqIdx);
+      if s <= r then
+        maxExp := expsDesc[1];
+        i := 1;
+        while i <= s and mtReqExp[mtReqIdx[i]] <= maxExp do
+          incr(i);
+        end while;
+        if i > s then
+          # Smallest filler primes not required.
+          needed := r - s;
+          mtFillers := 0 times 0;
+          pi := 1;
+          while length(mtFillers) < needed and pi <= length(primes) do
+            isRequired := FALSE;
+            for i range 1 to s do
+              if mtReqIdx[i] = pi then
+                isRequired := TRUE;
+              end if;
+            end for;
+            if not isRequired then
+              mtFillers &:= primes[pi];
+            end if;
+            incr(pi);
+          end while;
+          mtFillers := sortAsc(mtFillers);
+
+          # Greedy upper bound.
+          avail := sortAsc(mtExps);
+          prod := 1;
+          none := FALSE;
+          for i range 1 to s do
+            p := primes[mtReqIdx[i]];
+            need := mtReqExp[mtReqIdx[i]];
+            foundIdx := 0;
+            j := 1;
+            while foundIdx = 0 and j <= length(avail) do
+              if avail[j] >= need then
+                foundIdx := j;
+              end if;
+              incr(j);
+            end while;
+            if foundIdx = 0 then
+              none := TRUE;
+            else
+              pe := powLimited(p, avail[foundIdx], limit);
+              if pe > limit or prod > limit div pe then
+                none := TRUE;
+              else
+                prod *:= pe;
+                ignore(remove(avail, foundIdx));
+              end if;
+            end if;
+          end for;
+          avail := sortDesc(avail);
+          i := 1;
+          while not none and i <= length(mtFillers) do
+            pe := powLimited(mtFillers[i], avail[i], limit);
+            if pe > limit or prod > limit div pe then
+              none := TRUE;
+            else
+              prod *:= pe;
+            end if;
+            incr(i);
+          end while;
+          if none then
+            mtBestInt := limit + 1;
+            mtBestVal := 0;
+          else
+            mtBestInt := prod;
+            mtBestVal := prod;
+          end if;
+
+          mtUsed := r times FALSE;
+          mtDfs(1, 1);
+          bestVal := mtBestVal;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: processVector is func
+  local
+    var integer: n is 0;
+  begin
+    n := minTauForExponents(exps, reqExp, LIMIT);
+    if n > 0 then
+      recordBest(kVal, n);
+    end if;
+  end func;
+
+const proc: enumerate (in integer: idx, in integer: maxE,
+    in integer: current) is func
+  local
+    var integer: p is 0;
+    var integer: pPow is 0;
+    var integer: e is 0;
+    var integer: nxt is 0;
+  begin
+    if idx <= length(primesLb) then
+      p := primesLb[idx];
+      pPow := 1;
+      e := 1;
+      while e <= maxE do
+        pPow *:= p;
+        if current > LIMIT div pPow then
+          e := maxE;
+        else
+          nxt := current * pPow;
+          exps &:= e;
+          kVal *:= (e + 1);
+          addFactorization(e + 1);
+          processVector;
+          enumerate(idx + 1, e, nxt);
+          subFactorization(e + 1);
+          kVal := kVal div (e + 1);
+          exps := exps[.. length(exps) - 1];
+        end if;
+        incr(e);
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: i is 0;
+    var integer: total is 0;
+    var integer: smallSum is 0;
+  begin
+    initPrimes;
+    bestK := 1 times 1;
+    bestM := 1 times 1;
+    enumerate(1, 60, 1);
+    check(lookupBest(8) = 24, "m(8) = 24");
+    check(lookupBest(12) = 60, "m(12) = 60");
+    check(lookupBest(16) = 384, "m(16) = 384");
+    for i range 1 to length(bestK) do
+      if bestM[i] <= 1000 then
+        smallSum +:= bestM[i];
+      end if;
+    end for;
+    check(smallSum = 3189, "M(3) = 3189");
+    for i range 1 to length(bestK) do
+      total +:= bestM[i];
+    end for;
+    check(total = 1154027691000533893, "problem 920");
+    finishTests("problem_920");
+  end func;

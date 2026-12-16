@@ -1,0 +1,330 @@
+(********************************************************************)
+(*  Maximum quadrilaterals                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_538      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+var array integer: bytePop is 256 times 0;
+
+const proc: initBytePop is func
+  local
+    var integer: i is 0;
+    var integer: x is 0;
+    var integer: c is 0;
+  begin
+    for i range 0 to 255 do
+      x := i;
+      c := 0;
+      while x > 0 do
+        c +:= x mod 2;
+        x := x div 2;
+      end while;
+      bytePop[i + 1] := c;
+    end for;
+  end func;
+
+const func integer: popcount (in integer: value) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := value;
+    cnt := bytePop[(x mod 256) + 1] +
+           bytePop[((x div 256) mod 256) + 1] +
+           bytePop[(x div 65536) + 1];
+  end func;
+
+const func integer: lowBit (in integer: value) is func
+  result
+    var integer: bit is 1;
+  local
+    var integer: x is 0;
+  begin
+    x := value;
+    while x > 0 and x mod 2 = 0 do
+      bit := bit * 2;
+      x := x div 2;
+    end while;
+  end func;
+
+const proc: fenwickAdd (inout array integer: tree, in integer: size,
+    in integer: idx, in integer: delta) is func
+  local
+    var integer: i is 0;
+  begin
+    i := idx;
+    while i <= size do
+      tree[i] := tree[i] + delta;
+      i := i + lowBit(i);
+    end while;
+  end func;
+
+const func integer: fenwickSum (in array integer: tree, in integer: idx) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+  begin
+    i := idx;
+    while i > 0 do
+      total := total + tree[i];
+      i := i - lowBit(i);
+    end while;
+  end func;
+
+const func integer: fenwickKth (in array integer: tree, in integer: size,
+    in integer: rank) is func
+  result
+    var integer: pos is 0;
+  local
+    var integer: stride is 1;
+    var integer: nextPos is 0;
+    var integer: k is 0;
+  begin
+    stride := 1;
+    while stride * 2 <= size do
+      stride := stride * 2;
+    end while;
+    pos := 0;
+    k := rank;
+    while stride > 0 do
+      nextPos := pos + stride;
+      if nextPos <= size and tree[nextPos] < k then
+        pos := nextPos;
+        k := k - tree[nextPos];
+      end if;
+      stride := stride div 2;
+    end while;
+    pos := pos + 1;
+  end func;
+
+const func integer: computeSum (in integer: limit, in integer: wantN,
+    inout integer: wantF) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: pow2 is 26 times 0;
+    var array integer: pow3 is 26 times 0;
+    var array integer: raw is 0 times 0;
+    var array integer: uniqVals is 0 times 0;
+    var array integer: counts is 0 times 0;
+    var array integer: prevAct is 0 times 0;
+    var array integer: nextAct is 0 times 0;
+    var array integer: fenwick is 0 times 0;
+    var array integer: left is 3 times 0;
+    var array integer: right is 3 times 0;
+    var array integer: around is 7 times 0;
+    var array boolean: dummy is 1 times FALSE;
+    var bigInteger: bestProd is 0_;
+    var bigInteger: prod is 0_;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: k is 0;
+    var integer: n is 0;
+    var integer: v is 0;
+    var integer: idx is 0;
+    var integer: D is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: cBefore is 0;
+    var integer: head is 0;
+    var integer: beforeCount is 0;
+    var integer: pred is 0;
+    var integer: succ is 0;
+    var integer: leftLen is 0;
+    var integer: rightLen is 0;
+    var integer: aroundLen is 0;
+    var integer: pPos is 0;
+    var integer: q is 0;
+    var integer: take is 0;
+    var integer: need is 0;
+    var integer: t is 0;
+    var integer: start0 is 0;
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: cc is 0;
+    var integer: dd is 0;
+    var integer: perim is 0;
+    var integer: bestPer is 0;
+  begin
+    initBytePop;
+    pow2[1] := 1;
+    pow3[1] := 1;
+    for k range 1 to 25 do
+      pow2[k + 1] := pow2[k] * 2;
+      pow3[k + 1] := pow3[k] * 3;
+    end for;
+
+    raw := 0 times 0;
+    for a range 0 to 24 do
+      for b range 0 to 24 do
+        for c range 0 to 24 do
+          raw &:= pow2[a + 1] + pow3[b + 1] + c;
+        end for;
+      end for;
+    end for;
+    raw := sort(raw);
+    uniqVals := 0 times 0;
+    for k range 1 to length(raw) do
+      if k = 1 or raw[k] <> raw[k - 1] then
+        uniqVals &:= raw[k];
+      end if;
+    end for;
+    D := length(uniqVals);
+
+    counts := (D + 1) times 0;
+    prevAct := (D + 1) times 0;
+    nextAct := (D + 1) times 0;
+    fenwick := (D + 1) times 0;
+    head := 0;
+    bestProd := 0_;
+    bestPer := 0;
+    total := 0;
+    wantF := 0;
+
+    for n range 1 to limit do
+      a := popcount(3 * n);
+      b := popcount(2 * n);
+      c := popcount(n + 1);
+      v := pow2[a + 1] + pow3[b + 1] + c;
+
+      lo := 1;
+      hi := D;
+      while lo < hi do
+        mid := (lo + hi) div 2;
+        if uniqVals[mid] < v then
+          lo := mid + 1;
+        else
+          hi := mid;
+        end if;
+      end while;
+      idx := lo;
+
+      cBefore := counts[idx];
+      if cBefore = 0 then
+        beforeCount := fenwickSum(fenwick, idx - 1);
+        if beforeCount = 0 then
+          prevAct[idx] := 0;
+          nextAct[idx] := head;
+          if head <> 0 then
+            prevAct[head] := idx;
+          end if;
+          head := idx;
+        else
+          pred := fenwickKth(fenwick, D, beforeCount);
+          succ := nextAct[pred];
+          prevAct[idx] := pred;
+          nextAct[idx] := succ;
+          nextAct[pred] := idx;
+          if succ <> 0 then
+            prevAct[succ] := idx;
+          end if;
+        end if;
+        fenwickAdd(fenwick, D, idx, 1);
+      end if;
+      counts[idx] := cBefore + 1;
+
+      leftLen := 0;
+      t := cBefore;
+      if t > 3 then
+        t := 3;
+      end if;
+      for k range 1 to t do
+        incr(leftLen);
+        left[leftLen] := v;
+      end for;
+      q := prevAct[idx];
+      while leftLen < 3 and q <> 0 do
+        take := counts[q];
+        need := 3 - leftLen;
+        if take > need then
+          take := need;
+        end if;
+        for k range 1 to take do
+          incr(leftLen);
+          left[leftLen] := uniqVals[q];
+        end for;
+        q := prevAct[q];
+      end while;
+
+      rightLen := 0;
+      q := nextAct[idx];
+      while rightLen < 3 and q <> 0 do
+        take := counts[q];
+        need := 3 - rightLen;
+        if take > need then
+          take := need;
+        end if;
+        for k range 1 to take do
+          incr(rightLen);
+          right[rightLen] := uniqVals[q];
+        end for;
+        q := nextAct[q];
+      end while;
+
+      aroundLen := 0;
+      for k range leftLen downto 1 do
+        incr(aroundLen);
+        around[aroundLen] := left[k];
+      end for;
+      pPos := aroundLen + 1;
+      incr(aroundLen);
+      around[aroundLen] := v;
+      for k range 1 to rightLen do
+        incr(aroundLen);
+        around[aroundLen] := right[k];
+      end for;
+
+      start0 := leftLen - 3;
+      while start0 <= leftLen do
+        if start0 >= 0 and start0 + 4 <= aroundLen then
+          aa := around[start0 + 1];
+          bb := around[start0 + 2];
+          cc := around[start0 + 3];
+          dd := around[start0 + 4];
+          if dd < aa + bb + cc then
+            perim := aa + bb + cc + dd;
+            prod := bigInteger(perim - 2 * aa) *
+                    bigInteger(perim - 2 * bb) *
+                    bigInteger(perim - 2 * cc) *
+                    bigInteger(perim - 2 * dd);
+            if prod > bestProd or (prod = bestProd and perim > bestPer) then
+              bestProd := prod;
+              bestPer := perim;
+            end if;
+          end if;
+        end if;
+        incr(start0);
+      end while;
+
+      if n = wantN then
+        wantF := bestPer;
+      end if;
+      if n >= 4 then
+        total := total + bestPer;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: f is 0;
+    var integer: total is 0;
+  begin
+    total := computeSum(150, 5, f);
+    check(f = 59, "f(U_5)");
+    total := computeSum(150, 10, f);
+    check(f = 118, "f(U_10)");
+    total := computeSum(150, 150, f);
+    check(f = 3223, "f(U_150)");
+    check(total = 234761, "sum 4..150");
+    total := computeSum(3000000, 0, f);
+    check(total = 22472871503401097, "problem 538");
+    finishTests("problem_538");
+  end func;

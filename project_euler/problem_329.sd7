@@ -1,0 +1,117 @@
+(********************************************************************)
+(*  Prime Frog                                                      *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_329      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MAX_SQUARE is 500;
+const integer: MAX_DEPTH is 15;
+const string: CROAKS is "PPPPNNPPPNPPNPN";
+
+var array boolean: isPrime is (MAX_SQUARE + 1) times TRUE;
+var array integer: memo is (MAX_SQUARE + 1) * (MAX_DEPTH + 1) times 0;
+
+const func integer: gcd (in integer: aIn, in integer: bIn) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := aIn;
+    b := bIn;
+    while a <> 0 do
+      t := b mod a;
+      b := a;
+      a := t;
+    end while;
+    result := b;
+  end func;
+
+const func integer: probability (in integer: square, in integer: depth) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: chance is 1;
+    var integer: idx is 0;
+    var integer: left is 0;
+    var integer: right is 0;
+  begin
+    if isPrime[square] <> (CROAKS[depth] = 'N') then
+      chance := 2;
+    end if;
+
+    if depth = MAX_DEPTH then
+      result := chance;
+    else
+      idx := square * MAX_DEPTH + depth;
+      if memo[idx] <> 0 then
+        result := memo[idx];
+      else
+        left := square - 1;
+        if left < 1 then
+          left := 2;
+        end if;
+        right := square + 1;
+        if right > MAX_SQUARE then
+          right := MAX_SQUARE - 1;
+        end if;
+        result := chance * (probability(left, depth + 1) +
+                            probability(right, depth + 1));
+        memo[idx] := result;
+      end if;
+    end if;
+  end func;
+
+const func string: solve is func
+  result
+    var string: answer is "";
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: total is 0;
+    var integer: denominator is 0;
+    var integer: divide is 0;
+  begin
+    for i range 1 to MAX_SQUARE do
+      isPrime[i] := TRUE;
+    end for;
+    isPrime[1] := FALSE;
+    i := 2;
+    while i * i <= MAX_SQUARE do
+      if isPrime[i] then
+        j := i * i;
+        while j <= MAX_SQUARE do
+          isPrime[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for i range 1 to (MAX_SQUARE + 1) * (MAX_DEPTH + 1) do
+      memo[i] := 0;
+    end for;
+
+    total := 0;
+    for i range 1 to MAX_SQUARE do
+      total +:= probability(i, 1);
+    end for;
+
+    denominator := MAX_SQUARE;
+    for i range 1 to MAX_DEPTH - 1 do
+      denominator *:= 6;
+    end for;
+    denominator *:= 3;
+
+    divide := gcd(total, denominator);
+    answer := str(total div divide) & "/" & str(denominator div divide);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve = "199740353/29386561536000", "problem 329");
+    finishTests("problem_329");
+  end func;

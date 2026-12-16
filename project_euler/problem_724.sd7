@@ -1,0 +1,113 @@
+(********************************************************************)
+(*  Drone Delivery                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_724      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+const float: EULER_GAMMA is 0.5772156649015328606065120900824024310421;
+
+const func float: harmonicExact (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: k is 1;
+  begin
+    for k range 1 to n do
+      value +:= 1.0 / flt(k);
+    end for;
+  end func;
+
+const func float: harmonic2Exact (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var integer: k is 1;
+  begin
+    for k range 1 to n do
+      value +:= 1.0 / (flt(k) * flt(k));
+    end for;
+  end func;
+
+const func float: expectedDistanceExact (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: h is 0.0;
+    var float: h2 is 0.0;
+  begin
+    h := harmonicExact(n);
+    h2 := harmonic2Exact(n);
+    value := 0.5 * flt(n) * (h * h + h2);
+  end func;
+
+const func float: harmonicAsymptotic (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: inv is 0.0;
+    var float: inv2 is 0.0;
+    var float: inv4 is 0.0;
+    var float: inv6 is 0.0;
+  begin
+    inv := 1.0 / flt(n);
+    inv2 := inv * inv;
+    inv4 := inv2 * inv2;
+    inv6 := inv4 * inv2;
+    value := log(flt(n)) + EULER_GAMMA + 0.5 * inv - (1.0 / 12.0) * inv2 +
+             (1.0 / 120.0) * inv4 - (1.0 / 252.0) * inv6;
+  end func;
+
+const func float: harmonic2Asymptotic (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: inv is 0.0;
+    var float: inv2 is 0.0;
+    var float: inv3 is 0.0;
+    var float: inv5 is 0.0;
+    var float: inv7 is 0.0;
+  begin
+    inv := 1.0 / flt(n);
+    inv2 := inv * inv;
+    inv3 := inv2 * inv;
+    inv5 := inv3 * inv2;
+    inv7 := inv5 * inv2;
+    value := (PI * PI) / 6.0 - inv + 0.5 * inv2 - (1.0 / 6.0) * inv3 +
+             (1.0 / 30.0) * inv5 - (1.0 / 42.0) * inv7;
+  end func;
+
+const func float: expectedDistance (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: h is 0.0;
+    var float: h2 is 0.0;
+  begin
+    if n <= 2000 then
+      value := expectedDistanceExact(n);
+    else
+      h := harmonicAsymptotic(n);
+      h2 := harmonic2Asymptotic(n);
+      value := 0.5 * flt(n) * (h * h + h2);
+    end if;
+  end func;
+
+const func integer: roundNearest (in float: x) is func
+  result
+    var integer: value is 0;
+  begin
+    value := trunc(x + 0.5);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(expectedDistanceExact(2) - 3.5) < 0.000000000001, "E(2) = 7/2");
+    check(abs(expectedDistanceExact(5) - 12019.0 / 720.0) < 0.000000001, "E(5) = 12019/720");
+    check(abs(expectedDistance(100) - 1427.193470) < 0.000001, "E(100) ~ 1427.193470");
+    check(roundNearest(expectedDistance(100000000)) = 18128250110, "problem 724");
+    finishTests("problem_724");
+  end func;

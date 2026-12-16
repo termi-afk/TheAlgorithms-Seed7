@@ -1,0 +1,136 @@
+(********************************************************************)
+(*  Incenter and Circumcenter of Triangle                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_496/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func integer: integerSqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := round(sqrt(flt(n)));
+    while (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const proc: buildDivs (in integer: p,
+                       in array integer: spf,
+                       inout array integer: ds,
+                       inout array integer: cs) is func
+  local
+    var integer: x is 0;
+    var integer: pr is 0;
+    var integer: oldSize is 0;
+    var integer: i is 0;
+  begin
+    ds := [] (1);
+    cs := [] (1);
+    x := p;
+    while x > 1 do
+      pr := spf[x + 1];
+      oldSize := length(ds);
+      for i range 1 to oldSize do
+        ds &:= ds[i] * pr;
+        cs &:= -cs[i] * pr;
+      end for;
+      while x mod pr = 0 do
+        x := x div pr;
+      end while;
+    end while;
+  end func;
+
+const func integer: coprimePrefixSum (in array integer: ds,
+                                      in array integer: cs,
+                                      in integer: x) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+    var integer: n is 0;
+  begin
+    if x > 0 then
+      for i range 1 to length(ds) do
+        n := x div ds[i];
+        total +:= cs[i] * (n * (n + 1) div 2);
+      end for;
+    end if;
+  end func;
+
+const func integer: solution (in integer: L) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: pMax is 0;
+    var array integer: spf is 0 times 0;
+    var array integer: ds is 0 times 0;
+    var array integer: cs is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: qLow is 0;
+    var integer: qHigh is 0;
+    var integer: qEnd is 0;
+    var integer: M is 0;
+    var integer: v is 0;
+    var integer: sumQ is 0;
+    var integer: tri is 0;
+  begin
+    pMax := integerSqrt(L) + 1;
+    spf := (pMax + 1) times 0;
+    for i range 1 to pMax + 1 do
+      spf[i] := i - 1;
+    end for;
+    for i range 2 to integerSqrt(pMax) do
+      if spf[i + 1] = i then
+        for j range i * i to pMax step i do
+          if spf[j + 1] = j then
+            spf[j + 1] := i;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    for p range 1 to pMax do
+      qLow := p + 1;
+      qHigh := 2 * p - 1;
+      if L div p < qHigh then
+        qHigh := L div p;
+      end if;
+      if qLow <= qHigh then
+        M := L div p;
+        buildDivs(p, spf, ds, cs);
+        q := qLow;
+        while q <= qHigh do
+          v := M div q;
+          qEnd := M div v;
+          if qEnd > qHigh then
+            qEnd := qHigh;
+          end if;
+          sumQ := coprimePrefixSum(ds, cs, qEnd) -
+                  coprimePrefixSum(ds, cs, q - 1);
+          if sumQ <> 0 then
+            tri := v * (v + 1) div 2;
+            ans +:= p * tri * sumQ;
+          end if;
+          q := qEnd + 1;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(15) = 45, "F(15) = 45");
+    check(solution(1000000000) = 2042473533769142717, "problem 496");
+    finishTests("problem_496");
+  end func;

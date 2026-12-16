@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Nanobots on Geodesics                                           *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_532/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: RADIUS_SMALL_CIRCLE is 0.999;
+
+const func float: integrand (in float: y, in float: u) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: t is 0.0;
+  begin
+    t := tanh(y);
+    value := sqrt(1.0 - u * t * t);
+  end func;
+
+const func float: adaptiveSimpson (in float: u, in float: a,
+    in float: b, in float: eps, in float: fa, in float: fb,
+    in float: fm, in integer: depth) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: m is 0.0;
+    var float: lm is 0.0;
+    var float: rm is 0.0;
+    var float: flm is 0.0;
+    var float: frm is 0.0;
+    var float: s is 0.0;
+    var float: sLeft is 0.0;
+    var float: sRight is 0.0;
+    var float: s2 is 0.0;
+  begin
+    m := (a + b) * 0.5;
+    lm := (a + m) * 0.5;
+    rm := (m + b) * 0.5;
+    flm := integrand(lm, u);
+    frm := integrand(rm, u);
+
+    s := (b - a) * (fa + 4.0 * fm + fb) / 6.0;
+    sLeft := (m - a) * (fa + 4.0 * flm + fm) / 6.0;
+    sRight := (b - m) * (fm + 4.0 * frm + fb) / 6.0;
+    s2 := sLeft + sRight;
+
+    if depth >= 30 or abs(s2 - s) <= 15.0 * eps then
+      total := s2 + (s2 - s) / 15.0;
+    else
+      total := adaptiveSimpson(u, a, m, eps * 0.5,
+                               fa, fm, flm, depth + 1) +
+               adaptiveSimpson(u, m, b, eps * 0.5,
+                               fm, fb, frm, depth + 1);
+    end if;
+  end func;
+
+const func float: lengthPerBot (in integer: n) is func
+  result
+    var float: length is 0.0;
+  local
+    var float: alpha is 0.0;
+    var float: s is 0.0;
+    var float: u is 0.0;
+    var float: yMax is 0.0;
+    var float: integral is 0.0;
+    var float: f0 is 0.0;
+    var float: fEnd is 0.0;
+    var float: fMid is 0.0;
+  begin
+    alpha := PI / flt(n);
+    s := sin(alpha);
+    u := s * s;
+    yMax := 0.5 * log((1.0 + RADIUS_SMALL_CIRCLE) /
+                      (1.0 - RADIUS_SMALL_CIRCLE));
+    f0 := integrand(0.0, u);
+    fEnd := integrand(yMax, u);
+    fMid := integrand(yMax * 0.5, u);
+    integral := adaptiveSimpson(u, 0.0, yMax, 1.0e-12,
+                                f0, fEnd, fMid, 0);
+    length := integral / s;
+  end func;
+
+const func integer: minimalNForLengthOver (in float: target) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 3;
+    var integer: mid is 0;
+  begin
+    while lengthPerBot(hi) <= target do
+      hi *:= 2;
+    end while;
+    lo := hi div 2;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if lengthPerBot(mid) > target then
+        hi := mid;
+      else
+        lo := mid;
+      end if;
+    end while;
+    answer := hi;
+  end func;
+
+const func string: solution is func
+  result
+    var string: answer is "";
+  local
+    var integer: n is 0;
+    var float: total is 0.0;
+  begin
+    n := minimalNForLengthOver(1000.0);
+    total := flt(n) * lengthPerBot(n);
+    answer := total digits 2;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(lengthPerBot(3) - 2.84) < 0.005, "n=3 line length");
+    check(abs(3.0 * lengthPerBot(3) - 8.52) < 0.005,
+          "n=3 total length");
+    check(solution = "827306.56", "problem 532");
+    finishTests("problem_532");
+  end func;

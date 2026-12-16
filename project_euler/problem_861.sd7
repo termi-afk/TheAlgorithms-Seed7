@@ -1,0 +1,356 @@
+(********************************************************************)
+(*  Divisor Game (bi-unitary divisor product)                       *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_861      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+var integer: curN861 is 0;
+var integer: curS861 is 0;
+
+var array boolean: primeMark861 is 0 times FALSE;
+var array integer: piSmall861 is 0 times 0;
+var array integer: primes861 is 0 times 0;
+var array integer: g861 is 0 times 0;
+var integer: startSmall861 is 0;
+var integer: m861 is 0;
+
+var array integer: q861 is 11 times 0;
+
+const func integer: intSqrt861 (in integer: x) is func
+  result
+    var integer: s is 0;
+  begin
+    s := trunc(sqrt(flt(x)));
+    while (s + 1) * (s + 1) <= x do
+      incr(s);
+    end while;
+    while s * s > x do
+      decr(s);
+    end while;
+  end func;
+
+const proc: sieveSmall861 (in integer: limit) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: cnt is 0;
+  begin
+    primeMark861 := (limit + 1) times TRUE;
+    primeMark861[1] := FALSE;
+    primeMark861[2] := FALSE;
+    i := 2;
+    while i * i <= limit do
+      if primeMark861[i + 1] then
+        j := i * i;
+        while j <= limit do
+          primeMark861[j + 1] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    primes861 := 0 times 0;
+    piSmall861 := (limit + 1) times 0;
+    cnt := 0;
+    for i range 0 to limit do
+      if primeMark861[i + 1] then
+        incr(cnt);
+        primes861 &:= i;
+      end if;
+      piSmall861[i + 1] := cnt;
+    end for;
+  end func;
+
+const proc: buildPiTable861 (in integer: n, in integer: s) is func
+  local
+    var integer: i is 0;
+    var integer: v is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: j is 0;
+    var integer: sp is 0;
+    var integer: endIdx is 0;
+    var integer: ii is 0;
+  begin
+    if n div s = s then
+      startSmall861 := s - 1;
+    else
+      startSmall861 := s;
+    end if;
+    m861 := s + startSmall861;
+    g861 := m861 times 0;
+    for i range 0 to s - 1 do
+      g861[i + 1] := n div (i + 1) - 1;
+    end for;
+    for v range 1 to startSmall861 do
+      g861[m861 - v + 1] := v - 1;
+    end for;
+
+    idx := 1;
+    if length(primes861) >= 1 then
+      p := primes861[1];
+      p2 := p * p;
+      while idx <= length(primes861) and p2 <= n do
+        sp := g861[m861 - p + 2];
+        if p2 <= s then
+          j := p;
+          for ii range 0 to s - 1 do
+            if j <= s then
+              g861[ii + 1] -:= g861[j] - sp;
+            else
+              g861[ii + 1] -:= g861[m861 - (n div j) + 1] - sp;
+            end if;
+            j +:= p;
+          end for;
+          if p2 <= startSmall861 then
+            for v range startSmall861 downto p2 do
+              g861[m861 - v + 1] -:= g861[m861 - (v div p) + 1] - sp;
+            end for;
+          end if;
+        else
+          endIdx := n div p2;
+          if endIdx > s then
+            endIdx := s;
+          end if;
+          j := p;
+          for ii range 0 to endIdx - 1 do
+            if j <= s then
+              g861[ii + 1] -:= g861[j] - sp;
+            else
+              g861[ii + 1] -:= g861[m861 - (n div j) + 1] - sp;
+            end if;
+            j +:= p;
+          end for;
+        end if;
+        incr(idx);
+        if idx <= length(primes861) then
+          p := primes861[idx];
+          p2 := p * p;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: primePi861 (in integer: x) is func
+  result
+    var integer: r is 0;
+  begin
+    if x <= curS861 then
+      r := piSmall861[x + 1];
+    else
+      r := g861[curN861 div x];
+    end if;
+  end func;
+
+const func boolean: inForb (in integer: p, in array integer: forb) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: j is 0;
+  begin
+    for j range 1 to length(forb) do
+      if forb[j] = p then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+(* Count squarefree numbers <= limit with mleft prime factors, all primes
+   increasing from 0-based startIdx, excluding primes in forb. *)
+const func integer: countSqf861 (in integer: limit, in integer: mleft,
+    in integer: startIdx, in array integer: forb) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: base is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: lim is 0;
+    var integer: total is 0;
+    var integer: q is 0;
+    var integer: j is 0;
+    var boolean: stop is FALSE;
+  begin
+    if mleft = 0 then
+      cnt := 1;
+    elsif startIdx < length(primes861) then
+      if mleft = 1 then
+        if limit >= primes861[startIdx + 1] then
+          base := primePi861(limit);
+          if startIdx > 0 then
+            base -:= piSmall861[primes861[startIdx] + 1];
+          end if;
+          for j range 1 to length(forb) do
+            q := forb[j];
+            if primes861[startIdx + 1] <= q and q <= limit then
+              decr(base);
+            end if;
+          end for;
+          cnt := base;
+        end if;
+      elsif mleft = 2 then
+        i := startIdx + 1;
+        while i <= length(primes861) and not stop do
+          p := primes861[i];
+          if p * p > limit then
+            stop := TRUE;
+          else
+            if not inForb(p, forb) then
+              lim := limit div p;
+              total := primePi861(lim) - piSmall861[p + 1];
+              for j range 1 to length(forb) do
+                q := forb[j];
+                if q > p and q <= lim then
+                  decr(total);
+                end if;
+              end for;
+              cnt +:= total;
+            end if;
+            incr(i);
+          end if;
+        end while;
+      elsif mleft = 3 then
+        i := startIdx + 1;
+        while i <= length(primes861) and not stop do
+          p := primes861[i];
+          p2 := p * p;
+          if p2 > limit div p then
+            stop := TRUE;
+          else
+            if not inForb(p, forb) then
+              cnt +:= countSqf861(limit div p, 2, i, forb);
+            end if;
+            incr(i);
+          end if;
+        end while;
+      elsif mleft = 4 then
+        i := startIdx + 1;
+        while i <= length(primes861) and not stop do
+          p := primes861[i];
+          p2 := p * p;
+          if p2 > limit div p2 then
+            stop := TRUE;
+          else
+            if not inForb(p, forb) then
+              cnt +:= countSqf861(limit div p, 3, i, forb);
+            end if;
+            incr(i);
+          end if;
+        end while;
+      end if;
+    end if;
+  end func;
+
+const proc: processPowerful861 (in integer: a, in integer: d,
+    in array integer: primesUsed) is func
+  local
+    var integer: limit is 0;
+    var integer: mleft is 0;
+    var integer: tau is 0;
+    var integer: k is 0;
+    var boolean: stop is FALSE;
+  begin
+    limit := curN861 div a;
+    mleft := 0;
+    while not stop and mleft <= 4 do
+      tau := d << mleft;
+      if tau > 20 then
+        stop := TRUE;
+      else
+        if tau >= 4 then
+          k := tau div 2;
+          if k >= 2 and k <= 10 then
+            q861[k + 1] +:= countSqf861(limit, mleft, 0, primesUsed);
+          end if;
+        end if;
+        incr(mleft);
+      end if;
+    end while;
+  end func;
+
+const proc: dfsPowerful861 (in integer: startIdx, in integer: a,
+    in integer: d, in array integer: primesUsed) is func
+  local
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: p2 is 0;
+    var integer: limit is 0;
+    var integer: pPow is 0;
+    var integer: e is 0;
+    var integer: f is 0;
+    var integer: newD is 0;
+    var boolean: stop is FALSE;
+    var array integer: extended is 0 times 0;
+  begin
+    processPowerful861(a, d, primesUsed);
+    i := startIdx + 1;
+    while i <= length(primes861) and not stop do
+      p := primes861[i];
+      p2 := p * p;
+      if a > curN861 div p2 then
+        stop := TRUE;
+      else
+        limit := curN861 div a;
+        pPow := p2;
+        e := 2;
+        while e <= 20 and pPow <= limit do
+          if odd(e) then
+            f := e + 1;
+          else
+            f := e;
+          end if;
+          newD := d * f;
+          if newD <= 20 then
+            extended := primesUsed;
+            extended &:= p;
+            dfsPowerful861(i, a * pPow, newD, extended);
+          end if;
+          incr(e);
+          if e <= 20 then
+            pPow *:= p;
+          end if;
+        end while;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: computeQs861 (in integer: n, inout array integer: q) is func
+  local
+    var integer: s is 0;
+  begin
+    curN861 := n;
+    s := intSqrt861(n);
+    curS861 := s;
+    sieveSmall861(s);
+    buildPiTable861(n, s);
+    q := 11 times 0;
+    q861 := 11 times 0;
+    dfsPowerful861(0, 1, 1, 0 times 0);
+    q := q861;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: q is 11 times 0;
+    var integer: k is 0;
+    var integer: answer is 0;
+  begin
+    computeQs861(100, q);
+    check(q[3] = 51, "Q_2(10^2) = 51");
+    computeQs861(1000000, q);
+    check(q[7] = 6189, "Q_6(10^6) = 6189");
+    computeQs861(1000000000000, q);
+    answer := 0;
+    for k range 2 to 10 do
+      answer +:= q[k + 1];
+    end for;
+    check(answer = 672623540591, "problem 861");
+    finishTests("problem_861");
+  end func;

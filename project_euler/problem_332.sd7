@@ -1,0 +1,175 @@
+(********************************************************************)
+(*  Spherical Triangles                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_332      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "math.s7i";
+
+const func integer: gcd (in integer: aIn, in integer: bIn) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+  begin
+    a := aIn;
+    b := bIn;
+    while b <> 0 do
+      t := a mod b;
+      a := b;
+      b := t;
+    end while;
+    result := abs(a);
+  end func;
+
+const func float: minAreaForR (in integer: r) is func
+  result
+    var float: best is 0.0;
+  local
+    var array integer: xs is 0 times 0;
+    var array integer: ys is 0 times 0;
+    var array integer: zs is 0 times 0;
+    var array integer: dots is 0 times 0;
+    var integer: rr is 0;
+    var integer: r2 is 0;
+    var integer: r3 is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: z is 0;
+    var integer: z2 is 0;
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: v is 0;
+    var integer: xi is 0;
+    var integer: yi is 0;
+    var integer: zi is 0;
+    var integer: xj is 0;
+    var integer: yj is 0;
+    var integer: zj is 0;
+    var integer: cx is 0;
+    var integer: cy is 0;
+    var integer: cz is 0;
+    var integer: g is 0;
+    var integer: dotIJ is 0;
+    var integer: det is 0;
+    var integer: dMax is 0;
+    var float: invR2 is 0.0;
+    var float: invR3 is 0.0;
+    var float: bestUnit is 0.0;
+    var float: denom is 0.0;
+    var float: area is 0.0;
+  begin
+    rr := r * r;
+    for x range -r to r do
+      for y range -r to r do
+        z2 := rr - x * x - y * y;
+        if z2 >= 0 then
+          z := sqrt(z2);
+          if z * z = z2 then
+            xs &:= [] (x);
+            ys &:= [] (y);
+            zs &:= [] (z);
+            if z > 0 then
+              xs &:= [] (x);
+              ys &:= [] (y);
+              zs &:= [] (-z);
+            end if;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    n := length(xs);
+    if n < 3 then
+      best := 0.0;
+    else
+      r2 := r * r;
+      r3 := r2 * r;
+      invR2 := 1.0 / float(r2);
+      invR3 := 1.0 / float(r3);
+
+      dots := (n * n) times 0;
+      for i range 1 to n do
+        for j range i to n do
+          v := xs[i] * xs[j] + ys[i] * ys[j] + zs[i] * zs[j];
+          dots[(i - 1) * n + j] := v;
+          dots[(j - 1) * n + i] := v;
+        end for;
+      end for;
+
+      best := (PI / 2.0) * float(r2);
+      bestUnit := best / float(r2);
+      dMax := trunc(4.0 * float(r3) * tan(bestUnit / 2.0) + 0.000000000001);
+      if dMax < 1 then
+        dMax := 1;
+      end if;
+
+      for i range 1 to n - 2 do
+        xi := xs[i];
+        yi := ys[i];
+        zi := zs[i];
+        for j range i + 1 to n - 1 do
+          xj := xs[j];
+          yj := ys[j];
+          zj := zs[j];
+
+          cx := yi * zj - zi * yj;
+          cy := zi * xj - xi * zj;
+          cz := xi * yj - yi * xj;
+          if cx <> 0 or cy <> 0 or cz <> 0 then
+            g := gcd(abs(cx), gcd(abs(cy), abs(cz)));
+            if g <> 0 and g <= dMax then
+              dotIJ := dots[(i - 1) * n + j];
+              for k range j + 1 to n do
+                det := cx * xs[k] + cy * ys[k] + cz * zs[k];
+                if det <> 0 then
+                  if det < 0 then
+                    det := -det;
+                  end if;
+                  if det <= dMax then
+                    denom := 1.0 +
+                        float(dotIJ + dots[(j - 1) * n + k] +
+                              dots[(i - 1) * n + k]) * invR2;
+                    area := 2.0 * atan2(float(det) * invR3, denom) * float(r2);
+                    if area < best then
+                      best := area;
+                      bestUnit := best / float(r2);
+                      dMax := trunc(4.0 * float(r3) *
+                                    tan(bestUnit / 2.0) + 0.000000000001);
+                      if dMax < 1 then
+                        dMax := 1;
+                      end if;
+                    end if;
+                  end if;
+                end if;
+              end for;
+            end if;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+const func float: solve (in integer: limit) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: r is 1;
+  begin
+    for r range 1 to limit do
+      total +:= minAreaForR(r);
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(round(minAreaForR(14) * 1000000.0) = 3294040, "A(14)");
+    check(round(solve(50) * 1000000.0) = 2717751525, "problem 332");
+    finishTests("problem_332");
+  end func;

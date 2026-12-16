@@ -1,0 +1,93 @@
+(********************************************************************)
+(*  Unfair Wager                                                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  Compute floor(scale * e) using enough factorial terms.  *)
+const func bigInteger: scaledE (in bigInteger: scale) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var bigInteger: term is 0_;
+    var bigInteger: factorial is 1_;
+    var integer: k is 0;
+  begin
+    term := scale;
+    total := term;
+    k := 1;
+    while term <> 0_ do
+      factorial *:= bigInteger(k);
+      term := scale div factorial;
+      total +:= term;
+      k +:= 1;
+    end while;
+  end func;
+
+const func string: padded (in integer: value, in integer: width) is func
+  result
+    var string: rendered is str(value);
+  begin
+    while length(rendered) < width do
+      rendered := "0" & rendered;
+    end while;
+  end func;
+
+(*  Probability rounded to 10 decimal places, as 0.abcdefghij.  *)
+const func string: solution is func
+  result
+    var string: rendered is "";
+  local
+    var bigInteger: scale is 0_;
+    var bigInteger: eScaled is 0_;
+    var bigInteger: numerator is 0_;
+    var bigInteger: denominator is 0_;
+    var bigInteger: tenToTen is 10000000000_;
+    var bigInteger: rounded is 0_;
+    var bigInteger: intPart is 0_;
+    var bigInteger: fracPart is 0_;
+    var integer: i is 0;
+  begin
+    scale := 1_;
+    for i range 1 to 60 do
+      scale *:= 10_;
+    end for;
+    eScaled := scaledE(scale);
+    numerator := scale * scale + 14_ * eScaled * scale -
+                 5_ * eScaled * eScaled;
+    denominator := 4_ * scale * scale;
+    rounded := (numerator * tenToTen + denominator div 2_) div denominator;
+    intPart := rounded div tenToTen;
+    fracPart := rounded mod tenToTen;
+    rendered := str(intPart) & "." & padded(integer(fracPart), 10);
+  end func;
+
+const proc: main is func
+  local
+    (* Example game from the statement. *)
+    var array float: draws is [] (0.62, 0.44, 0.1, 0.27, 0.91);
+    var float: s is 0.0;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var integer: index is 1;
+  begin
+    while s <= 1.0 do
+      s +:= draws[index];
+      x := draws[index];
+      index +:= 1;
+    end while;
+    while s <= 2.0 do
+      s +:= draws[index];
+      y := draws[index];
+      index +:= 1;
+    end while;
+    check(abs(x - 0.44) < 1.0e-9 and abs(y - 0.91) < 1.0e-9,
+          "example draws");
+    check(y > x, "second player wins example");
+    check(solution = "0.5276662759", "problem 436");
+    finishTests("problem_436");
+  end func;

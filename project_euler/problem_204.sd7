@@ -1,0 +1,71 @@
+(********************************************************************)
+(*  Generalised Hamming Numbers                                     *)
+(*  Ported from TheAlgorithms/Python:                               *)
+(*  project_euler/problem_204/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: hammingLimit is 0;
+var array integer: hammingPrimes is 0 times 0;
+
+const func integer: searchHamming (in integer: x,
+                                   in integer: indexMinPrime) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: i is 0;
+    var integer: product is 0;
+  begin
+    if indexMinPrime <= length(hammingPrimes) then
+      for i range indexMinPrime to length(hammingPrimes) do
+        product := hammingPrimes[i] * x;
+        if product <= hammingLimit then
+          result +:= searchHamming(product, i);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: solve (in integer: maxPrime,
+                           in integer: limitValue) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var boolean: isPrime is TRUE;
+    var boolean: stop is FALSE;
+  begin
+    hammingLimit := limitValue;
+    hammingPrimes := 0 times 0;
+    for i range 2 to maxPrime do
+      isPrime := TRUE;
+      j := 1;
+      stop := FALSE;
+      while j <= length(hammingPrimes) and not stop do
+        p := hammingPrimes[j];
+        if p * p > i then
+          stop := TRUE;
+        elsif i mod p = 0 then
+          isPrime := FALSE;
+          stop := TRUE;
+        else
+          incr(j);
+        end if;
+      end while;
+      if isPrime then
+        hammingPrimes &:= i;
+      end if;
+    end for;
+    answer := searchHamming(1, 1);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(5, 100000000) = 1105, "1105 Hamming numbers <= 10^8");
+    check(solve(100, 1000000000) = 2944730, "problem 204");
+    finishTests("problem_204");
+  end func;

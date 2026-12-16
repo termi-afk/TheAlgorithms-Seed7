@@ -1,0 +1,137 @@
+(********************************************************************)
+(*  Quintinomial Coefficients                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_588/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array array integer: transActive is 2 times (16 times 0);
+var array array integer: transInactive is 2 times (16 times 0);
+
+const proc: buildTransitions (in boolean: active,
+    inout array array integer: trans) is func
+  local
+    var integer: bit is 0;
+    var integer: state is 0;
+    var integer: nextState is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: nc is 0;
+    var integer: maxDigit is 0;
+  begin
+    if active then
+      maxDigit := 4;
+    else
+      maxDigit := 0;
+    end if;
+    for bit range 0 to 1 do
+      for state range 0 to 15 do
+        nextState := 0;
+        for c range 0 to 3 do
+          if (state div (2 ** c)) mod 2 = 1 then
+            for d range 0 to maxDigit do
+              s := c + d;
+              if s mod 2 = bit then
+                nc := s div 2;
+                if (nextState div (2 ** nc)) mod 2 = 1 then
+                  nextState -:= 2 ** nc;
+                else
+                  nextState +:= 2 ** nc;
+                end if;
+              end if;
+            end for;
+          end if;
+        end for;
+        trans[bit + 1][state + 1] := nextState;
+      end for;
+    end for;
+  end func;
+
+const func integer: Q (in integer: k) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: lengthBits is 0;
+    var integer: tmp is 0;
+    var integer: bit is 0;
+    var integer: state is 0;
+    var integer: cnt is 0;
+    var integer: transBit0 is 0;
+    var integer: transBit1 is 0;
+    var integer: i is 0;
+    var array integer: dp is 16 times 0;
+    var array integer: ndp is 16 times 0;
+  begin
+    tmp := k;
+    lengthBits := 3;
+    while tmp > 0 do
+      incr(lengthBits);
+      tmp := tmp div 2;
+    end while;
+
+    for state range 1 to 16 do
+      dp[state] := 0;
+    end for;
+    dp[2] := 1;  (* state mask 1 *)
+
+    tmp := k;
+    for i range 1 to lengthBits do
+      bit := tmp mod 2;
+      tmp := tmp div 2;
+      for state range 1 to 16 do
+        ndp[state] := 0;
+      end for;
+      for state range 0 to 15 do
+        cnt := dp[state + 1];
+        if cnt <> 0 then
+          if bit = 1 then
+            transBit0 := transActive[1][state + 1];
+            transBit1 := transActive[2][state + 1];
+          else
+            transBit0 := transInactive[1][state + 1];
+            transBit1 := transInactive[2][state + 1];
+          end if;
+          ndp[transBit0 + 1] +:= cnt;
+          ndp[transBit1 + 1] +:= cnt;
+        end if;
+      end for;
+      for state range 1 to 16 do
+        dp[state] := ndp[state];
+      end for;
+    end for;
+
+    for state range 0 to 15 do
+      if state mod 2 = 1 then
+        total +:= dp[state + 1];
+      end if;
+    end for;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 10;
+    var integer: i is 0;
+  begin
+    for i range 1 to 18 do
+      total +:= Q(k);
+      if i < 18 then
+        k := k * 10;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    buildTransitions(TRUE, transActive);
+    buildTransitions(FALSE, transInactive);
+    check(Q(3) = 7, "Q(3) = 7");
+    check(Q(10) = 17, "Q(10) = 17");
+    check(Q(100) = 35, "Q(100) = 35");
+    check(solve() = 11651930052, "problem 588");
+    finishTests("problem_588");
+  end func;

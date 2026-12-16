@@ -1,0 +1,114 @@
+(********************************************************************)
+(*  Riffle Shuffles                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_622      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  A deck of n cards is restored after s(n) perfect shuffles, where
+    s(n) is the multiplicative order of 2 modulo n - 1.  Hence n - 1
+    must divide 2^order - 1 and its order must be exactly "order".     *)
+
+const func array integer: factorize (in integer: number) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: rest is 0;
+    var integer: divisor is 2;
+    var integer: exponent is 0;
+  begin
+    rest := number;
+    divisor := 2;
+    while divisor * divisor <= rest do
+      exponent := 0;
+      while rest mod divisor = 0 do
+        rest := rest div divisor;
+        incr(exponent);
+      end while;
+      if exponent > 0 then
+        factors &:= divisor;
+        factors &:= exponent;
+      end if;
+      if divisor = 2 then
+        divisor := 3;
+      else
+        divisor +:= 2;
+      end if;
+    end while;
+    if rest > 1 then
+      factors &:= rest;
+      factors &:= 1;
+    end if;
+  end func;
+
+const func array integer: divisorsFromFactorization (in array integer: factors) is func
+  result
+    var array integer: divisors is 0 times 0;
+  local
+    var array integer: powers is 0 times 0;
+    var array integer: expanded is 0 times 0;
+    var integer: index is 1;
+    var integer: e is 0;
+    var integer: power is 0;
+    var integer: d is 0;
+  begin
+    divisors := [] (1);
+    index := 1;
+    while index <= length(factors) do
+      powers := 0 times 0;
+      power := 1;
+      for e range 0 to factors[index + 1] do
+        powers &:= power;
+        power *:= factors[index];
+      end for;
+      expanded := 0 times 0;
+      for d range divisors do
+        for power range powers do
+          expanded &:= d * power;
+        end for;
+      end for;
+      divisors := expanded;
+      index +:= 2;
+    end while;
+  end func;
+
+const func integer: compute (in integer: order) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: targetFactors is 0 times 0;
+    var array integer: orderFactors is 0 times 0;
+    var array integer: divisors is 0 times 0;
+    var integer: divisor is 0;
+    var integer: prime is 0;
+    var integer: index is 1;
+    var boolean: valid is FALSE;
+  begin
+    targetFactors := factorize((1 << order) - 1);
+    orderFactors := factorize(order);
+    divisors := divisorsFromFactorization(targetFactors);
+    for divisor range divisors do
+      if divisor <> 1 then
+        valid := TRUE;
+        index := 1;
+        while valid and index <= length(orderFactors) do
+          prime := orderFactors[index];
+          if ((1 << (order div prime)) mod divisor) = 1 then
+            valid := FALSE;
+          end if;
+          index +:= 2;
+        end while;
+        if valid then
+          total +:= divisor + 1;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(compute(8) = 412, "s(n) = 8 sums to 412");
+    check(compute(60) = 3010983666182123972, "problem 622");
+    finishTests("problem_622");
+  end func;

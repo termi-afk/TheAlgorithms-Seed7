@@ -1,0 +1,357 @@
+(********************************************************************)
+(*  Retractions A                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_445     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: CHUNK is 1000000;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        value := (value * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const proc: batchInverse (in array integer: vals, in integer: count,
+    in integer: modulus, inout array integer: dest,
+    in integer: destOffset, inout array integer: idxBuf,
+    inout array integer: preBuf) is func
+  local
+    var integer: i is 1;
+    var integer: product is 1;
+    var integer: nz is 0;
+    var integer: v is 0;
+    var integer: invAll is 0;
+    var integer: j is 0;
+    var integer: idx is 0;
+    var integer: prev is 1;
+  begin
+    nz := 0;
+    product := 1;
+    for i range 1 to count do
+      v := vals[i];
+      if v <> 0 then
+        product := (product * v) mod modulus;
+        incr(nz);
+        idxBuf[nz] := i;
+        preBuf[nz] := product;
+      end if;
+    end for;
+    if nz > 0 then
+      invAll := modPow(product, modulus - 2, modulus);
+      j := nz;
+      while j >= 1 do
+        idx := idxBuf[j];
+        if j > 1 then
+          prev := preBuf[j - 1];
+        else
+          prev := 1;
+        end if;
+        dest[destOffset + idx] := (invAll * prev) mod modulus;
+        invAll := (invAll * vals[idx]) mod modulus;
+        decr(j);
+      end while;
+    end if;
+  end func;
+
+const func integer: solve (in integer: N) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: spfIdx is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var array integer: invNum is 0 times 0;
+    var array integer: maxExp is 0 times 0;
+    var array integer: offset is 0 times 0;
+    var array integer: invTerms is 0 times 0;
+    var array integer: expArr is 0 times 0;
+    var array integer: pPow is 0 times 0;
+    var array integer: vals is 0 times 0;
+    var array integer: idxBuf is 0 times 0;
+    var array integer: preBuf is 0 times 0;
+    var integer: primeCap is 0;
+    var integer: primeCount is 0;
+    var integer: limit is 0;
+    var integer: i is 1;
+    var integer: j is 0;
+    var integer: x is 0;
+    var integer: stepSize is 0;
+    var integer: totalTerms is 0;
+    var integer: writePos is 0;
+    var integer: idx is 1;
+    var integer: p is 0;
+    var integer: t is 0;
+    var integer: e is 0;
+    var integer: m is 0;
+    var integer: powVal is 0;
+    var integer: count is 0;
+    var integer: k is 1;
+    var integer: mid is 0;
+    var integer: numer is 0;
+    var integer: denom is 0;
+    var integer: pi is 0;
+    var integer: cnt is 0;
+    var integer: oldE is 0;
+    var integer: newE is 0;
+    var integer: termOld is 0;
+    var integer: termNew is 0;
+    var integer: invp is 0;
+    var integer: invpp is 0;
+    var integer: pp is 0;
+    var integer: prod is 1;
+    var integer: zeroCount is 0;
+    var integer: sigmaVal is 0;
+    var integer: sumSigma is 0;
+    var integer: sumBinom is 0;
+    var integer: curVal is 0;
+    var boolean: even is FALSE;
+  begin
+    if N < 2 then
+      answer := 0;
+    else
+      # Smallest prime factor indices [0 .. N].
+      spfIdx := [0 .. N] times 0;
+      spfIdx[0] := 1;
+      spfIdx[1] := 1;
+      primeCap := N div 5 + 1000;
+      primes := primeCap times 0;
+      primeCount := 0;
+      if N >= 2 then
+        incr(primeCount);
+        primes[primeCount] := 2;
+        spfIdx[2] := primeCount;
+        x := 4;
+        while x <= N do
+          spfIdx[x] := primeCount;
+          x +:= 2;
+        end while;
+      end if;
+      limit := 1;
+      while (limit + 1) * (limit + 1) <= N do
+        incr(limit);
+      end while;
+      i := 3;
+      while i <= N do
+        if spfIdx[i] = 0 then
+          incr(primeCount);
+          primes[primeCount] := i;
+          spfIdx[i] := primeCount;
+          if i <= limit then
+            stepSize := i << 1;
+            j := i * i;
+            while j <= N do
+              if spfIdx[j] = 0 then
+                spfIdx[j] := primeCount;
+              end if;
+              j +:= stepSize;
+            end while;
+          end if;
+        end if;
+        i +:= 2;
+      end while;
+
+      # Modular inverses of 1 .. N.
+      invNum := [0 .. N] times 0;
+      invNum[1] := 1;
+      for i range 2 to N do
+        curVal := MOD - ((MOD div i) * invNum[MOD mod i]) mod MOD;
+        if curVal = MOD then
+          curVal := 0;
+        end if;
+        invNum[i] := curVal;
+      end for;
+
+      maxExp := (primeCount + 1) times 0;
+      offset := (primeCount + 1) times 0;
+      totalTerms := 0;
+      for idx range 1 to primeCount do
+        p := primes[idx];
+        t := N;
+        e := 0;
+        while t > 0 do
+          t := t div p;
+          e +:= t;
+        end while;
+        maxExp[idx] := e;
+        offset[idx] := totalTerms;
+        totalTerms +:= e;
+      end for;
+
+      invTerms := totalTerms times 0;
+      vals := CHUNK times 0;
+      idxBuf := CHUNK times 0;
+      preBuf := CHUNK times 0;
+
+      writePos := 0;
+      count := 0;
+      for idx range 1 to primeCount do
+        p := primes[idx];
+        m := maxExp[idx];
+        powVal := p mod MOD;
+        for k range 1 to m do
+          incr(count);
+          vals[count] := (powVal + 1) mod MOD;
+          powVal := (powVal * p) mod MOD;
+          if count >= CHUNK then
+            batchInverse(vals, count, MOD, invTerms, writePos,
+                idxBuf, preBuf);
+            writePos +:= count;
+            count := 0;
+          end if;
+        end for;
+      end for;
+      if count > 0 then
+        batchInverse(vals, count, MOD, invTerms, writePos,
+            idxBuf, preBuf);
+        writePos +:= count;
+      end if;
+
+      expArr := (primeCount + 1) times 0;
+      pPow := (primeCount + 1) times 1;
+      prod := 1;
+      zeroCount := 0;
+      sumSigma := 0;
+      mid := N div 2;
+      even := N mod 2 = 0;
+
+      for k range 1 to mid do
+        numer := N - k + 1;
+        denom := k;
+
+        # Multiply by numer.
+        x := numer;
+        while x > 1 do
+          pi := spfIdx[x];
+          p := primes[pi];
+          cnt := 0;
+          while x > 1 and spfIdx[x] = pi do
+            x := x div p;
+            incr(cnt);
+          end while;
+
+          oldE := expArr[pi];
+          if oldE <> 0 then
+            termOld := pPow[pi] + 1;
+            if termOld = MOD then
+              termOld := 0;
+            end if;
+            if termOld <> 0 then
+              prod := (prod * invTerms[offset[pi] + oldE]) mod MOD;
+            else
+              decr(zeroCount);
+            end if;
+          end if;
+
+          newE := oldE + cnt;
+          expArr[pi] := newE;
+          if cnt = 1 then
+            pPow[pi] := (pPow[pi] * p) mod MOD;
+          elsif cnt = 2 then
+            pp := (p * p) mod MOD;
+            pPow[pi] := (pPow[pi] * pp) mod MOD;
+          else
+            pPow[pi] := (pPow[pi] * modPow(p, cnt, MOD)) mod MOD;
+          end if;
+
+          termNew := pPow[pi] + 1;
+          if termNew = MOD then
+            termNew := 0;
+          end if;
+          if termNew <> 0 then
+            prod := (prod * termNew) mod MOD;
+          else
+            incr(zeroCount);
+          end if;
+        end while;
+
+        # Divide by denom.
+        x := denom;
+        while x > 1 do
+          pi := spfIdx[x];
+          p := primes[pi];
+          cnt := 0;
+          while x > 1 and spfIdx[x] = pi do
+            x := x div p;
+            incr(cnt);
+          end while;
+
+          oldE := expArr[pi];
+          termOld := pPow[pi] + 1;
+          if termOld = MOD then
+            termOld := 0;
+          end if;
+          if termOld <> 0 then
+            prod := (prod * invTerms[offset[pi] + oldE]) mod MOD;
+          else
+            decr(zeroCount);
+          end if;
+
+          newE := oldE - cnt;
+          expArr[pi] := newE;
+
+          invp := invNum[p];
+          if cnt = 1 then
+            pPow[pi] := (pPow[pi] * invp) mod MOD;
+          elsif cnt = 2 then
+            invpp := (invp * invp) mod MOD;
+            pPow[pi] := (pPow[pi] * invpp) mod MOD;
+          else
+            pPow[pi] := (pPow[pi] * modPow(invp, cnt, MOD)) mod MOD;
+          end if;
+
+          if newE <> 0 then
+            termNew := pPow[pi] + 1;
+            if termNew = MOD then
+              termNew := 0;
+            end if;
+            if termNew <> 0 then
+              prod := (prod * termNew) mod MOD;
+            else
+              incr(zeroCount);
+            end if;
+          end if;
+        end while;
+
+        if zeroCount = 0 then
+          sigmaVal := prod;
+        else
+          sigmaVal := 0;
+        end if;
+
+        if even and k = mid then
+          sumSigma +:= sigmaVal;
+        else
+          sumSigma +:= 2 * sigmaVal;
+        end if;
+        if sumSigma >= (1 << 62) then
+          sumSigma := sumSigma mod MOD;
+        end if;
+      end for;
+      sumSigma := sumSigma mod MOD;
+      sumBinom := (modPow(2, N, MOD) - 2) mod MOD;
+      answer := (sumSigma - sumBinom) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(100000) = 628701600, "example N=100000");
+    check(solve(10000000) = 659104042, "problem 445");
+    finishTests("problem_445");
+  end func;

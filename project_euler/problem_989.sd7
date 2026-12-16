@@ -1,0 +1,481 @@
+(********************************************************************)
+(*  Problem 989: Fibonacci golden ratio congruence                   *)
+(*  Sum of F_n * G(n) for n = 1 .. 10^14, modulo 10^9 + 9, where      *)
+(*  G(n) counts the roots of x^2 = x + 1 (mod n).                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "array.s7i";
+
+const integer: MOD is 1000000009;
+const integer: TARGET_LIMIT is 100000000000000;
+const integer: SMALL_NONPRIMITIVE_LIMIT is 8;
+
+var integer: SQRT5_MOD is 0;
+var integer: INV_SQRT5_MOD is 0;
+var integer: INV2_MOD is 0;
+var integer: PHI_MOD is 0;
+var integer: PHI_INV_MOD is 0;
+var integer: PSI_MOD is 0;
+var integer: PHI_SQUARED_MOD is 0;
+var integer: PHI_INV_SQUARED_MOD is 0;
+var array integer: squarePowers1 is 0 times 0;
+var array integer: squarePowers2 is 0 times 0;
+var array array integer: smallTerms is 9 times 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        value := value * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e >> 1;
+    end while;
+  end func;
+
+const func integer: invMod (in integer: a) is func
+  result
+    var integer: value is 0;
+  begin
+    value := powMod(a, MOD - 2, MOD);
+  end func;
+
+const func integer: tonelliShanks (in integer: n, in integer: p) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: q is 0;
+    var integer: s is 0;
+    var integer: z is 2;
+    var integer: m is 0;
+    var integer: c is 0;
+    var integer: t is 0;
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: t2i is 0;
+    var integer: b is 0;
+  begin
+    if n = 0 then
+      root := 0;
+    elsif p mod 4 = 3 then
+      root := powMod(n, (p + 1) div 4, p);
+    else
+      q := p - 1;
+      s := 0;
+      while q mod 2 = 0 do
+        q := q div 2;
+        incr(s);
+      end while;
+      z := 2;
+      while powMod(z, (p - 1) div 2, p) <> p - 1 do
+        incr(z);
+      end while;
+      m := s;
+      c := powMod(z, q, p);
+      t := powMod(n, q, p);
+      r := powMod(n, (q + 1) div 2, p);
+      while t <> 1 do
+        i := 1;
+        t2i := t * t mod p;
+        while t2i <> 1 do
+          t2i := t2i * t2i mod p;
+          incr(i);
+        end while;
+        b := powMod(c, 1 << (m - i - 1), p);
+        r := r * b mod p;
+        c := b * b mod p;
+        t := t * c mod p;
+        m := i;
+      end while;
+      root := r;
+    end if;
+  end func;
+
+const func array integer: buildSmallTerms (in integer: limit) is func
+  result
+    var array integer: terms is 0 times 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: q is 0;
+    var integer: maxA is 0;
+  begin
+    maxA := 2 * sqrt(SMALL_NONPRIMITIVE_LIMIT) + 2;
+    for a range 2 to maxA do
+      for b range 1 to a div 2 do
+        q := a * a - a * b - b * b;
+        if q > 0 and q <= limit then
+          terms &:= q;
+        end if;
+      end for;
+    end for;
+    terms := sort(terms);
+  end func;
+
+const proc: initConstants is func
+  local
+    var integer: lim is 0;
+  begin
+    INV2_MOD := (MOD + 1) div 2;
+    SQRT5_MOD := tonelliShanks(5, MOD);
+    INV_SQRT5_MOD := invMod(SQRT5_MOD);
+    PHI_MOD := (1 + SQRT5_MOD) * INV2_MOD mod MOD;
+    PHI_INV_MOD := invMod(PHI_MOD);
+    PSI_MOD := (1 - SQRT5_MOD) * INV2_MOD mod MOD;
+    PHI_SQUARED_MOD := PHI_MOD * PHI_MOD mod MOD;
+    PHI_INV_SQUARED_MOD := PHI_INV_MOD * PHI_INV_MOD mod MOD;
+    for lim range 0 to SMALL_NONPRIMITIVE_LIMIT do
+      smallTerms[lim + 1] := buildSmallTerms(lim);
+    end for;
+    squarePowers1 := (3 * sqrt(TARGET_LIMIT) div 2 + 4) times 0;
+    squarePowers2 := (3 * sqrt(TARGET_LIMIT) div 2 + 4) times 0;
+  end func;
+
+const func array integer: mobiusSieve (in integer: limit) is func
+  result
+    var array integer: mu is 0 times 0;
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: p is 0;
+    var integer: multiple is 0;
+    var integer: square is 0;
+  begin
+    mu := limit times 1;
+    isPrime := limit times TRUE;
+    if limit >= 1 then
+      isPrime[1] := FALSE;
+    end if;
+    for p range 2 to limit do
+      if isPrime[p] then
+        for multiple range p to limit step p do
+          mu[multiple] := -mu[multiple];
+        end for;
+        square := p * p;
+        if square <= limit then
+          for multiple range square to limit step square do
+            mu[multiple] := 0;
+          end for;
+          for multiple range square to limit step p do
+            isPrime[multiple] := FALSE;
+          end for;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* For small limits sum z^q over all q = a^2 - a b - b^2 with
+   0 < q <= limit, in the order of increasing q.                      *)
+const proc: smallNonprimitivePair (in integer: limit, in integer: z1,
+                                  in integer: z2,
+                                  inout integer: total1,
+                                  inout integer: total2) is func
+  local
+    var array integer: terms is 0 times 0;
+    var integer: idx is 0;
+    var integer: target is 0;
+    var integer: exponent is 0;
+    var integer: power1 is 1;
+    var integer: power2 is 1;
+  begin
+    terms := smallTerms[limit + 1];
+    total1 := 0;
+    total2 := 0;
+    power1 := 1;
+    power2 := 1;
+    exponent := 0;
+    for idx range 1 to length(terms) do
+      target := terms[idx];
+      while exponent < target do
+        power1 := power1 * z1 mod MOD;
+        power2 := power2 * z2 mod MOD;
+        incr(exponent);
+      end while;
+      total1 +:= power1;
+      total2 +:= power2;
+    end for;
+    total1 := total1 mod MOD;
+    total2 := total2 mod MOD;
+  end func;
+
+const proc: nonprimitivePair (in integer: limit,
+                              in integer: z1, in integer: z1Inv,
+                              in integer: z2, in integer: z2Inv,
+                              inout integer: total1,
+                              inout integer: total2) is func
+  local
+    var integer: z1Sq is 0;
+    var integer: z2Sq is 0;
+    var integer: z1InvSq is 0;
+    var integer: z2InvSq is 0;
+    var integer: z1Inv4 is 0;
+    var integer: z2Inv4 is 0;
+    var integer: z1Inv5 is 0;
+    var integer: z2Inv5 is 0;
+    var integer: z1Inv10 is 0;
+    var integer: z2Inv10 is 0;
+    var integer: z1Inv15 is 0;
+    var integer: z2Inv15 is 0;
+    var integer: evenWeight1 is 0;
+    var integer: evenWeight2 is 0;
+    var integer: evenDelta1 is 0;
+    var integer: evenDelta2 is 0;
+    var integer: oddWeight1 is 0;
+    var integer: oddWeight2 is 0;
+    var integer: oddDelta1 is 0;
+    var integer: oddDelta2 is 0;
+    var integer: addIndex is 0;
+    var integer: addTerm1 is 0;
+    var integer: addTerm2 is 0;
+    var integer: addStep1 is 0;
+    var integer: addStep2 is 0;
+    var integer: window1 is 0;
+    var integer: window2 is 0;
+    var integer: rangeSum1 is 0;
+    var integer: rangeSum2 is 0;
+    var integer: tCount is 0;
+    var integer: lowEnd is 0;
+    var integer: upEnd is 0;
+    var integer: rhs is 0;
+  begin
+    if limit <= SMALL_NONPRIMITIVE_LIMIT then
+      smallNonprimitivePair(limit, z1, z2, total1, total2);
+    else
+      z1Sq := z1 * z1 mod MOD;
+      z2Sq := z2 * z2 mod MOD;
+
+      z1InvSq := z1Inv * z1Inv mod MOD;
+      z2InvSq := z2Inv * z2Inv mod MOD;
+      z1Inv4 := z1InvSq * z1InvSq mod MOD;
+      z2Inv4 := z2InvSq * z2InvSq mod MOD;
+      z1Inv5 := z1Inv4 * z1Inv mod MOD;
+      z2Inv5 := z2Inv4 * z2Inv mod MOD;
+      z1Inv10 := z1Inv5 * z1Inv5 mod MOD;
+      z2Inv10 := z2Inv5 * z2Inv5 mod MOD;
+      z1Inv15 := z1Inv10 * z1Inv5 mod MOD;
+      z2Inv15 := z2Inv10 * z2Inv5 mod MOD;
+
+      (* Moving window of z^(m^2) values for m in [lowEnd, upEnd]. *)
+      evenWeight1 := z1Inv5;
+      evenWeight2 := z2Inv5;
+      evenDelta1 := z1Inv15;
+      evenDelta2 := z2Inv15;
+
+      addIndex := 0;
+      addTerm1 := 1;
+      addTerm2 := 1;
+      addStep1 := z1;
+      addStep2 := z2;
+
+      window1 := 0;
+      window2 := 0;
+      tCount := 1;
+      lowEnd := 3;
+      rhs := limit + 5;
+      upEnd := sqrt(rhs);
+      while (upEnd + 1) * (upEnd + 1) <= rhs do
+        incr(upEnd);
+      end while;
+
+      while lowEnd <= upEnd do
+        while addIndex <= upEnd do
+          window1 +:= addTerm1;
+          if window1 >= MOD then
+            window1 -:= MOD;
+          end if;
+          window2 +:= addTerm2;
+          if window2 >= MOD then
+            window2 -:= MOD;
+          end if;
+          squarePowers1[addIndex + 1] := window1;
+          squarePowers2[addIndex + 1] := window2;
+          addTerm1 := addTerm1 * addStep1 mod MOD;
+          addStep1 := addStep1 * z1Sq mod MOD;
+          addTerm2 := addTerm2 * addStep2 mod MOD;
+          addStep2 := addStep2 * z2Sq mod MOD;
+          incr(addIndex);
+        end while;
+
+        rangeSum1 := window1 - squarePowers1[lowEnd];
+        if rangeSum1 < 0 then
+          rangeSum1 +:= MOD;
+        end if;
+        rangeSum2 := window2 - squarePowers2[lowEnd];
+        if rangeSum2 < 0 then
+          rangeSum2 +:= MOD;
+        end if;
+
+        total1 := (total1 + rangeSum1 * evenWeight1) mod MOD;
+        total2 := (total2 + rangeSum2 * evenWeight2) mod MOD;
+
+        evenWeight1 := evenWeight1 * evenDelta1 mod MOD;
+        evenDelta1 := evenDelta1 * z1Inv10 mod MOD;
+        evenWeight2 := evenWeight2 * evenDelta2 mod MOD;
+        evenDelta2 := evenDelta2 * z2Inv10 mod MOD;
+
+        rhs +:= 10 * tCount + 5;
+        incr(tCount);
+        lowEnd +:= 3;
+        while (upEnd + 1) * (upEnd + 1) <= rhs do
+          incr(upEnd);
+        end while;
+      end while;
+
+      (* Same idea for z^(m(m+1)). *)
+      oddWeight1 := z1Inv;
+      oddWeight2 := z2Inv;
+      oddDelta1 := z1Inv10;
+      oddDelta2 := z2Inv10;
+
+      addIndex := 0;
+      addTerm1 := 1;
+      addTerm2 := 1;
+      addStep1 := z1Sq;
+      addStep2 := z2Sq;
+
+      window1 := 0;
+      window2 := 0;
+      tCount := 0;
+      lowEnd := 1;
+      rhs := limit + 1;
+      upEnd := sqrt(rhs);
+      while upEnd > 0 and (upEnd + 1) * (upEnd + 2) > rhs do
+        decr(upEnd);
+      end while;
+      while (upEnd + 1) * (upEnd + 2) <= rhs do
+        incr(upEnd);
+      end while;
+
+      while lowEnd <= upEnd do
+        while addIndex <= upEnd do
+          window1 +:= addTerm1;
+          if window1 >= MOD then
+            window1 -:= MOD;
+          end if;
+          window2 +:= addTerm2;
+          if window2 >= MOD then
+            window2 -:= MOD;
+          end if;
+          squarePowers1[addIndex + 1] := window1;
+          squarePowers2[addIndex + 1] := window2;
+          addTerm1 := addTerm1 * addStep1 mod MOD;
+          addStep1 := addStep1 * z1Sq mod MOD;
+          addTerm2 := addTerm2 * addStep2 mod MOD;
+          addStep2 := addStep2 * z2Sq mod MOD;
+          incr(addIndex);
+        end while;
+
+        rangeSum1 := window1 - squarePowers1[lowEnd];
+        if rangeSum1 < 0 then
+          rangeSum1 +:= MOD;
+        end if;
+        rangeSum2 := window2 - squarePowers2[lowEnd];
+        if rangeSum2 < 0 then
+          rangeSum2 +:= MOD;
+        end if;
+
+        total1 := (total1 + rangeSum1 * oddWeight1) mod MOD;
+        total2 := (total2 + rangeSum2 * oddWeight2) mod MOD;
+
+        oddWeight1 := oddWeight1 * oddDelta1 mod MOD;
+        oddDelta1 := oddDelta1 * z1Inv10 mod MOD;
+        oddWeight2 := oddWeight2 * oddDelta2 mod MOD;
+        oddDelta2 := oddDelta2 * z2Inv10 mod MOD;
+
+        rhs +:= 10 * tCount + 10;
+        incr(tCount);
+        lowEnd +:= 3;
+        while (upEnd + 1) * (upEnd + 2) <= rhs do
+          incr(upEnd);
+        end while;
+      end while;
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: root is 0;
+    var array integer: mu is 0 times 0;
+    var integer: pPhi is 0;
+    var integer: pPsi is 0;
+    var integer: phiPowG2 is 1;
+    var integer: phiInvPowG2 is 1;
+    var integer: forwardStep is 0;
+    var integer: backwardStep is 0;
+    var integer: gSquare is 1;
+    var integer: g is 0;
+    var integer: muG is 0;
+    var integer: scaledLimit is 0;
+    var integer: psiPowG2 is 0;
+    var integer: psiInvPowG2 is 0;
+    var integer: npPhi is 0;
+    var integer: npPsi is 0;
+  begin
+    root := sqrt(limit);
+    mu := mobiusSieve(root);
+
+    pPhi := 0;
+    pPsi := 0;
+
+    phiPowG2 := 1;
+    phiInvPowG2 := 1;
+    forwardStep := PHI_MOD;
+    backwardStep := PHI_INV_MOD;
+    gSquare := 1;
+
+    for g range 1 to root do
+      phiPowG2 := phiPowG2 * forwardStep mod MOD;
+      forwardStep := forwardStep * PHI_SQUARED_MOD mod MOD;
+      phiInvPowG2 := phiInvPowG2 * backwardStep mod MOD;
+      backwardStep := backwardStep * PHI_INV_SQUARED_MOD mod MOD;
+
+      muG := mu[g];
+      if muG <> 0 then
+        scaledLimit := limit div gSquare;
+        if odd(g) then
+          psiPowG2 := MOD - phiInvPowG2;
+          psiInvPowG2 := MOD - phiPowG2;
+        else
+          psiPowG2 := phiInvPowG2;
+          psiInvPowG2 := phiPowG2;
+        end if;
+
+        npPhi := 0;
+        npPsi := 0;
+        nonprimitivePair(scaledLimit, phiPowG2, phiInvPowG2,
+                         psiPowG2, psiInvPowG2, npPhi, npPsi);
+
+        if muG = 1 then
+          pPhi := (pPhi + npPhi) mod MOD;
+          pPsi := (pPsi + npPsi) mod MOD;
+        else
+          pPhi := (pPhi - npPhi) mod MOD;
+          pPsi := (pPsi - npPsi) mod MOD;
+        end if;
+      end if;
+
+      gSquare +:= 2 * g + 1;
+    end for;
+
+    answer := ((pPhi - pPsi) mod MOD) * INV_SQRT5_MOD mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    initConstants();
+    check(PSI_MOD = (MOD - PHI_INV_MOD) mod MOD, "psi relation");
+    check(solve(1000) = 190950976, "given sum to 1000");
+    check(solve(TARGET_LIMIT) = 697845151, "problem 989");
+    finishTests("problem_989");
+  end func;

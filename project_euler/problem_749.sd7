@@ -1,0 +1,319 @@
+(********************************************************************)
+(*  Near Power Sums                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_749      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MAX_DIGITS is 16;
+const integer: CAP is 20000000000000000;
+
+var array integer: p10 is 18 times 0;            (* p10[e + 1] = 10^e *)
+var array array integer: powTable is 55 times 11 times 0;
+var array array integer: kLow is 17 times 11 times 0;
+var array array array integer: kHigh is 17 times 11 times 17 times 0;
+var array integer: pack4 is 10000 times 0;
+var array integer: packE1 is 10 times 0;
+var array integer: packE2 is 100 times 0;
+var array integer: packE3 is 1000 times 0;
+var array integer: gCounts is 9 times 0;
+var array integer: gFound is 0 times 0;
+var integer: gLo is 0;
+var integer: gHi is 0;
+var integer: gL is 0;
+var integer: gK1 is 0;
+var integer: gK2 is 0;
+var integer: gCM is 0;
+var integer: gM is 0;
+var integer: gMIdx is 1;
+var integer: gSigM is 0;
+
+const func integer: packExactLen (in integer: digits, in integer: x) is func
+  result
+    var integer: code is 0;
+  begin
+    if digits = 1 then
+      code := packE1[x + 1];
+    elsif digits = 2 then
+      code := packE2[x + 1];
+    elsif digits = 3 then
+      code := packE3[x + 1];
+    elsif digits = 4 then
+      code := pack4[x + 1];
+    end if;
+  end func;
+
+(*  Packed digit counts of n written with exactly L digits.        *)
+const func integer: packDigitsLen (in integer: n, in integer: L) is func
+  result
+    var integer: code is 0;
+  local
+    var integer: x is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+  begin
+    if L <= 4 then
+      code := packExactLen(L, n);
+    elsif L <= 8 then
+      a := n mod 10000;
+      x := n div 10000;
+      code := pack4[a + 1] + packExactLen(L - 4, x);
+    elsif L <= 12 then
+      a := n mod 10000;
+      x := n div 10000;
+      b := x mod 10000;
+      x := x div 10000;
+      code := pack4[a + 1] + pack4[b + 1] + packExactLen(L - 8, x);
+    else
+      a := n mod 10000;
+      x := n div 10000;
+      b := x mod 10000;
+      x := x div 10000;
+      c := x mod 10000;
+      d := x div 10000;
+      code := pack4[a + 1] + pack4[b + 1] + pack4[c + 1] +
+              packExactLen(L - 12, d);
+    end if;
+  end func;
+
+const proc: leaf (in integer: packedPart) is func
+  local
+    var integer: sig is 0;
+    var integer: k is 0;
+    var integer: t is 0;
+    var integer: dd is 0;
+    var integer: c is 0;
+    var integer: n is 0;
+  begin
+    sig := packedPart + gSigM;
+    for k range gK1 to gK2 do
+      t := gCM * powTable[k][gMIdx];
+      for dd range 1 to gM do
+        c := gCounts[dd];
+        if c <> 0 then
+          t +:= c * powTable[k][dd];
+          if t > CAP then
+            t := CAP;
+          end if;
+        end if;
+      end for;
+      n := t - 1;
+      if n >= gLo and n < gHi and packDigitsLen(n, gL) = sig then
+        gFound &:= n;
+      end if;
+      n := t + 1;
+      if n >= gLo and n < gHi and packDigitsLen(n, gL) = sig then
+        gFound &:= n;
+      end if;
+    end for;
+  end func;
+
+(*  Enumerate digit-count distributions: digit d gets a count and
+    the counts of digits 0 .. gM-1 sum to the remaining total.     *)
+const proc: rec (in integer: d, in integer: remaining,
+                 in integer: packedPart) is func
+  local
+    var integer: c is 0;
+    var integer: shift is 0;
+  begin
+    if d = gM - 1 then
+      gCounts[d + 1] := remaining;
+      leaf(packedPart + (remaining << (5 * d)));
+    else
+      shift := 5 * d;
+      for c range 0 to remaining do
+        gCounts[d + 1] := c;
+        rec(d + 1, remaining - c, packedPart + (c << shift));
+      end for;
+    end if;
+  end func;
+
+const proc: initTables is func
+  local
+    var integer: i is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: code is 0;
+    var integer: d is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: best is 0;
+    var integer: kk is 0;
+    var integer: maxK is 0;
+    var integer: limit is 0;
+    var integer: lt is 0;
+    var integer: ht is 0;
+    var integer: v is 0;
+  begin
+    p10 := 18 times 0;
+    p10[1] := 1;
+    for i range 1 to 17 do
+      p10[i + 1] := p10[i] * 10;
+    end for;
+
+    limit := p10[MAX_DIGITS + 1];
+    maxK := 0;
+    p := 1;
+    while p <= limit do
+      incr(maxK);
+      p *:= 2;
+    end while;
+
+    powTable := 55 times 11 times 0;
+    for d range 0 to 9 do
+      powTable[1][d + 1] := d;
+    end for;
+    for k range 2 to maxK do
+      for d range 0 to 9 do
+        v := powTable[k - 1][d + 1] * d;
+        if v > CAP then
+          v := CAP;
+        end if;
+        powTable[k][d + 1] := v;
+      end for;
+    end for;
+
+    for x range 0 to 9999 do
+      y := x;
+      code := 0;
+      for j range 1 to 4 do
+        d := y mod 10;
+        code +:= 1 << (5 * d);
+        y := y div 10;
+      end for;
+      pack4[x + 1] := code;
+    end for;
+    for x range 0 to 9 do
+      packE1[x + 1] := 1 << (5 * x);
+    end for;
+    for x range 0 to 99 do
+      y := x;
+      code := 0;
+      for j range 1 to 2 do
+        d := y mod 10;
+        code +:= 1 << (5 * d);
+        y := y div 10;
+      end for;
+      packE2[x + 1] := code;
+    end for;
+    for x range 0 to 999 do
+      y := x;
+      code := 0;
+      for j range 1 to 3 do
+        d := y mod 10;
+        code +:= 1 << (5 * d);
+        y := y div 10;
+      end for;
+      packE3[x + 1] := code;
+    end for;
+
+    kLow := 17 times 11 times 0;
+    kHigh := 17 times 11 times 17 times 0;
+    for i range 1 to MAX_DIGITS do
+      lt := p10[i] - 1;
+      ht := p10[i + 1];
+      for d range 2 to 9 do
+        p := d;
+        k := 1;
+        while k <= maxK and i * p < lt do
+          p *:= d;
+          incr(k);
+        end while;
+        kLow[i][d] := k;
+        for j range 1 to i do
+          p := d;
+          best := 0;
+          kk := 1;
+          while kk <= maxK and j * p <= ht do
+            best := kk;
+            p *:= d;
+            incr(kk);
+          end while;
+          kHigh[i][d][j] := best;
+        end for;
+      end for;
+    end for;
+  end func;
+
+(*  Sum of near power sums with exactly 1 .. MAX_DIGITS digits.    *)
+const func array integer: nearPowerSums is func
+  result
+    var array integer: sumL is 16 times 0;
+  local
+    var integer: L is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: m is 0;
+    var integer: kmBase is 0;
+    var integer: cM is 0;
+    var integer: k1 is 0;
+    var integer: k2 is 0;
+    var integer: rem is 0;
+    var integer: dd is 0;
+    var integer: n is 0;
+    var integer: prev is 0;
+  begin
+    initTables;
+    for L range 1 to MAX_DIGITS do
+      lo := p10[L];
+      hi := p10[L + 1];
+      gFound := 0 times 0;
+      for m range 2 to 9 do
+        kmBase := kLow[L][m];
+        for cM range 1 to L do
+          k1 := kmBase;
+          k2 := kHigh[L][m][cM];
+          if k1 <= k2 then
+            rem := L - cM;
+            gLo := lo;
+            gHi := hi;
+            gL := L;
+            gK1 := k1;
+            gK2 := k2;
+            gCM := cM;
+            gM := m;
+            gMIdx := m + 1;
+            gSigM := cM << (5 * m);
+            for dd range 1 to 9 do
+              gCounts[dd] := 0;
+            end for;
+            rec(0, rem, 0);
+          end if;
+        end for;
+      end for;
+      gFound := sort(gFound);
+      prev := 0;
+      for dd range 1 to length(gFound) do
+        if gFound[dd] <> prev then
+          prev := gFound[dd];
+          sumL[L] +:= prev;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: sumPrefix (in array integer: sumL, in integer: d) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: L is 0;
+  begin
+    for L range 1 to d do
+      total +:= sumL[L];
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: sumL is 0 times 0;
+  begin
+    sumL := nearPowerSums;
+    check(sumPrefix(sumL, 2) = 110, "S(2) = 110");
+    check(sumPrefix(sumL, 6) = 2562701, "S(6) = 2562701");
+    check(sumPrefix(sumL, 16) = 13459471903176422, "problem 749");
+    finishTests("problem_749");
+  end func;

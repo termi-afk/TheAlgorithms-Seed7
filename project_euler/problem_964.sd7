@@ -1,0 +1,233 @@
+(********************************************************************)
+(*  Musical Chairs Revisited                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_964      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "bigrat.s7i";
+  include "hash.s7i";
+  include "test.s7i";
+
+const type: memoType is hash [string] bigInteger;
+
+const func integer: partsSum (in array integer: part) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to length(part) do
+      total +:= part[i];
+    end for;
+  end func;
+
+const func string: partsKey (in array integer: start, in array integer: target) is func
+  result
+    var string: res is "";
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to length(start) do
+      res &:= str(start[i]) & ",";
+    end for;
+    res &:= "|";
+    for i range 1 to length(target) do
+      res &:= str(target[i]) & ",";
+    end for;
+  end func;
+
+(* Count the ways to remove corner boxes from start until target remains. *)
+const func bigInteger: countPaths (in array integer: start,
+                                   in array integer: target,
+                                   inout memoType: memo) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var string: memoKey is "";
+    var array integer: newParts is 0 times 0;
+    var integer: r is 0;
+    var integer: l is 0;
+    var integer: i is 0;
+    var boolean: ok is TRUE;
+    var boolean: same is TRUE;
+  begin
+    if length(start) = length(target) then
+      for i range 1 to length(start) do
+        if start[i] <> target[i] then
+          same := FALSE;
+        end if;
+      end for;
+    else
+      same := FALSE;
+    end if;
+    if same then
+      total := 1_;
+    elsif partsSum(start) < partsSum(target) then
+      total := 0_;
+    else
+      memoKey := partsKey(start, target);
+      if memoKey in memo then
+        total := memo[memoKey];
+      else
+        l := length(start);
+        for r range 1 to l do
+          if r = l or start[r + 1] < start[r] then
+            newParts := start;
+            decr(newParts[r]);
+            if newParts[r] = 0 then
+              if r = 1 then
+                newParts := newParts[2 ..];
+              elsif r = l then
+                newParts := newParts[1 .. r - 1];
+              else
+                newParts := newParts[1 .. r - 1] & newParts[r + 1 ..];
+              end if;
+            end if;
+            ok := TRUE;
+            if length(newParts) < length(target) then
+              ok := FALSE;
+            else
+              for i range 1 to length(target) do
+                if newParts[i] < target[i] then
+                  ok := FALSE;
+                end if;
+              end for;
+            end if;
+            if ok then
+              total +:= countPaths(newParts, target, memo);
+            end if;
+          end if;
+        end for;
+        memo @:= [memoKey] total;
+      end if;
+    end if;
+  end func;
+
+(* Hook partition (n-m, 1^m). *)
+const func array integer: hookPartition (in integer: n, in integer: m) is func
+  result
+    var array integer: part is 0 times 0;
+  local
+    var integer: i is 0;
+  begin
+    if m > 0 then
+      part := (m + 1) times 1;
+      part[1] := n - m;
+    else
+      part := 1 times n;
+    end if;
+  end func;
+
+const func integer: binom (in integer: n, in integer: m) is func
+  result
+    var integer: c is 1;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to m do
+      c := c * (n - i + 1) div i;
+    end for;
+  end func;
+
+const func bigInteger: factorial (in integer: n) is func
+  result
+    var bigInteger: res is 1_;
+  local
+    var integer: i is 0;
+  begin
+    for i range 2 to n do
+      res *:= bigInteger(i);
+    end for;
+  end func;
+
+const func bigRational: computeP (in integer: k) is func
+  result
+    var bigRational: prob is bigRational.value;
+  local
+    var integer: n is 0;
+    var bigInteger: nfact is 1_;
+    var bigRational: total is bigRational.value;
+    var memoType: memo is memoType.value;
+    var array integer: lam is 0 times 0;
+    var array integer: target is 1 times 0;
+    var bigInteger: prod is 1_;
+    var integer: d is 0;
+    var bigRational: term is bigRational.value;
+    var integer: m is 0;
+    var integer: i is 0;
+  begin
+    n := k * (k - 1) div 2 + 1;
+    nfact := factorial(n);
+    total := 0_ / 1_;
+    for m range 0 to n - 1 do
+      lam := hookPartition(n, m);
+      prod := 1_;
+      for i range 1 to k do
+        target[1] := i;
+        prod *:= countPaths(lam, target, memo);
+      end for;
+      d := binom(n - 1, m);
+      term := prod / (bigInteger(d) ** (k - 1));
+      if m mod 2 = 1 then
+        term := -term;
+      end if;
+      total +:= term;
+    end for;
+    prob := total / bigRational(nfact);
+  end func;
+
+(* Scientific notation with the given number of digits after the point. *)
+const func string: formatSci (in bigRational: value, in integer: digits) is func
+  result
+    var string: res is "";
+  local
+    var bigInteger: num is 0_;
+    var bigInteger: den is 0_;
+    var bigInteger: scale is 0_;
+    var bigInteger: q is 0_;
+    var bigInteger: rem is 0_;
+    var integer: e is 0;
+    var string: s is "";
+  begin
+    num := abs(value.numerator);
+    den := value.denominator;
+    if num = 0_ then
+      res := "0." & "0" mult digits & "e0";
+    else
+      e := 0;
+      if num >= den then
+        while num >= den * (10_ ** (e + 1)) do
+          incr(e);
+        end while;
+      else
+        while num * (10_ ** (-e)) < den do
+          decr(e);
+        end while;
+      end if;
+      scale := 10_ ** (digits - e);
+      q := (num * scale) div den;
+      rem := (num * scale) mod den;
+      if 2_ * rem > den then
+        incr(q);
+      elsif 2_ * rem = den and q mod 2_ = 1_ then
+        incr(q);
+      end if;
+      s := str(q);
+      if length(s) > digits + 1 then
+        incr(e);
+        s := s[1 .. digits];
+      end if;
+      if length(s) < digits + 1 then
+        s := "0" mult (digits + 1 - length(s)) & s;
+      end if;
+      res := s[1 .. 1] & "." & s[2 ..] & "e" & str(e);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(formatSci(computeP(3), 10) = "1.3888888889e-2", "P(3)");
+    check(formatSci(computeP(7), 10) = "4.7126135532e-29", "problem 964");
+    finishTests("problem_964");
+  end func;

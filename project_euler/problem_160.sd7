@@ -1,0 +1,113 @@
+(********************************************************************)
+(*  Factorial trailing digits (non-zero last five digits)           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_160      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULO is 100000;
+
+const func integer: powmod (in integer: base, in integer: exponent,
+                            in integer: modulo) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulo;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        value := (value * b) mod modulo;
+      end if;
+      b := (b * b) mod modulo;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: algorithm1 (in integer: limit) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: iterations is 0;
+    var integer: twos is 0;
+    var integer: i is 0;
+    var integer: five is 0;
+    var integer: ten is 0;
+  begin
+    iterations := limit div 10;
+    twos := 0;
+    result := powmod(1 * 2 * 3 * 6 * 7 * 8 * 9, iterations, MODULO);
+    for i range 0 to iterations - 1 do
+      if twos > 100 then
+        result *:= 4;
+      else
+        twos +:= 2;
+      end if;
+      five := i * 2 + 1;
+      twos -:= 1;
+      while five mod 5 = 0 do
+        five := five div 5;
+        twos -:= 1;
+      end while;
+      result *:= five mod MODULO;
+      ten := i + 1;
+      while ten mod 5 = 0 do
+        ten := ten div 5;
+        twos -:= 1;
+      end while;
+      result *:= ten mod MODULO;
+      result := result mod MODULO;
+    end for;
+    while twos > 0 do
+      result := (result * 2) mod MODULO;
+      decr(twos);
+    end while;
+  end func;
+
+const func integer: algorithm2 (in integer: limit) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: i is 0;
+    var integer: current is 0;
+  begin
+    for i range 1 to limit do
+      current := i;
+      while current mod 5 = 0 do
+        current := current div 5;
+        result := result div 2;
+      end while;
+      result *:= current mod MODULO;
+      result := result mod 1000000000;
+    end for;
+    result := result mod MODULO;
+  end func;
+
+const func integer: trailingDigits (in integer: limitValue) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: limit is 0;
+  begin
+    limit := limitValue;
+    while limit mod MODULO = 0 do
+      limit := limit div 5;
+    end while;
+    if limit > 2560000 then
+      answer := algorithm1(limit);
+    else
+      answer := algorithm2(limit);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(trailingDigits(9) = 36288, "trailingDigits(9)");
+    check(trailingDigits(10) = 36288, "trailingDigits(10)");
+    check(trailingDigits(20) = 17664, "trailingDigits(20)");
+    check(trailingDigits(1000000000000) = 16576, "problem 160");
+    finishTests("problem_160");
+  end func;

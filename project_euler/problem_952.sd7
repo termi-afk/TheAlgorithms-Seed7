@@ -1,0 +1,236 @@
+(********************************************************************)
+(*  Order Modulo Factorial                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_952      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: P is 1000000007;
+
+const func integer: powMod (in integer: base, in integer: expo,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := expo;
+    while e > 0 do
+      if odd(e) then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: v2 (in integer: x) is func
+  result
+    var integer: c is 0;
+  local
+    var integer: y is 1;
+  begin
+    y := x;
+    while y mod 2 = 0 do
+      y := y div 2;
+      incr(c);
+    end while;
+  end func;
+
+const func integer: vPFactorial (in integer: n, in integer: q) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: nn is 0;
+  begin
+    nn := n;
+    while nn > 0 do
+      nn := nn div q;
+      s +:= nn;
+    end while;
+  end func;
+
+(*  t with ord_{2^k}(a) = 2^t for odd a.                               *)
+const func integer: orderMod2PowerExponent (in integer: a,
+                                            in integer: k) is func
+  result
+    var integer: t is 0;
+  begin
+    if k <= 1 then
+      t := 0;
+    elsif k = 2 then
+      if a mod 4 = 1 then
+        t := 0;
+      else
+        t := 1;
+      end if;
+    elsif a mod 4 = 1 then
+      t := k - v2(a - 1);
+      if t <= 0 then
+        t := 0;
+      end if;
+    else
+      t := k - v2(a + 1);
+      if t <= 1 then
+        t := 1;
+      end if;
+    end if;
+  end func;
+
+const func integer: orderModFactorial (in integer: p, in integer: n,
+                                       in integer: md) is func
+  result
+    var integer: res is 1;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: primeCount is 0;
+    var array integer: maxExp is 0 times 0;
+    var integer: i is 2;
+    var integer: j is 4;
+    var integer: q is 0;
+    var integer: a is 0;
+    var integer: m is 0;
+    var integer: x is 0;
+    var integer: r is 0;
+    var integer: base is 0;
+    var integer: f is 0;
+    var integer: e is 0;
+    var integer: eRem is 0;
+    var integer: cand is 0;
+    var integer: idx is 1;
+    var array integer: facP is 0 times 0;
+    var array integer: facE is 0 times 0;
+    var integer: s is 0;
+    var integer: extra is 0;
+    var bigInteger: qPow is 0_;
+    var bigInteger: qPowNext is 0_;
+    var bigInteger: bigBase is 0_;
+    var bigInteger: bigExp is 0_;
+    var integer: a2 is 0;
+    var integer: t2 is 0;
+    var integer: delta is 0;
+    var boolean: stop is FALSE;
+    var boolean: stop2 is FALSE;
+  begin
+    if n <= 1 then
+      res := 1 mod md;
+    else
+      composite := (n + 1) times FALSE;
+      primes := (n div 10 + 1000) times 0;
+      primeCount := 0;
+      i := 2;
+      while i * i <= n do
+        if not composite[i] then
+          j := i * i;
+          while j <= n do
+            composite[j] := TRUE;
+            j +:= i;
+          end while;
+        end if;
+        incr(i);
+      end while;
+      for i range 2 to n do
+        if not composite[i] then
+          incr(primeCount);
+          primes[primeCount] := i;
+        end if;
+      end for;
+      maxExp := (n + 1) times 0;
+      res := 1 mod md;
+      (* q = 2 *)
+      a2 := vPFactorial(n, 2);
+      t2 := orderMod2PowerExponent(p, a2);
+      if t2 > maxExp[2] then
+        delta := t2 - maxExp[2];
+        maxExp[2] := t2;
+        res := (res * powMod(2, delta, md)) mod md;
+      end if;
+      for idx range 1 to primeCount do
+        q := primes[idx];
+        if q > 2 then
+          a := vPFactorial(n, q);
+          m := q - 1;
+          facP := 0 times 0;
+          facE := 0 times 0;
+          x := m;
+          i := 1;
+          while i <= primeCount and primes[i] * primes[i] <= x do
+            f := primes[i];
+            if x mod f = 0 then
+              e := 0;
+              while x mod f = 0 do
+                x := x div f;
+                incr(e);
+              end while;
+              facP &:= f;
+              facE &:= e;
+            end if;
+            incr(i);
+          end while;
+          if x > 1 then
+            facP &:= x;
+            facE &:= 1;
+          end if;
+          r := m;
+          base := p mod q;
+          for i range 1 to length(facP) do
+            f := facP[i];
+            eRem := facE[i];
+            stop := FALSE;
+            while eRem > 0 and not stop do
+              cand := r div f;
+              if powMod(base, cand, q) = 1 then
+                r := cand;
+                decr(eRem);
+              else
+                stop := TRUE;
+              end if;
+            end while;
+            if eRem > maxExp[f] then
+              delta := eRem - maxExp[f];
+              maxExp[f] := eRem;
+              res := (res * powMod(f, delta, md)) mod md;
+            end if;
+          end for;
+          (* s = v_q(p^r - 1), capped at a *)
+          if a <= 1 then
+            s := 1;
+          else
+            s := 1;
+            qPow := bigInteger(q);
+            stop2 := FALSE;
+            while s < a and not stop2 do
+              qPowNext := qPow * bigInteger(q);
+              bigBase := bigInteger(p) mod qPowNext;
+              bigExp := bigInteger(r);
+              if modPow(bigBase, bigExp, qPowNext) = 1_ then
+                qPow := qPowNext;
+                incr(s);
+              else
+                stop2 := TRUE;
+              end if;
+            end while;
+          end if;
+          extra := a - s;
+          if extra > maxExp[q] then
+            delta := extra - maxExp[q];
+            maxExp[q] := extra;
+            res := (res * powMod(q, delta, md)) mod md;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(orderModFactorial(7, 4, P) = 2, "R(7,4) = 2");
+    check(orderModFactorial(P, 12, P) = 17280, "R(1e9+7,12) = 17280");
+    check(orderModFactorial(P, 10000000, P) = 794394453, "problem 952");
+    finishTests("problem_952");
+  end func;

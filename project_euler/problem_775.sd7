@@ -1,0 +1,223 @@
+(********************************************************************)
+(*  Saving Paper                                                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: mulMod (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  begin
+    res := (a mod MOD) * (b mod MOD) mod MOD;
+  end func;
+
+const func integer: isqrtExact (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := sqrt(n);
+    while (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const func integer: icbrtFloor (in integer: x) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    while hi * hi * hi <= x do
+      hi *:= 2;
+    end while;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if mid * mid * mid <= x then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+    res := lo;
+  end func;
+
+const func integer: cCount (in integer: m) is func
+  result
+    var integer: res is 0;
+  begin
+    if m > 1 then
+      res := isqrtExact(4 * m - 1) - 1;
+    end if;
+  end func;
+
+const func integer: cPrefixSum (in integer: t) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: a is 0;
+    var integer: base is 0;
+    var integer: sq is 0;
+    var integer: endEven is 0;
+    var integer: cntEven is 0;
+    var integer: partial is 0;
+    var integer: cntOdd is 0;
+  begin
+    if t > 1 then
+      a := isqrtExact(t);
+      base := (a - 1) * a * (8 * a - 1) div 6;
+      sq := a * a;
+      if t = sq then
+        res := base;
+      else
+        endEven := min(t, sq + a);
+        cntEven := endEven - (sq + 1) + 1;
+        partial := cntEven * (2 * a - 1);
+        if t > sq + a then
+          cntOdd := t - (sq + a + 1) + 1;
+          partial +:= cntOdd * (2 * a);
+        end if;
+        res := base + partial;
+      end if;
+    end if;
+  end func;
+
+const func integer: smin (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: k is 0;
+    var integer: kz is 0;
+    var integer: k2 is 0;
+    var integer: cap2 is 0;
+    var integer: bv is 0;
+    var integer: pz is 0;
+    var integer: qz is 0;
+    var integer: rz is 0;
+    var integer: cv is 0;
+  begin
+    if n = 1 then
+      res := 6;
+    else
+      k := icbrtFloor(n - 1);
+      kz := n - k * k * k;
+      k2 := k * k;
+      cap2 := k * (k + 1);
+      if kz > k2 + cap2 then
+        bv := 12;
+      elsif kz > k2 then
+        bv := 8;
+      else
+        bv := 4;
+      end if;
+      pz := min(kz, k2);
+      qz := min(max(kz - pz, 0), cap2);
+      rz := min(max(kz - pz - qz, 0), (k + 1) * (k + 1));
+      cv := 2 * (cCount(pz) + cCount(qz) + cCount(rz));
+      res := 6 * k2 + bv + cv;
+    end if;
+  end func;
+
+const func integer: g (in integer: n) is func
+  result
+    var integer: res is 0;
+  begin
+    res := 6 * n - smin(n);
+  end func;
+
+const func integer: sumSminMod (in integer: N) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: kMax is 0;
+    var integer: k is 0;
+    var integer: k3 is 0;
+    var integer: full is 0;
+    var integer: L is 0;
+    var integer: k2 is 0;
+    var integer: cap2 is 0;
+    var integer: lenA is 0;
+    var integer: lenB is 0;
+    var integer: lenC is 0;
+    var integer: rem is 0;
+    var integer: cK2 is 0;
+    var integer: cKk1 is 0;
+    var integer: sumC is 0;
+    var integer: sumBv is 0;
+    var integer: blk is 0;
+  begin
+    total := 6 mod MOD;
+    if N > 1 then
+      kMax := icbrtFloor(N - 1);
+      for k range 1 to kMax do
+        k3 := k * k * k;
+        if k3 + 1 <= N then
+          full := (k + 1) * (k + 1) * (k + 1) - k3;
+          L := min(N - k3, full);
+          k2 := k * k;
+          cap2 := k * (k + 1);
+
+          lenA := min(L, k2);
+          rem := L - lenA;
+          if rem > 0 then
+            lenB := min(rem, cap2);
+          else
+            lenB := 0;
+          end if;
+          rem := rem - lenB;
+          if rem > 0 then
+            lenC := rem;
+          else
+            lenC := 0;
+          end if;
+
+          cK2 := cCount(k2);
+          cKk1 := cCount(cap2);
+
+          sumC := cPrefixSum(lenA);
+          if lenB > 0 then
+            sumC +:= lenB * cK2 + cPrefixSum(lenB);
+          end if;
+          if lenC > 0 then
+            sumC +:= lenC * (cK2 + cKk1) + cPrefixSum(lenC);
+          end if;
+
+          sumBv := 4 * lenA + 8 * lenB + 12 * lenC;
+
+          blk := mulMod(L, 6 * k2);
+          blk := (blk + sumBv mod MOD) mod MOD;
+          blk := (blk + (2 * sumC) mod MOD) mod MOD;
+          total := (total + blk) mod MOD;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: GMod (in integer: N) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: sum6 is 0;
+    var integer: S is 0;
+  begin
+    sum6 := mulMod(mulMod(3, N), N + 1);
+    S := sumSminMod(N);
+    res := (sum6 - S + MOD) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(g(10) = 30, "g(10) = 30");
+    check(g(18) = 66, "g(18) = 66");
+    check(GMod(18) = 530, "G(18) = 530");
+    check(GMod(1000000) = 951640919, "G(10^6)");
+    check(GMod(10000000000000000) = 946791106, "problem 775");
+    finishTests("problem_775");
+  end func;

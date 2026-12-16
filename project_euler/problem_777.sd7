@@ -1,0 +1,287 @@
+(********************************************************************)
+(*  Lissajous Curves                                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func integer: dNum4 (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: ab is 0;
+  begin
+    ab := a * b;
+    if ab mod 10 = 0 then
+      res := 2 * ab - 3 * a - 3 * b + 4;
+    else
+      res := 8 * ab - 6 * a - 6 * b;
+    end if;
+  end func;
+
+const func integer: sumFirst (in integer: n) is func
+  result
+    var integer: res is 0;
+  begin
+    res := n * (n + 1) div 2;
+  end func;
+
+const func array integer: mobiusSieve (in integer: n) is func
+  result
+    var array integer: mu is 0 times 0;
+  local
+    var array boolean: isComp is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+    var integer: pi is 0;
+    var integer: p is 0;
+    var integer: ip is 0;
+  begin
+    mu := (n + 1) times 0;
+    isComp := (n + 1) times FALSE;
+    if n >= 1 then
+      mu[1] := 1;
+    end if;
+    for i range 2 to n do
+      if not isComp[i] then
+        primes &:= i;
+        mu[i] := -1;
+      end if;
+      pi := 1;
+      while pi <= length(primes) do
+        p := primes[pi];
+        ip := i * p;
+        if ip > n then
+          pi := length(primes) + 1;
+        else
+          isComp[ip] := TRUE;
+          if i mod p = 0 then
+            mu[ip] := 0;
+            pi := length(primes) + 1;
+          else
+            mu[ip] := -mu[i];
+            incr(pi);
+          end if;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const proc: specialInner (in integer: n, in boolean: need2, in boolean: need5,
+                          inout integer: cnt, inout integer: sumX,
+                          inout bigInteger: sumXY) is func
+  local
+    var integer: sf is 0;
+    var integer: totalCnt is 0;
+    var integer: totalSumX is 0;
+    var bigInteger: totalSumXY is 0_;
+    var integer: cntE is 0;
+    var integer: sumE is 0;
+    var integer: cntO is 0;
+    var integer: sumO is 0;
+    var integer: cnt5 is 0;
+    var integer: sum5 is 0;
+    var integer: cntNot5 is 0;
+    var integer: sumNot5 is 0;
+    var integer: cnt10 is 0;
+    var integer: sum10 is 0;
+    var integer: cntOdNot5 is 0;
+    var integer: sumOdNot5 is 0;
+  begin
+    sf := sumFirst(n);
+    totalCnt := n * n;
+    totalSumX := sf * n;
+    totalSumXY := bigInteger(sf) * bigInteger(sf);
+
+    cnt := totalCnt;
+    sumX := totalSumX;
+    sumXY := totalSumXY;
+
+    if need2 or need5 then
+      cntE := n div 2;
+      sumE := 2 * sumFirst(cntE);
+      cntO := n - cntE;
+      sumO := sf - sumE;
+
+      cnt5 := n div 5;
+      sum5 := 5 * sumFirst(cnt5);
+      cntNot5 := n - cnt5;
+      sumNot5 := sf - sum5;
+
+      cnt10 := n div 10;
+      sum10 := 10 * sumFirst(cnt10);
+
+      cntOdNot5 := n - cntE - cnt5 + cnt10;
+      sumOdNot5 := sf - sumE - sum5 + sum10;
+
+      if need2 and not need5 then
+        cnt := totalCnt - cntO * cntO;
+        sumX := totalSumX - sumO * cntO;
+        sumXY := totalSumXY - bigInteger(sumO) * bigInteger(sumO);
+      elsif need5 and not need2 then
+        cnt := totalCnt - cntNot5 * cntNot5;
+        sumX := totalSumX - sumNot5 * cntNot5;
+        sumXY := totalSumXY - bigInteger(sumNot5) * bigInteger(sumNot5);
+      else
+        cnt := totalCnt - cntO * cntO - cntNot5 * cntNot5 + cntOdNot5 * cntOdNot5;
+        sumX := totalSumX - sumO * cntO - sumNot5 * cntNot5 +
+                sumOdNot5 * cntOdNot5;
+        sumXY := totalSumXY - bigInteger(sumO) * bigInteger(sumO)
+                 - bigInteger(sumNot5) * bigInteger(sumNot5)
+                 + bigInteger(sumOdNot5) * bigInteger(sumOdNot5);
+      end if;
+    end if;
+  end func;
+
+const func bigInteger: sNum4 (in integer: m) is func
+  result
+    var bigInteger: num4 is 0_;
+  local
+    var array integer: mu is 0 times 0;
+    var bigInteger: a1 is 0_;
+    var bigInteger: b1 is 0_;
+    var bigInteger: csp1 is 0_;
+    var bigInteger: bsp1 is 0_;
+    var bigInteger: asp1 is 0_;
+    var integer: d is 0;
+    var integer: md is 0;
+    var integer: n is 0;
+    var integer: S is 0;
+    var bigInteger: SS is 0_;
+    var integer: dd is 0;
+    var boolean: need2 is FALSE;
+    var boolean: need5 is FALSE;
+    var integer: cnt is 0;
+    var integer: sumX is 0;
+    var bigInteger: sumXY is 0_;
+    var bigInteger: sum1 is 0_;
+    var bigInteger: aVal is 0_;
+    var bigInteger: bVal is 0_;
+    var integer: c10 is 0;
+    var integer: sum10 is 0;
+    var bigInteger: csp is 0_;
+    var bigInteger: bsp is 0_;
+    var bigInteger: asp is 0_;
+  begin
+    mu := mobiusSieve(m);
+    for d range 1 to m do
+      md := mu[d];
+      if md <> 0 then
+        n := m div d;
+        S := n * (n + 1) div 2;
+        SS := bigInteger(S) * bigInteger(S);
+        dd := d * d;
+
+        a1 := a1 + bigInteger(md * dd) * SS;
+        b1 := b1 + bigInteger(md * d) * bigInteger(S) * bigInteger(n);
+
+        need2 := odd(d);
+        need5 := d mod 5 <> 0;
+        cnt := 0;
+        sumX := 0;
+        sumXY := 0_;
+        specialInner(n, need2, need5, cnt, sumX, sumXY);
+
+        csp1 := csp1 + bigInteger(md) * bigInteger(cnt);
+        bsp1 := bsp1 + bigInteger(md * d) * bigInteger(sumX);
+        asp1 := asp1 + bigInteger(md * dd) * sumXY;
+      end if;
+    end for;
+
+    sum1 := bigInteger(m) * bigInteger(m + 1) div 2_;
+    aVal := a1 - 2_ * sum1 + 1_;
+    bVal := b1 - bigInteger(m) - sum1 + 1_;
+
+    c10 := m div 10;
+    sum10 := 10 * sumFirst(c10);
+
+    csp := csp1 - 2_ * bigInteger(c10);
+    bsp := bsp1 - bigInteger(c10) - bigInteger(sum10);
+    asp := asp1 - bigInteger(sum10) - bigInteger(sum10);
+
+    num4 := 8_ * aVal - 12_ * bVal - 6_ * asp + 6_ * bsp + 4_ * csp;
+  end func;
+
+const func string: formatScientific (in bigInteger: num, in bigInteger: den,
+                                     in integer: sig) is func
+  result
+    var string: stri is "";
+  local
+    var bigInteger: ip is 0_;
+    var integer: e is 0;
+    var integer: power is 0;
+    var bigInteger: scaledNum is 0_;
+    var bigInteger: scaledDen is 0_;
+    var bigInteger: mant is 0_;
+    var bigInteger: limit is 0_;
+    var string: digits is "";
+    var bigInteger: t is 0_;
+    var integer: k is 0;
+  begin
+    if num = 0_ then
+      stri := "0.";
+      for k range 2 to sig do
+        stri &:= "0";
+      end for;
+      stri &:= "e0";
+    else
+      ip := num div den;
+      if ip > 0_ then
+        e := length(str(ip)) - 1;
+      else
+        k := 0;
+        t := num;
+        while t < den do
+          t := t * 10_;
+          incr(k);
+        end while;
+        e := -k;
+      end if;
+
+      power := (sig - 1) - e;
+      if power >= 0 then
+        scaledNum := num * (10_ ** power);
+        scaledDen := den;
+      else
+        scaledNum := num;
+        scaledDen := den * (10_ ** (-power));
+      end if;
+
+      mant := (2_ * scaledNum + scaledDen) div (2_ * scaledDen);
+      limit := 10_ ** sig;
+      if mant >= limit then
+        mant := mant div 10_;
+        incr(e);
+      end if;
+
+      digits := str(mant);
+      while length(digits) < sig do
+        digits := "0" & digits;
+      end while;
+      if sig = 1 then
+        stri := digits;
+      else
+        stri := digits[1 .. 1] & "." & digits[2 .. length(digits)];
+      end if;
+      stri &:= "e" & str(e);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var bigInteger: bigVal is 0_;
+  begin
+    check(dNum4(2, 5) = 3, "d(2, 5) = 0.75");
+    check(dNum4(2, 3) = 18, "d(2, 3) = 4.5");
+    check(dNum4(7, 4) = 158, "d(7, 4) = 39.5");
+    check(dNum4(7, 5) = 208, "d(7, 5) = 52");
+    check(dNum4(10, 7) = 93, "d(10, 7) = 23.25");
+
+    check(sNum4(10) = 6410_, "s(10) = 1602.5");
+    check(sNum4(100) = 97026020_, "s(100) = 24256505");
+
+    bigVal := sNum4(1000000);
+    check(formatScientific(bigVal, 4_, 10) = "2.533018434e23", "problem 777");
+    finishTests("problem_777");
+  end func;

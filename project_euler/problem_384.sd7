@@ -1,0 +1,130 @@
+(********************************************************************)
+(*  Rudin-Shapiro Sequence                                          *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_384/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: adjacentOnes (in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: x is 0;
+    var integer: previous is 0;
+    var integer: current is 0;
+  begin
+    x := n;
+    count := 0;
+    if x > 0 then
+      previous := x mod 2;
+      x := x div 2;
+      while x > 0 do
+        current := x mod 2;
+        if previous = 1 and current = 1 then
+          count +:= 1;
+        end if;
+        previous := current;
+        x := x div 2;
+      end while;
+    end if;
+  end func;
+
+const func integer: rudinShapiro (in integer: n) is func
+  result
+    var integer: answer is 1;
+  begin
+    if adjacentOnes(n) mod 2 <> 0 then
+      answer := -1;
+    else
+      answer := 1;
+    end if;
+  end func;
+
+const func integer: summatory (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+  begin
+    total := 0;
+    for i range 0 to n do
+      total +:= rudinShapiro(i);
+    end for;
+  end func;
+
+const func integer: gIndex (in integer: t, in integer: c) is forward;
+
+(* g(t,c): index where value t occurs for the c-th time in s(n). *)
+const func integer: gIndex (in integer: t, in integer: c) is func
+  result
+    var integer: index is 0;
+  local
+    var integer: h is 0;
+    var integer: d is 0;
+  begin
+    if t = 1 then
+      index := 0;
+    else
+      h := 1 << (bitLength(t) - 1);
+      d := t - h;
+      if d = 0 then
+        if c <= t div 2 then
+          index := t * t div 4 + gIndex(t div 2, c);
+        else
+          index := t * t div 2 + gIndex(t, c - t div 2);
+        end if;
+      else
+        if c > h then
+          index := h * h + gIndex(2 * h - d, c - h);
+        elsif c > h - d then
+          index := h * h + gIndex(d, c + d - h);
+        elsif c <= d then
+          index := h * h div 2 + gIndex(d, c);
+        else
+          index := h * h div 2 + gIndex(2 * h - t, c);
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: fib is 46 times 0;
+    var integer: i is 0;
+  begin
+    fib[1] := 1;
+    fib[2] := 1;
+    for i range 3 to 46 do
+      fib[i] := fib[i - 1] + fib[i - 2];
+    end for;
+    total := 0;
+    for i range 3 to 46 do
+      total +:= gIndex(fib[i], fib[i - 1]);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: aExpected is [] (0, 0, 0, 1, 0, 0, 1, 2);
+    var array integer: bExpected is [] (1, 1, 1, -1, 1, 1, -1, 1);
+    var array integer: sExpected is [] (1, 2, 3, 2, 3, 4, 3, 4);
+    var integer: n is 0;
+  begin
+    check(adjacentOnes(5) = 0, "a(5) = 0");
+    check(adjacentOnes(6) = 1, "a(6) = 1");
+    check(adjacentOnes(7) = 2, "a(7) = 2");
+    for n range 0 to 7 do
+      check(adjacentOnes(n) = aExpected[n + 1], "a table " & str(n));
+      check(rudinShapiro(n) = bExpected[n + 1], "b table " & str(n));
+      check(summatory(n) = sExpected[n + 1], "s table " & str(n));
+    end for;
+    check(gIndex(3, 3) = 6, "g(3,3) = 6");
+    check(gIndex(4, 2) = 7, "g(4,2) = 7");
+    check(gIndex(54321, 12345) = 1220847710, "g(54321,12345)");
+    check(solution = 3354706415856332783, "problem 384");
+    finishTests("problem_384");
+  end func;

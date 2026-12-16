@@ -1,0 +1,349 @@
+(********************************************************************)
+(*  LCM                                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_858      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bitset.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: expo,
+    in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := expo;
+    while e > 0 do
+      if odd(e) then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: lcmInt (in integer: a, in integer: b) is
+  return a div gcdInt(a, b) * b;
+
+const func integer: bitOr (in integer: a, in integer: b) is
+  return integer(bin64(a) | bin64(b));
+
+const func array integer: primesUpTo (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: composite is 0 times FALSE;
+    var integer: p is 2;
+    var integer: q is 0;
+  begin
+    composite := (n + 1) times FALSE;
+    for p range 2 to n do
+      if not composite[p] then
+        primes &:= p;
+        q := p * p;
+        while q <= n do
+          composite[q] := TRUE;
+          q +:= p;
+        end while;
+      end if;
+    end for;
+  end func;
+
+(* Exact G(n) for small n: DP over distinct LCM values. *)
+const func integer: bruteExactG (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: lcms is 1 times 1;
+    var array integer: counts is 1 times 1;
+    var array integer: oldCounts is 0 times 0;
+    var integer: a is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: oldLen is 0;
+    var integer: l2 is 0;
+    var boolean: found is FALSE;
+  begin
+    for a range 1 to n do
+      oldLen := length(lcms);
+      oldCounts := 0 times 0;
+      for i range 1 to oldLen do
+        oldCounts &:= counts[i];
+      end for;
+      for i range 1 to oldLen do
+        l2 := lcmInt(lcms[i], a);
+        found := FALSE;
+        for j range 1 to length(lcms) do
+          if lcms[j] = l2 then
+            counts[j] +:= oldCounts[i];
+            found := TRUE;
+          end if;
+        end for;
+        if not found then
+          lcms &:= l2;
+          counts &:= oldCounts[i];
+        end if;
+      end for;
+    end for;
+    total := 0;
+    for i range 1 to length(lcms) do
+      total +:= lcms[i] * counts[i];
+    end for;
+  end func;
+
+(* Most of the state of solve() is kept in globals because Seed7 cannot
+   return nested array types from a function. *)
+var integer: sizeN is 0;
+var array integer: pow2 is 0 times 1;
+var array integer: inv2pow is 0 times 1;
+var array integer: popCountTable is 0 times 0;
+var array bitset: optN is 0 times {};
+var array integer: optK is 0 times 0;
+var array integer: optW is 0 times 0;
+var array integer: optStart is 0 times 0;
+var array integer: optCount is 0 times 0;
+var array integer: smallPrimes is 0 times 0;
+var array integer: largePrimes is 0 times 0;
+var array integer: wLarge is 0 times 0;
+var array integer: prefixMask is 0 times 0;
+var array integer: memoKeys is 0 times 0;
+var array integer: memoVals is 0 times 0;
+var integer: memoSize is 0;
+var integer: smallCount is 0;
+var integer: totalSum is 0;
+
+const func integer: popCount (in integer: x) is
+  return popCountTable[(x mod 16384) + 1] + popCountTable[(x div 16384) + 1];
+
+const func integer: largeProduct (in integer: maskK) is func
+  result
+    var integer: prod is 1;
+  local
+    var integer: h is 0;
+    var integer: i is 0;
+    var integer: t is 0;
+    var integer: covered is 0;
+    var integer: fresh is 0;
+    var integer: factor is 0;
+    var boolean: stop is FALSE;
+  begin
+    h := (maskK * 2654435761) mod memoSize;
+    stop := FALSE;
+    while not stop do
+      if memoKeys[h + 1] = maskK then
+        prod := memoVals[h + 1];
+        stop := TRUE;
+      elsif memoKeys[h + 1] = -1 then
+        prod := 1;
+        for i range 1 to length(largePrimes) do
+          t := sizeN div largePrimes[i];
+          if t = 0 then
+            covered := 0;
+          else
+            covered := popCount(maskK mod prefixMask[t + 1]);
+          end if;
+          fresh := t - covered;
+          factor := (MOD + 1 - (wLarge[i] * inv2pow[fresh + 1]) mod MOD) mod MOD;
+          prod := (prod * factor) mod MOD;
+        end for;
+        memoKeys[h + 1] := maskK;
+        memoVals[h + 1] := prod;
+        stop := TRUE;
+      else
+        h := (h + 1) mod memoSize;
+      end if;
+    end while;
+  end func;
+
+const proc: dfs (in integer: idx, in bitset: maskN, in integer: maskK,
+    in integer: coeff) is func
+  local
+    var integer: r is 0;
+    var integer: optIdx is 0;
+    var integer: covered is 0;
+    var integer: base is 0;
+    var integer: lp is 0;
+  begin
+    if idx > smallCount then
+      covered := card(maskN);
+      base := pow2[sizeN - covered + 1];
+      lp := largeProduct(maskK);
+      totalSum := (totalSum + ((coeff * base) mod MOD) * lp) mod MOD;
+    else
+      for r range 0 to optCount[idx] do
+        optIdx := optStart[idx] + r;
+        dfs(idx + 1, maskN | optN[optIdx], bitOr(maskK, optK[optIdx]),
+            (coeff * optW[optIdx]) mod MOD);
+      end for;
+    end if;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: e is 0 times 0;
+    var array integer: pPowEMod is 0 times 0;
+    var array integer: invPPowE is 0 times 0;
+    var integer: lMod is 1;
+    var integer: sqrtN is 0;
+    var integer: kmax is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: ep is 0;
+    var integer: t is 0;
+    var integer: inv2 is 0;
+    var integer: i is 0;
+    var integer: r is 0;
+    var integer: mask is 0;
+    var integer: phi is 0;
+    var integer: w is 0;
+    var integer: optIdx is 0;
+    var bitset: bmask is {};
+  begin
+    sizeN := n;
+    primes := primesUpTo(n);
+    sqrtN := sqrt(n);
+
+    e := 0 times 0;
+    pPowEMod := 0 times 0;
+    invPPowE := 0 times 0;
+    e := length(primes) times 0;
+    pPowEMod := length(primes) times 0;
+    invPPowE := length(primes) times 0;
+    lMod := 1;
+    for i range 1 to length(primes) do
+      p := primes[i];
+      ep := 0;
+      q := p;
+      while q <= n do
+        incr(ep);
+        q := q * p;
+      end while;
+      e[i] := ep;
+      pPowEMod[i] := modPow(p, ep, MOD);
+      invPPowE[i] := modPow(pPowEMod[i], MOD - 2, MOD);
+      lMod := (lMod * pPowEMod[i]) mod MOD;
+    end for;
+
+    smallPrimes := 0 times 0;
+    largePrimes := 0 times 0;
+    for i range 1 to length(primes) do
+      if primes[i] <= sqrtN then
+        smallPrimes &:= primes[i];
+      else
+        largePrimes &:= primes[i];
+      end if;
+    end for;
+    smallCount := length(smallPrimes);
+
+    kmax := n div (sqrtN + 1);
+
+    pow2 := 0 times 1;
+    pow2 := (n + 1) times 1;
+    for i range 1 to n do
+      pow2[i + 1] := (pow2[i] * 2) mod MOD;
+    end for;
+    inv2 := (MOD + 1) div 2;
+    inv2pow := 0 times 1;
+    inv2pow := (kmax + 1) times 1;
+    for i range 1 to kmax do
+      inv2pow[i + 1] := (inv2pow[i] * inv2) mod MOD;
+    end for;
+
+    prefixMask := 0 times 0;
+    prefixMask := (kmax + 1) times 0;
+    for t range 0 to kmax do
+      prefixMask[t + 1] := 1 << t;
+    end for;
+
+    popCountTable := 0 times 0;
+    popCountTable := 16384 times 0;
+    popCountTable[1] := 0;
+    for i range 1 to 16383 do
+      popCountTable[i + 1] := popCountTable[(i div 2) + 1] + (i mod 2);
+    end for;
+
+    # Options for each small prime: r = 0 (not selected) or q = p^r.
+    optN := 0 times {};
+    optK := 0 times 0;
+    optW := 0 times 0;
+    optStart := 0 times 0;
+    optCount := 0 times 0;
+    optStart := (smallCount + 1) times 0;
+    optCount := (smallCount + 1) times 0;
+    for i range 1 to smallCount do
+      p := smallPrimes[i];
+      optStart[i] := length(optN) + 1;
+      optCount[i] := e[i];
+      optN &:= {};
+      optK &:= 0;
+      optW &:= 1;
+      for r range 1 to e[i] do
+        q := p ** r;
+        bmask := {};
+        for t range q to n step q do
+          incl(bmask, t);
+        end for;
+        mask := 0;
+        if q <= kmax then
+          for t range q to kmax step q do
+            mask := mask + (1 << (t - 1));
+          end for;
+        end if;
+        phi := (modPow(p, r - 1, MOD) * (p - 1)) mod MOD;
+        w := (phi * invPPowE[i]) mod MOD;
+        optN &:= bmask;
+        optK &:= mask;
+        optW &:= (MOD - w) mod MOD;
+      end for;
+    end for;
+
+    wLarge := length(largePrimes) times 0;
+    for i range 1 to length(largePrimes) do
+      p := largePrimes[i];
+      wLarge[i] := ((p - 1) * modPow(p, MOD - 2, MOD)) mod MOD;
+    end for;
+
+    memoSize := 16384;
+    memoKeys := memoSize times -1;
+    memoVals := memoSize times 0;
+    totalSum := 0;
+    dfs(1, {}, 0, 1);
+    answer := (lMod * totalSum) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(bruteExactG(5) = 528, "G(5) = 528");
+    check(bruteExactG(20) = 8463108648960, "G(20)");
+    check(solve(20) = (8463108648960 mod MOD), "G(20) modulo");
+    check(solve(800) = 973077199, "problem 858");
+    finishTests("problem_858");
+  end func;

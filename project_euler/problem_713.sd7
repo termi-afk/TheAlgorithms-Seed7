@@ -1,0 +1,63 @@
+(********************************************************************)
+(*  Turan's Water Heating System                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_713      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(* T(N, m): fewest fuse-pair tests that guarantee a working pair,
+   with N fuses of which exactly m are working.  Turan's theorem: the
+   complement of a balanced (m-1)-part partition is optimal. *)
+const func integer: tMinTries (in integer: fuseCount, in integer: working) is func
+  result
+    var integer: tries is 0;
+  local
+    var integer: parts is 0;
+    var integer: quotient is 0;
+    var integer: remainder is 0;
+  begin
+    parts := working - 1;
+    quotient := fuseCount div parts;
+    remainder := fuseCount mod parts;
+    tries := parts * quotient * (quotient - 1) div 2 + remainder * quotient;
+  end func;
+
+(* L(N) = sum over m = 2..N of T(N, m), grouped by constant N div k. *)
+const func bigInteger: totalTries (in integer: fuseCount) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: k is 1;
+    var integer: kEnd is 0;
+    var integer: quotient is 0;
+    var integer: kMax is 0;
+    var integer: count is 0;
+    var integer: sumK is 0;
+  begin
+    if fuseCount >= 2 then
+      kEnd := fuseCount - 1;
+      while k <= kEnd do
+        quotient := fuseCount div k;
+        kMax := fuseCount div quotient;
+        if kMax > kEnd then
+          kMax := kEnd;
+        end if;
+        count := kMax - k + 1;
+        sumK := (k + kMax) * count div 2;
+        total +:= bigInteger(count) * bigInteger(fuseCount) * bigInteger(quotient) -
+                   bigInteger(quotient * (quotient + 1) div 2) * bigInteger(sumK);
+        k := kMax + 1;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(tMinTries(3, 2) = 3, "T(3,2)");
+    check(tMinTries(8, 4) = 7, "T(8,4)");
+    check(totalTries(1000) = 3281346_, "L(10^3)");
+    check(totalTries(10000000) = 788626351539895_, "problem 713");
+    finishTests("problem_713");
+  end func;

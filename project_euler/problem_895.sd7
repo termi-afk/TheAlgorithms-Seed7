@@ -1,0 +1,488 @@
+(********************************************************************)
+(*  Gold & Silver Coin Game II                                      *)
+(*  Ported from the Python reference solver: project_euler/problem_895 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const array integer: C2 is [](1, 2, 1);
+
+(* Floor division: Seed7's div truncates towards zero. *)
+const func integer: floorDiv (in integer: a, in integer: b) is func
+  result
+    var integer: q is 0;
+  begin
+    q := a div b;
+    if a rem b <> 0 and (a < 0) <> (b < 0) then
+      decr(q);
+    end if;
+  end func;
+
+(* ceil(n/d) for d > 0. *)
+const func integer: ceilDivPos (in integer: n, in integer: d) is func
+  result
+    var integer: q is 0;
+  begin
+    q := -floorDiv(-n, d);
+  end func;
+
+const func integer: modInverse (in integer: aIn, in integer: m) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: x0 is 1;
+    var integer: x1 is 0;
+    var integer: q is 0;
+    var integer: t is 0;
+  begin
+    a := aIn;
+    b := m;
+    x0 := 1;
+    x1 := 0;
+    while b <> 0 do
+      q := a div b;
+      t := a - q * b;
+      a := b;
+      b := t;
+      t := x0 - q * x1;
+      x0 := x1;
+      x1 := t;
+    end while;
+    inverse := x0 mod m;
+  end func;
+
+(* choose(S+2, 2) for S >= 0, else 0. *)
+const func integer: tri (in integer: s) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: t is 0;
+  begin
+    if s >= 0 then
+      t := s + 2;
+      value := t * (t - 1) div 2;
+    end if;
+  end func;
+
+(* Count integer solutions y_i in [0, n_i - 1] with sum y_i = target. *)
+const func integer: boundedSumCount (in array integer: lens,
+                                     in integer: target) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: mask is 0;
+    var integer: excess is 0;
+    var integer: bits is 0;
+    var integer: value is 0;
+  begin
+    for mask range 0 to 7 do
+      excess := 0;
+      bits := 0;
+      if mask mod 2 = 1 then
+        excess +:= lens[1];
+        incr(bits);
+      end if;
+      if (mask div 2) mod 2 = 1 then
+        excess +:= lens[2];
+        incr(bits);
+      end if;
+      if (mask div 4) mod 2 = 1 then
+        excess +:= lens[3];
+        incr(bits);
+      end if;
+      value := tri(target - excess);
+      if bits mod 2 = 1 then
+        total -:= value;
+      else
+        total +:= value;
+      end if;
+    end for;
+  end func;
+
+(* Exact solver for small m (used for the statement examples). *)
+const func integer: gExact (in integer: m) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: case0 is 0;
+    var integer: case2 is 0;
+    var integer: case3 is 0;
+    var integer: t is 0;
+    var integer: n is 0;
+    var integer: u is 0;
+    var integer: tt is 0;
+    var integer: lVal is 0;
+    var integer: factorLow is 0;
+    var integer: s is 0;
+    var integer: f is 0;
+    var integer: placement is 0;
+    var integer: mask is 0;
+    var integer: r is 0;
+    var integer: wTarget is 0;
+    var integer: num is 0;
+    var integer: cVal is 0;
+    var integer: numeratorHigh is 0;
+    var array integer: tpos is 3 times 0;
+    var array integer: intervalsLo is 3 times 0;
+    var array integer: intervalsLen is 3 times 0;
+    var integer: lSum is 0;
+    var integer: sTarget is 0;
+    var integer: baseCount is 0;
+    var array integer: cur0 is 0 times 0;
+    var array integer: cur1 is 0 times 0;
+    var array integer: nxt0 is 0 times 0;
+    var array integer: nxt1 is 0 times 0;
+    var integer: c is 0;
+    var bigInteger: product is 1_;
+  begin
+    case0 := 3 * m * (m - 1);
+    case2 := 0;
+    for t range 1 to m - 1 do
+      n := m - t;
+      case2 +:= (1 << (t - 1)) * n * (n - 1);
+    end for;
+    case2 *:= 6;
+    case3 := 0;
+    cur0 := [] (1);
+    cur1 := [] (1);
+    for u range 1 to m - 2 do
+      for tt range u + 1 to m - 1 do
+        lVal := tt - u - 1;
+        factorLow := 1 << lVal;
+        for s range 1 to 2 do
+          f := s - 1;
+          for placement range 1 to 3 do
+            tpos := [](tt, tt, tt);
+            tpos[placement] := u;
+            for mask range 0 to 7 do
+              r := mask mod 2 + (mask div 2) mod 2 + (mask div 4) mod 2;
+              wTarget := s - r;
+              num := wTarget + u + 1 - 4 * f;
+              if num mod 2 = 0 then
+                cVal := num div 2;
+                if cVal >= 0 and cVal <= u - 1 then
+                  if f = 0 then
+                    numeratorHigh := cur0[cVal + 1];
+                  else
+                    numeratorHigh := cur1[cVal + 1];
+                  end if;
+                  for c range 1 to 3 do
+                    if (mask >> (c - 1)) mod 2 = 0 then
+                      intervalsLo[c] := 0;
+                    else
+                      intervalsLo[c] := -(m - tpos[c]);
+                    end if;
+                    intervalsLen[c] := m - tpos[c];
+                  end for;
+                  lSum := intervalsLo[1] + intervalsLo[2] + intervalsLo[3];
+                  sTarget := -s - lSum;
+                  baseCount := boundedSumCount(intervalsLen, sTarget);
+                  if baseCount <> 0 then
+                    product := bigInteger(numeratorHigh) *
+                               bigInteger(factorLow) * bigInteger(baseCount);
+                    case3 +:= integer(product);
+                  end if;
+                end if;
+              end if;
+            end for;
+          end for;
+        end for;
+      end for;
+      (* Update the carry DP to u + 1. *)
+      nxt0 := (u + 1) times 0;
+      nxt1 := (u + 1) times 0;
+      nxt0[1] := 3 * cur0[1];
+      nxt1[1] := cur0[1];
+      for c range 1 to u - 1 do
+        nxt0[c + 1] := 3 * cur0[c + 1] + cur1[c];
+        nxt1[c + 1] := cur0[c + 1] + 3 * cur1[c];
+      end for;
+      nxt0[u + 1] := cur1[u];
+      nxt1[u + 1] := 3 * cur1[u];
+      cur0 := nxt0;
+      cur1 := nxt1;
+    end for;
+    answer := case0 + case2 + case3;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(*  Fast modular solver                                                *)
+(* ------------------------------------------------------------------ *)
+
+const func integer: sumFLinear (in integer: alpha, in integer: beta,
+                                in integer: l, in integer: r,
+                                in array integer: p0, in array integer: p1,
+                                in array integer: p2,
+                                in integer: inv2, in integer: modulus) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+    var integer: aMod is 0;
+    var integer: bMod is 0;
+    var integer: term2 is 0;
+    var integer: term1 is 0;
+    var integer: term0 is 0;
+  begin
+    if l <= r then
+      s0 := p0[r];
+      s1 := p1[r];
+      s2 := p2[r];
+      if l > 1 then
+        s0 := (s0 - p0[l - 1]) mod modulus;
+        s1 := (s1 - p1[l - 1]) mod modulus;
+        s2 := (s2 - p2[l - 1]) mod modulus;
+      end if;
+      aMod := alpha mod modulus;
+      bMod := beta mod modulus;
+      term2 := (aMod * aMod) mod modulus;
+      term1 := (aMod * ((2 * bMod + 3) mod modulus)) mod modulus;
+      term0 := (bMod * bMod + 3 * bMod + 2) mod modulus;
+      res := (term2 * s2 + term1 * s1 + term0 * s0) mod modulus;
+      res := (res * inv2) mod modulus;
+    end if;
+  end func;
+
+(* Sum_{a=1..b-1} H(a) * 2^-a where H(a) counts solutions
+   y1 + y2 + y3 = p*a + q*b - s with bounds (a, a, b). *)
+const func integer: gPQ (in integer: b, in integer: s, in integer: p,
+                         in integer: q,
+                         in array integer: p0, in array integer: p1,
+                         in array integer: p2,
+                         in integer: inv2, in integer: modulus) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: aMax is 0;
+    var integer: ca is 0;
+    var integer: cb is 0;
+    var integer: mult is 0;
+    var integer: sign is 1;
+    var integer: coeff is 0;
+    var integer: alpha is 0;
+    var integer: beta is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: value is 0;
+  begin
+    aMax := b - 1;
+    for ca range 0 to 2 do
+      mult := C2[ca + 1];
+      for cb range 0 to 1 do
+        if (ca + cb) mod 2 = 0 then
+          sign := 1;
+        else
+          sign := -1;
+        end if;
+        coeff := sign * mult;
+        alpha := p - ca;
+        beta := (q - cb) * b - s;
+        if alpha = 0 then
+          if beta >= 0 then
+            value := sumFLinear(alpha, beta, 1, aMax, p0, p1, p2, inv2, modulus);
+            total := (total + coeff * value) mod modulus;
+          end if;
+        elsif alpha > 0 then
+          l := 1;
+          if ceilDivPos(-beta, alpha) > l then
+            l := ceilDivPos(-beta, alpha);
+          end if;
+          r := aMax;
+          if l <= r then
+            value := sumFLinear(alpha, beta, l, r, p0, p1, p2, inv2, modulus);
+            total := (total + coeff * value) mod modulus;
+          end if;
+        else
+          r := aMax;
+          if floorDiv(beta, -alpha) < r then
+            r := floorDiv(beta, -alpha);
+          end if;
+          l := 1;
+          if r >= l then
+            value := sumFLinear(alpha, beta, l, r, p0, p1, p2, inv2, modulus);
+            total := (total + coeff * value) mod modulus;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+(* For fixed u (b = m - u) and fractional sum s, base[r+1] collects the
+   weighted base counts with r negative stacks. *)
+const func array integer: baseWeighted (in integer: b, in integer: s,
+                                        in array integer: pow2,
+                                        in array integer: p0,
+                                        in array integer: p1,
+                                        in array integer: p2,
+                                        in integer: inv2,
+                                        in integer: modulus) is func
+  result
+    var array integer: base is 4 times 0;
+  local
+    var array array integer: gMat is 3 times 2 times 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: nb is 0;
+    var integer: ra is 0;
+    var integer: multSign is 0;
+    var integer: acc is 0;
+  begin
+    for p range 0 to 2 do
+      for q range 0 to 1 do
+        gMat[p + 1][q + 1] := gPQ(b, s, p, q, p0, p1, p2, inv2, modulus);
+      end for;
+    end for;
+    for r range 0 to 3 do
+      acc := 0;
+      for nb range 0 to 1 do
+        ra := r - nb;
+        if ra >= 0 and ra <= 2 then
+          multSign := 3 * C2[ra + 1];
+          acc := (acc + multSign * gMat[ra + 1][nb + 1]) mod modulus;
+        end if;
+      end for;
+      base[r + 1] := (acc * pow2[b]) mod modulus;
+    end for;
+  end func;
+
+const func integer: gMod (in integer: m, in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: inv2 is 0;
+    var array integer: pow2 is 0 times 0;
+    var array integer: invpow2 is 0 times 0;
+    var array integer: p0 is 0 times 0;
+    var array integer: p1 is 0 times 0;
+    var array integer: p2 is 0 times 0;
+    var integer: i is 0;
+    var integer: a is 0;
+    var integer: w is 0;
+    var integer: case0 is 0;
+    var integer: case2 is 0;
+    var integer: case3 is 0;
+    var integer: t is 0;
+    var integer: n is 0;
+    var integer: term is 0;
+    var integer: u is 0;
+    var integer: b is 0;
+    var array integer: baseS1 is 0 times 0;
+    var array integer: baseS2 is 0 times 0;
+    var array integer: base is 0 times 0;
+    var integer: s is 0;
+    var integer: f is 0;
+    var integer: r is 0;
+    var integer: wTarget is 0;
+    var integer: num is 0;
+    var integer: cVal is 0;
+    var integer: numeratorHigh is 0;
+    var array integer: cur0 is 0 times 0;
+    var array integer: cur1 is 0 times 0;
+    var array integer: nxt0 is 0 times 0;
+    var array integer: nxt1 is 0 times 0;
+    var integer: c is 0;
+  begin
+    inv2 := modInverse(2, modulus);
+
+    pow2 := m times 0;
+    pow2[1] := 1;
+    for i range 2 to m do
+      pow2[i] := (pow2[i - 1] * 2) mod modulus;
+    end for;
+
+    invpow2 := m times 0;
+    invpow2[1] := inv2;
+    for i range 2 to m do
+      invpow2[i] := (invpow2[i - 1] * inv2) mod modulus;
+    end for;
+
+    p0 := m times 0;
+    p1 := m times 0;
+    p2 := m times 0;
+    w := invpow2[1];
+    p0[1] := w;
+    p1[1] := w;
+    p2[1] := w;
+    for a range 2 to m do
+      w := invpow2[a];
+      p0[a] := (p0[a - 1] + w) mod modulus;
+      p1[a] := (p1[a - 1] + a * w) mod modulus;
+      p2[a] := (p2[a - 1] + (a * a) * w) mod modulus;
+    end for;
+
+    (* Case 0: three monochrome stacks. *)
+    case0 := (3 * m * (m - 1)) mod modulus;
+
+    (* Case 2: two mixed stacks and one monochrome stack. *)
+    case2 := 0;
+    for t range 1 to m - 1 do
+      n := m - t;
+      term := (pow2[t] * n * (n - 1)) mod modulus;
+      case2 := (case2 + term) mod modulus;
+    end for;
+    case2 := (case2 * 6) mod modulus;
+
+    (* Case 3: three mixed stacks. *)
+    case3 := 0;
+    cur0 := [] (1);
+    cur1 := [] (1);
+    for u range 1 to m - 2 do
+      b := m - u;
+      baseS1 := baseWeighted(b, 1, pow2, p0, p1, p2, inv2, modulus);
+      baseS2 := baseWeighted(b, 2, pow2, p0, p1, p2, inv2, modulus);
+      for s range 1 to 2 do
+        f := s - 1;
+        if s = 1 then
+          base := baseS1;
+        else
+          base := baseS2;
+        end if;
+        for r range 1 to 3 do
+          wTarget := s - r;
+          num := wTarget + u + 1 - 4 * f;
+          if num mod 2 = 0 then
+            cVal := num div 2;
+            if cVal >= 0 and cVal <= u - 1 then
+              if f = 0 then
+                numeratorHigh := cur0[cVal + 1];
+              else
+                numeratorHigh := cur1[cVal + 1];
+              end if;
+              case3 := (case3 + numeratorHigh * base[r + 1]) mod modulus;
+            end if;
+          end if;
+        end for;
+      end for;
+      (* Update the carry DP to u + 1. *)
+      nxt0 := (u + 1) times 0;
+      nxt1 := (u + 1) times 0;
+      nxt0[1] := (3 * cur0[1]) mod modulus;
+      nxt1[1] := cur0[1] mod modulus;
+      for c range 1 to u - 1 do
+        nxt0[c + 1] := (3 * cur0[c + 1] + cur1[c]) mod modulus;
+        nxt1[c + 1] := (cur0[c + 1] + 3 * cur1[c]) mod modulus;
+      end for;
+      nxt0[u + 1] := cur1[u] mod modulus;
+      nxt1[u + 1] := (3 * cur1[u]) mod modulus;
+      cur0 := nxt0;
+      cur1 := nxt1;
+    end for;
+
+    answer := (case0 + case2 + case3) mod modulus;
+  end func;
+
+const proc: main is func
+  begin
+    check(gExact(2) = 6, "G(2) = 6");
+    check(gExact(5) = 348, "G(5) = 348");
+    check(gExact(20) = 125825982708, "G(20)");
+    check(gMod(9898, 989898989) = 670785433, "problem 895");
+    finishTests("problem_895");
+  end func;

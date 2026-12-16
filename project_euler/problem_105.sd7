@@ -1,0 +1,172 @@
+(********************************************************************)
+(*  Problem 105: Special subset sums: testing                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "osfiles.s7i";
+  include "test.s7i";
+
+const func boolean: satisfiesRule2 (in array integer: values) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var array integer: nums is 0 times 0;
+    var array integer: prefix is 0 times 0;
+    var array integer: suffix is 0 times 0;
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: k is 0;
+  begin
+    nums := sort(values);
+    n := length(nums);
+    prefix := n times 0;
+    prefix[1] := nums[1];
+    for i range 2 to n do
+      prefix[i] := prefix[i - 1] + nums[i];
+    end for;
+    suffix := n times 0;
+    suffix[n] := nums[n];
+    for i range n - 1 downto 1 do
+      suffix[i] := suffix[i + 1] + nums[i];
+    end for;
+    for k range 1 to n - 1 do
+      if prefix[k + 1] <= suffix[n - k + 1] then
+        ok := FALSE;
+      end if;
+    end for;
+  end func;
+
+const func boolean: masksDisjoint (in integer: mask1, in integer: mask2,
+    in integer: n) is func
+  result
+    var boolean: disjoint is TRUE;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: i is 0;
+  begin
+    a := mask1;
+    b := mask2;
+    for i range 1 to n do
+      if a mod 2 = 1 and b mod 2 = 1 then
+        disjoint := FALSE;
+      end if;
+      a := a div 2;
+      b := b div 2;
+    end for;
+  end func;
+
+const func boolean: satisfiesRule1 (in array integer: values) is func
+  result
+    var boolean: ok is TRUE;
+  local
+    var array integer: nums is 0 times 0;
+    var integer: n is 0;
+    var integer: limit is 0;
+    var array integer: keys is 0 times 0;
+    var integer: mask is 0;
+    var integer: total is 0;
+    var integer: i is 0;
+    var integer: startIdx is 0;
+    var integer: endIdx is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: sumValue is 0;
+  begin
+    nums := sort(values);
+    n := length(nums);
+    limit := 1 << n;
+    keys := (limit - 1) times 0;
+    for mask range 1 to limit - 1 do
+      total := 0;
+      for i range 1 to n do
+        if (mask >> (i - 1)) mod 2 = 1 then
+          total +:= nums[i];
+        end if;
+      end for;
+      keys[mask] := total * 1000000 + mask;
+    end for;
+    keys := sort(keys);
+    startIdx := 1;
+    while startIdx <= limit - 1 and ok do
+      sumValue := keys[startIdx] div 1000000;
+      endIdx := startIdx;
+      while endIdx < limit - 1 and
+          keys[endIdx + 1] div 1000000 = sumValue do
+        incr(endIdx);
+      end while;
+      for p range startIdx to endIdx - 1 do
+        for q range p + 1 to endIdx do
+          if masksDisjoint(keys[p] mod 1000000,
+                           keys[q] mod 1000000, n) then
+            ok := FALSE;
+          end if;
+        end for;
+      end for;
+      startIdx := endIdx + 1;
+    end while;
+  end func;
+
+const func boolean: isSpecialSumSet (in array integer: values) is func
+  result
+    var boolean: special is FALSE;
+  begin
+    if satisfiesRule2(values) then
+      special := satisfiesRule1(values);
+    end if;
+  end func;
+
+const func array integer: parseInts (in string: line) is func
+  result
+    var array integer: nums is 0 times 0;
+  local
+    var array string: parts is 0 times "";
+    var integer: i is 0;
+  begin
+    parts := split(line, ",");
+    for i range 1 to length(parts) do
+      nums &:= integer(trim(parts[i]));
+    end for;
+  end func;
+
+const func integer: sumOf (in array integer: values) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to length(values) do
+      total +:= values[i];
+    end for;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var file: inputFile is STD_NULL;
+    var string: line is "";
+    var array integer: nums is 0 times 0;
+  begin
+    inputFile := open("data/0105_sets.txt", "r");
+    while not eof(inputFile) do
+      line := trim(getln(inputFile));
+      if length(line) > 0 then
+        nums := parseInts(line);
+        if isSpecialSumSet(nums) then
+          answer +:= sumOf(nums);
+        end if;
+      end if;
+    end while;
+    close(inputFile);
+  end func;
+
+const proc: main is func
+  begin
+    check(not isSpecialSumSet([](81, 88, 75, 42, 87, 84, 86, 65)),
+          "example set 1 is not special");
+    check(isSpecialSumSet([](157, 150, 164, 119, 79, 159, 161, 139, 158)),
+          "example set 2 is special");
+    check(solve = 73702, "problem 105");
+    finishTests("problem_105");
+  end func;

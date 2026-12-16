@@ -1,0 +1,618 @@
+(********************************************************************)
+(*  Squares on the Line                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_644      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const float: SQRT2 is sqrt(2.0);
+const float: EPS is 1.0e-12;
+
+const type: eventType is new struct
+    var float: pos is 0.0;
+    var integer: delta is 0;
+  end struct;
+
+const func integer: compare (in eventType: a, in eventType: b) is func
+  result
+    var integer: r is 0;
+  begin
+    if a.pos < b.pos then
+      r := -1;
+    elsif a.pos > b.pos then
+      r := 1;
+    end if;
+  end func;
+
+const type: valSlope is new struct
+    var float: wv is 0.0;
+    var float: ws is 0.0;
+  end struct;
+
+var array float: ring is 0 times 0.0;
+var integer: ringCount is 0;
+var array float: starts is 0 times 0.0;
+var array float: ends is 0 times 0.0;
+var array integer: grundy is 0 times 0;
+var integer: intervalCount is 0;
+var array float: segStarts is 0 times 0.0;
+var array float: segEnds is 0 times 0.0;
+var array float: segSlopes is 0 times 0.0;
+var array float: segVals is 0 times 0.0;
+var integer: segCount is 0;
+var array eventType: events is 1024 times eventType.value;
+var integer: eventCount is 0;
+var array float: pointBuf is 0 times 0.0;
+
+const func integer: xorInt (in integer: x, in integer: y) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: xr is 0;
+    var integer: yr is 0;
+    var integer: place is 1;
+  begin
+    xr := x;
+    yr := y;
+    while xr > 0 or yr > 0 do
+      if (xr mod 2) <> (yr mod 2) then
+        r +:= place;
+      end if;
+      xr := xr div 2;
+      yr := yr div 2;
+      place *:= 2;
+    end while;
+  end func;
+
+(*  All numbers a + b*sqrt(2) up to maxL, sorted and deduplicated.  *)
+const func array float: generateRing (in float: maxL) is func
+  result
+    var array float: ringVals is 0 times 0.0;
+  local
+    var array float: ringBuf is 200000 times 0.0;
+    var integer: count is 0;
+    var integer: maxB is 0;
+    var integer: maxA is 0;
+    var integer: b is 0;
+    var integer: a is 0;
+    var float: base is 0.0;
+    var integer: unique is 0;
+  begin
+    ringBuf[1] := 0.0;
+    count := 1;
+    maxB := trunc(maxL / SQRT2) + 1;
+    for b range 0 to maxB do
+      base := flt(b) * SQRT2;
+      maxA := trunc(maxL - base + 1.0e-12);
+      for a range 0 to maxA do
+        incr(count);
+        ringBuf[count] := flt(a) + base;
+      end for;
+    end for;
+    ringBuf := sort(ringBuf[1 .. count]);
+    unique := 1;
+    for a range 2 to count do
+      if ringBuf[a] <> ringBuf[unique] then
+        incr(unique);
+        ringBuf[unique] := ringBuf[a];
+      end if;
+    end for;
+    ringVals := ringBuf[1 .. unique];
+  end func;
+
+(*  Number of intervals whose start is <= x.  *)
+const func integer: upperIndex (in float: x) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := intervalCount + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if starts[mid] <= x then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    count := lo - 1;
+  end func;
+
+const proc: computeGrundyIntervals (in float: maxL) is func
+  local
+    var integer: idx is 0;
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var float: bigL is 0.0;
+    var integer: maxG is 0;
+    var array boolean: moves is 4096 times FALSE;
+    var integer: which is 0;
+    var float: x is 0.0;
+    var float: sVal is 0.0;
+    var integer: uIdx is 0;
+    var integer: tIdx is 0;
+    var float: tStart is 0.0;
+    var float: tEnd is 0.0;
+    var float: uStart is 0.0;
+    var float: uEnd is 0.0;
+    var float: leftBound is 0.0;
+    var float: rightBound is 0.0;
+    var integer: g is 0;
+    var integer: i is 0;
+  begin
+    intervalCount := 0;
+    maxG := 0;
+    for idx range 1 to ringCount - 1 do
+      a := ring[idx];
+      b := ring[idx + 1];
+      bigL := (a + b) * 0.5;
+      for i range 1 to maxG + 1 do
+        moves[i] := FALSE;
+      end for;
+      for which range 1 to 2 do
+        if which = 1 then
+          x := 1.0;
+        else
+          x := SQRT2;
+        end if;
+        if bigL >= x and intervalCount > 0 then
+          sVal := bigL - x;
+          uIdx := upperIndex(sVal);
+          tIdx := 1;
+          while tIdx <= uIdx do
+            tStart := starts[tIdx];
+            if tStart >= sVal then
+              tIdx := uIdx + 1;
+            else
+              tEnd := ends[tIdx];
+              if tEnd > sVal then
+                tEnd := sVal;
+              end if;
+              uStart := starts[uIdx];
+              uEnd := ends[uIdx];
+              if uEnd > sVal then
+                uEnd := sVal;
+              end if;
+              leftBound := sVal - uEnd;
+              if tStart > leftBound then
+                leftBound := tStart;
+              end if;
+              rightBound := sVal - uStart;
+              if tEnd < rightBound then
+                rightBound := tEnd;
+              end if;
+              if leftBound < rightBound then
+                g := xorInt(grundy[tIdx], grundy[uIdx]);
+                moves[g + 1] := TRUE;
+                if g > maxG then
+                  maxG := g;
+                end if;
+              end if;
+              if tEnd < sVal - uStart then
+                incr(tIdx);
+              else
+                decr(uIdx);
+              end if;
+            end if;
+          end while;
+        end if;
+      end for;
+      g := 0;
+      while g <= maxG and moves[g + 1] do
+        incr(g);
+      end while;
+      if intervalCount > 0 and grundy[intervalCount] = g and
+         abs(ends[intervalCount] - a) < EPS then
+        ends[intervalCount] := b;
+      else
+        incr(intervalCount);
+        starts[intervalCount] := a;
+        ends[intervalCount] := b;
+        grundy[intervalCount] := g;
+      end if;
+    end for;
+  end func;
+
+const proc: addEvent (in float: pos, in integer: delta) is func
+  begin
+    if eventCount >= length(events) then
+      events &:= events;
+    end if;
+    incr(eventCount);
+    events[eventCount].pos := pos;
+    events[eventCount].delta := delta;
+  end func;
+
+const proc: buildWSegments (in float: maxS) is func
+  local
+    var integer: maxG is 0;
+    var integer: g is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: m is 0;
+    var array float: gStarts is 200000 times 0.0;
+    var array float: gEnds is 200000 times 0.0;
+    var float: a1 is 0.0;
+    var float: b1 is 0.0;
+    var float: a2 is 0.0;
+    var float: b2 is 0.0;
+    var integer: w is 0;
+    var float: p0 is 0.0;
+    var float: p1 is 0.0;
+    var float: p2 is 0.0;
+    var float: p3 is 0.0;
+    var float: q1 is 0.0;
+    var float: q2 is 0.0;
+    var boolean: stopJ is FALSE;
+    var array float: mergedPos is 0 times 0.0;
+    var array integer: mergedDelta is 0 times 0;
+    var integer: mergedCount is 0;
+    var float: curPos is 0.0;
+    var integer: curDelta is 0;
+    var float: segSlope is 0.0;
+    var float: segVal is 0.0;
+    var float: prev is 0.0;
+    var float: pos is 0.0;
+    var integer: delta is 0;
+    var boolean: stopSeg is FALSE;
+  begin
+    maxG := 0;
+    for i range 1 to intervalCount do
+      if grundy[i] > maxG then
+        maxG := grundy[i];
+      end if;
+    end for;
+    eventCount := 0;
+    for g range 0 to maxG do
+      m := 0;
+      for i range 1 to intervalCount do
+        if grundy[i] = g then
+          incr(m);
+          gStarts[m] := starts[i];
+          gEnds[m] := ends[i];
+        end if;
+      end for;
+      for i range 1 to m do
+        a1 := gStarts[i];
+        b1 := gEnds[i];
+        j := i;
+        stopJ := FALSE;
+        while j <= m and not stopJ do
+          a2 := gStarts[j];
+          b2 := gEnds[j];
+          if i = j then
+            w := 1;
+          else
+            w := 2;
+          end if;
+          p0 := a1 + a2;
+          p1 := a1 + b2;
+          p2 := b1 + a2;
+          p3 := b1 + b2;
+          if p0 > maxS + EPS then
+            stopJ := TRUE;
+          else
+            if p3 >= 0.0 then
+              if p0 < 0.0 then
+                p0 := 0.0;
+              end if;
+              if p3 > maxS then
+                p3 := maxS;
+              end if;
+              if p1 < p2 then
+                q1 := p1;
+                q2 := p2;
+              else
+                q1 := p2;
+                q2 := p1;
+              end if;
+              addEvent(p0, w);
+              addEvent(q1, -w);
+              addEvent(q2, -w);
+              addEvent(p3, w);
+            end if;
+            incr(j);
+          end if;
+        end while;
+      end for;
+    end for;
+
+    events := sort(events[1 .. eventCount]);
+    mergedPos := eventCount times 0.0;
+    mergedDelta := eventCount times 0;
+    mergedCount := 0;
+    curPos := events[1].pos;
+    curDelta := events[1].delta;
+    for i range 2 to eventCount do
+      if abs(events[i].pos - curPos) < EPS then
+        curDelta +:= events[i].delta;
+      else
+        incr(mergedCount);
+        mergedPos[mergedCount] := curPos;
+        mergedDelta[mergedCount] := curDelta;
+        curPos := events[i].pos;
+        curDelta := events[i].delta;
+      end if;
+    end for;
+    incr(mergedCount);
+    mergedPos[mergedCount] := curPos;
+    mergedDelta[mergedCount] := curDelta;
+
+    segStarts := (mergedCount + 1) times 0.0;
+    segEnds := (mergedCount + 1) times 0.0;
+    segSlopes := (mergedCount + 1) times 0.0;
+    segVals := (mergedCount + 1) times 0.0;
+    segSlope := 0.0;
+    segVal := 0.0;
+    prev := 0.0;
+    segCount := 0;
+    i := 1;
+    stopSeg := FALSE;
+    while i <= mergedCount and not stopSeg do
+      pos := mergedPos[i];
+      delta := mergedDelta[i];
+      if pos > maxS then
+        stopSeg := TRUE;
+      else
+        if pos > prev then
+          incr(segCount);
+          segStarts[segCount] := prev;
+          segEnds[segCount] := pos;
+          segSlopes[segCount] := segSlope;
+          segVals[segCount] := segVal;
+          segVal +:= segSlope * (pos - prev);
+          prev := pos;
+        end if;
+        segSlope +:= flt(delta);
+        incr(i);
+      end if;
+    end while;
+    if prev < maxS then
+      incr(segCount);
+      segStarts[segCount] := prev;
+      segEnds[segCount] := maxS;
+      segSlopes[segCount] := segSlope;
+      segVals[segCount] := segVal;
+    end if;
+  end func;
+
+const func valSlope: wValue (in float: x) is func
+  result
+    var valSlope: res is valSlope.value;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    lo := 1;
+    hi := segCount + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if segEnds[mid] <= x then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    if lo <= segCount then
+      res.wv := segVals[lo] + segSlopes[lo] * (x - segStarts[lo]);
+      res.ws := segSlopes[lo];
+    else
+      res.wv := 0.0;
+      res.ws := 0.0;
+    end if;
+  end func;
+
+const func float: eValue (in float: bigL) is func
+  result
+    var float: e is 0.0;
+  local
+    var float: w1 is 0.0;
+    var float: w2 is 0.0;
+  begin
+    w1 := wValue(bigL - 1.0).wv;
+    w2 := wValue(bigL - SQRT2).wv;
+    e := 0.5 * bigL * (w1 / (bigL - 1.0) + w2 / (bigL - SQRT2));
+  end func;
+
+const func float: termDeriv (in float: m, in float: b0, in float: c,
+                             in float: bigL) is func
+  result
+    var float: r is 0.0;
+  begin
+    r := (m * bigL * bigL - 2.0 * m * c * bigL - b0 * c) /
+         ((bigL - c) * (bigL - c));
+  end func;
+
+const func float: eLocal (in float: m1, in float: b1, in float: m2,
+                          in float: b2, in float: bigL) is func
+  result
+    var float: e is 0.0;
+  begin
+    e := 0.5 * bigL * ((m1 * bigL + b1) / (bigL - 1.0) +
+                      (m2 * bigL + b2) / (bigL - SQRT2));
+  end func;
+
+const func float: deLocal (in float: m1, in float: b1, in float: m2,
+                           in float: b2, in float: bigL) is func
+  result
+    var float: d is 0.0;
+  begin
+    d := 0.5 * (termDeriv(m1, b1, 1.0, bigL) + termDeriv(m2, b2, SQRT2, bigL));
+  end func;
+
+const func float: bisect (in float: m1, in float: b1, in float: m2,
+                          in float: b2, in float: loInit, in float: hiInit,
+                          in float: dloInit) is func
+  result
+    var float: root is 0.0;
+  local
+    var float: lo is 0.0;
+    var float: hi is 0.0;
+    var float: dlo is 0.0;
+    var float: m is 0.0;
+    var float: dm is 0.0;
+    var integer: iter is 0;
+    var boolean: done is FALSE;
+  begin
+    lo := loInit;
+    hi := hiInit;
+    dlo := dloInit;
+    while not done and iter < 60 do
+      m := (lo + hi) * 0.5;
+      dm := deLocal(m1, b1, m2, b2, m);
+      if dm = 0.0 then
+        root := m;
+        done := TRUE;
+      elsif dm * dlo > 0.0 then
+        lo := m;
+        dlo := dm;
+      else
+        hi := m;
+      end if;
+      incr(iter);
+    end while;
+    if not done then
+      root := (lo + hi) * 0.5;
+    end if;
+  end func;
+
+const func float: fValue (in float: a, in float: b) is func
+  result
+    var float: best is -1.0;
+  local
+    var integer: pointCount is 0;
+    var integer: i is 0;
+    var integer: k is 0;
+    var float: v is 0.0;
+    var float: l0 is 0.0;
+    var float: l1 is 0.0;
+    var float: mid is 0.0;
+    var valSlope: ws1 is valSlope.value;
+    var valSlope: ws2 is valSlope.value;
+    var float: m1 is 0.0;
+    var float: m2 is 0.0;
+    var float: b1 is 0.0;
+    var float: b2 is 0.0;
+    var float: leftBound is 0.0;
+    var float: rightBound is 0.0;
+    var float: dl is 0.0;
+    var float: dm is 0.0;
+    var float: dr is 0.0;
+    var float: root is 0.0;
+    var float: curVal is 0.0;
+    var integer: unique is 0;
+  begin
+    pointBuf := (4 * segCount + 2) times 0.0;
+    incr(pointCount);
+    pointBuf[pointCount] := a;
+    incr(pointCount);
+    pointBuf[pointCount] := b;
+    for i range 1 to segCount do
+      v := segStarts[i] + 1.0;
+      if a < v and v < b then
+        incr(pointCount);
+        pointBuf[pointCount] := v;
+      end if;
+      v := segStarts[i] + SQRT2;
+      if a < v and v < b then
+        incr(pointCount);
+        pointBuf[pointCount] := v;
+      end if;
+    end for;
+    for i range 1 to segCount do
+      v := segEnds[i] + 1.0;
+      if a < v and v < b then
+        incr(pointCount);
+        pointBuf[pointCount] := v;
+      end if;
+      v := segEnds[i] + SQRT2;
+      if a < v and v < b then
+        incr(pointCount);
+        pointBuf[pointCount] := v;
+      end if;
+    end for;
+    pointBuf := sort(pointBuf[1 .. pointCount]);
+    unique := 1;
+    for i range 2 to pointCount do
+      if pointBuf[i] <> pointBuf[unique] then
+        incr(unique);
+        pointBuf[unique] := pointBuf[i];
+      end if;
+    end for;
+    pointCount := unique;
+    best := -1.0;
+    for i range 1 to pointCount - 1 do
+      l0 := pointBuf[i];
+      l1 := pointBuf[i + 1];
+      if l1 - l0 >= 1.0e-12 then
+        mid := (l0 + l1) * 0.5;
+        ws1 := wValue(mid - 1.0);
+        ws2 := wValue(mid - SQRT2);
+        m1 := ws1.ws;
+        m2 := ws2.ws;
+        b1 := ws1.wv - m1 * mid;
+        b2 := ws2.wv - m2 * mid;
+        for k range 1 to 3 do
+          if k = 1 then
+            v := l0;
+          elsif k = 2 then
+            v := mid;
+          else
+            v := l1;
+          end if;
+          curVal := eLocal(m1, b1, m2, b2, v);
+          if curVal > best then
+            best := curVal;
+          end if;
+        end for;
+        leftBound := l0 + 1.0e-10;
+        rightBound := l1 - 1.0e-10;
+        if leftBound < rightBound then
+          dl := deLocal(m1, b1, m2, b2, leftBound);
+          dm := deLocal(m1, b1, m2, b2, mid);
+          dr := deLocal(m1, b1, m2, b2, rightBound);
+          if dl * dm < 0.0 then
+            root := bisect(m1, b1, m2, b2, leftBound, mid, dl);
+            curVal := eLocal(m1, b1, m2, b2, root);
+            if curVal > best then
+              best := curVal;
+            end if;
+          end if;
+          if dm * dr < 0.0 then
+            root := bisect(m1, b1, m2, b2, mid, rightBound, dm);
+            curVal := eLocal(m1, b1, m2, b2, root);
+            if curVal > best then
+              best := curVal;
+            end if;
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var float: maxL is 500.0;
+  begin
+    ring := generateRing(maxL);
+    ringCount := length(ring);
+    starts := ringCount times 0.0;
+    ends := ringCount times 0.0;
+    grundy := ringCount times 0;
+    computeGrundyIntervals(maxL);
+    buildWSegments(maxL);
+    check((eValue(2.0) digits 8) = "2.00000000", "e(2) = 2");
+    check((eValue(4.0) digits 8) = "1.11974851", "e(4) = 1.11974851");
+    check((fValue(2.0, 10.0) digits 8) = "2.61969775", "f(2, 10)");
+    check((fValue(10.0, 20.0) digits 8) = "5.99374121", "f(10, 20)");
+    check((fValue(200.0, 500.0) digits 8) = "20.11208767", "problem 644");
+    finishTests("problem_644");
+  end func;

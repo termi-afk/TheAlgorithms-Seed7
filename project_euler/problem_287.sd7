@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Quadtree Encoding (a Simple Compression Algorithm)               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_287      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: imageMiddle is 0;
+var integer: imageThreshold is 0;
+
+const func boolean: isBlack (in integer: x, in integer: y) is func
+  result
+    var boolean: black is FALSE;
+  local
+    var integer: dx is 0;
+    var integer: dy is 0;
+  begin
+    dx := x - imageMiddle;
+    dy := y - imageMiddle;
+    black := dx * dx + dy * dy <= imageThreshold;
+  end func;
+
+const func integer: encode (in integer: fromX, in integer: fromY,
+                            in integer: toX, in integer: toY,
+                            in boolean: isFirst) is func
+  result
+    var integer: code is 0;
+  local
+    var boolean: a is FALSE;
+    var boolean: b is FALSE;
+    var boolean: c is FALSE;
+    var boolean: d is FALSE;
+    var integer: half is 0;
+  begin
+    if fromX = toX then
+      code := 2;
+    else
+      a := isBlack(fromX, fromY);
+      b := isBlack(toX, fromY);
+      c := isBlack(toX, toY);
+      d := isBlack(fromX, toY);
+      if a = b and b = c and c = d and not isFirst then
+        code := 2;
+      elsif fromX + 1 = toX then
+        code := 1 + 4 * 2;
+      else
+        half := (toX - fromX + 1) div 2;
+        code := encode(fromX, fromY + half, toX - half, toY, FALSE) +
+            encode(fromX + half, fromY + half, toX, toY, FALSE) +
+            encode(fromX, fromY, toX - half, toY - half, FALSE) +
+            encode(fromX + half, fromY, toX, toY - half, FALSE) + 1;
+      end if;
+    end if;
+  end func;
+
+const func integer: solve (in integer: shift) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: size is 0;
+  begin
+    size := 1 << shift;
+    imageMiddle := size >> 1;
+    imageThreshold := imageMiddle * imageMiddle;
+    answer := encode(0, 0, size - 1, size - 1, TRUE);
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(24) = 313135496, "problem 287");
+    finishTests("problem_287");
+  end func;

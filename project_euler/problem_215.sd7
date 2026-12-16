@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Crack-free Walls                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_215      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const proc: generateRows (inout array integer: row, in integer: maxWidth,
+    inout array array integer: allRows) is func
+  local
+    var integer: width is 0;
+    var integer: last is 0;
+  begin
+    if length(row) = 0 then
+      width := 0;
+    else
+      width := row[length(row)];
+    end if;
+    if width + 2 = maxWidth or width + 3 = maxWidth then
+      allRows &:= row;
+    elsif width + 1 <> maxWidth then
+      row &:= width + 2;
+      generateRows(row, maxWidth, allRows);
+      last := length(row);
+      row[last] := width + 3;
+      generateRows(row, maxWidth, allRows);
+      if last > 1 then
+        row := row[.. last - 1];
+      else
+        row := 0 times 0;
+      end if;
+    end if;
+  end func;
+
+const func boolean: rowsCompatible (in array integer: firstRow,
+    in array integer: secondRow) is func
+  result
+    var boolean: compatible is TRUE;
+  local
+    var integer: firstIndex is 1;
+    var integer: secondIndex is 1;
+  begin
+    while compatible and firstIndex <= length(firstRow) and
+        secondIndex <= length(secondRow) do
+      if firstRow[firstIndex] < secondRow[secondIndex] then
+        incr(firstIndex);
+      elsif secondRow[secondIndex] < firstRow[firstIndex] then
+        incr(secondIndex);
+      else
+        compatible := FALSE;
+      end if;
+    end while;
+  end func;
+
+const func integer: solve (in integer: width, in integer: height) is func
+  result
+    var integer: total is 0;
+  local
+    var array array integer: allRows is 0 times (0 times 0);
+    var array array integer: compatible is 0 times (0 times 0);
+    var array integer: emptyRow is 0 times 0;
+    var array integer: current is 0 times 0;
+    var array integer: following is 0 times 0;
+    var integer: rowCount is 0;
+    var integer: row is 1;
+    var integer: other is 1;
+    var integer: layer is 1;
+    var integer: index is 1;
+    var integer: nextRow is 0;
+  begin
+    generateRows(emptyRow, width, allRows);
+    rowCount := length(allRows);
+    compatible := rowCount times (0 times 0);
+    for row range 1 to rowCount do
+      for other range row + 1 to rowCount do
+        if rowsCompatible(allRows[row], allRows[other]) then
+          compatible[row] &:= other;
+          compatible[other] &:= row;
+        end if;
+      end for;
+    end for;
+
+    current := rowCount times 1;
+    for layer range 2 to height do
+      following := rowCount times 0;
+      for row range 1 to rowCount do
+        for index range 1 to length(compatible[row]) do
+          nextRow := compatible[row][index];
+          following[row] +:= current[nextRow];
+        end for;
+      end for;
+      current := following;
+    end for;
+
+    for row range 1 to rowCount do
+      total +:= current[row];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(9, 3) = 8, "example 9x3 wall");
+    check(solve(32, 10) = 806844323190414, "problem 215");
+    finishTests("problem_215");
+  end func;

@@ -1,0 +1,349 @@
+(********************************************************************)
+(*  SET                                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_818      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: POINTS is 81;
+
+var array integer: digits0 is POINTS times 0;
+var array integer: digits1 is POINTS times 0;
+var array integer: digits2 is POINTS times 0;
+var array integer: digits3 is POINTS times 0;
+var array integer: negOf is POINTS times 0;
+var array integer: dirIndex is POINTS times -1;
+var integer: dirTotal is 0;
+
+var array integer: segA is 1080 times 0;
+var array integer: segB is 1080 times 0;
+var array integer: segC is 1080 times 0;
+var array integer: lineDir is 1080 times 0;
+var integer: lineTotal is 0;
+
+var array integer: repPt is 24 times 0;
+var array integer: repLen is 4 times 0;
+var array integer: classCount is 4 times 0;
+var array boolean: repFound is 4 times FALSE;
+var array array boolean: inRep is 4 times 81 times FALSE;
+var array integer: aiCounts is 0 times 0;
+var array integer: distCount is 0 times 0;
+var array integer: akValues is 13 times 0;
+
+(*  Pack the four base-3 digits of a vector into a key 0..80. *)
+const func integer: vecKey (in integer: v0, in integer: v1,
+                            in integer: v2, in integer: v3) is func
+  result
+    var integer: keyVal is 0;
+  begin
+    keyVal := v0 + 3 * v1 + 9 * v2 + 27 * v3;
+  end func;
+
+const proc: buildDigits is func
+  local
+    var integer: pid is 0;
+    var integer: x is 0;
+    var integer: keyVal is 0;
+    var integer: canon is 0;
+  begin
+    for pid range 1 to POINTS do
+      x := pid - 1;
+      digits0[pid] := x mod 3;
+      x := x div 3;
+      digits1[pid] := x mod 3;
+      x := x div 3;
+      digits2[pid] := x mod 3;
+      x := x div 3;
+      digits3[pid] := x mod 3;
+    end for;
+    for keyVal range 0 to 80 do
+      negOf[keyVal + 1] := vecKey((2 * (keyVal mod 3)) mod 3,
+                                  (2 * ((keyVal div 3) mod 3)) mod 3,
+                                  (2 * ((keyVal div 9) mod 3)) mod 3,
+                                  (2 * ((keyVal div 27) mod 3)) mod 3);
+    end for;
+    dirTotal := 0;
+    for keyVal range 1 to 80 do
+      canon := keyVal;
+      if negOf[canon + 1] < canon then
+        canon := negOf[canon + 1];
+      end if;
+      if dirIndex[canon + 1] = -1 then
+        incr(dirTotal);
+        dirIndex[canon + 1] := dirTotal;
+      end if;
+    end for;
+  end func;
+
+(*  Third point of the affine line through i and j (all ids 1-based). *)
+const func integer: thirdPoint (in integer: i, in integer: j) is func
+  result
+    var integer: pid is 0;
+  local
+    var integer: k0 is 0;
+    var integer: k1 is 0;
+    var integer: k2 is 0;
+    var integer: k3 is 0;
+  begin
+    k0 := (3 - (digits0[i] + digits0[j]) mod 3) mod 3;
+    k1 := (3 - (digits1[i] + digits1[j]) mod 3) mod 3;
+    k2 := (3 - (digits2[i] + digits2[j]) mod 3) mod 3;
+    k3 := (3 - (digits3[i] + digits3[j]) mod 3) mod 3;
+    pid := k0 + 3 * k1 + 9 * k2 + 27 * k3 + 1;
+  end func;
+
+const proc: buildLines is func
+  local
+    var array integer: tripleKey is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: t is 0;
+    var integer: idx is 0;
+    var integer: lastKey is -1;
+    var integer: keyVal is 0;
+    var integer: canon is 0;
+  begin
+    for i range 1 to POINTS do
+      for j range i + 1 to POINTS do
+        k := thirdPoint(i, j);
+        a := i;
+        b := j;
+        c := k;
+        if a > b then
+          t := a; a := b; b := t;
+        end if;
+        if b > c then
+          t := b; b := c; c := t;
+        end if;
+        if a > b then
+          t := a; a := b; b := t;
+        end if;
+        tripleKey &:= [] ((a - 1) * 6561 + (b - 1) * 81 + (c - 1));
+      end for;
+    end for;
+    tripleKey := sort(tripleKey);
+    lineTotal := 0;
+    lastKey := -1;
+    for idx range 1 to length(tripleKey) do
+      if tripleKey[idx] <> lastKey then
+        incr(lineTotal);
+        segA[lineTotal] := tripleKey[idx] div 6561 + 1;
+        segB[lineTotal] := (tripleKey[idx] div 81) mod 81 + 1;
+        segC[lineTotal] := tripleKey[idx] mod 81 + 1;
+        lastKey := tripleKey[idx];
+      end if;
+    end for;
+    for i range 1 to lineTotal do
+      keyVal := vecKey((digits0[segB[i]] - digits0[segA[i]]) mod 3,
+                       (digits1[segB[i]] - digits1[segA[i]]) mod 3,
+                       (digits2[segB[i]] - digits2[segA[i]]) mod 3,
+                       (digits3[segB[i]] - digits3[segA[i]]) mod 3);
+      canon := keyVal;
+      if negOf[canon + 1] < canon then
+        canon := negOf[canon + 1];
+      end if;
+      lineDir[i] := dirIndex[canon + 1];
+    end for;
+  end func;
+
+(*  Common point of two distinct lines, or 0 when they are disjoint. *)
+const func integer: commonPoint (in integer: i, in integer: j) is func
+  result
+    var integer: q is 0;
+  begin
+    if i <> j then
+      if segA[i] = segA[j] or segA[i] = segB[j] or segA[i] = segC[j] then
+        q := segA[i];
+      elsif segB[i] = segA[j] or segB[i] = segB[j] or segB[i] = segC[j] then
+        q := segB[i];
+      elsif segC[i] = segA[j] or segC[i] = segB[j] or segC[i] = segC[j] then
+        q := segC[i];
+      end if;
+    end if;
+  end func;
+
+const proc: addRepPoint (in integer: c, in integer: value) is func
+  local
+    var integer: base is 0;
+    var integer: k is 0;
+    var boolean: duplicate is FALSE;
+  begin
+    base := (c - 1) * 6;
+    for k range 1 to repLen[c] do
+      if repPt[base + k] = value then
+        duplicate := TRUE;
+      end if;
+    end for;
+    if not duplicate then
+      incr(repLen[c]);
+      repPt[base + repLen[c]] := value;
+    end if;
+  end func;
+
+const proc: buildAk is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: q is 0;
+    var integer: c is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: r is 0;
+    var integer: cnt is 0;
+    var integer: kVal is 0;
+  begin
+    buildDigits;
+    buildLines;
+
+    classCount := 4 times 0;
+    repFound := 4 times FALSE;
+    repLen := 4 times 0;
+    for i range 1 to lineTotal do
+      for j range 1 to lineTotal do
+        q := commonPoint(i, j);
+        if i = j then
+          c := 1;
+        elsif q <> 0 then
+          c := 2;
+        elsif lineDir[i] = lineDir[j] then
+          c := 3;
+        else
+          c := 4;
+        end if;
+        incr(classCount[c]);
+        if not repFound[c] then
+          repFound[c] := TRUE;
+          repLen[c] := 0;
+          addRepPoint(c, segA[i]);
+          addRepPoint(c, segB[i]);
+          addRepPoint(c, segC[i]);
+          if i <> j then
+            addRepPoint(c, segA[j]);
+            addRepPoint(c, segB[j]);
+            addRepPoint(c, segC[j]);
+          end if;
+        end if;
+      end for;
+    end for;
+
+    inRep := 4 times 81 times FALSE;
+    for a range 1 to 4 do
+      for i range 1 to repLen[a] do
+        inRep[a][repPt[(a - 1) * 6 + i]] := TRUE;
+      end for;
+    end for;
+
+    aiCounts := (4 * lineTotal) times 0;
+    for a range 1 to 4 do
+      for i range 1 to lineTotal do
+        if inRep[a][segA[i]] then
+          incr(aiCounts[(a - 1) * lineTotal + i]);
+        end if;
+        if inRep[a][segB[i]] then
+          incr(aiCounts[(a - 1) * lineTotal + i]);
+        end if;
+        if inRep[a][segC[i]] then
+          incr(aiCounts[(a - 1) * lineTotal + i]);
+        end if;
+      end for;
+    end for;
+
+    distCount := (4 * 4 * 7) times 0;
+    for i range 1 to lineTotal do
+      for j range 1 to lineTotal do
+        q := commonPoint(i, j);
+        if i = j then
+          c := 1;
+        elsif q <> 0 then
+          c := 2;
+        elsif lineDir[i] = lineDir[j] then
+          c := 3;
+        else
+          c := 4;
+        end if;
+        for a range 1 to 4 do
+          if i = j then
+            r := aiCounts[(a - 1) * lineTotal + i];
+          else
+            r := aiCounts[(a - 1) * lineTotal + i] +
+                 aiCounts[(a - 1) * lineTotal + j];
+            if q <> 0 and inRep[a][q] then
+              decr(r);
+            end if;
+          end if;
+          incr(distCount[((c - 1) * 4 + (a - 1)) * 7 + r + 1]);
+        end for;
+      end for;
+    end for;
+
+    akValues := 13 times 0;
+    for a range 1 to 4 do
+      for b range 1 to 4 do
+        for r range 0 to 6 do
+          cnt := distCount[((b - 1) * 4 + (a - 1)) * 7 + r + 1];
+          if cnt <> 0 then
+            kVal := repLen[a] + repLen[b] - r;
+            akValues[kVal + 1] +:= classCount[a] * cnt;
+          end if;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func bigInteger: nCk (in integer: n, in integer: k) is func
+  result
+    var bigInteger: res is 1_;
+  local
+    var integer: i is 0;
+    var integer: kk is 0;
+  begin
+    kk := k;
+    if kk < 0 or kk > n then
+      res := 0_;
+    else
+      if kk > n - kk then
+        kk := n - kk;
+      end if;
+      for i range 1 to kk do
+        res := res * bigInteger(n - kk + i) div bigInteger(i);
+      end for;
+    end if;
+  end func;
+
+const func bigInteger: fFromAk (in integer: n) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: k is 0;
+  begin
+    for k range 0 to n do
+      if akValues[k + 1] <> 0 then
+        total +:= bigInteger(akValues[k + 1]) * nCk(81 - k, n - k);
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: k is 0;
+    var integer: akSum is 0;
+  begin
+    buildAk;
+    check(lineTotal = 1080, "1080 lines");
+    check(dirTotal = 40, "40 directions");
+    akSum := 0;
+    for k range 0 to 12 do
+      akSum +:= akValues[k + 1];
+    end for;
+    check(akSum = 1360488960000, "sum A_k = 1080^4");
+    check(fFromAk(3) = 1080_, "F(3) = 1080");
+    check(fFromAk(6) = 159690960_, "F(6) = 159690960");
+    check(fFromAk(12) = 11871909492066000_, "problem 818");
+    finishTests("problem_818");
+  end func;

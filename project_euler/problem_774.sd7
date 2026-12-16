@@ -1,0 +1,228 @@
+(********************************************************************)
+(*  Conjunctive Sequences                                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "hash.s7i";
+
+const integer: MOD is 998244353;
+const integer: TOP is -1;
+const integer: ODD is -2;
+const integer: MAXN is 123;
+
+const type: memoType is hash [string] integer;
+
+var memoType: memo is memoType.value;
+var array integer: fibArr is 130 times 0;
+
+const proc: initFib is func
+  local
+    var integer: i is 0;
+  begin
+    fibArr[1] := 0;
+    fibArr[2] := 1;
+    for i range 2 to MAXN + 1 do
+      fibArr[i + 1] := (fibArr[i] + fibArr[i - 1]) mod MOD;
+    end for;
+  end func;
+
+const func integer: fib (in integer: index) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: idx is 0;
+  begin
+    if index >= 0 then
+      res := fibArr[index + 1];
+    else
+      idx := -index;
+      if odd(idx) then
+        res := fibArr[idx + 1];
+      else
+        res := (MOD - fibArr[idx + 1]) mod MOD;
+      end if;
+    end if;
+  end func;
+
+const func integer: bitAnd (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: bit is 1;
+  begin
+    x := a;
+    y := b;
+    while x > 0 and y > 0 do
+      if x mod 2 = 1 and y mod 2 = 1 then
+        res +:= bit;
+      end if;
+      x := x div 2;
+      y := y div 2;
+      bit *:= 2;
+    end while;
+  end func;
+
+const func boolean: satisfies (in integer: state, in integer: digitVal) is func
+  result
+    var boolean: res is FALSE;
+  begin
+    if state = TOP then
+      res := TRUE;
+    elsif state = ODD then
+      res := odd(digitVal);
+    else
+      res := bitAnd(digitVal, state) <> 0;
+    end if;
+  end func;
+
+const func integer: phiEven (in integer: state) is func
+  result
+    var integer: res is 0;
+  begin
+    if state = TOP then
+      res := TOP;
+    elsif state = ODD then
+      res := 0;
+    else
+      res := state div 2;
+    end if;
+  end func;
+
+const func integer: phiOdd (in integer: state) is func
+  result
+    var integer: res is 0;
+  begin
+    if state = TOP or state = ODD then
+      res := TOP;
+    elsif odd(state) then
+      res := TOP;
+    else
+      res := state div 2;
+    end if;
+  end func;
+
+const func integer: D (in integer: seqLen, in integer: bound,
+                       in integer: leftState, in integer: rightState) is func
+  result
+    var integer: res is 0;
+  local
+    var string: memoKey is "";
+    var integer: splitPos is 0;
+    var integer: prefixLen is 0;
+    var integer: suffixLen is 0;
+    var integer: prefixCount is 0;
+    var integer: suffixCount is 0;
+    var integer: total is 0;
+    var integer: reducedBound is 0;
+    var integer: leftEven is 0;
+    var integer: leftOdd is 0;
+    var integer: rightEven is 0;
+    var integer: rightOdd is 0;
+    var integer: cut is 0;
+    var integer: pref is 0;
+  begin
+    if leftState = 0 or rightState = 0 then
+      res := 0;
+    elsif seqLen = 0 then
+      if leftState = TOP and rightState = TOP then
+        res := 1;
+      else
+        res := 0;
+      end if;
+    else
+      memoKey := str(seqLen) & ":" & str(bound) & ":" &
+                  str(leftState) & ":" & str(rightState);
+      if memoKey in memo then
+        res := memo[memoKey];
+      else
+        total := 0;
+        if bound <= 1 then
+          if seqLen = 1 then
+            for splitPos range 0 to bound do
+              if satisfies(leftState, splitPos) and satisfies(rightState, splitPos) then
+                incr(total);
+              end if;
+            end for;
+          elsif bound = 0 then
+            total := 0;
+          else
+            if satisfies(leftState, 1) and satisfies(rightState, 1) then
+              total := 1;
+            end if;
+          end if;
+        elsif bound mod 2 = 0 then
+          total := D(seqLen, bound - 1, leftState, rightState);
+          for splitPos range 1 to seqLen do
+            prefixLen := splitPos - 1;
+            suffixLen := seqLen - splitPos;
+            if prefixLen = 0 then
+              if satisfies(leftState, bound) then
+                prefixCount := 1;
+              else
+                prefixCount := 0;
+              end if;
+            else
+              prefixCount := D(prefixLen, bound - 1, leftState, bound);
+            end if;
+            if prefixCount <> 0 then
+              if suffixLen = 0 then
+                if satisfies(rightState, bound) then
+                  suffixCount := 1;
+                else
+                  suffixCount := 0;
+                end if;
+              else
+                suffixCount := D(suffixLen, bound, bound, rightState);
+              end if;
+              total := (total + prefixCount * suffixCount) mod MOD;
+            end if;
+          end for;
+        else
+          reducedBound := (bound - 1) div 2;
+          leftEven := phiEven(leftState);
+          leftOdd := phiOdd(leftState);
+          rightEven := phiEven(rightState);
+          rightOdd := phiOdd(rightState);
+          total := D(seqLen, reducedBound, leftEven, rightEven) * fib(seqLen) mod MOD;
+          total := (total + D(seqLen, reducedBound, leftEven, rightOdd) *
+                    fib(seqLen - 1)) mod MOD;
+          total := (total + D(seqLen, reducedBound, leftOdd, rightEven) *
+                    fib(seqLen - 1)) mod MOD;
+          total := (total + D(seqLen, reducedBound, leftOdd, rightOdd) *
+                    fib(seqLen - 2)) mod MOD;
+          for cut range 1 to seqLen - 1 do
+            pref := D(cut, reducedBound, leftOdd, TOP) * fib(cut - 2) mod MOD;
+            if cut > 1 then
+              pref := (pref + D(cut, reducedBound, leftEven, TOP) *
+                       fib(cut - 1)) mod MOD;
+            end if;
+            if pref <> 0 then
+              total := (total + D(seqLen - cut, bound, ODD, rightState) * pref) mod MOD;
+            end if;
+          end for;
+        end if;
+        res := total;
+        incl(memo, memoKey, res);
+      end if;
+    end if;
+  end func;
+
+const func integer: c (in integer: seqLen, in integer: bound) is func
+  result
+    var integer: res is 0;
+  begin
+    res := D(seqLen, bound, TOP, TOP);
+  end func;
+
+const proc: main is func
+  begin
+    initFib;
+    check(c(3, 4) = 18, "c(3, 4) = 18");
+    check(c(10, 6) = 2496120, "c(10, 6) = 2496120");
+    check(c(100, 200) = 268159379, "c(100, 200)");
+    check(c(123, 123456789) = 459155763, "problem 774");
+    finishTests("problem_774");
+  end func;

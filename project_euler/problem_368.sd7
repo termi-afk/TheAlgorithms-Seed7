@@ -1,0 +1,289 @@
+(********************************************************************)
+(*  A Kempner-like Series                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_368      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func boolean: has3EqualConsecutive (in integer: number) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: n is 0;
+    var integer: d is 0;
+    var integer: last is -1;
+    var integer: run is 0;
+  begin
+    n := number;
+    while n > 0 and not found do
+      d := n mod 10;
+      n := n div 10;
+      if d = last then
+        incr(run);
+        if run >= 3 then
+          found := TRUE;
+        end if;
+      else
+        last := d;
+        run := 1;
+      end if;
+    end while;
+  end func;
+
+(* Classic Kempner series: sum of 1/n over n without digit 9. *)
+const func float: kempnerNoDigit9Sum is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: K is 180;
+    var integer: maxLen is 450;
+    var integer: stride is 181;
+    var integer: j is 1;
+    var integer: i is 0;
+    var integer: d is 0;
+    var integer: lengthIdx is 1;
+    var array float: pow10inv is 0 times 0.0;
+    var array float: comb is 0 times 0.0;
+    var array float: sd is 0 times 0.0;
+    var array float: prev is 0 times 0.0;
+    var array float: nxt is 0 times 0.0;
+    var float: c is 1.0;
+    var float: p is 1.0;
+    var float: inv is 0.0;
+    var float: s is 0.0;
+    var float: base is 0.0;
+  begin
+    pow10inv := (K + 1) times 0.0;
+    pow10inv[1] := 0.1;
+    for j range 2 to K do
+      pow10inv[j] := pow10inv[j - 1] * 0.1;
+    end for;
+
+    comb := (K + 1) * (K + 1) times 0.0;
+    for j range 1 to K do
+      comb[j * stride + 1] := 1.0;
+      c := 1.0;
+      if K - j >= 1 then
+        for i range 1 to K - j do
+          c := c * float(j + i - 1) / float(i);
+          comb[j * stride + i + 1] := c;
+        end for;
+      end if;
+    end for;
+
+    sd := (K + 1) times 0.0;
+    for d range 0 to 8 do
+      p := 1.0;
+      for i range 0 to K do
+        sd[i + 1] +:= p;
+        p := p * (-float(d) / 10.0);
+      end for;
+    end for;
+
+    prev := (K + 1) times 0.0;
+    for d range 1 to 8 do
+      inv := 1.0 / float(d);
+      p := inv;
+      for j range 1 to K do
+        prev[j] +:= p;
+        p := p * inv;
+      end for;
+    end for;
+
+    total := prev[1];
+    for lengthIdx range 2 to maxLen do
+      nxt := (K + 1) times 0.0;
+      for j range 1 to K do
+        base := pow10inv[j];
+        s := 0.0;
+        for i range 0 to K - j do
+          s +:= comb[j * stride + i + 1] * sd[i + 1] * prev[i + j];
+        end for;
+        nxt[j] := base * s;
+      end for;
+      total +:= nxt[1];
+      prev := nxt;
+    end for;
+  end func;
+
+const func float: solve is func
+  result
+    var float: ans is 0.0;
+  local
+    var integer: K is 20;
+    var integer: stride is 21;
+    var integer: maxLen is 10000;
+    var integer: d is 0;
+    var integer: pre is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: x is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: pwr is 0;
+    var integer: lengthIdx is 1;
+    var integer: n is 0;
+    var array float: pow10inv is 0 times 0.0;
+    var array float: comb is 0 times 0.0;
+    var array float: f1 is 0 times 0.0;
+    var array float: f2 is 0 times 0.0;
+    var array float: nf1 is 0 times 0.0;
+    var array float: nf2 is 0 times 0.0;
+    var array float: totalPow is 0 times 0.0;
+    var float: inv is 0.0;
+    var float: p is 0.0;
+    var float: c is 1.0;
+    var float: md is 0.0;
+    var float: base is 0.0;
+    var float: prePow is 0.0;
+    var float: coeff is 0.0;
+    var float: f1dp is 0.0;
+    var float: excl is 0.0;
+    var float: delta is 0.0;
+    var float: tailBound is 0.0;
+    var float: s is 0.0;
+    var float: rBound is 0.991;
+    var float: tailTol is 5.0e-13;
+    var boolean: finished is FALSE;
+  begin
+    pow10inv := (K + 1) times 0.0;
+    pow10inv[1] := 0.1;
+    for j range 2 to K do
+      pow10inv[j] := pow10inv[j - 1] * 0.1;
+    end for;
+
+    comb := (K + 1) * (K + 1) times 0.0;
+    for j range 1 to K do
+      comb[j * stride + 1] := 1.0;
+      c := 1.0;
+      if K - j >= 1 then
+        for i range 1 to K - j do
+          c := c * float(j + i - 1) / float(i);
+          comb[j * stride + i + 1] := c;
+        end for;
+      end if;
+    end for;
+
+    f1 := 10 * stride times 0.0;
+    f2 := 10 * stride times 0.0;
+
+    (* Base: length 3, valid numbers 100..999 excluding aaa. *)
+    for d range 0 to 9 do
+      for pre range 10 to 99 do
+        a := pre div 10;
+        b := pre mod 10;
+        if not (a = b and b = d) then
+          x := pre * 10 + d;
+          inv := 1.0 / float(x);
+          p := inv;
+          if b = d then
+            for j range 1 to K do
+              f2[d * stride + j + 1] +:= p;
+              p := p * inv;
+            end for;
+          else
+            for j range 1 to K do
+              f1[d * stride + j + 1] +:= p;
+              p := p * inv;
+            end for;
+          end if;
+        end if;
+      end for;
+    end for;
+
+    ans := 0.0;
+    for n range 1 to 99 do
+      ans +:= 1.0 / float(n);
+    end for;
+    delta := 0.0;
+    for d range 0 to 9 do
+      delta +:= f1[d * stride + 2] + f2[d * stride + 2];
+    end for;
+    ans +:= delta;
+
+    lengthIdx := 4;
+    while lengthIdx <= maxLen and not finished do
+      totalPow := (K + 1) times 0.0;
+      for j range 1 to K do
+        s := 0.0;
+        for d range 0 to 9 do
+          s +:= f1[d * stride + j + 1] + f2[d * stride + j + 1];
+        end for;
+        totalPow[j] := s;
+      end for;
+
+      nf1 := 10 * stride times 0.0;
+      nf2 := 10 * stride times 0.0;
+      for d range 0 to 9 do
+        md := -float(d) / 10.0;
+        for j range 1 to K do
+          base := pow10inv[j];
+          prePow := 1.0;
+          for i range 0 to K - j do
+            coeff := comb[j * stride + i + 1] * prePow * base;
+            pwr := i + j;
+            f1dp := f1[d * stride + pwr + 1];
+            nf2[d * stride + j + 1] +:= coeff * f1dp;
+            excl := f1dp + f2[d * stride + pwr + 1];
+            nf1[d * stride + j + 1] +:=
+                coeff * (totalPow[pwr] - excl);
+            prePow := prePow * md;
+          end for;
+        end for;
+      end for;
+      f1 := nf1;
+      f2 := nf2;
+
+      delta := 0.0;
+      for d range 0 to 9 do
+        delta +:= f1[d * stride + 2] + f2[d * stride + 2];
+      end for;
+      ans +:= delta;
+
+      tailBound := delta * (rBound / (1.0 - rBound));
+      if tailBound < tailTol then
+        finished := TRUE;
+      end if;
+      incr(lengthIdx);
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var float: kempner is 0.0;
+    var float: value is 0.0;
+    var array integer: omitted is 0 times 0;
+    const array integer: expectedOmitted is [] (
+        111, 222, 333, 444, 555, 666, 777, 888, 999, 1000,
+        1110, 1111, 1112, 1113, 1114, 1115, 1116, 1117, 1118, 1119);
+    var integer: n is 1;
+    var boolean: same is TRUE;
+    var integer: idx is 1;
+  begin
+    for n range 1 to 1200 do
+      if has3EqualConsecutive(n) then
+        omitted &:= n;
+      end if;
+    end for;
+    check(length(omitted) = 20, "20 omitted terms up to 1200");
+    if length(omitted) = length(expectedOmitted) then
+      for idx range 1 to length(expectedOmitted) do
+        if omitted[idx] <> expectedOmitted[idx] then
+          same := FALSE;
+        end if;
+      end for;
+    else
+      same := FALSE;
+    end if;
+    check(same, "omitted list matches statement");
+
+    kempner := kempnerNoDigit9Sum;
+    check(abs(kempner - 22.9206766193) < 5.0e-9,
+          "Kempner series without 9");
+
+    value := solve;
+    check((value digits 10) = "253.6135092068", "problem 368");
+    finishTests("problem_368");
+  end func;

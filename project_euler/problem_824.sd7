@@ -1,0 +1,307 @@
+(********************************************************************)
+(*  Chess Sliders                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_824      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  p = 10^7 + 19 is prime; all arithmetic below is modulo p^2.      *)
+const integer: P is 10000019;
+const integer: MOD is P * P;
+
+var array integer: invp is 0 times 0;
+var array integer: fac is 0 times 0;
+var array integer: harm is 0 times 0;
+var integer: wilsonQ is 0;
+
+(*  Multiply two residues modulo p^2 without overflow: write both in
+    base p as (low, high) and reduce each partial product modulo p.   *)
+const func integer: mulMod (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: a0 is 0;
+    var integer: a1 is 0;
+    var integer: b0 is 0;
+    var integer: b1 is 0;
+    var integer: t is 0;
+    var integer: lo is 0;
+    var integer: carry is 0;
+    var integer: mid is 0;
+  begin
+    a0 := a mod P;
+    a1 := a div P;
+    b0 := b mod P;
+    b1 := b div P;
+    t := a0 * b0;
+    lo := t mod P;
+    carry := t div P;
+    mid := (a0 * b1 + a1 * b0 + carry) mod P;
+    res := lo + mid * P;
+  end func;
+
+const func integer: addMod (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  begin
+    res := a + b;
+    if res >= MOD then
+      res -:= MOD;
+    end if;
+  end func;
+
+const func integer: subMod (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  begin
+    res := a - b;
+    if res < 0 then
+      res +:= MOD;
+    end if;
+  end func;
+
+const func integer: invModP2 (in integer: a) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: reduced is 0;
+    var integer: r is 0;
+    var integer: x is 0;
+  begin
+    reduced := a mod MOD;
+    r := reduced mod P;
+    x := invp[r + 1];
+    res := mulMod(x, subMod(2, mulMod(reduced, x)));
+  end func;
+
+const func integer: fPow (in integer: u) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: um is 0;
+    var integer: tmp is 0;
+  begin
+    um := u mod P;
+    tmp := subMod(1, mulMod((um * P) mod MOD, wilsonQ));
+    if u mod 2 = 1 then
+      tmp := subMod(0, tmp);
+    end if;
+    res := tmp;
+  end func;
+
+const func integer: unitFactorial (in integer: n) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: nn is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: corr is 0;
+  begin
+    nn := n;
+    res := 1;
+    while nn > 0 do
+      u := nn div P;
+      v := nn mod P;
+      res := mulMod(res, fac[v + 1]);
+      corr := (u mod P) * harm[v + 1] mod P;
+      res := mulMod(res, 1 + corr * P);
+      res := mulMod(res, fPow(u));
+      nn := u;
+    end while;
+  end func;
+
+const func integer: vpFact (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: q is 0;
+  begin
+    q := n div P;
+    res := q + q div P;
+  end func;
+
+const func integer: binomModP2 (in integer: n, in integer: k) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: nk is 0;
+    var integer: e is 0;
+    var integer: un is 0;
+    var integer: uk is 0;
+    var integer: unk is 0;
+    var integer: acc2 is 0;
+  begin
+    res := 0;
+    if k >= 0 and k <= n then
+      nk := n - k;
+      e := vpFact(n) - vpFact(k) - vpFact(nk);
+      if e < 2 then
+        un := unitFactorial(n);
+        uk := unitFactorial(k);
+        unk := unitFactorial(nk);
+        acc2 := mulMod(un, invModP2(uk));
+        acc2 := mulMod(acc2, invModP2(unk));
+        if e = 1 then
+          acc2 := mulMod(acc2, P);
+        end if;
+        res := acc2;
+      end if;
+    end if;
+  end func;
+
+const func integer: coeffAlphaPower (in integer: mVal, in integer: d) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: bVal is 0;
+  begin
+    if d <> 0 then
+      bVal := binomModP2(mVal - d - 1, d - 1);
+      res := mulMod(mulMod(mVal mod MOD, invModP2(d mod MOD)), bVal);
+    end if;
+  end func;
+
+(*  Coefficient of x^K in (P_N(x))^N, with P_N the independence
+    polynomial of the N-cycle.  Small reference computation.          *)
+const func integer: binomInt (in integer: n, in integer: k) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: i is 0;
+    var integer: kk is 0;
+  begin
+    kk := k;
+    if kk < 0 or kk > n then
+      res := 0;
+    else
+      if kk > n - kk then
+        kk := n - kk;
+      end if;
+      for i range 1 to kk do
+        res := res * (n - kk + i) div i;
+      end for;
+    end if;
+  end func;
+
+const func array integer: cycleIndependenceCoeffs (in integer: n) is func
+  result
+    var array integer: a is 0 times 0;
+  local
+    var integer: maxR is 0;
+    var integer: r is 0;
+  begin
+    maxR := n div 2;
+    a := (maxR + 1) times 0;
+    a[1] := 1;
+    for r range 1 to maxR do
+      a[r + 1] := n * binomInt(n - r, r) div (n - r);
+    end for;
+  end func;
+
+const func integer: lSmall (in integer: n, in integer: k) is func
+  result
+    var integer: res is 0;
+  local
+    var array integer: baseArr is 0 times 0;
+    var array integer: poly is 0 times 0;
+    var array integer: newPoly is 0 times 0;
+    var integer: iter is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: ij is 0;
+    var integer: newLen is 0;
+    var boolean: stop is FALSE;
+  begin
+    baseArr := cycleIndependenceCoeffs(n);
+    poly := 1 times 1;
+    for iter range 1 to n do
+      newLen := k + 1;
+      if length(poly) + length(baseArr) - 1 < newLen then
+        newLen := length(poly) + length(baseArr) - 1;
+      end if;
+      newPoly := newLen times 0;
+      for i range 1 to length(poly) do
+        if poly[i] <> 0 then
+          j := 1;
+          stop := FALSE;
+          while j <= length(baseArr) and not stop do
+            ij := (i - 1) + (j - 1);
+            if ij > k then
+              stop := TRUE;
+            else
+              newPoly[ij + 1] +:= poly[i] * baseArr[j];
+            end if;
+            incr(j);
+          end while;
+        end if;
+      end for;
+      poly := newPoly;
+    end for;
+    if k < length(poly) then
+      res := poly[k + 1];
+    else
+      res := 0;
+    end if;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: i is 0;
+    var integer: f is 1;
+    var integer: lastFac is 0;
+    var integer: h is 0;
+    var integer: comb is 1;
+    var integer: d is 0;
+    var integer: mVal is 0;
+    var integer: t is 0;
+    var integer: tMax is 0;
+    var integer: nVal is 1000000000;
+    var integer: kVal is 1000000000000000;
+  begin
+    invp := P times 0;
+    invp[2] := 1;
+    for i range 2 to P - 1 do
+      invp[i + 1] := (P - (P div i) * invp[P mod i + 1] mod P) mod P;
+    end for;
+    fac := P times 0;
+    f := 1;
+    fac[1] := 1;
+    for i range 1 to P - 1 do
+      f := mulMod(f, i);
+      fac[i + 1] := f;
+    end for;
+    harm := P times 0;
+    h := 0;
+    for i range 1 to P - 1 do
+      h := (h + invp[i + 1]) mod P;
+      harm[i + 1] := h;
+    end for;
+    lastFac := fac[P];
+    wilsonQ := ((lastFac + 1) div P) mod P;
+    tMax := kVal div nVal;
+    comb := 1;
+    ans := 0;
+    d := kVal;
+    mVal := nVal * nVal;
+    for t range 0 to tMax do
+      if t <> 0 then
+        comb := mulMod(comb, (nVal - t + 1) mod MOD);
+        comb := mulMod(comb, invModP2(t mod MOD));
+      end if;
+      ans := addMod(ans, mulMod(comb, coeffAlphaPower(mVal, d)));
+      d -:= nVal;
+      mVal -:= 2 * nVal;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(lSmall(2, 2) = 4, "L(2,2) = 4");
+    check(lSmall(6, 12) = 4204761, "L(6,12) = 4204761");
+    check(solve = 26532152736197, "problem 824");
+    finishTests("problem_824");
+  end func;

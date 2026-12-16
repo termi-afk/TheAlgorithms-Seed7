@@ -1,0 +1,73 @@
+(********************************************************************)
+(*  Dominating Numbers                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_788      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: powMod (in integer: base, in integer: exp) is func
+  result
+    var integer: r is 1;
+  local
+    var integer: b is 1;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exp;
+    while e > 0 do
+      if e mod 2 = 1 then
+        r := r * b mod MOD;
+      end if;
+      b := b * b mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+(* D(N) = number of dominating numbers less than 10^N, modulo MOD.     *)
+(* For an n-digit number a fixed digit appears m > n/2 times:          *)
+(*   c(n, m) = 9^(n-m+1) * C(n, m)                                      *)
+const func integer: dominatingCount (in integer: nDigits) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: fac is 0 times 1;
+    var array integer: invFac is 0 times 1;
+    var array integer: pow9 is 0 times 1;
+    var integer: i is 0;
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: term is 0;
+  begin
+    fac := nDigits + 1 times 1;
+    invFac := nDigits + 1 times 1;
+    pow9 := nDigits + 1 times 1;
+    (* Index k + 1 holds k! resp. 9^k, since Seed7 arrays are 1-based. *)
+    for i range 1 to nDigits do
+      fac[i + 1] := fac[i] * i mod MOD;
+    end for;
+    for i range 1 to nDigits + 1 do
+      invFac[i] := powMod(fac[i], MOD - 2);
+    end for;
+    for i range 1 to nDigits do
+      pow9[i + 1] := pow9[i] * 9 mod MOD;
+    end for;
+    for n range 1 to nDigits do
+      for m range n div 2 + 1 to n do
+        term := pow9[n - m + 2] * fac[n + 1] mod MOD;
+        term := term * invFac[n - m + 1] mod MOD;
+        term := term * invFac[m + 1] mod MOD;
+        total := (total + term) mod MOD;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(dominatingCount(4) = 603, "D(4)");
+    check(dominatingCount(10) = 21893256, "D(10)");
+    check(dominatingCount(2022) = 471745499, "problem 788");
+    finishTests("problem_788");
+  end func;

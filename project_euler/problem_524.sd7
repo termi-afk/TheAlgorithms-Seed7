@@ -1,0 +1,96 @@
+(********************************************************************)
+(*  First Sort II                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_524      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const array integer: TARGET is [] (
+    1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16,
+   17, 18, 19, 20, 21, 22, 23, 24, 26, 25, 27, 28, 30, 32, 34, 36,
+   38, 40, 39, 42, 45, 43, 41, 37, 35, 33, 31, 29, 44);
+
+const func integer: firstSortCount (in array integer: permutation) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: positions is 0 times 0;
+    var integer: index is 1;
+    var integer: value is 2;
+    var integer: insertionPos is 1;
+    var integer: valuePos is 0;
+    var integer: smaller is 0;
+    var integer: maximaMask is 1;
+    var integer: lowMask is 1;
+  begin
+    positions := (length(permutation) + 1) times 0;
+    for index range 1 to length(permutation) do
+      positions[permutation[index]] := index;
+    end for;
+    for value range 2 to length(permutation) do
+      insertionPos := 1;
+      valuePos := positions[value];
+      for smaller range 1 to value - 1 do
+        if positions[smaller] < valuePos then
+          incr(insertionPos);
+        end if;
+      end for;
+      lowMask := 1 << (insertionPos - 1);
+      total +:= maximaMask - (maximaMask mod lowMask);
+      maximaMask := lowMask + (maximaMask mod lowMask);
+    end for;
+  end func;
+
+const func array bigInteger: factorialsUpTo (in integer: n) is func
+  result
+    var array bigInteger: fac is 0 times 0_;
+  local
+    var integer: i is 0;
+  begin
+    fac := 1 times 1_;
+    for i range 1 to n do
+      fac &:= fac[length(fac)] * bigInteger(i);
+    end for;
+  end func;
+
+const func bigInteger: lexIndex (in array integer: permutation) is func
+  result
+    var bigInteger: rank is 1_;
+  local
+    var array integer: available is 0 times 0;
+    var array bigInteger: fac is 0 times 0_;
+    var integer: index is 1;
+    var integer: smallerCount is 0;
+    var integer: i is 1;
+  begin
+    fac := factorialsUpTo(length(permutation));
+    for i range 1 to length(permutation) do
+      available &:= i;
+    end for;
+    for index range 1 to length(permutation) do
+      smallerCount := 0;
+      while available[smallerCount + 1] <> permutation[index] do
+        incr(smallerCount);
+      end while;
+      rank +:= bigInteger(smallerCount) * fac[length(permutation) - index + 1];
+      if smallerCount = 0 then
+        available := available[2 ..];
+      elsif smallerCount + 1 = length(available) then
+        available := available[1 .. smallerCount];
+      else
+        available := available[1 .. smallerCount] &
+                     available[smallerCount + 2 ..];
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(firstSortCount([] (4, 1, 3, 2)) = 5, "F({4,1,3,2}) = 5");
+    check(firstSortCount(TARGET) = 12 ** 12, "F(target) = 12^12");
+    check(lexIndex(TARGET) = 2432925835413407847_, "problem 524");
+    finishTests("problem_524");
+  end func;

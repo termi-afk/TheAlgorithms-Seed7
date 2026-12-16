@@ -1,0 +1,675 @@
+(********************************************************************)
+(*  Expressing an Integer as the Sum of Triangular Numbers           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_621      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(*  Using 8*T_k + 1 = (2k+1)^2, the number G(n) of ordered sums of three
+    triangular numbers equals r_3(8n+3)/8 and, via the Gauss/Cohen
+    formula for r_3, equals 3*L(chi_D,0)*S with D the negative fundamental
+    discriminant of the squarefree part of 8n+3.  We compute the class
+    number h(D) by enumerating reduced binary quadratic forms and the
+    divisor sum S from the factorization of the square part.              *)
+
+const array integer: MR_BASES is [] (2, 3, 5, 7, 11, 13, 17);
+const array integer: SMALL_PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37);
+
+var array integer: rootModP is 0 times 0;
+var array integer: factorList is 0 times 0;
+
+(* ------------------------- modular arithmetic ------------------------- *)
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const func integer: mulMod (in integer: a, in integer: b, in integer: m) is func
+  result
+    var integer: product is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a mod m;
+    y := b mod m;
+    while y > 0 do
+      if y mod 2 = 1 then
+        product := (product + x) mod m;
+      end if;
+      x := (x + x) mod m;
+      y := y div 2;
+    end while;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := mulMod(power, b, modulus);
+      end if;
+      b := mulMod(b, b, modulus);
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: modInverse (in integer: a, in integer: m) is func
+  result
+    var integer: inverse is 0;
+  local
+    var integer: oldR is 0;
+    var integer: r is 0;
+    var integer: oldS is 0;
+    var integer: s is 0;
+    var integer: q is 0;
+    var integer: hold is 0;
+  begin
+    oldR := a mod m;
+    r := m;
+    oldS := 1;
+    s := 0;
+    while r <> 0 do
+      q := oldR div r;
+      hold := oldR - q * r;
+      oldR := r;
+      r := hold;
+      hold := oldS - q * s;
+      oldS := s;
+      s := hold;
+    end while;
+    inverse := oldS mod m;
+  end func;
+
+(* --------------------- primality and factorization -------------------- *)
+
+const func boolean: isProbablePrime (in integer: n) is func
+  result
+    var boolean: prime is FALSE;
+  local
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: base is 0;
+    var integer: x is 0;
+    var integer: i is 0;
+    var integer: i2 is 0;
+    var boolean: composite is FALSE;
+    var boolean: passed is FALSE;
+  begin
+    if n < 2 then
+      prime := FALSE;
+    elsif n <= 37 then
+      prime := n in {2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37};
+    else
+      composite := FALSE;
+      for i range 1 to length(SMALL_PRIMES) do
+        if n mod SMALL_PRIMES[i] = 0 then
+          composite := TRUE;
+        end if;
+      end for;
+      if composite then
+        prime := FALSE;
+      else
+        d := n - 1;
+        s := 0;
+        while d mod 2 = 0 do
+          d := d div 2;
+          incr(s);
+        end while;
+        prime := TRUE;
+        for i range 1 to length(MR_BASES) do
+          base := MR_BASES[i];
+          if prime then
+            x := powMod(base, d, n);
+            if x <> 1 and x <> n - 1 then
+              passed := FALSE;
+              for i2 range 1 to s - 1 do
+                if not passed then
+                  x := mulMod(x, x, n);
+                  if x = n - 1 then
+                    passed := TRUE;
+                  end if;
+                end if;
+              end for;
+              if not passed then
+                prime := FALSE;
+              end if;
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func integer: pollardRho (in integer: n) is func
+  result
+    var integer: factor is 0;
+  local
+    var integer: c is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: d is 1;
+    var boolean: found is FALSE;
+  begin
+    if n mod 2 = 0 then
+      factor := 2;
+    elsif n mod 3 = 0 then
+      factor := 3;
+    else
+      c := 1;
+      while not found do
+        x := 2;
+        y := 2;
+        d := 1;
+        while d = 1 do
+          x := (mulMod(x, x, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          d := gcdInt(abs(x - y), n);
+        end while;
+        if d <> n then
+          factor := d;
+          found := TRUE;
+        else
+          incr(c);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: factorizeInto (in integer: n) is func
+  local
+    var integer: divisor is 0;
+  begin
+    if n > 1 then
+      if isProbablePrime(n) then
+        factorList &:= n;
+        factorList &:= 1;
+      else
+        divisor := pollardRho(n);
+        factorizeInto(divisor);
+        factorizeInto(n div divisor);
+      end if;
+    end if;
+  end func;
+
+const func array integer: normalizeFactorization (in array integer: factors) is func
+  result
+    var array integer: normalized is 0 times 0;
+  local
+    var integer: idx is 1;
+    var integer: position is 1;
+    var integer: p is 0;
+    var boolean: found is FALSE;
+  begin
+    idx := 1;
+    while idx <= length(factors) do
+      p := factors[idx];
+      position := 1;
+      found := FALSE;
+      while position <= length(normalized) and not found do
+        if normalized[position] = p then
+          found := TRUE;
+          normalized[position + 1] +:= factors[idx + 1];
+        end if;
+        position +:= 2;
+      end while;
+      if not found then
+        normalized &:= p;
+        normalized &:= factors[idx + 1];
+      end if;
+      idx +:= 2;
+    end while;
+  end func;
+
+(* ------------------ square roots modulo prime powers ------------------ *)
+
+const func integer: legendreSymbol (in integer: a, in integer: p) is func
+  result
+    var integer: symbol is 0;
+  local
+    var integer: residue is 0;
+    var integer: t is 0;
+  begin
+    residue := a mod p;
+    if residue = 0 then
+      symbol := 0;
+    else
+      t := powMod(residue, (p - 1) div 2, p);
+      if t = p - 1 then
+        symbol := -1;
+      else
+        symbol := 1;
+      end if;
+    end if;
+  end func;
+
+const func integer: tonelliShanks (in integer: n, in integer: p) is func
+  result
+    var integer: root is -1;
+  local
+    var integer: residue is 0;
+    var integer: q is 0;
+    var integer: s is 0;
+    var integer: z is 0;
+    var integer: c is 0;
+    var integer: r is 0;
+    var integer: t is 0;
+    var integer: m is 0;
+    var integer: i is 0;
+    var integer: t2 is 0;
+    var integer: b is 0;
+  begin
+    residue := n mod p;
+    if residue = 0 then
+      root := 0;
+    elsif legendreSymbol(residue, p) <> 1 then
+      root := -1;
+    elsif p mod 4 = 3 then
+      root := powMod(residue, (p + 1) div 4, p);
+    else
+      q := p - 1;
+      s := 0;
+      while q mod 2 = 0 do
+        q := q div 2;
+        incr(s);
+      end while;
+      z := 2;
+      while legendreSymbol(z, p) <> -1 do
+        incr(z);
+      end while;
+      c := powMod(z, q, p);
+      r := powMod(residue, (q + 1) div 2, p);
+      t := powMod(residue, q, p);
+      m := s;
+      while t <> 1 do
+        i := 1;
+        t2 := (t * t) mod p;
+        while i < m and t2 <> 1 do
+          t2 := (t2 * t2) mod p;
+          incr(i);
+        end while;
+        b := powMod(c, 1 << (m - i - 1), p);
+        r := (r * b) mod p;
+        t := (t * b * b) mod p;
+        c := (b * b) mod p;
+        m := i;
+      end while;
+      root := r;
+    end if;
+  end func;
+
+const func integer: cachedTonelli (in integer: n, in integer: p) is func
+  result
+    var integer: root is 0;
+  begin
+    if rootModP[p] = -2 then
+      rootModP[p] := tonelliShanks(n mod p, p);
+    end if;
+    root := rootModP[p];
+  end func;
+
+const func integer: henselLiftRoot (in integer: n, in integer: p,
+    in integer: e, in integer: root) is func
+  result
+    var integer: lifted is 0;
+  local
+    var integer: pe is 0;
+    var integer: rMod is 0;
+    var integer: diff is 0;
+    var integer: rhs is 0;
+    var integer: inv is 0;
+    var integer: t is 0;
+    var integer: k is 0;
+  begin
+    pe := p;
+    rMod := root mod p;
+    for k range 2 to e do
+      diff := rMod * rMod - n;
+      rhs := (diff mdiv pe) mod p;
+      inv := powMod((2 * rMod) mod p, p - 2, p);
+      t := (p - (rhs * inv) mod p) mod p;
+      rMod := rMod + t * pe;
+      pe *:= p;
+    end for;
+    lifted := rMod mod pe;
+  end func;
+
+const func array integer: rootsModPrimePower (in integer: n, in integer: p,
+    in integer: e) is func
+  result
+    var array integer: roots is 0 times 0;
+  local
+    var integer: pe is 0;
+    var integer: residue is 0;
+    var integer: r is 0;
+    var integer: r2 is 0;
+    var integer: jump is 0;
+  begin
+    pe := p ** e;
+    residue := n mod pe;
+    if residue mod p = 0 then
+      if residue = 0 then
+        jump := p ** ((e + 1) div 2);
+        r := 0;
+        while r < pe do
+          roots &:= r;
+          r +:= jump;
+        end while;
+      else
+        if e = 1 then
+          roots := [] (0);
+        end if;
+      end if;
+    else
+      r := cachedTonelli(residue, p);
+      if r >= 0 then
+        if e > 1 then
+          r := henselLiftRoot(residue, p, e, r);
+        end if;
+        r2 := (pe - r) mod pe;
+        roots := [] (r);
+        if r2 <> r then
+          roots &:= r2;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func array integer: crtPair (in integer: a1, in integer: m1,
+    in integer: a2, in integer: m2) is func
+  result
+    var array integer: combined is 2 times 0;
+  local
+    var integer: t is 0;
+    var integer: x is 0;
+  begin
+    if m1 = 1 then
+      combined[1] := a2 mod m2;
+      combined[2] := m2;
+    elsif m2 = 1 then
+      combined[1] := a1 mod m1;
+      combined[2] := m1;
+    else
+      t := ((a2 - a1) mod m2) * modInverse(m1 mod m2, m2) mod m2;
+      x := a1 + m1 * t;
+      combined[1] := x mod (m1 * m2);
+      combined[2] := m1 * m2;
+    end if;
+  end func;
+
+(* ---------------------------- class number ---------------------------- *)
+
+const func array integer: sieveSpf (in integer: limit) is func
+  result
+    var array integer: spf is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    spf := (limit + 1) times 0;
+    if limit >= 1 then
+      spf[1] := 1;
+    end if;
+    for i range 2 to limit do
+      if spf[i] = 0 then
+        spf[i] := i;
+        j := i * i;
+        while j <= limit do
+          if spf[j] = 0 then
+            spf[j] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const func array integer: factorizeSmall (in integer: x, in array integer: spf) is func
+  result
+    var array integer: factors is 0 times 0;
+  local
+    var integer: rest is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+  begin
+    rest := x;
+    while rest > 1 do
+      p := spf[rest];
+      e := 0;
+      while rest mod p = 0 do
+        rest := rest div p;
+        incr(e);
+      end while;
+      factors &:= p;
+      factors &:= e;
+    end while;
+  end func;
+
+const func integer: classNumber (in integer: discriminant) is func
+  result
+    var integer: h is 0;
+  local
+    var integer: absD is 0;
+    var integer: amax is 0;
+    var array integer: spf is 0 times 0;
+    var array integer: facA is 0 times 0;
+    var array integer: roots is 0 times 0;
+    var array integer: rset is 0 times 0;
+    var array integer: newRoots is 0 times 0;
+    var array integer: pair is 2 times 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: modulus is 0;
+    var integer: newModulus is 0;
+    var integer: pe is 0;
+    var integer: idx is 1;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: num is 0;
+    var integer: den is 0;
+    var integer: r0 is 0;
+    var integer: r is 0;
+    var boolean: bad is FALSE;
+    var boolean: ok is TRUE;
+  begin
+    absD := -discriminant;
+    amax := sqrt(absD div 3);
+    spf := sieveSpf(amax);
+    rootModP := (amax + 1) times -2;
+    h := 0;
+    for a range 1 to amax step 2 do
+      facA := factorizeSmall(a, spf);
+      bad := FALSE;
+      idx := 1;
+      while idx <= length(facA) and not bad do
+        p := facA[idx];
+        e := facA[idx + 1];
+        if e >= 2 and discriminant mod p = 0 then
+          bad := TRUE;
+        end if;
+        idx +:= 2;
+      end while;
+      if not bad then
+        roots := [] (0);
+        modulus := 1;
+        ok := TRUE;
+        idx := 1;
+        while ok and idx <= length(facA) do
+          p := facA[idx];
+          e := facA[idx + 1];
+          pe := p ** e;
+          rset := rootsModPrimePower(discriminant, p, e);
+          if length(rset) = 0 then
+            ok := FALSE;
+          else
+            newRoots := 0 times 0;
+            newModulus := modulus * pe;
+            for r0 range roots do
+              for r range rset do
+                pair := crtPair(r0, modulus, r, pe);
+                newRoots &:= pair[1];
+              end for;
+            end for;
+            roots := newRoots;
+            modulus := newModulus;
+          end if;
+          idx +:= 2;
+        end while;
+        if ok then
+          for r range roots do
+            if r = 0 then
+              b := a;
+            elsif r mod 2 = 1 then
+              b := r;
+            else
+              b := r - a;
+            end if;
+            if abs(b) <= a then
+              num := b * b - discriminant;
+              den := 4 * a;
+              if num mod den = 0 then
+                c := num div den;
+                if a <= c then
+                  if not ((abs(b) = a or a = c) and b < 0) then
+                    incr(h);
+                  end if;
+                end if;
+              end if;
+            end if;
+          end for;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* --------------------------- the main sum ----------------------------- *)
+
+const func integer: G (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: bigN is 0;
+    var array integer: facN is 0 times 0;
+    var array integer: facF is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var array integer: exps is 0 times 0;
+    var integer: n0 is 1;
+    var integer: f is 1;
+    var integer: idx is 1;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: ee is 0;
+    var integer: d is 0;
+    var integer: h is 0;
+    var integer: wDiv2 is 1;
+    var integer: sSum is 0;
+    var integer: mask is 0;
+    var integer: bits is 0;
+    var integer: jac is 0;
+    var integer: sig is 0;
+    var integer: i is 0;
+    var integer: sign is 1;
+    var integer: numerator is 0;
+  begin
+    bigN := 8 * n + 3;
+    factorList := 0 times 0;
+    factorizeInto(bigN);
+    facN := normalizeFactorization(factorList);
+    idx := 1;
+    while idx <= length(facN) do
+      p := facN[idx];
+      e := facN[idx + 1];
+      if e mod 2 = 1 then
+        n0 *:= p;
+      end if;
+      f *:= p ** (e div 2);
+      idx +:= 2;
+    end while;
+    d := -n0;
+    h := classNumber(d);
+    if d = -3 then
+      wDiv2 := 3;
+    elsif d = -4 then
+      wDiv2 := 2;
+    else
+      wDiv2 := 1;
+    end if;
+    if f = 1 then
+      sSum := 1;
+    else
+      factorList := 0 times 0;
+      factorizeInto(f);
+      facF := normalizeFactorization(factorList);
+      primes := 0 times 0;
+      exps := 0 times 0;
+      idx := 1;
+      while idx <= length(facF) do
+        primes &:= facF[idx];
+        exps &:= facF[idx + 1];
+        idx +:= 2;
+      end while;
+      sSum := 0;
+      for mask range 0 to (1 << length(primes)) - 1 do
+        bits := 0;
+        jac := 1;
+        sig := 1;
+        for i range 1 to length(primes) do
+          p := primes[i];
+          ee := exps[i];
+          if (mask >> (i - 1)) mod 2 = 1 then
+            incr(bits);
+            jac *:= legendreSymbol(d, p);
+            decr(ee);
+          end if;
+          if ee < 0 then
+            sig := 0;
+          elsif sig <> 0 then
+            sig *:= (p ** (ee + 1) - 1) div (p - 1);
+          end if;
+        end for;
+        if sig <> 0 then
+          if bits mod 2 = 1 then
+            sign := -1;
+          else
+            sign := 1;
+          end if;
+          sSum +:= sign * jac * sig;
+        end if;
+      end for;
+    end if;
+    numerator := 3 * h * sSum;
+    answer := numerator mdiv wDiv2;
+  end func;
+
+const proc: main is func
+  begin
+    check(G(9) = 7, "G(9) = 7");
+    check(G(1000) = 78, "G(1000) = 78");
+    check(G(1000000) = 2106, "G(10^6) = 2106");
+    check(G(17526000000000) = 11429712, "problem 621");
+    finishTests("problem_621");
+  end func;

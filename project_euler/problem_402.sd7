@@ -1,0 +1,472 @@
+(********************************************************************)
+(*  Integer-valued Polynomials                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const type: IntMatrix is array array integer;
+const type: IntCube is array array array integer;
+
+const integer: MOD is 1000000000;
+const integer: MODBIG is 82944 * 1000000000;
+const array integer: DIVS is [] (1, 2, 3, 4, 6, 8, 12, 24);
+
+var array integer: solCount is 25 times 0;
+var array array array integer: sols is 25 times 40 times 3 times 0;
+
+const func integer: mulMod (in integer: x, in integer: y, in integer: m) is func
+  result
+    var integer: r is 0;
+  local
+    var array integer: chunks is 5 times 0;
+    var integer: a is 0;
+    var integer: i is 1;
+  begin
+    a := x;
+    for i range 1 to 5 do
+      chunks[i] := a mod 32768;
+      a := a div 32768;
+    end for;
+    r := 0;
+    for i range 5 downto 1 do
+      r := (r * 32768 + chunks[i] * y) mod m;
+    end for;
+  end func;
+
+const proc: precomputeSolutions is func
+  local
+    var integer: d is 1;
+    var integer: m is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    for d range 1 to 8 do
+      m := DIVS[d];
+      for a range 0 to m - 1 do
+        for b range 0 to m - 1 do
+          for c range 0 to m - 1 do
+            if (1 + a + b + c) mod m = 0 and
+               (16 + 8 * a + 4 * b + 2 * c) mod m = 0 and
+               (81 + 27 * a + 9 * b + 3 * c) mod m = 0 and
+               (256 + 64 * a + 16 * b + 4 * c) mod m = 0 then
+              incr(solCount[m]);
+              sols[m][solCount[m]][1] := a;
+              sols[m][solCount[m]][2] := b;
+              sols[m][solCount[m]][3] := c;
+            end if;
+          end for;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func integer: computeS (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: A is 9 times 0;
+    var array integer: B is 9 times 0;
+    var array integer: counts is 25 times 0;
+    var integer: di is 1;
+    var integer: dj is 1;
+    var integer: m is 0;
+    var integer: q is 0;
+    var integer: rem is 0;
+    var integer: idx is 1;
+    var integer: sumA is 0;
+    var integer: si is 1;
+  begin
+    if n > 0 then
+      for di range 1 to 8 do
+        m := DIVS[di];
+        q := n div m;
+        rem := n mod m;
+        for idx range 1 to m do
+          counts[idx] := q;
+        end for;
+        for idx range 1 to rem do
+          incr(counts[idx + 1]);
+        end for;
+        sumA := 0;
+        for si range 1 to solCount[m] do
+          sumA +:= counts[sols[m][si][1] + 1] *
+                    counts[sols[m][si][2] + 1] *
+                    counts[sols[m][si][3] + 1];
+        end for;
+        A[di] := sumA;
+      end for;
+      for di range 8 downto 1 do
+        B[di] := A[di];
+        for dj range di + 1 to 8 do
+          if DIVS[dj] mod DIVS[di] = 0 then
+            B[di] -:= B[dj];
+          end if;
+        end for;
+      end for;
+      total := 0;
+      for di range 1 to 8 do
+        total +:= DIVS[di] * B[di];
+      end for;
+    end if;
+  end func;
+
+const func IntMatrix: buildCoeffs is func
+  result
+    var IntMatrix: coeffs is 24 times 4 times 0;
+  local
+    var integer: r is 0;
+    var array integer: vals is 4 times 0;
+    var integer: t is 0;
+    var integer: y0 is 0;
+    var integer: y1 is 0;
+    var integer: y2 is 0;
+    var integer: y3 is 0;
+  begin
+    for r range 0 to 23 do
+      for t range 0 to 3 do
+        vals[t + 1] := computeS(r + 24 * t);
+      end for;
+      y0 := vals[1];
+      y1 := vals[2];
+      y2 := vals[3];
+      y3 := vals[4];
+      coeffs[r + 1][1] := y0;
+      coeffs[r + 1][2] := y1 - y0;
+      coeffs[r + 1][3] := y2 - 2 * y1 + y0;
+      coeffs[r + 1][4] := y3 - 3 * y2 + 3 * y1 - y0;
+    end for;
+  end func;
+
+const func IntMatrix: buildMonoMatrix (
+    in integer: a, in integer: b, in integer: c, in integer: d,
+    in integer: mod) is func
+  result
+    var IntMatrix: m is 15 times 15 times 0;
+  local
+    var integer: a2 is 0;
+    var integer: a3 is 0;
+    var integer: b2 is 0;
+    var integer: b3 is 0;
+    var integer: c2 is 0;
+    var integer: c3 is 0;
+    var integer: d2 is 0;
+    var integer: d3 is 0;
+    var integer: ab is 0;
+    var integer: ac is 0;
+    var integer: ad is 0;
+    var integer: bc is 0;
+    var integer: bd is 0;
+    var integer: cd is 0;
+  begin
+    a2 := mulMod(a, a, mod);
+    a3 := mulMod(a2, a, mod);
+    b2 := mulMod(b, b, mod);
+    b3 := mulMod(b2, b, mod);
+    c2 := mulMod(c, c, mod);
+    c3 := mulMod(c2, c, mod);
+    d2 := mulMod(d, d, mod);
+    d3 := mulMod(d2, d, mod);
+    ab := mulMod(a, b, mod);
+    ac := mulMod(a, c, mod);
+    ad := mulMod(a, d, mod);
+    bc := mulMod(b, c, mod);
+    bd := mulMod(b, d, mod);
+    cd := mulMod(c, d, mod);
+
+    m[1][1] := 1;
+    m[2][2] := a;
+    m[2][3] := b;
+    m[3][2] := c;
+    m[3][3] := d;
+
+    m[4][4] := a2;
+    m[4][5] := (2 * ab) mod mod;
+    m[4][6] := b2;
+    m[5][4] := ac;
+    m[5][5] := (ad + bc) mod mod;
+    m[5][6] := bd;
+    m[6][4] := c2;
+    m[6][5] := (2 * cd) mod mod;
+    m[6][6] := d2;
+
+    m[7][7] := a3;
+    m[7][8] := (3 * mulMod(a2, b, mod)) mod mod;
+    m[7][9] := (3 * mulMod(a, b2, mod)) mod mod;
+    m[7][10] := b3;
+    m[8][7] := mulMod(a2, c, mod);
+    m[8][8] := (mulMod(a2, d, mod) + 2 * mulMod(ab, c, mod)) mod mod;
+    m[8][9] := (2 * mulMod(ab, d, mod) + mulMod(b2, c, mod)) mod mod;
+    m[8][10] := mulMod(b2, d, mod);
+    m[9][7] := mulMod(a, c2, mod);
+    m[9][8] := (2 * mulMod(ac, d, mod) + mulMod(b, c2, mod)) mod mod;
+    m[9][9] := (mulMod(a, d2, mod) + 2 * mulMod(bc, d, mod)) mod mod;
+    m[9][10] := mulMod(b, d2, mod);
+    m[10][7] := c3;
+    m[10][8] := (3 * mulMod(c2, d, mod)) mod mod;
+    m[10][9] := (3 * mulMod(c, d2, mod)) mod mod;
+    m[10][10] := d3;
+  end func;
+
+const func IntMatrix: buildAugMatrix (
+    in IntMatrix: mono) is func
+  result
+    var IntMatrix: aug is 15 times 15 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+  begin
+    for i range 1 to 10 do
+      for j range 1 to 10 do
+        aug[i][j] := mono[i][j];
+      end for;
+    end for;
+    aug[11][1] := 1;
+    aug[11][11] := 1;
+    for j range 1 to 10 do
+      aug[12][j] := mono[3][j];
+      aug[13][j] := mono[6][j];
+      aug[14][j] := mono[10][j];
+    end for;
+    aug[12][12] := 1;
+    aug[13][13] := 1;
+    aug[14][14] := 1;
+  end func;
+
+const func IntMatrix: matMul (
+    in IntMatrix: a, in IntMatrix: b,
+    in integer: mod) is func
+  result
+    var IntMatrix: res is 15 times 15 times 0;
+  local
+    var integer: i is 1;
+    var integer: k is 1;
+    var integer: j is 1;
+    var integer: aik is 0;
+  begin
+    for i range 1 to 14 do
+      for k range 1 to 14 do
+        aik := a[i][k];
+        if aik <> 0 then
+          for j range 1 to 14 do
+            if b[k][j] <> 0 then
+              res[i][j] := (res[i][j] + mulMod(aik, b[k][j], mod)) mod mod;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array integer: matVecMul (
+    in IntMatrix: a, in array integer: v,
+    in integer: mod) is func
+  result
+    var array integer: res is 15 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: total is 0;
+  begin
+    for i range 1 to 14 do
+      total := 0;
+      for j range 1 to 14 do
+        if a[i][j] <> 0 then
+          total := (total + mulMod(a[i][j], v[j], mod)) mod mod;
+        end if;
+      end for;
+      res[i] := total;
+    end for;
+  end func;
+
+const func array integer: subseqSums (
+    in integer: k0, in integer: nTerms,
+    in array integer: fibBig,
+    in IntCube: powers,
+    in integer: mod) is func
+  result
+    var array integer: res is 4 times 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var array integer: v is 15 times 0;
+    var integer: steps is 0;
+    var integer: bit is 0;
+  begin
+    if nTerms > 0 then
+      x := fibBig[k0 + 2];
+      y := fibBig[k0 + 1];
+
+      v[1] := 1;
+      v[2] := x;
+      v[3] := y;
+      v[4] := mulMod(x, x, mod);
+      v[5] := mulMod(x, y, mod);
+      v[6] := mulMod(y, y, mod);
+      v[7] := mulMod(v[4], x, mod);
+      v[8] := mulMod(v[4], y, mod);
+      v[9] := mulMod(v[6], x, mod);
+      v[10] := mulMod(v[6], y, mod);
+
+      v[11] := 1;
+      v[12] := y;
+      v[13] := v[6];
+      v[14] := v[10];
+
+      steps := nTerms - 1;
+      bit := 0;
+      while steps > 0 do
+        if steps mod 2 = 1 then
+          v := matVecMul(powers[bit + 1], v, mod);
+        end if;
+        steps := steps div 2;
+        incr(bit);
+      end while;
+
+      res[1] := v[11];
+      res[2] := v[12];
+      res[3] := v[13];
+      res[4] := v[14];
+    end if;
+  end func;
+
+const func integer: sumSFib (in integer: kMax) is func
+  result
+    var integer: total is 0;
+  local
+    var IntMatrix: coeffs is 24 times 4 times 0;
+    var array integer: fibBig is 50 times 0;
+    var array integer: fibMod24 is 25 times 0;
+    var IntMatrix: mono is 15 times 15 times 0;
+    var IntMatrix: aug is 15 times 15 times 0;
+    var IntCube: powers is 64 times 15 times 15 times 0;
+    var integer: idx is 1;
+    var integer: bits is 0;
+    var integer: tmp is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: k0 is 0;
+    var integer: nTerms is 0;
+    var array integer: sums is 4 times 0;
+    var integer: sum0 is 0;
+    var integer: sum1 is 0;
+    var integer: sum2 is 0;
+    var integer: sum3 is 0;
+    var integer: r is 0;
+    var integer: mod6 is 0;
+    var integer: mod1 is 0;
+    var integer: mod2 is 0;
+    var integer: mod3 is 0;
+    var integer: num1 is 0;
+    var integer: num2 is 0;
+    var integer: num3 is 0;
+    var integer: sumT is 0;
+    var integer: sumT2 is 0;
+    var integer: sumT3 is 0;
+    var integer: diff2 is 0;
+    var integer: sumC2 is 0;
+    var integer: diff3 is 0;
+    var integer: sumC3 is 0;
+    var integer: d0 is 0;
+    var integer: d1 is 0;
+    var integer: d2 is 0;
+    var integer: d3 is 0;
+  begin
+    if kMax >= 2 then
+      coeffs := buildCoeffs();
+      fibBig[1] := 0;
+      fibBig[2] := 1;
+      for idx range 3 to 50 do
+        fibBig[idx] := (fibBig[idx - 1] + fibBig[idx - 2]) mod MODBIG;
+      end for;
+      a := fibBig[26];
+      b := fibBig[25];
+      c := fibBig[25];
+      d := fibBig[24];
+
+      mono := buildMonoMatrix(a, b, c, d, MODBIG);
+      aug := buildAugMatrix(mono);
+
+      tmp := kMax div 24 + 2;
+      bits := 0;
+      while tmp > 0 do
+        incr(bits);
+        tmp := tmp div 2;
+      end while;
+
+      powers[1] := aug;
+      for idx range 2 to bits do
+        powers[idx] := matMul(powers[idx - 1], powers[idx - 1], MODBIG);
+      end for;
+
+      fibMod24[1] := 0;
+      fibMod24[2] := 1;
+      for idx range 3 to 24 do
+        fibMod24[idx] := (fibMod24[idx - 1] + fibMod24[idx - 2]) mod 24;
+      end for;
+
+      mod6 := 6 * MOD;
+      mod1 := 24 * mod6;
+      mod2 := 24 * mod1;
+      mod3 := 24 * mod2;
+
+      total := 0;
+      for s range 0 to 23 do
+        if s >= 2 then
+          k0 := s;
+        else
+          k0 := s + 24;
+        end if;
+        if k0 <= kMax then
+          nTerms := 1 + (kMax - k0) div 24;
+          sums := subseqSums(k0, nTerms, fibBig, powers, MODBIG);
+          sum0 := sums[1];
+          sum1 := sums[2];
+          sum2 := sums[3];
+          sum3 := sums[4];
+
+          r := fibMod24[s + 1];
+
+          num1 := (sum1 mod mod1 - r * (nTerms mod mod1)) mod mod1;
+          sumT := (num1 div 24) mod mod6;
+
+          num2 := (sum2 mod mod2 - 2 * r * (sum1 mod mod2) +
+                  (r * r) * (nTerms mod mod2)) mod mod2;
+          sumT2 := (num2 div 576) mod mod6;
+
+          num3 := (sum3 mod mod3 - 3 * r * (sum2 mod mod3) +
+                  3 * r * r * (sum1 mod mod3) -
+                  (r * r * r) * (nTerms mod mod3)) mod mod3;
+          sumT3 := (num3 div 13824) mod mod6;
+
+          diff2 := (sumT2 - sumT) mod (2 * MOD);
+          sumC2 := (diff2 div 2) mod MOD;
+
+          diff3 := (sumT3 - 3 * sumT2 + 2 * sumT) mod (6 * MOD);
+          sumC3 := (diff3 div 6) mod MOD;
+
+          d0 := coeffs[r + 1][1];
+          d1 := coeffs[r + 1][2];
+          d2 := coeffs[r + 1][3];
+          d3 := coeffs[r + 1][4];
+          total := (total + (d0 mod MOD) * (nTerms mod MOD) +
+                    (d1 mod MOD) * (sumT mod MOD) +
+                    (d2 mod MOD) * sumC2 +
+                    (d3 mod MOD) * sumC3) mod MOD;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    precomputeSolutions();
+    check(computeS(10) = 1972, "S(10)");
+    check(computeS(10000) = 2024258331114, "S(10000)");
+    check(sumSFib(1234567890123) = 356019862, "problem 402");
+    finishTests("problem_402");
+  end func;

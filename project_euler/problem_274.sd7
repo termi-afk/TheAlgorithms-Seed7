@@ -1,0 +1,109 @@
+(********************************************************************)
+(*  Divisibility Multipliers                                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_274      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulo) is func
+  result
+    var integer: result is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulo;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        result := (result * b) mod modulo;
+      end if;
+      b := (b * b) mod modulo;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: findM (in integer: p) is func
+  result
+    var integer: multiplier is 0;
+  local
+    var integer: m is 1;
+    var integer: k is 1;
+    var integer: current is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var boolean: ok is FALSE;
+  begin
+    m := 1;
+    while m < p and multiplier = 0 do
+      ok := TRUE;
+      k := 1;
+      while k <= 9 and ok do
+        current := k * p;
+        a := current div 10;
+        b := current mod 10;
+        if (a + m * b) mod p <> 0 then
+          ok := FALSE;
+        end if;
+        incr(k);
+      end while;
+      if ok then
+        multiplier := m;
+      else
+        incr(m);
+      end if;
+    end while;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: n is 3;
+    var integer: i is 0;
+    var integer: stride is 0;
+    var integer: lastDigit is 0;
+    var integer: firstDigits is 0;
+    var integer: reduced is 0;
+  begin
+    sieve := [0 .. limit - 1] times TRUE;
+    while n < limit do
+      if not sieve[n >> 1] then
+        n +:= 2;
+      else
+        if n * n < limit then
+          stride := 2 * n;
+          i := n * n;
+          while i < limit do
+            sieve[i >> 1] := FALSE;
+            i +:= stride;
+          end while;
+        end if;
+        if n = 5 then
+          n +:= 2;
+        else
+          lastDigit := n mod 10;
+          firstDigits := n div 10;
+          reduced := (n - firstDigits) div lastDigit;
+          if lastDigit <> 7 then
+            total +:= reduced;
+            n +:= 2;
+          else
+            total +:= powMod(10, n - 2, n);
+            n +:= 2;
+          end if;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(findM(113) = 34, "example multiplier for 113");
+    check(solve(1000) = 39517, "example sum below 1000");
+    check(solve(10000000) = 1601912348822, "problem 274");
+    finishTests("problem_274");
+  end func;

@@ -1,0 +1,561 @@
+(********************************************************************)
+(*  Fibonacci subwords                                              *)
+(*  Sum of squares of subword values of the Fibonacci word           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 101001001;
+const integer: TARGET is 1000000000000000000;
+const integer: SMALL_LIMIT is 30;
+
+const integer: SMALL_KIND is 0;
+const integer: BOUNDARY_KIND is 1;
+const integer: INSERT_KIND is 2;
+
+const integer: NO_ORIENTATION is 0;
+const integer: AFTER_ORIENTATION is 1;
+const integer: BEFORE_ORIENTATION is 2;
+
+const type: Macro is new struct
+    var integer: length is 0;
+    var integer: total is 0;
+    var integer: prefix is 0;
+    var integer: square is 0;
+  end struct;
+
+const type: Decomp is new struct
+    var integer: kind is 0;
+    var integer: firstInt is 0;
+    var integer: secondInt is 0;
+    var boolean: firstIsStart is FALSE;
+    var integer: orientation is 0;
+  end struct;
+
+var integer: gInv10 is 0;
+var array integer: gFibs is 0 times 0;
+var array integer: gWordLengths is 0 times 0;
+var array integer: gWordValues is 0 times 0;
+var array array integer: gSmallCache is 31 times 0 times 0;
+var array boolean: gSmallComputed is 31 times FALSE;
+
+const func integer: powMod (in integer: baseArg, in integer: exponentArg,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: base is 0;
+    var integer: exponent is 0;
+  begin
+    base := baseArg mod modulus;
+    exponent := exponentArg;
+    while exponent > 0 do
+      if exponent mod 2 = 1 then
+        value := value * base mod modulus;
+      end if;
+      base := base * base mod modulus;
+      exponent := exponent div 2;
+    end while;
+  end func;
+
+const func Macro: makeMacro (in integer: lengthValue, in integer: total,
+    in integer: prefix, in integer: square) is func
+  result
+    var Macro: m is Macro.value;
+  begin
+    m.length := lengthValue;
+    m.total := total;
+    m.prefix := prefix;
+    m.square := square;
+  end func;
+
+const func boolean: macroEqual (in Macro: m1, in Macro: m2) is func
+  result
+    var boolean: equal is FALSE;
+  begin
+    equal := m1.length = m2.length and m1.total = m2.total and
+             m1.prefix = m2.prefix and m1.square = m2.square;
+  end func;
+
+const proc: initGlobals is func
+  local
+    var integer: lastLength is 0;
+    var integer: secondLength is 0;
+    var integer: lastValue is 0;
+    var integer: secondValue is 0;
+    var integer: nextLength is 0;
+    var integer: nextValue is 0;
+  begin
+    gInv10 := powMod(10, MODULUS - 2, MODULUS);
+    gFibs := [] (1, 2);
+    while gFibs[length(gFibs)] <= TARGET do
+      gFibs &:= gFibs[length(gFibs)] + gFibs[length(gFibs) - 1];
+    end while;
+    gWordLengths := [] (1, 2);
+    gWordValues := [] (0, 1);
+    while gWordLengths[length(gWordLengths)] <= TARGET do
+      lastLength := gWordLengths[length(gWordLengths)];
+      secondLength := gWordLengths[length(gWordLengths) - 1];
+      lastValue := gWordValues[length(gWordValues)];
+      secondValue := gWordValues[length(gWordValues) - 1];
+      nextLength := lastLength + secondLength;
+      nextValue := (lastValue * powMod(10, secondLength, MODULUS)
+          + secondValue) mod MODULUS;
+      gWordLengths &:= nextLength;
+      gWordValues &:= nextValue;
+    end while;
+  end func;
+
+const func Decomp: decomposition (in integer: size) is func
+  result
+    var Decomp: d is Decomp.value;
+  local
+    var integer: found is 0;
+    var integer: index is 0;
+    var integer: modulus is 0;
+    var integer: stride is 0;
+    var integer: complement is 0;
+  begin
+    if size <= 1 then
+      d.kind := SMALL_KIND;
+    else
+      found := 0;
+      for index range 1 to length(gFibs) do
+        if gFibs[index] = size and found = 0 then
+          found := index;
+        end if;
+      end for;
+      if found <> 0 then
+        d.kind := BOUNDARY_KIND;
+        d.secondInt := size - 1;
+        d.firstIsStart := found mod 2 = 0;
+      else
+        index := 1;
+        while index <= length(gFibs) and gFibs[index] <= size do
+          incr(index);
+        end while;
+        modulus := gFibs[index];
+        if index mod 2 = 1 then
+          stride := gFibs[index - 1];
+        else
+          stride := gFibs[index - 2];
+        end if;
+        complement := modulus - stride;
+        if stride > complement then
+          d.firstInt := stride;
+          d.orientation := AFTER_ORIENTATION;
+        else
+          d.firstInt := complement;
+          d.orientation := BEFORE_ORIENTATION;
+        end if;
+        d.secondInt := size - d.firstInt;
+        d.kind := INSERT_KIND;
+      end if;
+    end if;
+  end func;
+
+const func Macro: composeMacro (in Macro: left, in Macro: right) is func
+  result
+    var Macro: combined is Macro.value;
+  begin
+    combined.length := (left.length + right.length) mod MODULUS;
+    combined.total := (left.total + right.total) mod MODULUS;
+    combined.prefix := (left.prefix + right.prefix
+        + right.length * left.total) mod MODULUS;
+    combined.square := (left.square + right.square
+        + (right.length * left.total mod MODULUS) * left.total mod MODULUS
+        + 2 * left.total * right.prefix mod MODULUS) mod MODULUS;
+  end func;
+
+const func Macro: scaleMacro (in Macro: m, in integer: factor) is func
+  result
+    var Macro: scaled is Macro.value;
+  begin
+    scaled.length := m.length;
+    scaled.total := m.total * factor mod MODULUS;
+    scaled.prefix := m.prefix * factor mod MODULUS;
+    scaled.square := m.square * factor mod MODULUS * factor mod MODULUS;
+  end func;
+
+const func Macro: macroAt (in array integer: lowArr,
+    in array integer: highArr, in array Macro: macroArr,
+    in integer: label) is func
+  result
+    var Macro: m is Macro.value;
+  local
+    var integer: index is 1;
+    var boolean: done is FALSE;
+  begin
+    while index <= length(lowArr) and not done do
+      if lowArr[index] <= label and label <= highArr[index] then
+        m := macroArr[index];
+        done := TRUE;
+      else
+        incr(index);
+      end if;
+    end while;
+  end func;
+
+const func integer: transformPieces (in integer: size,
+    inout array integer: lowArr, inout array integer: highArr,
+    inout array Macro: macroArr) is func
+  result
+    var integer: base is 0;
+  local
+    var Decomp: d is Decomp.value;
+    var integer: threshold is 0;
+    var integer: shiftedFactor is 0;
+    var array integer: cuts is 0 times 0;
+    var array integer: orderedCuts is 0 times 0;
+    var integer: index is 0;
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: label is 0;
+    var Macro: baseMacro is Macro.value;
+    var Macro: shiftedMacro is Macro.value;
+    var Macro: combined is Macro.value;
+    var boolean: hasShifted is FALSE;
+    var array integer: newLow is 0 times 0;
+    var array integer: newHigh is 0 times 0;
+    var array Macro: newMacro is 0 times Macro.value;
+    var integer: left is 0;
+    var integer: right is 0;
+    var integer: nextCut is 0;
+  begin
+    d := decomposition(size);
+    base := d.firstInt;
+    threshold := d.secondInt;
+    shiftedFactor := powMod(gInv10, base, MODULUS);
+
+    cuts := [] (1, base + 1);
+    if threshold + 1 <= base + 1 then
+      cuts &:= threshold + 1;
+    end if;
+    for index range 1 to length(lowArr) do
+      left := max(1, lowArr[index]);
+      right := min(base, highArr[index]);
+      if left <= right then
+        cuts &:= left;
+        cuts &:= right + 1;
+      end if;
+      left := max(1, lowArr[index] - base);
+      right := min(threshold, highArr[index] - base);
+      if left <= right then
+        cuts &:= left;
+        cuts &:= right + 1;
+      end if;
+    end for;
+    cuts := sort(cuts);
+    orderedCuts := 0 times 0;
+    for index range 1 to length(cuts) do
+      if cuts[index] >= 1 and cuts[index] <= base + 1 and
+          (length(orderedCuts) = 0 or
+           orderedCuts[length(orderedCuts)] <> cuts[index]) then
+        orderedCuts &:= cuts[index];
+      end if;
+    end for;
+
+    for index range 1 to length(orderedCuts) - 1 do
+      low := orderedCuts[index];
+      nextCut := orderedCuts[index + 1];
+      high := nextCut - 1;
+      label := low;
+      baseMacro := macroAt(lowArr, highArr, macroArr, label);
+      hasShifted := FALSE;
+      if label <= threshold then
+        shiftedMacro := scaleMacro(macroAt(lowArr, highArr, macroArr,
+            label + base), shiftedFactor);
+        hasShifted := TRUE;
+      end if;
+      combined := Macro.value;
+      if d.orientation = BEFORE_ORIENTATION and hasShifted then
+        combined := composeMacro(combined, shiftedMacro);
+      end if;
+      combined := composeMacro(combined, baseMacro);
+      if d.orientation = AFTER_ORIENTATION and hasShifted then
+        combined := composeMacro(combined, shiftedMacro);
+      end if;
+      newLow &:= low;
+      newHigh &:= high;
+      newMacro &:= combined;
+    end for;
+
+    lowArr := 0 times 0;
+    highArr := 0 times 0;
+    macroArr := 0 times Macro.value;
+    for index range 1 to length(newLow) do
+      if length(lowArr) > 0 and
+          macroEqual(macroArr[length(macroArr)], newMacro[index]) and
+          highArr[length(highArr)] + 1 = newLow[index] then
+        highArr[length(highArr)] := newHigh[index];
+      else
+        lowArr &:= newLow[index];
+        highArr &:= newHigh[index];
+        macroArr &:= newMacro[index];
+      end if;
+    end for;
+  end func;
+
+const func array integer: smallPermutation (in integer: size) is func
+  result
+    var array integer: perm is 0 times 0;
+  local
+    var Decomp: d is Decomp.value;
+    var array integer: rest is 0 times 0;
+    var array integer: basePerm is 0 times 0;
+    var integer: index is 0;
+    var integer: label is 0;
+    var integer: base is 0;
+    var integer: threshold is 0;
+  begin
+    if size <= SMALL_LIMIT and gSmallComputed[size + 1] then
+      perm := gSmallCache[size + 1];
+    elsif size = 0 then
+      gSmallCache[1] := perm;
+      gSmallComputed[1] := TRUE;
+    elsif size = 1 then
+      perm := [] (1);
+      gSmallCache[2] := perm;
+      gSmallComputed[2] := TRUE;
+    else
+      d := decomposition(size);
+      if d.kind = BOUNDARY_KIND then
+        rest := smallPermutation(d.secondInt);
+        if d.firstIsStart then
+          perm := [] (size) & rest;
+        else
+          perm := rest & [] (size);
+        end if;
+      else
+        base := d.firstInt;
+        threshold := d.secondInt;
+        basePerm := smallPermutation(base);
+        for index range 1 to length(basePerm) do
+          label := basePerm[index];
+          if d.orientation = BEFORE_ORIENTATION and label <= threshold then
+            perm &:= label + base;
+          end if;
+          perm &:= label;
+          if d.orientation = AFTER_ORIENTATION and label <= threshold then
+            perm &:= label + base;
+          end if;
+        end for;
+      end if;
+      if size <= SMALL_LIMIT then
+        gSmallCache[size + 1] := perm;
+        gSmallComputed[size + 1] := TRUE;
+      end if;
+    end if;
+  end func;
+
+const func Macro: singleLabelSummary (in array integer: lowArr,
+    in array integer: highArr, in array Macro: macroArr,
+    in integer: label, in integer: scale) is func
+  result
+    var Macro: summary is Macro.value;
+  local
+    var Macro: m is Macro.value;
+    var integer: value is 0;
+  begin
+    m := macroAt(lowArr, highArr, macroArr, label);
+    value := scale * powMod(gInv10, label, MODULUS) mod MODULUS;
+    summary.length := m.length;
+    summary.total := m.total * value mod MODULUS;
+    summary.prefix := m.prefix * value mod MODULUS;
+    summary.square := m.square * value mod MODULUS * value mod MODULUS;
+  end func;
+
+const func Macro: summarize (in integer: size, in array integer: lowArr,
+    in array integer: highArr, in array Macro: macroArr,
+    in integer: scale) is func
+  result
+    var Macro: summary is Macro.value;
+  local
+    var Macro: rest is Macro.value;
+    var Macro: boundary is Macro.value;
+    var Decomp: d is Decomp.value;
+    var array integer: perm is 0 times 0;
+    var integer: index is 0;
+    var integer: base is 0;
+    var array integer: low is 0 times 0;
+    var array integer: high is 0 times 0;
+    var array Macro: macro is 0 times Macro.value;
+  begin
+    if size = 0 then
+      summary := Macro.value;
+    elsif size <= SMALL_LIMIT then
+      summary := Macro.value;
+      perm := smallPermutation(size);
+      for index range 1 to length(perm) do
+        summary := composeMacro(summary,
+            singleLabelSummary(lowArr, highArr, macroArr, perm[index], scale));
+      end for;
+    else
+      d := decomposition(size);
+      if d.kind = BOUNDARY_KIND then
+        boundary := singleLabelSummary(lowArr, highArr, macroArr, size, scale);
+        rest := summarize(d.secondInt, lowArr, highArr, macroArr, scale);
+        if d.firstIsStart then
+          summary := composeMacro(boundary, rest);
+        else
+          summary := composeMacro(rest, boundary);
+        end if;
+      else
+        low := lowArr;
+        high := highArr;
+        macro := macroArr;
+        base := transformPieces(size, low, high, macro);
+        summary := summarize(base, low, high, macro, scale);
+      end if;
+    end if;
+  end func;
+
+const func Macro: prefixBeforeLabel (in integer: size,
+    in array integer: lowArr, in array integer: highArr,
+    in array Macro: macroArr, in integer: scale,
+    in integer: target) is func
+  result
+    var Macro: summary is Macro.value;
+  local
+    var Macro: before is Macro.value;
+    var Decomp: d is Decomp.value;
+    var array integer: perm is 0 times 0;
+    var integer: index is 0;
+    var integer: base is 0;
+    var integer: threshold is 0;
+    var integer: baseLabel is 0;
+    var boolean: stopLoop is FALSE;
+    var array integer: low is 0 times 0;
+    var array integer: high is 0 times 0;
+    var array Macro: macro is 0 times Macro.value;
+  begin
+    if size <= SMALL_LIMIT then
+      summary := Macro.value;
+      perm := smallPermutation(size);
+      index := 1;
+      while index <= length(perm) and not stopLoop do
+        if perm[index] = target then
+          stopLoop := TRUE;
+        else
+          summary := composeMacro(summary,
+              singleLabelSummary(lowArr, highArr, macroArr, perm[index], scale));
+          incr(index);
+        end if;
+      end while;
+    else
+      d := decomposition(size);
+      if d.kind = BOUNDARY_KIND then
+        if target = size then
+          if d.firstIsStart then
+            summary := Macro.value;
+          else
+            summary := summarize(d.secondInt, lowArr, highArr, macroArr, scale);
+          end if;
+        elsif d.firstIsStart then
+          summary := composeMacro(
+              singleLabelSummary(lowArr, highArr, macroArr, size, scale),
+              prefixBeforeLabel(d.secondInt, lowArr, highArr, macroArr,
+                  scale, target));
+        else
+          summary := prefixBeforeLabel(d.secondInt, lowArr, highArr,
+              macroArr, scale, target);
+        end if;
+      else
+        base := d.firstInt;
+        threshold := d.secondInt;
+        low := lowArr;
+        high := highArr;
+        macro := macroArr;
+        base := transformPieces(size, low, high, macro);
+        if target <= base then
+          before := prefixBeforeLabel(base, low, high, macro, scale, target);
+          if d.orientation = BEFORE_ORIENTATION and target <= threshold then
+            before := composeMacro(before,
+                singleLabelSummary(lowArr, highArr, macroArr,
+                    target + base, scale));
+          end if;
+          summary := before;
+        else
+          baseLabel := target - base;
+          before := prefixBeforeLabel(base, low, high, macro, scale, baseLabel);
+          if d.orientation = AFTER_ORIENTATION then
+            before := composeMacro(before,
+                singleLabelSummary(lowArr, highArr, macroArr,
+                    baseLabel, scale));
+          end if;
+          summary := before;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: fibonacciPrefixValue (in integer: lengthValue) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: remaining is 0;
+    var integer: index is 0;
+    var integer: i is 0;
+  begin
+    remaining := lengthValue;
+    while remaining > 0 do
+      index := 1;
+      for i range 1 to length(gWordLengths) do
+        if gWordLengths[i] <= remaining then
+          index := i;
+        end if;
+      end for;
+      value := (value * powMod(10, gWordLengths[index], MODULUS)
+          + gWordValues[index]) mod MODULUS;
+      remaining -:= gWordLengths[index];
+    end while;
+  end func;
+
+const func integer: fibonacciSubwordSquareSum (in integer: lengthValue) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: scale is 0;
+    var Macro: generic is Macro.value;
+    var integer: firstValue is 0;
+    var Macro: beforeLast is Macro.value;
+    var integer: suffixCount is 0;
+    var integer: suffixPrefixSum is 0;
+    var integer: suffixValueSum is 0;
+    var integer: correction is 0;
+    var integer: genericLastIncrement is 0;
+  begin
+    scale := 9 * powMod(10, lengthValue - 1, MODULUS) mod MODULUS;
+    generic := summarize(lengthValue, [] (1), [] (lengthValue),
+        [] (makeMacro(1, 1, 1, 1)), scale);
+    firstValue := fibonacciPrefixValue(lengthValue - 1);
+    answer := (lengthValue + 1) mod MODULUS * firstValue mod MODULUS
+        * firstValue mod MODULUS;
+    answer := (answer + 2 * firstValue mod MODULUS * generic.prefix mod MODULUS
+        + generic.square) mod MODULUS;
+
+    genericLastIncrement := 9 * gInv10 mod MODULUS;
+    correction := (1 - genericLastIncrement + MODULUS) mod MODULUS;
+    beforeLast := prefixBeforeLabel(lengthValue, [] (1), [] (lengthValue),
+        [] (makeMacro(1, 1, 1, 1)), scale, lengthValue);
+    suffixCount := ((lengthValue mod MODULUS) - beforeLast.length
+        + MODULUS) mod MODULUS;
+    suffixPrefixSum := (generic.prefix - beforeLast.prefix + MODULUS)
+        mod MODULUS;
+    suffixValueSum := (suffixCount * firstValue mod MODULUS
+        + suffixPrefixSum) mod MODULUS;
+    answer := (answer
+        + (2 * correction mod MODULUS) * suffixValueSum mod MODULUS
+        + (suffixCount * correction mod MODULUS) * correction mod MODULUS)
+        mod MODULUS;
+  end func;
+
+const proc: main is func
+  begin
+    initGlobals;
+    check(fibonacciSubwordSquareSum(10) = 10699667, "example 10");
+    check(fibonacciSubwordSquareSum(TARGET) = 62418970, "problem 1006");
+    finishTests("problem_1006");
+  end func;

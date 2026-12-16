@@ -1,0 +1,412 @@
+(********************************************************************)
+(*  Pseudo Geometric Sequences                                      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: mulMod (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  begin
+    res := (a mod MOD) * (b mod MOD) mod MOD;
+  end func;
+
+const func integer: isqrtExact (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := sqrt(n);
+    while (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const func integer: iroot4 (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    r := isqrtExact(isqrtExact(n));
+    while (r + 1) * (r + 1) * (r + 1) * (r + 1) <= n do
+      incr(r);
+    end while;
+    while r * r * r * r > n do
+      decr(r);
+    end while;
+  end func;
+
+const func array integer: phiSieve (in integer: n) is func
+  result
+    var array integer: phi is 0 times 0;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    phi := (n + 1) times 0;
+    for i range 1 to n do
+      phi[i] := i;
+    end for;
+    for i range 2 to n do
+      if phi[i] = i then
+        j := i;
+        while j <= n do
+          phi[j] -:= phi[j] div i;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const func integer: countConsecutive (in integer: n) is func
+  result
+    var integer: res is 0;
+  begin
+    if n >= 5 then
+      res := mulMod(n - 4, n - 3) * 500000004 mod MOD;
+    end if;
+  end func;
+
+const func integer: countGeometric (in integer: n, in array integer: phi) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: maxP is 0;
+    var integer: p is 0;
+    var integer: ph is 0;
+    var integer: pPow is 0;
+  begin
+    maxP := iroot4(n);
+    for p range 2 to maxP do
+      ph := phi[p];
+      if ph <> 0 then
+        pPow := p * p * p * p;
+        while pPow <= n do
+          total := (total + mulMod(ph, n div pPow)) mod MOD;
+          if pPow > n div p then
+            pPow := n + 1;
+          else
+            pPow := pPow * p;
+          end if;
+        end while;
+      end if;
+    end for;
+  end func;
+
+const func integer: seqLenLimit (in integer: a0, in integer: a1,
+                                 in integer: m, in integer: s,
+                                 in integer: n) is func
+  result
+    var integer: seqLen is 2;
+  local
+    var integer: prev is 0;
+    var integer: cur is 0;
+    var integer: nxt is 0;
+    var boolean: goOn is TRUE;
+    var integer: room is 0;
+  begin
+    prev := a0;
+    cur := a1;
+    while goOn do
+      if s >= 0 then
+        room := n - prev;
+      else
+        room := n + prev;
+      end if;
+      if room < 0 or cur > room div m then
+        goOn := FALSE;
+      else
+        nxt := m * cur + s * prev;
+        prev := cur;
+        cur := nxt;
+        incr(seqLen);
+      end if;
+    end while;
+  end func;
+
+const func integer: countSeqFromRecurrence (in integer: a0, in integer: a1,
+                                            in integer: m, in integer: s,
+                                            in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: seqLen is 0;
+  begin
+    seqLen := seqLenLimit(a0, a1, m, s, n);
+    if seqLen >= 5 then
+      res := (seqLen - 4) * (seqLen - 3) div 2;
+    end if;
+  end func;
+
+const func integer: countRegular (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: maxM is 0;
+    var integer: m is 0;
+    var integer: seqLen is 0;
+  begin
+    total := (total + countSeqFromRecurrence(1, 2, 1, 1, n)) mod MOD;
+
+    maxM := iroot4(n) + 2;
+    for m range 2 to maxM do
+      seqLen := seqLenLimit(1, m, m, 1, n);
+      if seqLen >= 5 then
+        total := (total + (seqLen - 4) * (seqLen - 3) div 2) mod MOD;
+      end if;
+    end for;
+
+    total := (total + countSeqFromRecurrence(1, 3, 2, 1, n)) mod MOD;
+
+    for m range 3 to maxM do
+      seqLen := seqLenLimit(1, m, m, -1, n);
+      if seqLen >= 5 then
+        total := (total + (seqLen - 4) * (seqLen - 3) div 2) mod MOD;
+      end if;
+    end for;
+
+    total := (total + countSeqFromRecurrence(1, 2, 3, -1, n)) mod MOD;
+    total := (total + countSeqFromRecurrence(1, 3, 4, -1, n)) mod MOD;
+  end func;
+
+const func boolean: isConsecutive (in array integer: seq) is func
+  result
+    var boolean: res is TRUE;
+  local
+    var integer: i is 2;
+  begin
+    while res and i <= length(seq) do
+      if seq[i] <> seq[i - 1] + 1 then
+        res := FALSE;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: isGeometric (in array integer: seq) is func
+  result
+    var boolean: res is TRUE;
+  local
+    var integer: i is 2;
+  begin
+    while res and i <= length(seq) - 1 do
+      if seq[i + 1] * seq[1] <> seq[i] * seq[2] then
+        res := FALSE;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: isRec (in array integer: seq, in integer: m,
+                           in integer: s) is func
+  result
+    var boolean: res is TRUE;
+  local
+    var integer: i is 2;
+  begin
+    while res and i <= length(seq) - 1 do
+      if seq[i + 1] <> m * seq[i] + s * seq[i - 1] then
+        res := FALSE;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func boolean: inFamilies (in array integer: seq) is func
+  result
+    var boolean: res is FALSE;
+  local
+    var integer: a0 is 0;
+    var integer: a1 is 0;
+    var integer: a2 is 0;
+    var integer: m is 0;
+    var integer: k is 0;
+  begin
+    if length(seq) >= 3 then
+      if isConsecutive(seq) or isGeometric(seq) then
+        res := TRUE;
+      else
+        a0 := seq[1];
+        a1 := seq[2];
+        a2 := seq[3];
+        if (a2 - a0) mod a1 = 0 then
+          m := (a2 - a0) div a1;
+          if m >= 1 and isRec(seq, m, 1) then
+            k := a1 * a1 - a0 * (m * a1 + a0);
+            if abs(k) <= 2 then
+              res := TRUE;
+            end if;
+          end if;
+        end if;
+        if not res and (a2 + a0) mod a1 = 0 then
+          m := (a2 + a0) div a1;
+          if m >= 2 and isRec(seq, m, -1) then
+            k := a1 * a1 - a0 * (m * a1 - a0);
+            if abs(k) <= 2 then
+              res := TRUE;
+            end if;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+var integer: excBound is 1000;
+var array integer: infPath is 0 times 0;
+var array integer: curSeq is 0 times 0;
+var array integer: foundMaxes is 0 times 0;
+
+const func array integer: infPathUpTo (in integer: bound) is func
+  result
+    var array integer: path is 0 times 0;
+  local
+    var integer: last is 0;
+  begin
+    path &:= 1;
+    path &:= 2;
+    path &:= 6;
+    last := 6;
+    while last <= bound div 3 do
+      last *:= 3;
+      path &:= last;
+    end while;
+  end func;
+
+const func boolean: isInfPrefix (in array integer: seq) is func
+  result
+    var boolean: res is TRUE;
+  local
+    var integer: i is 1;
+  begin
+    if length(seq) < 5 or length(seq) > length(infPath) then
+      res := FALSE;
+    else
+      while res and i <= length(seq) do
+        if seq[i] <> infPath[i] then
+          res := FALSE;
+        end if;
+        incr(i);
+      end while;
+    end if;
+  end func;
+
+const proc: expandSeq is func
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: t is 0;
+    var integer: k is 0;
+    var integer: num is 0;
+    var integer: c is 0;
+    var integer: lastIdx is 0;
+  begin
+    if curSeq[length(curSeq)] <= excBound then
+      if length(curSeq) >= 5 and not inFamilies(curSeq) then
+        if not isInfPrefix(curSeq) then
+          foundMaxes &:= curSeq[length(curSeq)];
+        end if;
+      end if;
+      a := curSeq[length(curSeq) - 1];
+      b := curSeq[length(curSeq)];
+      t := b * b;
+      for k range -2 to 2 do
+        num := t + k;
+        if num mod a = 0 then
+          c := num div a;
+          if c > b and c <= excBound and t - a * c >= -2 and t - a * c <= 2 then
+            curSeq &:= c;
+            expandSeq;
+            lastIdx := length(curSeq) - 1;
+            curSeq := curSeq[1 .. lastIdx];
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func array integer: finiteExceptionMaxes (in integer: bound) is func
+  result
+    var array integer: maxes is 0 times 0;
+  begin
+    excBound := bound;
+    infPath := infPathUpTo(bound);
+    foundMaxes := 0 times 0;
+    curSeq := 0 times 0;
+    curSeq &:= 1;
+    curSeq &:= 2;
+    expandSeq;
+    curSeq := 0 times 0;
+    curSeq &:= 2;
+    curSeq &:= 3;
+    expandSeq;
+    maxes := foundMaxes;
+  end func;
+
+const func integer: infiniteExceptionPrefixCount (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: seqLen is 1;
+    var integer: v is 2;
+  begin
+    if n >= 2 then
+      while v <= n do
+        incr(seqLen);
+        if v > n div 3 then
+          v := n + 1;
+        else
+          v := v * 3;
+        end if;
+      end while;
+    end if;
+    res := seqLen - 4;
+    if res < 0 then
+      res := 0;
+    end if;
+  end func;
+
+const func integer: countExceptions (in integer: n,
+                                     in array integer: maxes) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(maxes) do
+      if maxes[i] <= n then
+        incr(res);
+      end if;
+    end for;
+    res +:= infiniteExceptionPrefixCount(n);
+  end func;
+
+const func integer: G (in integer: n, in array integer: phi,
+                       in array integer: maxes) is func
+  result
+    var integer: total is 0;
+  begin
+    total := countConsecutive(n);
+    total := (total + countGeometric(n, phi)) mod MOD;
+    total := (total + countRegular(n)) mod MOD;
+    total := (total + countExceptions(n, maxes)) mod MOD;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: phi is 0 times 0;
+    var array integer: maxes is 0 times 0;
+    var integer: maxN is 1000000000000000000;
+  begin
+    phi := phiSieve(iroot4(maxN) + 2);
+    maxes := finiteExceptionMaxes(1000);
+    check(G(6, phi, maxes) = 4, "G(6) = 4");
+    check(G(10, phi, maxes) = 26, "G(10) = 26");
+    check(G(100, phi, maxes) = 4710, "G(100) = 4710");
+    check(G(1000, phi, maxes) = 496805, "G(1000) = 496805");
+    check(G(maxN, phi, maxes) = 398803409, "problem 771");
+    finishTests("problem_771");
+  end func;

@@ -1,0 +1,64 @@
+(********************************************************************)
+(*  A Stoneham Number                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_731      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(*
+ *  A = sum_{i>=1} 1 / (3^i * 10^(3^i)).
+ *  A(n) is the 10 decimal digits of A starting at the n-th digit.
+ *  Terms with 3^i > n only influence digits after position n, so
+ *    A(n) = digits of frac( sum_{i=1..k} (10^(n-3^i-1) mod 3^i) / 3^i )
+ *  with k the largest exponent such that 3^k <= n.  The fractional part
+ *  is evaluated exactly with the common denominator 3^k.
+ *)
+const func string: stonehamDigits (in integer: n) is func
+  result
+    var string: digits is "";
+  local
+    var integer: limit is 0;
+    var integer: p3 is 3;
+    var integer: den is 1;
+    var integer: num is 0;
+    var integer: divisor is 3;
+    var integer: i is 1;
+    var integer: residue is 0;
+    var bigInteger: base is 10_;
+    var bigInteger: exponent is 0_;
+    var bigInteger: modulus is 0_;
+    var bigInteger: scaled is 0_;
+  begin
+    while p3 <= n do
+      incr(limit);
+      p3 *:= 3;
+    end while;
+    den := 1;
+    for i range 1 to limit do
+      den *:= 3;
+    end for;
+    divisor := 3;
+    for i range 1 to limit do
+      exponent := bigInteger(n - divisor - 1);
+      modulus := bigInteger(divisor);
+      residue := integer(modPow(base, exponent, modulus));
+      num +:= residue * (den div divisor);
+      divisor *:= 3;
+    end for;
+    residue := num mod den;
+    scaled := bigInteger(residue) * bigInteger(10000000000) div bigInteger(den);
+    digits := str(integer(scaled));
+    while length(digits) < 10 do
+      digits := "0" & digits;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(stonehamDigits(100) = "4938271604", "A(100)");
+    check(stonehamDigits(100000000) = "2584642393", "A(10^8)");
+    check(stonehamDigits(10000000000000000) = "6086371427", "problem 731");
+    finishTests("problem_731");
+  end func;

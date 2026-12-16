@@ -1,0 +1,189 @@
+(********************************************************************)
+(*  Secret Santa                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_740      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+(*
+ *  q(n): probability that the last person gets at least one slip with
+ *  their own name, in the two-slips-per-person variant.
+ *
+ *  State compression: u1 = unprocessed non-last people with 1 slip left,
+ *  u2 = unprocessed non-last people with 2 slips left, k = slips of the
+ *  last person remaining in the hat.  The number of already processed
+ *  slips is determined by the totals: sp = 2n-2t - u1 - 2u2 - k.
+ *)
+const func float: q (in integer: n) is func
+  result
+    var float: answer is 0.0;
+  local
+    var integer: dim is 0;
+    var integer: size is 0;
+    var array float: dist is 0 times 0.0;
+    var array float: nextDist is 0 times 0.0;
+    var integer: t is 0;
+    var integer: m is 0;
+    var integer: total is 0;
+    var integer: idx is 0;
+    var integer: j is 0;
+    var integer: u1 is 0;
+    var integer: u2 is 0;
+    var integer: k is 0;
+    var integer: sp is 0;
+    var integer: u0 is 0;
+    var float: prob is 0.0;
+    var integer: s is 0;
+    var integer: cnt is 0;
+    var float: pActor is 0.0;
+    var integer: uu1 is 0;
+    var integer: uu2 is 0;
+    var integer: c1 is 0;
+    var float: invC1 is 0.0;
+    var integer: c2 is 0;
+    var float: invC2 is 0.0;
+    var array float: firstP is 4 times 0.0;
+    var array integer: fU1 is 4 times 0;
+    var array integer: fU2 is 4 times 0;
+    var array integer: fK is 4 times 0;
+    var array integer: fSp is 4 times 0;
+    var integer: nOut is 0;
+    var integer: o is 0;
+    var float: p1 is 0.0;
+    var integer: u11 is 0;
+    var integer: u21 is 0;
+    var integer: k1 is 0;
+    var integer: sp1 is 0;
+    var integer: idx2 is 0;
+  begin
+    if n < 2 then
+      answer := 0.0;
+    elsif n = 2 then
+      answer := 1.0;
+    else
+      dim := n + 1;
+      size := dim * dim * 3;
+      dist := size times 0.0;
+      dist[((0 * dim + (n - 1)) * 3 + 2) + 1] := 1.0;
+      for t range 0 to n - 2 do
+        m := (n - 1) - t;
+        total := 2 * n - 2 * t;
+        nextDist := size times 0.0;
+        for idx range 1 to size do
+          prob := dist[idx];
+          if prob <> 0.0 then
+            j := idx - 1;
+            k := j mod 3;
+            j := j div 3;
+            u2 := j mod dim;
+            u1 := j div dim;
+            sp := total - u1 - 2 * u2 - k;
+            u0 := m - u1 - u2;
+            for s range 0 to 2 do
+              cnt := 0;
+              if s = 0 then
+                cnt := u0;
+              elsif s = 1 then
+                cnt := u1;
+              else
+                cnt := u2;
+              end if;
+              if cnt > 0 then
+                pActor := prob * (flt(cnt) / flt(m));
+                uu1 := u1;
+                uu2 := u2;
+                if s = 1 then
+                  decr(uu1);
+                elsif s = 2 then
+                  decr(uu2);
+                end if;
+                c1 := total - s;
+                invC1 := 1.0 / flt(c1);
+                nOut := 0;
+                if k > 0 then
+                  incr(nOut);
+                  firstP[nOut] := flt(k) * invC1;
+                  fU1[nOut] := uu1;
+                  fU2[nOut] := uu2;
+                  fK[nOut] := k - 1;
+                  fSp[nOut] := sp;
+                end if;
+                if uu1 > 0 then
+                  incr(nOut);
+                  firstP[nOut] := flt(uu1) * invC1;
+                  fU1[nOut] := uu1 - 1;
+                  fU2[nOut] := uu2;
+                  fK[nOut] := k;
+                  fSp[nOut] := sp;
+                end if;
+                if uu2 > 0 then
+                  incr(nOut);
+                  firstP[nOut] := 2.0 * flt(uu2) * invC1;
+                  fU1[nOut] := uu1 + 1;
+                  fU2[nOut] := uu2 - 1;
+                  fK[nOut] := k;
+                  fSp[nOut] := sp;
+                end if;
+                if sp > 0 then
+                  incr(nOut);
+                  firstP[nOut] := flt(sp) * invC1;
+                  fU1[nOut] := uu1;
+                  fU2[nOut] := uu2;
+                  fK[nOut] := k;
+                  fSp[nOut] := sp - 1;
+                end if;
+                c2 := total - 1 - s;
+                invC2 := 1.0 / flt(c2);
+                for o range 1 to nOut do
+                  p1 := firstP[o];
+                  u11 := fU1[o];
+                  u21 := fU2[o];
+                  k1 := fK[o];
+                  sp1 := fSp[o];
+                  if k1 > 0 then
+                    idx2 := ((u11 * dim + u21) * 3 + (k1 - 1)) + 1;
+                    nextDist[idx2] +:= pActor * p1 * flt(k1) * invC2;
+                  end if;
+                  if u11 > 0 then
+                    idx2 := (((u11 - 1) * dim + u21) * 3 + k1) + 1;
+                    nextDist[idx2] +:= pActor * p1 * flt(u11) * invC2;
+                  end if;
+                  if u21 > 0 then
+                    idx2 := (((u11 + 1) * dim + (u21 - 1)) * 3 + k1) + 1;
+                    nextDist[idx2] +:= pActor * p1 * (2.0 * flt(u21)) * invC2;
+                  end if;
+                  if sp1 > 0 then
+                    idx2 := ((u11 * dim + u21) * 3 + k1) + 1;
+                    nextDist[idx2] +:= pActor * p1 * flt(sp1) * invC2;
+                  end if;
+                end for;
+              end if;
+            end for;
+          end if;
+        end for;
+        dist := nextDist;
+      end for;
+      answer := 0.0;
+      for idx range 1 to size do
+        j := idx - 1;
+        if j mod 3 > 0 then
+          answer +:= dist[idx];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var string: txt is "";
+  begin
+    txt := q(3) digits 10;
+    check(txt = "0.3611111111", "q(3) = 0.3611111111");
+    txt := q(5) digits 10;
+    check(txt = "0.2476095994", "q(5) = 0.2476095994");
+    txt := q(100) digits 10;
+    check(txt = "0.0189581208", "problem 740");
+    finishTests("problem_740");
+  end func;

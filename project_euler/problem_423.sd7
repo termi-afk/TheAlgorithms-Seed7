@@ -1,0 +1,256 @@
+(********************************************************************)
+(*  Consecutive Die Throws                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_423      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: resultValue is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        resultValue := (resultValue * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(*  Odd-only sieve. Index j corresponds to the odd number 2*j - 1.      *)
+(*  Thus j = odd div 2 + 1 and sieve[1] represents 1.                   *)
+const func array boolean: oddPrimeSieveUpto (in integer: n) is func
+  result
+    var array boolean: sieve is 0 times FALSE;
+  local
+    var integer: size is 0;
+    var integer: p is 3;
+    var integer: start is 0;
+    var integer: multiple is 0;
+  begin
+    size := (n + 1) div 2;
+    sieve := size times TRUE;
+    if size >= 1 then
+      sieve[1] := FALSE;
+    end if;
+    while p * p <= n do
+      if sieve[p div 2 + 1] then
+        start := (p * p) div 2 + 1;
+        multiple := start;
+        while multiple <= size do
+          sieve[multiple] := FALSE;
+          multiple +:= p;
+        end while;
+      end if;
+      p +:= 2;
+    end while;
+  end func;
+
+const func integer: piSmall (in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: candidate is 2;
+    var integer: divisor is 2;
+    var boolean: prime is TRUE;
+  begin
+    for candidate range 2 to n do
+      prime := TRUE;
+      divisor := 2;
+      while divisor * divisor <= candidate do
+        if candidate mod divisor = 0 then
+          prime := FALSE;
+        end if;
+        divisor +:= 1;
+      end while;
+      if prime then
+        incr(count);
+      end if;
+    end for;
+  end func;
+
+const func integer: binomial (in integer: n, in integer: k) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 1;
+  begin
+    if k < 0 or k > n then
+      value := 0;
+    else
+      for i range 1 to k do
+        value := value * (n - k + i) div i;
+      end for;
+    end if;
+  end func;
+
+const func integer: cExactSmall (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+    var integer: top is 0;
+    var integer: c is 0;
+  begin
+    k := piSmall(n);
+    top := k;
+    if top > n - 1 then
+      top := n - 1;
+    end if;
+    for c range 0 to top do
+      total +:= 6 * (5 ** (n - c - 1)) * binomial(n - 1, c);
+    end for;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: sumValue is 0;
+  local
+    var array boolean: oddPrime is 0 times FALSE;
+    var integer: piLimit is 0;
+    var integer: dLimit is 0;
+    var integer: maxNeeded is 0;
+    var array integer: inv is 0 times 0;
+    var integer: inv5 is 0;
+    var integer: cCurrent is 0;
+    var integer: bCurrent is 0;
+    var integer: kCurrent is 0;
+    var integer: dCurrent is 0;
+    var integer: n is 2;
+    var integer: m is 0;
+    var integer: extra is 0;
+    var integer: c1 is 0;
+    var integer: b1 is 0;
+    var integer: k1 is 0;
+    var integer: d1 is 0;
+    var integer: c2 is 0;
+    var integer: b2 is 0;
+    var integer: i is 0;
+  begin
+    if limit <= 0 then
+      sumValue := 0;
+    else
+      oddPrime := oddPrimeSieveUpto(limit);
+      piLimit := 0;
+      if limit >= 2 then
+        piLimit := 1;
+      end if;
+      for i range 1 to length(oddPrime) do
+        if oddPrime[i] then
+          incr(piLimit);
+        end if;
+      end for;
+
+      dLimit := limit - piLimit;
+      maxNeeded := dLimit;
+      if piLimit + 1 > maxNeeded then
+        maxNeeded := piLimit + 1;
+      end if;
+      maxNeeded +:= 2;
+
+      inv := (maxNeeded + 2) times 0;
+      inv[1] := 1;
+      for i range 2 to maxNeeded + 1 do
+        inv[i] := MOD - ((MOD div i) * inv[MOD mod i]) mod MOD;
+      end for;
+
+      inv5 := modPow(5, MOD - 2, MOD);
+
+      cCurrent := 6;
+      bCurrent := 6;
+      kCurrent := 0;
+      dCurrent := 1;
+      sumValue := cCurrent mod MOD;
+
+      if limit > 1 then
+        cCurrent := 36;
+        bCurrent := 6;
+        kCurrent := 1;
+        dCurrent := 1;
+        sumValue := (sumValue + cCurrent) mod MOD;
+
+        if limit > 2 then
+          n := 2;
+          while n <= limit - 2 do
+            m := n + 1;
+            if oddPrime[m div 2 + 1] then
+              extra := (bCurrent * inv5) mod MOD;
+              extra := (extra * (dCurrent - 1)) mod MOD;
+              extra := (extra * inv[kCurrent + 1]) mod MOD;
+              c1 := (6 * cCurrent + 5 * extra) mod MOD;
+              b1 := (bCurrent + 5 * extra) mod MOD;
+              k1 := kCurrent + 1;
+              d1 := dCurrent;
+            else
+              c1 := (6 * cCurrent - bCurrent) mod MOD;
+              b1 := (bCurrent * 5) mod MOD;
+              b1 := (b1 * n) mod MOD;
+              b1 := (b1 * inv[dCurrent]) mod MOD;
+              k1 := kCurrent;
+              d1 := dCurrent + 1;
+            end if;
+            sumValue := (sumValue + c1) mod MOD;
+
+            c2 := (6 * c1 - b1) mod MOD;
+            b2 := (b1 * 5) mod MOD;
+            b2 := (b2 * m) mod MOD;
+            b2 := (b2 * inv[d1]) mod MOD;
+            sumValue := (sumValue + c2) mod MOD;
+
+            cCurrent := c2;
+            bCurrent := b2;
+            kCurrent := k1;
+            dCurrent := d1 + 1;
+            n := m + 1;
+          end while;
+
+          if n = limit - 1 then
+            if limit mod 2 = 0 then
+              cCurrent := (6 * cCurrent - bCurrent) mod MOD;
+              bCurrent := (bCurrent * 5) mod MOD;
+              bCurrent := (bCurrent * (limit - 1)) mod MOD;
+              bCurrent := (bCurrent * inv[dCurrent]) mod MOD;
+              sumValue := (sumValue + cCurrent) mod MOD;
+            else
+              if oddPrime[limit div 2 + 1] then
+                extra := (bCurrent * inv5) mod MOD;
+                extra := (extra * (dCurrent - 1)) mod MOD;
+                extra := (extra * inv[kCurrent + 1]) mod MOD;
+                cCurrent := (6 * cCurrent + 5 * extra) mod MOD;
+                bCurrent := (bCurrent + 5 * extra) mod MOD;
+                kCurrent +:= 1;
+              else
+                cCurrent := (6 * cCurrent - bCurrent) mod MOD;
+                bCurrent := (bCurrent * 5) mod MOD;
+                bCurrent := (bCurrent * (limit - 1)) mod MOD;
+                bCurrent := (bCurrent * inv[dCurrent]) mod MOD;
+                dCurrent +:= 1;
+              end if;
+              sumValue := (sumValue + cCurrent) mod MOD;
+            end if;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(cExactSmall(3) = 216, "C(3)");
+    check(cExactSmall(4) = 1290, "C(4)");
+    check(cExactSmall(11) = 361912500, "C(11)");
+    check(cExactSmall(24) = 4727547363281250000, "C(24)");
+    check(solve(50) = 832833871, "statement example S(50)");
+    check(solve(50000000) = 653972374, "problem 423");
+    finishTests("problem_423");
+  end func;

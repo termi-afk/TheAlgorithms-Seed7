@@ -1,0 +1,346 @@
+(********************************************************************)
+(*  Convex Holes                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_252      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const integer: MAXN is 500;
+const integer: MODULUS is 50515093;
+
+var array integer: xs is (MAXN + 1) times 0;
+var array integer: ys is (MAXN + 1) times 0;
+var array integer: vecX is (MAXN + 1) times 0;
+var array integer: vecY is (MAXN + 1) times 0;
+var array integer: dist2 is (MAXN + 1) times 0;
+
+var array array bitset: leftSets is (MAXN + 1) times (MAXN + 1) times EMPTY_SET;
+var array array boolean: segClear is (MAXN + 1) times (MAXN + 1) times TRUE;
+
+var array integer: cand is (MAXN + 1) times 0;
+var array integer: order is (MAXN + 1) times 0;
+var array integer: order2 is (2 * MAXN + 2) times 0;
+
+var array array integer: dp is (MAXN + 1) times (MAXN + 1) times 0;
+var array integer: succCount is (MAXN + 1) times 0;
+var array array integer: succNxt is (MAXN + 1) times (MAXN + 1) times 0;
+var array array integer: succW is (MAXN + 1) times (MAXN + 1) times 0;
+
+(* Compare two nonzero vectors by atan2 angle in [-pi, pi], then distance. *)
+const func boolean: polarLess (in integer: ax, in integer: ay, in integer: ad2,
+                               in integer: bx, in integer: by, in integer: bd2) is func
+  result
+    var boolean: less is FALSE;
+  local
+    var integer: ga is 0;
+    var integer: gb is 0;
+    var integer: cross is 0;
+  begin
+    if ay < 0 or (ay = 0 and ax > 0) then
+      ga := 0;
+    else
+      ga := 1;
+    end if;
+    if by < 0 or (by = 0 and bx > 0) then
+      gb := 0;
+    else
+      gb := 1;
+    end if;
+    if ga <> gb then
+      less := ga < gb;
+    else
+      cross := ax * by - ay * bx;
+      if cross <> 0 then
+        less := cross > 0;
+      else
+        less := ad2 < bd2;
+      end if;
+    end if;
+  end func;
+
+const proc: generatePoints (in integer: n) is func
+  local
+    var integer: s is 290797;
+    var integer: i is 0;
+  begin
+    for i range 1 to n do
+      s := (s * s) mod MODULUS;
+      xs[i] := s mod 2000 - 1000;
+      s := (s * s) mod MODULUS;
+      ys[i] := s mod 2000 - 1000;
+    end for;
+  end func;
+
+const proc: buildLeftSets (in integer: n) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: u is 0;
+    var integer: m is 0;
+    var integer: v is 0;
+    var integer: w is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: vx is 0;
+    var integer: vy is 0;
+    var integer: c is 0;
+    var integer: out is 0;
+    var boolean: stopWindow is FALSE;
+    var bitset: window is EMPTY_SET;
+  begin
+    for i range 1 to n do
+      for j range 1 to n do
+        segClear[i][j] := TRUE;
+      end for;
+      segClear[i][i] := FALSE;
+    end for;
+
+    for u range 1 to n do
+      m := 0;
+      for i range 1 to n do
+        if i <> u then
+          incr(m);
+          order[m] := i;
+          vecX[i] := xs[i] - xs[u];
+          vecY[i] := ys[i] - ys[u];
+          dist2[i] := vecX[i] * vecX[i] + vecY[i] * vecY[i];
+        end if;
+      end for;
+
+      (* insertion sort by angle, then distance *)
+      for i range 2 to m do
+        v := order[i];
+        j := i;
+        while j > 1 and
+              polarLess(vecX[v], vecY[v], dist2[v],
+                        vecX[order[j - 1]], vecY[order[j - 1]],
+                        dist2[order[j - 1]]) do
+          order[j] := order[j - 1];
+          decr(j);
+        end while;
+        order[j] := v;
+      end for;
+
+      (* only the nearest point on each ray gives a clear segment *)
+      for i range 2 to m do
+        p := order[i - 1];
+        q := order[i];
+        if vecX[p] * vecY[q] - vecY[p] * vecX[q] = 0 and
+           vecX[p] * vecX[q] + vecY[p] * vecY[q] > 0 then
+          segClear[u][q] := FALSE;
+        end if;
+      end for;
+
+      for i range 1 to 2 * m do
+        order2[i] := order[((i - 1) mod m) + 1];
+      end for;
+
+      window := EMPTY_SET;
+      j := 2;
+      for i range 1 to m do
+        if j < i + 1 then
+          j := i + 1;
+          window := EMPTY_SET;
+        end if;
+        v := order2[i];
+        vx := vecX[v];
+        vy := vecY[v];
+        stopWindow := FALSE;
+        while j < i + m and not stopWindow do
+          w := order2[j];
+          c := vx * vecY[w] - vy * vecX[w];
+          if c > 0 then
+            incl(window, w);
+            incr(j);
+          elsif c = 0 and vx * vecX[w] + vy * vecY[w] > 0 then
+            (* collinear on the same ray *)
+            incr(j);
+          else
+            stopWindow := TRUE;
+          end if;
+        end while;
+        leftSets[u][v] := window;
+        out := order2[i + 1];
+        excl(window, out);
+      end for;
+    end for;
+  end func;
+
+const func float: maxConvexHoleArea (in integer: n) is func
+  result
+    var float: area is 0.0;
+  local
+    var integer: s is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: ai is 0;
+    var integer: bi is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: curr is 0;
+    var integer: prev is 0;
+    var integer: nxt is 0;
+    var integer: m is 0;
+    var integer: x_s is 0;
+    var integer: y_s is 0;
+    var integer: x_p is 0;
+    var integer: y_p is 0;
+    var integer: x_c is 0;
+    var integer: y_c is 0;
+    var integer: x_n is 0;
+    var integer: y_n is 0;
+    var integer: cIdx is 0;
+    var integer: pIdx is 0;
+    var integer: nIdx is 0;
+    var integer: ax is 0;
+    var integer: ay is 0;
+    var integer: c is 0;
+    var integer: w is 0;
+    var integer: dpVal is 0;
+    var integer: nv is 0;
+    var integer: prevBest is 0;
+    var integer: best2 is 0;
+    var bitset: la is EMPTY_SET;
+  begin
+    buildLeftSets(n);
+    best2 := 0;
+
+    for s range 1 to n do
+      x_s := xs[s];
+      y_s := ys[s];
+
+      m := 0;
+      for i range 1 to n do
+        if i <> s and (ys[i] > y_s or (ys[i] = y_s and xs[i] > x_s)) then
+          incr(m);
+          cand[m] := i;
+          vecX[i] := xs[i] - x_s;
+          vecY[i] := ys[i] - y_s;
+          dist2[i] := vecX[i] * vecX[i] + vecY[i] * vecY[i];
+        end if;
+      end for;
+
+      if m >= 2 then
+        (* sort candidates by polar angle around s *)
+        for i range 2 to m do
+          j := i;
+          a := cand[i];
+          while j > 1 and
+                polarLess(vecX[a], vecY[a], dist2[a],
+                          vecX[cand[j - 1]], vecY[cand[j - 1]],
+                          dist2[cand[j - 1]]) do
+            cand[j] := cand[j - 1];
+            decr(j);
+          end while;
+          cand[j] := a;
+        end for;
+
+        (* clear DP entries for this lowest point *)
+        for j range 1 to m do
+          for i range 1 to j - 1 do
+            dp[j][i] := 0;
+          end for;
+        end for;
+
+        for ai range 1 to m do
+          succCount[ai] := 0;
+        end for;
+
+        (* build empty-triangle edges from s *)
+        for ai range 1 to m - 1 do
+          a := cand[ai];
+          la := leftSets[s][a];
+          ax := vecX[a];
+          ay := vecY[a];
+          for bi range ai + 1 to m do
+            b := cand[bi];
+            c := ax * vecY[b] - ay * vecX[b];
+            if c > 0 and (la & leftSets[a][b] & leftSets[b][s]) = EMPTY_SET then
+              incr(succCount[ai]);
+              succNxt[ai][succCount[ai]] := bi;
+              succW[ai][succCount[ai]] := c;
+            end if;
+          end for;
+        end for;
+
+        (* initial fan triangles *)
+        for i range 1 to m - 1 do
+          for k range 1 to succCount[i] do
+            j := succNxt[i][k];
+            w := succW[i][k];
+            prevBest := dp[j][i];
+            if prevBest = 0 or w > prevBest then
+              dp[j][i] := w;
+            end if;
+          end for;
+        end for;
+
+        (* process chains in angular order *)
+        for curr range 1 to m do
+          cIdx := cand[curr];
+          x_c := xs[cIdx];
+          y_c := ys[cIdx];
+
+          for prev range 1 to curr - 1 do
+            dpVal := dp[curr][prev];
+            if dpVal > 0 then
+              pIdx := cand[prev];
+              if (x_c - xs[pIdx]) * (y_s - y_c) -
+                 (y_c - ys[pIdx]) * (x_s - x_c) > 0 then
+                if dpVal > best2 then
+                  best2 := dpVal;
+                end if;
+              end if;
+            end if;
+          end for;
+
+          if segClear[s][cIdx] then
+            for prev range 1 to curr - 1 do
+              dpVal := dp[curr][prev];
+              if dpVal > 0 then
+                pIdx := cand[prev];
+                x_p := xs[pIdx];
+                y_p := ys[pIdx];
+                for k range 1 to succCount[curr] do
+                  nxt := succNxt[curr][k];
+                  w := succW[curr][k];
+                  nIdx := cand[nxt];
+                  x_n := xs[nIdx];
+                  y_n := ys[nIdx];
+                  if (x_c - x_p) * (y_n - y_c) -
+                     (y_c - y_p) * (x_n - x_c) > 0 then
+                    nv := dpVal + w;
+                    if nv > dp[nxt][curr] then
+                      dp[nxt][curr] := nv;
+                    end if;
+                  end if;
+                end for;
+              end if;
+            end for;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    area := float(best2) / 2.0;
+  end func;
+
+const func float: solve252 (in integer: n) is func
+  result
+    var float: answer is 0.0;
+  begin
+    generatePoints(n);
+    answer := maxConvexHoleArea(n);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(solve252(20) - 1049694.5) < 0.000001,
+          "n=20 example area");
+    check(abs(solve252(500) - 104924.0) < 0.000001,
+          "problem 252");
+    finishTests("problem_252");
+  end func;

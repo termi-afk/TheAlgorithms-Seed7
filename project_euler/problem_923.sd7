@@ -1,0 +1,359 @@
+(********************************************************************)
+(*  Young's Game B                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_923      *)
+(*                                                                  *)
+(*  Each (a,b,k)-staircase reduces to a hook shaped Young diagram    *)
+(*  whose game value is either an integer or a hot game {L | R}.     *)
+(*  Staircases of equal weight are classified and counted, then a    *)
+(*  DP over the hot components (descending temperature) followed by  *)
+(*  a DP over the integer components counts the sequences on which   *)
+(*  Right wins.                                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: MAX_M is 8;
+const integer: HOT_SIZE is 16384;
+const integer: HOT_OFF is 8192;
+const integer: INT_SIZE is 8192;
+const integer: INT_OFF is 4096;
+const integer: HOT_KEY_MAX is 20000;
+const integer: INT_KEY_MAX is 512;
+const integer: INT_KEY_OFF is 128;
+
+const func integer: ceilDiv (in integer: numer, in integer: denom) is func
+  result
+    var integer: quotient is 0;
+  begin
+    quotient := (numer + denom - 1) div denom;
+  end func;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: square is 0;
+    var integer: remaining is 0;
+  begin
+    square := base mod MOD;
+    remaining := exponent;
+    while remaining > 0 do
+      if remaining mod 2 = 1 then
+        power := (power * square) mod MOD;
+      end if;
+      square := (square * square) mod MOD;
+      remaining := remaining div 2;
+    end while;
+  end func;
+
+(*  Reduce an (a,b,k)-staircase to a hook (M, 1^(N-1)).  *)
+const proc: reducedHook (in integer: a, in integer: b, in integer: k,
+                         inout integer: hookM, inout integer: hookN) is func
+  local
+    var integer: durfee is 0;
+    var integer: blk is 0;
+    var integer: rowLen is 0;
+    var integer: firstRow is 0;
+    var integer: lastRow is 0;
+    var integer: candidate is 0;
+    var integer: blockOfRow is 0;
+    var integer: lambdaD is 0;
+    var integer: neededBlocks is 0;
+    var integer: lastBlock is 0;
+    var integer: colHeight is 0;
+  begin
+    durfee := 0;
+    for blk range 0 to k - 1 do
+      rowLen := (k - blk) * b;
+      firstRow := blk * a + 1;
+      if rowLen >= firstRow then
+        lastRow := (blk + 1) * a;
+        if lastRow < rowLen then
+          candidate := lastRow;
+        else
+          candidate := rowLen;
+        end if;
+        if candidate > durfee then
+          durfee := candidate;
+        end if;
+      end if;
+    end for;
+    blockOfRow := (durfee - 1) div a;
+    lambdaD := (k - blockOfRow) * b;
+    hookM := lambdaD - durfee + 1;
+    neededBlocks := ceilDiv(durfee, b);
+    lastBlock := k - neededBlocks;
+    colHeight := (lastBlock + 1) * a;
+    hookN := colHeight - durfee + 1;
+  end func;
+
+(*  kind 0: integer game value in intValue.                          *)
+(*  kind 1: hot game {hLeft | hRight} with hTemp = hLeft - hRight.   *)
+const proc: classify (in integer: a, in integer: b, in integer: k,
+                      inout integer: kind, inout integer: intValue,
+                      inout integer: hTemp, inout integer: hRight) is func
+  local
+    var integer: hookM is 0;
+    var integer: hookN is 0;
+  begin
+    reducedHook(a, b, k, hookM, hookN);
+    if hookN = 1 then
+      kind := 0;
+      intValue := hookM - 1;
+    elsif hookM = 1 then
+      kind := 0;
+      intValue := -(hookN - 1);
+    else
+      kind := 1;
+      hTemp := hookM + hookN - 4;
+      hRight := -(hookN - 2);
+    end if;
+  end func;
+
+const func integer: solve (in integer: numStairs, in integer: maxWeight) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: fact is 0 times 0;
+    var array integer: invFact is 0 times 0;
+    var array integer: hotCount is HOT_KEY_MAX times 0;
+    var array integer: intCount is INT_KEY_MAX times 0;
+    var array integer: sortKeys is 0 times 0;
+    var array integer: dpHot is 0 times 0;
+    var array integer: presentHot is 0 times 0;
+    var array integer: actHot is 0 times 0;
+    var array integer: actHotCount is 0 times 0;
+    var array integer: dpInt is 0 times 0;
+    var array integer: presentInt is 0 times 0;
+    var array integer: actInt is 0 times 0;
+    var array integer: actIntCount is 0 times 0;
+    var array integer: poly is 0 times 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: k is 0;
+    var integer: maxK is 0;
+    var integer: kind is 0;
+    var integer: intValue is 0;
+    var integer: hTemp is 0;
+    var integer: hRight is 0;
+    var integer: hkey is 0;
+    var integer: cnt is 0;
+    var integer: i is 0;
+    var integer: off is 0;
+    var integer: used is 0;
+    var integer: parity is 0;
+    var integer: slot is 0;
+    var integer: idx is 0;
+    var integer: coeff is 0;
+    var integer: s is 0;
+    var integer: kk is 0;
+    var integer: mult is 0;
+    var integer: rightTurns is 0;
+    var integer: delta is 0;
+    var integer: ns is 0;
+    var integer: npar is 0;
+    var integer: nslot is 0;
+    var integer: nidx is 0;
+    var integer: j is 0;
+    var integer: ii is 0;
+    var integer: jj is 0;
+    var integer: sHot is 0;
+    var integer: ch is 0;
+    var integer: sInt is 0;
+    var integer: ci is 0;
+    var integer: total is 0;
+    var integer: multisetCount is 0;
+    var integer: t is 0;
+    var integer: r is 0;
+    var integer: c is 0;
+  begin
+    fact := (numStairs + 1) times 0;
+    invFact := (numStairs + 1) times 0;
+    poly := (numStairs + 1) times 0;
+    fact[1] := 1;
+    for i range 1 to numStairs do
+      fact[i + 1] := (fact[i] * i) mod MOD;
+    end for;
+    invFact[numStairs + 1] := modPow(fact[numStairs + 1], MOD - 2);
+    for off range 0 to numStairs - 1 do
+      i := numStairs - off;
+      invFact[i] := (invFact[i + 1] * i) mod MOD;
+    end for;
+
+    (*  Classify every staircase of weight at most maxWeight.  *)
+    hotCount := HOT_KEY_MAX times 0;
+    intCount := INT_KEY_MAX times 0;
+    for a range 1 to maxWeight - 1 do
+      for b range 1 to maxWeight - a do
+        maxK := maxWeight - a - b;
+        for k range 1 to maxK do
+          kind := 0;
+          intValue := 0;
+          hTemp := 0;
+          hRight := 0;
+          classify(a, b, k, kind, intValue, hTemp, hRight);
+          if kind = 0 then
+            hkey := intValue + INT_KEY_OFF + 1;
+            intCount[hkey] +:= 1;
+          else
+            hkey := hTemp * 256 + (hRight + INT_KEY_OFF) + 1;
+            hotCount[hkey] +:= 1;
+          end if;
+        end for;
+      end for;
+    end for;
+
+    (*  Hot components, ordered by descending temperature.  *)
+    sortKeys := 0 times 0;
+    for hkey range 1 to HOT_KEY_MAX do
+      if hotCount[hkey] <> 0 then
+        t := (hkey - 1) div 256;
+        r := (hkey - 1) mod 256 - INT_KEY_OFF;
+        sortKeys &:= (100 - t) * 10000 + (r + 1000);
+      end if;
+    end for;
+    sortKeys := sort(sortKeys);
+
+    dpHot := (2 * (numStairs + 1) * HOT_SIZE) times 0;
+    presentHot := (2 * (numStairs + 1) * HOT_SIZE) times 0;
+    actHot := (2 * (numStairs + 1) * HOT_SIZE) times 0;
+    actHotCount := (2 * (numStairs + 1)) times 0;
+
+    idx := (0 + HOT_OFF) + 1;
+    dpHot[idx] := 1;
+    presentHot[idx] := 1;
+    actHotCount[1] := 1;
+    actHot[1] := 0;
+
+    for i range 1 to length(sortKeys) do
+      hkey := sortKeys[i];
+      t := 100 - hkey div 10000;
+      r := (hkey mod 10000) - 1000;
+      c := hotCount[t * 256 + (r + INT_KEY_OFF) + 1];
+
+      poly[1] := 1;
+      cnt := 1;
+      for kk range 1 to numStairs do
+        cnt := (cnt * c) mod MOD;
+        poly[kk + 1] := (cnt * invFact[kk + 1]) mod MOD;
+      end for;
+
+      for off range 0 to numStairs do
+        used := numStairs - off;
+        for parity range 0 to 1 do
+          slot := used * 2 + parity + 1;
+          for ii range 1 to actHotCount[slot] do
+            s := actHot[(slot - 1) * HOT_SIZE + ii];
+            coeff := dpHot[(slot - 1) * HOT_SIZE + (s + HOT_OFF) + 1];
+            if coeff <> 0 then
+              for kk range 1 to numStairs - used do
+                mult := poly[kk + 1];
+                if mult <> 0 then
+                  rightTurns := (kk + 1 - parity) div 2;
+                  delta := kk * r + rightTurns * t;
+                  ns := s + delta;
+                  npar := (parity + kk) mod 2;
+                  nslot := (used + kk) * 2 + npar + 1;
+                  nidx := (nslot - 1) * HOT_SIZE + (ns + HOT_OFF) + 1;
+                  if presentHot[nidx] = 0 then
+                    presentHot[nidx] := 1;
+                    actHotCount[nslot] +:= 1;
+                    actHot[(nslot - 1) * HOT_SIZE + actHotCount[nslot]] := ns;
+                  end if;
+                  dpHot[nidx] := (dpHot[nidx] + coeff * mult) mod MOD;
+                end if;
+              end for;
+            end if;
+          end for;
+        end for;
+      end for;
+    end for;
+
+    (*  Integer components simply add up.  *)
+    dpInt := (numStairs + 1) * INT_SIZE times 0;
+    presentInt := (numStairs + 1) * INT_SIZE times 0;
+    actInt := (numStairs + 1) * INT_SIZE times 0;
+    actIntCount := (numStairs + 1) times 0;
+
+    idx := (0 + INT_OFF) + 1;
+    dpInt[idx] := 1;
+    presentInt[idx] := 1;
+    actIntCount[1] := 1;
+    actInt[1] := 0;
+
+    for hkey range 1 to INT_KEY_MAX do
+      c := intCount[hkey];
+      if c <> 0 then
+        intValue := hkey - 1 - INT_KEY_OFF;
+        poly[1] := 1;
+        cnt := 1;
+        for kk range 1 to numStairs do
+          cnt := (cnt * c) mod MOD;
+          poly[kk + 1] := (cnt * invFact[kk + 1]) mod MOD;
+        end for;
+        for off range 0 to numStairs do
+          used := numStairs - off;
+          slot := used + 1;
+          for ii range 1 to actIntCount[slot] do
+            s := actInt[(slot - 1) * INT_SIZE + ii];
+            coeff := dpInt[(slot - 1) * INT_SIZE + (s + INT_OFF) + 1];
+            if coeff <> 0 then
+              for kk range 1 to numStairs - used do
+                mult := poly[kk + 1];
+                if mult <> 0 then
+                  ns := s + kk * intValue;
+                  nslot := used + kk + 1;
+                  nidx := (nslot - 1) * INT_SIZE + (ns + INT_OFF) + 1;
+                  if presentInt[nidx] = 0 then
+                    presentInt[nidx] := 1;
+                    actIntCount[nslot] +:= 1;
+                    actInt[(nslot - 1) * INT_SIZE + actIntCount[nslot]] := ns;
+                  end if;
+                  dpInt[nidx] := (dpInt[nidx] + coeff * mult) mod MOD;
+                end if;
+              end for;
+            end if;
+          end for;
+        end for;
+      end if;
+    end for;
+
+    (*  Combine: Right wins when the final numeric value is positive, *)
+    (*  or zero with an odd number of hot components.                 *)
+    multisetCount := 0;
+    for j range 0 to numStairs do
+      for parity range 0 to 1 do
+        slot := j * 2 + parity + 1;
+        for ii range 1 to actHotCount[slot] do
+          sHot := actHot[(slot - 1) * HOT_SIZE + ii];
+          ch := dpHot[(slot - 1) * HOT_SIZE + (sHot + HOT_OFF) + 1];
+          if ch <> 0 then
+            nslot := numStairs - j + 1;
+            for jj range 1 to actIntCount[nslot] do
+              sInt := actInt[(nslot - 1) * INT_SIZE + jj];
+              ci := dpInt[(nslot - 1) * INT_SIZE + (sInt + INT_OFF) + 1];
+              if ci <> 0 then
+                total := sHot + sInt;
+                if total > 0 or (total = 0 and parity = 1) then
+                  multisetCount := (multisetCount + ch * ci) mod MOD;
+                end if;
+              end if;
+            end for;
+          end if;
+        end for;
+      end for;
+    end for;
+
+    answer := (multisetCount * fact[numStairs + 1]) mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(2, 4) = 7, "S(2, 4) = 7");
+    check(solve(3, 9) = 315319, "S(3, 9) = 315319");
+    check(solve(8, 64) = 740759929, "problem 923");
+    finishTests("problem_923");
+  end func;

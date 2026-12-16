@@ -1,0 +1,69 @@
+(********************************************************************)
+(*  Iterative Circle Packing                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_199      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const func float: circleArea (in float: radius) is func
+  result
+    var float: area is 0.0;
+  begin
+    area := radius * radius * PI / 4.0;
+  end func;
+
+const func float: evaluate (in float: k1, in float: k2, in float: k3,
+    in integer: depth) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: k4 is 0.0;
+    var float: radius is 0.0;
+  begin
+    k4 := k1 + k2 + k3 + 2.0 * sqrt(k1 * k2 + k2 * k3 + k1 * k3);
+    radius := 1.0 / k4;
+    total := circleArea(radius);
+    if depth > 1 then
+      total +:= evaluate(k1, k2, k4, depth - 1);
+      total +:= evaluate(k2, k3, k4, depth - 1);
+      total +:= evaluate(k1, k3, k4, depth - 1);
+    end if;
+  end func;
+
+const func float: uncoveredFraction (in integer: depth) is func
+  result
+    var float: fraction is 0.0;
+  local
+    var float: outerK is 0.0;
+    var float: outerRadius is 0.0;
+    var float: innerRadius is 1.0;
+    var float: innerK is 0.0;
+    var float: initial is 0.0;
+    var float: vShaped is 0.0;
+    var float: middle is 0.0;
+    var float: covered is 0.0;
+  begin
+    outerK := 3.0 - 2.0 * sqrt(3.0);
+    outerRadius := -1.0 / outerK;
+    innerK := 1.0 / innerRadius;
+
+    initial := 3.0 * circleArea(innerRadius);
+    vShaped := evaluate(outerK, innerK, innerK, depth);
+    middle := evaluate(innerK, innerK, innerK, depth);
+
+    covered := initial + 3.0 * vShaped + middle;
+    covered := covered / circleArea(outerRadius);
+    fraction := 1.0 - covered;
+  end func;
+
+const proc: main is func
+  begin
+    check(((uncoveredFraction(3)) digits 8) = "0.06790342",
+          "example depth 3");
+    check(((uncoveredFraction(10)) digits 8) = "0.00396087",
+          "problem 199");
+    finishTests("problem_199");
+  end func;

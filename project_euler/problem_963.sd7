@@ -1,0 +1,215 @@
+(********************************************************************)
+(*  Removing Trits                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_963      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  A position is described by the multiset L of zero counts, the parity
+    of the number of 2-digits and B(u) (scaled by 2048), where u is the
+    binary number obtained by dropping the 2-digits.  L is packed with a
+    mixed-radix code so that two keys combine by plain addition.          *)
+
+const proc: tableAdd (inout array integer: tableA,
+                      inout array integer: tableB,
+                      inout array integer: tableVals,
+                      in integer: tableSize,
+                      in integer: aKey, in integer: bKey,
+                      in integer: weight) is func
+  local
+    var integer: pos is 0;
+  begin
+    pos := ((aKey mod tableSize) * 2654435761 + bKey * 40503) mod tableSize;
+    while tableA[pos + 1] <> -1 and
+          (tableA[pos + 1] <> aKey or tableB[pos + 1] <> bKey) do
+      pos := (pos + 1) mod tableSize;
+    end while;
+    if tableA[pos + 1] = -1 then
+      tableA[pos + 1] := aKey;
+      tableB[pos + 1] := bKey;
+      tableVals[pos + 1] := weight;
+    else
+      tableVals[pos + 1] +:= weight;
+    end if;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxDigits is 0;
+    var integer: x is 0;
+    var integer: m is 1;
+    var array integer: bk is 0 times 0;
+    var integer: i is 0;
+    var integer: h is 0;
+    var integer: radix is 1;
+    var array integer: weight is 0 times 0;
+    var array integer: s is 0 times 0;
+    var integer: numDigits is 0;
+    var integer: j is 0;
+    var integer: l is 0;
+    var integer: run is 0;
+    var integer: uval is 0;
+    var integer: parity is 0;
+    var integer: idx is 0;
+    var array integer: keyA is 0 times 0;
+    var array integer: keyB is 0 times 0;
+    var array integer: dA is 0 times 0;
+    var array integer: dB is 0 times 0;
+    var array integer: dC is 0 times 0;
+    var integer: distinct is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: count is 0;
+    var integer: tableSize is 1024;
+    var array integer: tableA is 0 times 0;
+    var array integer: tableB is 0 times 0;
+    var array integer: tableVals is 0 times 0;
+    var integer: pairs is 0;
+    var integer: total is 0;
+    var boolean: stop is FALSE;
+    var integer: nn is 0;
+    var integer: pa is 0;
+    var integer: pb is 0;
+    var integer: ka is 0;
+    var integer: kb is 0;
+  begin
+    x := n;
+    while x > 0 do
+      incr(maxDigits);
+      x := x div 3;
+    end while;
+    m := 1 << trunc(ceil(log(flt(n)) / log(3.0)));
+    (* B values scaled by 2048 (every B value is a multiple of 1/2048). *)
+    bk := (m + 2) times 0;
+    for i range 1 to m do
+      h := bk[(i >> 1) + 1];
+      if i mod 2 = 1 then
+        bk[i + 1] := h + 2048;
+      elsif h < 4096 then
+        bk[i + 1] := h div 2;
+      else
+        bk[i + 1] := h - 2048;
+      end if;
+    end for;
+    (* Mixed-radix weights for the multiset L. *)
+    radix := 2 * maxDigits + 1;
+    weight := (maxDigits + 2) times 0;
+    weight[1] := 1;
+    for i range 1 to maxDigits + 1 do
+      weight[i + 1] := weight[i] * radix;
+    end for;
+    (* One key per n in 1..n. *)
+    keyA := n times 0;
+    keyB := n times 0;
+    s := (maxDigits + 2) times 0;
+    for nn range 1 to n do
+      x := nn;
+      numDigits := 0;
+      while x > 0 do
+        incr(numDigits);
+        s[numDigits] := x mod 3;
+        x := x div 3;
+      end while;
+      j := 1;
+      while j <= numDigits div 2 do
+        h := s[j];
+        s[j] := s[numDigits + 1 - j];
+        s[numDigits + 1 - j] := h;
+        incr(j);
+      end while;
+      (* last zero before the first 1 *)
+      l := -1;
+      j := 1;
+      stop := FALSE;
+      while j <= numDigits and not stop do
+        if s[j] = 1 then
+          stop := TRUE;
+        else
+          if s[j] = 0 then
+            l := j;
+          end if;
+          incr(j);
+        end if;
+      end while;
+      run := 0;
+      idx := 0;
+      j := l - 1;
+      while j >= 1 do
+        if s[j] = 0 then
+          incr(run);
+        else
+          idx +:= weight[run + 1];
+        end if;
+        decr(j);
+      end while;
+      uval := 0;
+      parity := 0;
+      for j range 1 to numDigits do
+        if s[j] < 2 then
+          uval := uval * 2 + s[j];
+        else
+          parity := 1 - parity;
+        end if;
+      end for;
+      keyA[nn] := idx;
+      keyB[nn] := parity * 65536 + bk[uval + 1];
+    end for;
+    (* Collapse equal keys. *)
+    tableA := 16384 times -1;
+    tableB := 16384 times 0;
+    tableVals := 16384 times 0;
+    for nn range 1 to n do
+      tableAdd(tableA, tableB, tableVals, 16384, keyA[nn], keyB[nn], 1);
+    end for;
+    for i range 1 to 16384 do
+      if tableA[i] <> -1 then
+        dA &:= tableA[i];
+        dB &:= tableB[i];
+        dC &:= tableVals[i];
+      end if;
+    end for;
+    distinct := length(dA);
+    (* Combine pairs. *)
+    pairs := distinct * (distinct + 1) div 2;
+    while tableSize < pairs div 2 do
+      tableSize *:= 2;
+    end while;
+    tableA := tableSize times -1;
+    tableB := tableSize times 0;
+    tableVals := tableSize times 0;
+    for p range 1 to distinct do
+      for q range p to distinct do
+        pa := dB[p] div 65536;
+        pb := dB[q] div 65536;
+        ka := dB[p] mod 65536;
+        kb := dB[q] mod 65536;
+        if p = q then
+          count := dC[p] * (dC[p] + 1);
+        else
+          count := 2 * dC[p] * dC[q];
+        end if;
+        tableAdd(tableA, tableB, tableVals, tableSize,
+                 dA[p] + dA[q], ((pa + pb) mod 2) * 65536 + ka + kb, count);
+      end for;
+    end for;
+    total := 0;
+    for i range 1 to tableSize do
+      if tableA[i] <> -1 then
+        total +:= tableVals[i] * tableVals[i];
+      end if;
+    end for;
+    answer := total div 4;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(5) = 21, "F(5) = 21");
+    check(solve(100000) = 55129975871328418, "problem 963");
+    finishTests("problem_963");
+  end func;
+

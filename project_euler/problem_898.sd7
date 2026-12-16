@@ -1,0 +1,356 @@
+(********************************************************************)
+(*  Claire Voyant                                                   *)
+(*  Ported from the Python reference solver: project_euler/problem_898 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "float.s7i";
+  include "bigint.s7i";
+
+(* Independent variables: each has up to three outcomes.  A transition is
+   (factor numerator, factor denominator, prob under H, prob under T). *)
+var integer: varCount is 0;
+var array integer: transCount is 0 times 0;
+var array array integer: mulNums is 0 times 0 times 0;
+var array array integer: mulDens is 0 times 0 times 0;
+var array array float: transPH is 0 times 0 times 0.0;
+var array array float: transPT is 0 times 0 times 0.0;
+
+(* Pair lying probabilities p and 100-p into 3-outcome variables. *)
+const proc: buildVariables (in array integer: ps) is func
+  local
+    var array integer: counts is 101 times 0;
+    var integer: k is 0;
+    var integer: m is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: x is 0;
+    var integer: xx is 0;
+    var float: pPlusH is 0.0;
+  begin
+    varCount := 0;
+    counts := 101 times 0;
+    for xx range 1 to length(ps) do
+      incr(counts[ps[xx] + 1]);
+    end for;
+    transCount := 0 times 0;
+    mulNums := 0 times 0 times 0;
+    mulDens := 0 times 0 times 0;
+    transPH := 0 times 0 times 0.0;
+    transPT := 0 times 0 times 0.0;
+    for k range 0 to 49 do
+      m := counts[k + 1];
+      if counts[100 - k + 1] < m then
+        m := counts[100 - k + 1];
+      end if;
+      if m > 0 then
+        counts[k + 1] -:= m;
+        counts[100 - k + 1] -:= m;
+        a := 100 - k;
+        b := k;
+        pPlusH := flt(a * a) / 10000.0;
+        for x range 1 to m do
+          incr(varCount);
+          transCount &:= 3;
+          mulNums &:= [] (b * b, 1, a * a);
+          mulDens &:= [] (a * a, 1, b * b);
+          transPH &:= [] (flt(b * b) / 10000.0,
+                          flt(2 * a * b) / 10000.0, pPlusH);
+          transPT &:= [] (pPlusH,
+                          flt(2 * a * b) / 10000.0,
+                          flt(b * b) / 10000.0);
+        end for;
+      end if;
+    end for;
+    (* p = 50% carries no information. *)
+    counts[51] := 0;
+    (* Leftover unpaired probabilities become 2-outcome variables. *)
+    for k range 0 to 100 do
+      for x range 1 to counts[k + 1] do
+        a := 100 - k;
+        b := k;
+        incr(varCount);
+        transCount &:= 2;
+        mulNums &:= [] (b, a);
+        mulDens &:= [] (a, b);
+        transPH &:= [] (flt(b) / 100.0, flt(a) / 100.0);
+        transPT &:= [] (flt(a) / 100.0, flt(b) / 100.0);
+      end for;
+    end for;
+  end func;
+
+(* Enumerate the combined states of variables varLo .. varHi. *)
+const proc: enumerateHalf (in integer: varLo, in integer: varHi,
+                           inout array bigInteger: nums,
+                           inout array bigInteger: dens,
+                           inout array float: pHs,
+                           inout array float: pTs) is func
+  local
+    var integer: v is 0;
+    var integer: st is 0;
+    var integer: tr is 0;
+    var integer: oldLen is 0;
+    var integer: newLen is 0;
+    var integer: i is 0;
+    var array bigInteger: newNums is 0 times 0_;
+    var array bigInteger: newDens is 0 times 0_;
+    var array float: newPH is 0 times 0.0;
+    var array float: newPT is 0 times 0.0;
+  begin
+    nums := [] (1_);
+    dens := [] (1_);
+    pHs := [] (1.0);
+    pTs := [] (1.0);
+    for v range varLo to varHi do
+      oldLen := length(nums);
+      newLen := oldLen * transCount[v];
+      newNums := newLen times 0_;
+      newDens := newLen times 0_;
+      newPH := newLen times 0.0;
+      newPT := newLen times 0.0;
+      st := 0;
+      for i range 1 to oldLen do
+        for tr range 1 to transCount[v] do
+          incr(st);
+          newNums[st] := nums[i] * bigInteger(mulNums[v][tr]);
+          newDens[st] := dens[i] * bigInteger(mulDens[v][tr]);
+          newPH[st] := pHs[i] * transPH[v][tr];
+          newPT[st] := pTs[i] * transPT[v][tr];
+        end for;
+      end for;
+      nums := newNums;
+      dens := newDens;
+      pHs := newPH;
+      pTs := newPT;
+    end for;
+  end func;
+
+(* Stable merge sort of the index array, ordered by the keys. *)
+const proc: mergeSortIndices (in array bigInteger: keys,
+                              inout array integer: idx) is func
+  local
+    var integer: n is 0;
+    var integer: width is 1;
+    var array integer: tmp is 0 times 0;
+    var integer: lo is 0;
+    var integer: mid is 0;
+    var integer: hi is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+  begin
+    n := length(idx);
+    tmp := n times 0;
+    width := 1;
+    while width < n do
+      lo := 1;
+      while lo <= n do
+        mid := lo + width - 1;
+        if mid > n then
+          mid := n;
+        end if;
+        hi := lo + 2 * width - 1;
+        if hi > n then
+          hi := n;
+        end if;
+        i := lo;
+        j := mid + 1;
+        k := lo;
+        while i <= mid and j <= hi do
+          if keys[idx[i]] <= keys[idx[j]] then
+            tmp[k] := idx[i];
+            incr(i);
+          else
+            tmp[k] := idx[j];
+            incr(j);
+          end if;
+          incr(k);
+        end while;
+        while i <= mid do
+          tmp[k] := idx[i];
+          incr(i);
+          incr(k);
+        end while;
+        while j <= hi do
+          tmp[k] := idx[j];
+          incr(j);
+          incr(k);
+        end while;
+        lo := hi + 1;
+      end while;
+      idx := tmp;
+      width *:= 2;
+    end while;
+  end func;
+
+(* First position with key >= threshold; 1 .. n+1. *)
+const func integer: bisectLeft (in array bigInteger: sortedKeys,
+                                in bigInteger: threshold) is func
+  result
+    var integer: position is 1;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(sortedKeys) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if sortedKeys[mid] < threshold then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+    position := lo;
+  end func;
+
+const func float: optimalSuccessProbability (in array integer: ps) is func
+  result
+    var float: probability is 0.5;
+  local
+    var integer: mid is 0;
+    var array bigInteger: lNums is 0 times 0_;
+    var array bigInteger: lDens is 0 times 0_;
+    var array float: lPH is 0 times 0.0;
+    var array float: lPT is 0 times 0.0;
+    var array bigInteger: rNums is 0 times 0_;
+    var array bigInteger: rDens is 0 times 0_;
+    var array float: rPH is 0 times 0.0;
+    var array float: rPT is 0 times 0.0;
+    var bigInteger: lBound is 1_;
+    var bigInteger: rBound is 1_;
+    var bigInteger: bound is 1_;
+    var integer: shift is 0;
+    var array bigInteger: rKeys is 0 times 0_;
+    var array bigInteger: sortedKeys is 0 times 0_;
+    var array integer: idx is 0 times 0;
+    var array float: rSufH is 0 times 0.0;
+    var array float: rSufT is 0 times 0.0;
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: mx is 0;
+    var integer: tr is 0;
+    var float: sH is 0.0;
+    var float: sT is 0.0;
+    var bigInteger: thr is 0_;
+    var float: pHA is 0.0;
+    var float: cH is 0.0;
+    var float: pTA is 0.0;
+    var float: cT is 0.0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var float: tv is 0.0;
+  begin
+    buildVariables(ps);
+    if varCount = 0 then
+      probability := 0.5;
+    else
+      mid := varCount div 2;
+      enumerateHalf(1, mid, lNums, lDens, lPH, lPT);
+      enumerateHalf(mid + 1, varCount, rNums, rDens, rPH, rPT);
+
+      lBound := 1_;
+      for i range 1 to mid do
+        mx := 1;
+        for tr range 1 to transCount[i] do
+          if mulNums[i][tr] > mx then
+            mx := mulNums[i][tr];
+          end if;
+          if mulDens[i][tr] > mx then
+            mx := mulDens[i][tr];
+          end if;
+        end for;
+        lBound := lBound * bigInteger(mx);
+      end for;
+      rBound := 1_;
+      for i range mid + 1 to varCount do
+        mx := 1;
+        for tr range 1 to transCount[i] do
+          if mulNums[i][tr] > mx then
+            mx := mulNums[i][tr];
+          end if;
+          if mulDens[i][tr] > mx then
+            mx := mulDens[i][tr];
+          end if;
+        end for;
+        rBound := rBound * bigInteger(mx);
+      end for;
+      bound := lBound;
+      if rBound > bound then
+        bound := rBound;
+      end if;
+      shift := 2 * bitLength(bound) + 4;
+
+      n := length(rNums);
+      rKeys := n times 0_;
+      for i range 1 to n do
+        rKeys[i] := (rNums[i] << shift) div rDens[i];
+      end for;
+      idx := n times 0;
+      for i range 1 to n do
+        idx[i] := i;
+      end for;
+      mergeSortIndices(rKeys, idx);
+      sortedKeys := n times 0_;
+      for i range 1 to n do
+        sortedKeys[i] := rKeys[idx[i]];
+      end for;
+      rSufH := (n + 1) times 0.0;
+      rSufT := (n + 1) times 0.0;
+      sH := 0.0;
+      sT := 0.0;
+      for i range n downto 1 do
+        sH +:= rPH[idx[i]];
+        sT +:= rPT[idx[i]];
+        rSufH[i] := sH;
+        rSufT[i] := sT;
+      end for;
+
+      pHA := 0.0;
+      cH := 0.0;
+      pTA := 0.0;
+      cT := 0.0;
+      for i range 1 to length(lNums) do
+        thr := (lDens[i] << shift) div lNums[i];
+        j := bisectLeft(sortedKeys, thr);
+        y := lPH[i] * rSufH[j] - cH;
+        t := pHA + y;
+        cH := (t - pHA) - y;
+        pHA := t;
+        y := lPT[i] * rSufT[j] - cT;
+        t := pTA + y;
+        cT := (t - pTA) - y;
+        pTA := t;
+      end for;
+      tv := pHA - pTA;
+      if tv < -1.0 then
+        tv := -1.0;
+      elsif tv > 1.0 then
+        tv := 1.0;
+      end if;
+      probability := 0.5 * (1.0 + tv);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: testPs is 0 times 0;
+    var array integer: ps is 0 times 0;
+    var integer: k is 0;
+    var float: testValue is 0.0;
+    var float: answer is 0.0;
+  begin
+    testPs := [] (20, 40, 60, 80);
+    testValue := optimalSuccessProbability(testPs);
+    check(str(testValue digits 3) = "0.832", "four students example");
+    ps := 0 times 0;
+    for k range 25 to 75 do
+      ps &:= k;
+    end for;
+    answer := optimalSuccessProbability(ps);
+    check(str(answer digits 10) = "0.9861343531", "problem 898");
+    finishTests("problem_898");
+  end func;

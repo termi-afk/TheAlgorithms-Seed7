@@ -1,0 +1,341 @@
+(********************************************************************)
+(*  Fibonacci Residues                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_947      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 999999893;
+
+var array integer: spf is 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: expo,
+                            in integer: md) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod md;
+    e := expo;
+    while e > 0 do
+      if odd(e) then
+        res := (res * b) mod md;
+      end if;
+      b := (b * b) mod md;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+(*  (F_n, F_{n+1}) modulo md by fast doubling.                         *)
+const proc: fibPair (in integer: n, in integer: md,
+                     inout integer: fn, inout integer: fn1) is func
+  local
+    var integer: a is 0;
+    var integer: b is 1;
+    var integer: bit is 0;
+    var integer: twoBMinusA is 0;
+    var integer: cc is 0;
+    var integer: dd is 0;
+    var integer: p2 is 1;
+  begin
+    a := 0;
+    b := 1;
+    bit := 0;
+    p2 := 1;
+    while p2 * 2 <= n do
+      p2 := p2 * 2;
+      incr(bit);
+    end while;
+    while bit >= 0 do
+      twoBMinusA := (2 * b - a) mod md;
+      cc := (a * twoBMinusA) mod md;
+      dd := (a * a + b * b) mod md;
+      if (n div p2) mod 2 = 1 then
+        a := dd;
+        b := (cc + dd) mod md;
+      else
+        a := cc;
+        b := dd;
+      end if;
+      p2 := p2 div 2;
+      decr(bit);
+    end while;
+    fn := a;
+    fn1 := b;
+  end func;
+
+const func boolean: checkAOrder (in integer: n, in integer: p) is func
+  result
+    var boolean: ok is FALSE;
+  local
+    var integer: fn is 0;
+    var integer: fn1 is 0;
+  begin
+    fibPair(n, p, fn, fn1);
+    ok := fn = 0 and fn1 = 1;
+  end func;
+
+const func integer: pisanoPrime (in integer: p) is func
+  result
+    var integer: d is 0;
+  local
+    var integer: candidate is 0;
+    var integer: x is 0;
+    var integer: q is 0;
+    var integer: nd is 0;
+    var array integer: facs is 0 times 0;
+    var boolean: stop is FALSE;
+  begin
+    if p = 2 then
+      d := 3;
+    elsif p = 5 then
+      d := 20;
+    else
+      if powMod(5, (p - 1) div 2, p) = 1 then
+        candidate := p - 1;
+      else
+        candidate := 2 * (p + 1);
+      end if;
+      facs := 0 times 0;
+      x := candidate;
+      while x > 1 do
+        q := spf[x];
+        facs &:= q;
+        while x mod q = 0 do
+          x := x div q;
+        end while;
+      end while;
+      d := candidate;
+      for q range facs do
+        stop := FALSE;
+        while d mod q = 0 and not stop do
+          nd := d div q;
+          if checkAOrder(nd, p) then
+            d := nd;
+          else
+            stop := TRUE;
+          end if;
+        end while;
+      end for;
+    end if;
+  end func;
+
+const func integer: hasShortPeriodFactor (in integer: p,
+                                          in integer: piP) is func
+  result
+    var integer: kk is 1;
+  local
+    var integer: n is 0;
+    var integer: fn is 0;
+    var integer: fn1 is 0;
+    var integer: ln is 0;
+    var integer: minus1Pow is 0;
+    var integer: det is 0;
+  begin
+    if p = 5 then
+      kk := 5;
+    elsif p = 2 then
+      kk := 1;
+    elsif powMod(5, (p - 1) div 2, p) <> 1 then
+      kk := 1;
+    elsif piP mod 2 <> 0 then
+      kk := 1;
+    else
+      n := piP div 2;
+      fibPair(n, p, fn, fn1);
+      ln := (2 * fn1 - fn) mod p;
+      if n mod 2 = 0 then
+        minus1Pow := 1;
+      else
+        minus1Pow := p - 1;
+      end if;
+      det := (1 + minus1Pow - ln) mod p;
+      if det = 0 then
+        kk := 2;
+      else
+        kk := 1;
+      end if;
+    end if;
+  end func;
+
+const proc: primePowerDistribution (in integer: p, in integer: e,
+                                    in integer: piP, in integer: kk,
+                                    inout array integer: periods,
+                                    inout array integer: counts) is func
+  local
+    var integer: pe1 is 1;
+    var integer: tPeriod is 0;
+    var integer: p2 is 0;
+    var integer: total is 0;
+    var integer: smallPeriod is 0;
+    var integer: smallCount is 0;
+    var integer: bigCount is 0;
+    var integer: i is 1;
+  begin
+    pe1 := 1;
+    for i range 2 to e do
+      pe1 := pe1 * p;
+    end for;
+    tPeriod := piP * pe1;
+    p2 := p * p;
+    total := (powMod(p2 mod MOD, e - 1, MOD) * ((p2 - 1) mod MOD)) mod MOD;
+    periods := 0 times 0;
+    counts := 0 times 0;
+    if kk = 1 then
+      periods &:= tPeriod;
+      counts &:= total;
+    elsif kk = 2 then
+      smallPeriod := tPeriod div 2;
+      smallCount := (p - 1) * pe1;
+      bigCount := (total - (smallCount mod MOD)) mod MOD;
+      periods &:= smallPeriod;
+      counts &:= smallCount mod MOD;
+      periods &:= tPeriod;
+      counts &:= bigCount;
+    else
+      smallPeriod := tPeriod div 5;
+      smallCount := ((p - 1) * powMod(p2 mod MOD, e - 1, MOD)) mod MOD;
+      bigCount := (total - smallCount) mod MOD;
+      periods &:= smallPeriod;
+      counts &:= smallCount;
+      periods &:= tPeriod;
+      counts &:= bigCount;
+    end if;
+  end func;
+
+const func integer: solve (in integer: nMax) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxSpf is 0;
+    var array integer: piPrime is 0 times 0;
+    var array integer: kPrime is 0 times 0;
+    var integer: p is 2;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: n is 1;
+    var integer: x is 0;
+    var integer: e is 0;
+    var array integer: dP is 0 times 0;
+    var array integer: dC is 0 times 0;
+    var array integer: curP is 0 times 0;
+    var array integer: curC is 0 times 0;
+    var array integer: newP is 0 times 0;
+    var array integer: newC is 0 times 0;
+    var integer: curSize is 1;
+    var integer: newSize is 0;
+    var integer: g is 1;
+    var integer: l is 1;
+    var integer: prod is 0;
+    var boolean: found is FALSE;
+    var integer: pn is 0;
+    var integer: ii is 1;
+    var integer: jj is 1;
+    var integer: kk is 1;
+  begin
+    maxSpf := 2 * nMax + 2;
+    spf := (maxSpf + 1) times 0;
+    for i range 1 to maxSpf do
+      spf[i] := i;
+    end for;
+    spf[1] := 1;
+    i := 2;
+    while i * i <= maxSpf do
+      if spf[i] = i then
+        j := i * i;
+        while j <= maxSpf do
+          if spf[j] = j then
+            spf[j] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    piPrime := (nMax + 1) times 0;
+    kPrime := (nMax + 1) times 1;
+    for p range 2 to nMax do
+      if spf[p] = p then
+        piPrime[p] := pisanoPrime(p);
+        kPrime[p] := hasShortPeriodFactor(p, piPrime[p]);
+      end if;
+    end for;
+    answer := 0;
+    for n range 1 to nMax do
+      x := n;
+      curP := [] (1);
+      curC := [] (1);
+      curSize := 1;
+      while x > 1 do
+        p := spf[x];
+        e := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(e);
+        end while;
+        primePowerDistribution(p, e, piPrime[p], kPrime[p], dP, dC);
+        newP := (2 * curSize) times 0;
+        newC := (2 * curSize) times 0;
+        newSize := 0;
+        for jj range 1 to curSize do
+          for kk range 1 to length(dP) do
+            g := gcdInt(curP[jj], dP[kk]);
+            l := (curP[jj] div g) * dP[kk];
+            prod := (curC[jj] * dC[kk]) mod MOD;
+            found := FALSE;
+            j := 1;
+            while j <= newSize and not found do
+              if newP[j] = l then
+                newC[j] := (newC[j] + prod) mod MOD;
+                found := TRUE;
+              end if;
+              incr(j);
+            end while;
+            if not found then
+              incr(newSize);
+              newP[newSize] := l;
+              newC[newSize] := prod;
+            end if;
+          end for;
+        end for;
+        curP := newP[1 .. newSize];
+        curC := newC[1 .. newSize];
+        curSize := newSize;
+      end while;
+      pn := 0;
+      for ii range 1 to curSize do
+        pn := (pn + ((curP[ii] mod MOD) * (curP[ii] mod MOD)) mod MOD *
+               curC[ii]) mod MOD;
+      end for;
+      answer := (answer + pn * (nMax div n)) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(3) = 542, "S(3) = 542");
+    check(solve(10) = 310897, "S(10) = 310897");
+    check(solve(1000000) = 213731313, "problem 947");
+    finishTests("problem_947");
+  end func;

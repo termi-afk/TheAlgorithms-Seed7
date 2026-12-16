@@ -1,0 +1,287 @@
+(********************************************************************)
+(*  Problem 987: Disjoint straights                                  *)
+(*  Count unordered choices of k disjoint five-card straights from   *)
+(*  one 52-card deck, excluding straight flushes.                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+(* The ten rank windows of a straight are five consecutive ranks on
+   the 13-cycle 0=A, 1=2, ..., 9=10, 10=J, 11=Q, 12=K.               *)
+const func boolean: overlap (in integer: a, in integer: b) is func
+  result
+    var boolean: shares is FALSE;
+  local
+    var integer: dist is 0;
+  begin
+    dist := abs(a - b);
+    shares := dist <= 4 or dist >= 9;
+  end func;
+
+(* Falling factorial P(n, k) = n * (n-1) * ... * (n-k+1).             *)
+const func integer: perms (in integer: n, in integer: k) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 1;
+  begin
+    if k > n then
+      value := 0;
+    else
+      for i range 1 to k do
+        value *:= n - i + 1;
+      end for;
+    end if;
+  end func;
+
+const func integer: bitAnd (in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: bit is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a;
+    y := b;
+    while x <> 0 and y <> 0 do
+      if x mod 2 = 1 and y mod 2 = 1 then
+        value +:= bit;
+      end if;
+      bit := bit << 1;
+      x := x >> 1;
+      y := y >> 1;
+    end while;
+  end func;
+
+const func integer: bitCount (in integer: mask) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: x is 0;
+  begin
+    x := mask;
+    while x <> 0 do
+      count +:= x mod 2;
+      x := x >> 1;
+    end while;
+  end func;
+
+(* For every subset of the labeled straights, count the proper
+   4-colorings (suits) of the induced overlap graph.                  *)
+const func array integer: coloringsOfAllSubsets (in array integer: starts) is func
+  result
+    var array integer: dp is 0 times 0;
+  local
+    var integer: k is 0;
+    var integer: full is 0;
+    var array integer: adjacency is 0 times 0;
+    var array boolean: independent is 0 times FALSE;
+    var array integer: newDp is 0 times 0;
+    var integer: mask is 0;
+    var integer: subset is 0;
+    var integer: bit is 0;
+    var integer: vertex is 0;
+    var integer: rest is 0;
+    var integer: total is 0;
+    var integer: colorNr is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: cont is FALSE;
+  begin
+    k := length(starts);
+    full := 1 << k;
+    adjacency := k times 0;
+    for i range 1 to k do
+      for j range i + 1 to k do
+        if overlap(starts[i], starts[j]) then
+          adjacency[i] +:= 1 << (j - 1);
+          adjacency[j] +:= 1 << (i - 1);
+        end if;
+      end for;
+    end for;
+
+    independent := full times FALSE;
+    independent[1] := TRUE;
+    for mask range 1 to full - 1 do
+      bit := mask;
+      vertex := 0;
+      while bit mod 2 = 0 do
+        bit := bit >> 1;
+        incr(vertex);
+      end while;
+      bit := 1 << vertex;
+      rest := mask - bit;
+      independent[mask + 1] := independent[rest + 1] and
+                               (bitAnd(adjacency[vertex + 1], rest) = 0);
+    end for;
+
+    dp := full times 0;
+    dp[1] := 1;
+    for colorNr range 1 to 4 do
+      newDp := full times 0;
+      for mask range 0 to full - 1 do
+        total := 0;
+        subset := mask;
+        cont := TRUE;
+        while cont do
+          if independent[subset + 1] then
+            total +:= dp[(mask - subset) + 1];
+          end if;
+          if subset = 0 then
+            cont := FALSE;
+          else
+            subset := bitAnd(subset - 1, mask);
+          end if;
+        end while;
+        newDp[mask + 1] := total;
+      end for;
+      dp := newDp;
+    end for;
+  end func;
+
+const func integer: smallFactorial (in integer: n) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: i is 2;
+  begin
+    for i range 2 to n do
+      value *:= i;
+    end for;
+  end func;
+
+(* Count disjoint suit-labeled choices for the given labeled straights,
+   by inclusion-exclusion over which straights are monochromatic.     *)
+const func bigInteger: labeledCount (in array integer: starts) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: k is 0;
+    var integer: full is 0;
+    var array integer: colorings is 0 times 0;
+    var array integer: totalActive is 0 times 0;
+    var array integer: activeMasks is 0 times 0;
+    var integer: mask is 0;
+    var integer: rankIndex is 0;
+    var integer: mono is 0;
+    var integer: flex is 0;
+    var integer: ways is 0;
+    var integer: waysAtRank is 0;
+    var integer: idx is 0;
+    var integer: j is 0;
+    var boolean: zeroTerm is FALSE;
+    var bigInteger: term is 0_;
+  begin
+    k := length(starts);
+    full := 1 << k;
+    colorings := coloringsOfAllSubsets(starts);
+    totalActive := 13 times 0;
+    activeMasks := 13 times 0;
+    for idx range 1 to k do
+      for j range 0 to 4 do
+        rankIndex := (starts[idx] + j) mod 13 + 1;
+        incr(totalActive[rankIndex]);
+        activeMasks[rankIndex] +:= 1 << (idx - 1);
+      end for;
+    end for;
+
+    for mask range 0 to full - 1 do
+      ways := 1;
+      zeroTerm := FALSE;
+      rankIndex := 1;
+      while rankIndex <= 13 and not zeroTerm do
+        mono := bitCount(bitAnd(activeMasks[rankIndex], mask));
+        flex := totalActive[rankIndex] - mono;
+        waysAtRank := perms(4 - mono, flex);
+        if waysAtRank = 0 then
+          zeroTerm := TRUE;
+        else
+          ways *:= waysAtRank;
+        end if;
+        incr(rankIndex);
+      end while;
+      if not zeroTerm then
+        term := bigInteger(colorings[mask + 1]) * bigInteger(ways);
+        if odd(bitCount(mask)) then
+          total -:= term;
+        else
+          total +:= term;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: enumerateTypes (in integer: pos, in integer: remaining,
+                            in integer: target,
+                            inout array integer: counts,
+                            inout array integer: coverage,
+                            inout bigInteger: total) is func
+  local
+    var integer: amount is 0;
+    var boolean: ok is TRUE;
+    var integer: j is 0;
+    var integer: rankIndex is 0;
+    var array integer: starts is 0 times 0;
+    var integer: divisor is 1;
+    var integer: k is 0;
+    var integer: t is 0;
+    var integer: c is 0;
+  begin
+    if pos = 10 then
+      if remaining = 0 then
+        starts := target times 0;
+        k := 0;
+        divisor := 1;
+        for t range 1 to 10 do
+          for c range 1 to counts[t] do
+            incr(k);
+            starts[k] := t - 1;
+          end for;
+          divisor *:= smallFactorial(counts[t]);
+        end for;
+        total +:= labeledCount(starts) div bigInteger(divisor);
+      end if;
+    else
+      for amount range 0 to remaining do
+        ok := TRUE;
+        for j range 0 to 4 do
+          rankIndex := (pos + j) mod 13 + 1;
+          coverage[rankIndex] +:= amount;
+          if coverage[rankIndex] > 4 then
+            ok := FALSE;
+          end if;
+        end for;
+        counts[pos + 1] := amount;
+        if ok then
+          enumerateTypes(pos + 1, remaining - amount, target,
+                         counts, coverage, total);
+        end if;
+        for j range 0 to 4 do
+          coverage[(pos + j) mod 13 + 1] -:= amount;
+        end for;
+      end for;
+      counts[pos + 1] := 0;
+    end if;
+  end func;
+
+const func bigInteger: countDisjointStraights (in integer: target) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var array integer: counts is 10 times 0;
+    var array integer: coverage is 13 times 0;
+  begin
+    enumerateTypes(0, target, target, counts, coverage, total);
+  end func;
+
+const proc: main is func
+  begin
+    check(countDisjointStraights(1) = 10200_, "one straight");
+    check(countDisjointStraights(2) = 31832952_, "two disjoint straights");
+    check(countDisjointStraights(8) = 11044580082199135512_,
+          "problem 987");
+    finishTests("problem_987");
+  end func;

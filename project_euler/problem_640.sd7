@@ -1,0 +1,217 @@
+(********************************************************************)
+(*  Shut the Box                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_640      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+var array float: gProbs is 0 times 0.0;
+var array array integer: gToggles is 0 times (0 times 0);
+
+const func integer: bitXor (in integer: s, in integer: mask) is func
+  result
+    var integer: res is 0;
+  begin
+    res := s + mask - 2 * ((s div mask) mod 2) * mask;
+  end func;
+
+const func array integer: uniqueActions (in integer: x, in integer: y) is func
+  result
+    var array integer: acts is 0 times 0;
+  local
+    var array integer: cand is 3 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: dup is FALSE;
+  begin
+    cand[1] := x;
+    cand[2] := y;
+    cand[3] := x + y;
+    for i range 1 to 3 do
+      dup := FALSE;
+      for j range 1 to i - 1 do
+        if cand[j] = cand[i] then
+          dup := TRUE;
+        end if;
+      end for;
+      if not dup then
+        acts &:= cand[i];
+      end if;
+    end for;
+  end func;
+
+const proc: buildGame (in integer: numCards, in array integer: values) is func
+  local
+    var integer: m is 0;
+    var float: p is 0.0;
+    var integer: xIdx is 0;
+    var integer: yIdx is 0;
+    var array integer: acts is 0 times 0;
+    var array integer: masks is 0 times 0;
+    var integer: aIdx is 0;
+  begin
+    m := length(values);
+    p := 1.0 / float(m * m);
+    gProbs := 0 times 0.0;
+    gToggles := 0 times (0 times 0);
+    for xIdx range 1 to m do
+      for yIdx range 1 to m do
+        gProbs &:= p;
+        acts := uniqueActions(values[xIdx], values[yIdx]);
+        masks := 0 times 0;
+        for aIdx range 1 to length(acts) do
+          if acts[aIdx] >= 1 and acts[aIdx] <= numCards then
+            masks &:= 1 << (acts[aIdx] - 1);
+          end if;
+        end for;
+        gToggles &:= masks;
+      end for;
+    end for;
+  end func;
+
+const func float: optimalExpectedTurns (in integer: numCards) is func
+  result
+    var float: turns is 0.0;
+  local
+    var integer: n is 0;
+    var integer: goal is 0;
+    var integer: m is 0;
+    var array integer: policy is 0 times 0;
+    var array float: v is 0 times 0.0;
+    var float: w is 1.35;
+    var float: evalTol is 1.0E-10;
+    var float: improveEps is 1.0E-12;
+    var integer: maxOuter is 80;
+    var integer: maxEvalSweeps is 1500;
+    var integer: s is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: chosen is 1;
+    var boolean: found is FALSE;
+    var boolean: changed is FALSE;
+    var boolean: evalDone is FALSE;
+    var boolean: outerDone is FALSE;
+    var integer: outer is 0;
+    var integer: sweep is 0;
+    var float: delta is 0.0;
+    var float: old is 0.0;
+    var float: expVal is 0.0;
+    var float: target is 0.0;
+    var float: newV is 0.0;
+    var float: diff is 0.0;
+    var integer: best is 0;
+    var float: bestVal is 0.0;
+    var float: vv is 0.0;
+    var float: finalTol is 1.0E-13;
+    var integer: finalSweeps is 0;
+  begin
+    n := numCards;
+    goal := (1 << n) - 1;
+    m := length(gProbs);
+    policy := (goal * m) times 0;
+    for s range 0 to goal - 1 do
+      for k range 1 to m do
+        chosen := 1;
+        found := FALSE;
+        j := 1;
+        while j <= length(gToggles[k]) and not found do
+          if (s div gToggles[k][j]) mod 2 = 0 then
+            chosen := j;
+            found := TRUE;
+          end if;
+          incr(j);
+        end while;
+        policy[s * m + k] := chosen;
+      end for;
+    end for;
+    v := (1 << n) times 0.0;
+    outer := 1;
+    while outer <= maxOuter and not outerDone do
+      sweep := 1;
+      evalDone := FALSE;
+      while sweep <= maxEvalSweeps and not evalDone do
+        delta := 0.0;
+        for s range 0 to goal - 1 do
+          old := v[s + 1];
+          expVal := 0.0;
+          for k range 1 to m do
+            expVal +:= gProbs[k] *
+                v[bitXor(s, gToggles[k][policy[s * m + k]]) + 1];
+          end for;
+          target := 1.0 + expVal;
+          newV := old + w * (target - old);
+          v[s + 1] := newV;
+          diff := abs(newV - old);
+          if diff > delta then
+            delta := diff;
+          end if;
+        end for;
+        if delta < evalTol then
+          evalDone := TRUE;
+        end if;
+        incr(sweep);
+      end while;
+      changed := FALSE;
+      for s range 0 to goal - 1 do
+        for k range 1 to m do
+          best := policy[s * m + k];
+          bestVal := v[bitXor(s, gToggles[k][best]) + 1];
+          for j range 1 to length(gToggles[k]) do
+            vv := v[bitXor(s, gToggles[k][j]) + 1];
+            if vv < bestVal - improveEps then
+              bestVal := vv;
+              best := j;
+            end if;
+          end for;
+          if best <> policy[s * m + k] then
+            policy[s * m + k] := best;
+            changed := TRUE;
+          end if;
+        end for;
+      end for;
+      if not changed then
+        outerDone := TRUE;
+      end if;
+      incr(outer);
+    end while;
+    finalSweeps := 0;
+    evalDone := FALSE;
+    while finalSweeps < 200000 and not evalDone do
+      delta := 0.0;
+      for s range 0 to goal - 1 do
+        old := v[s + 1];
+        expVal := 0.0;
+        for k range 1 to m do
+          expVal +:= gProbs[k] * v[bitXor(s, gToggles[k][policy[s * m + k]]) + 1];
+        end for;
+        newV := 1.0 + expVal;
+        v[s + 1] := newV;
+        diff := abs(newV - old);
+        if diff > delta then
+          delta := diff;
+        end if;
+      end for;
+      if delta < finalTol then
+        evalDone := TRUE;
+      end if;
+      incr(finalSweeps);
+    end while;
+    turns := v[1];
+  end func;
+
+const proc: main is func
+  local
+    var float: alice is 0.0;
+    var float: bob is 0.0;
+  begin
+    buildGame(4, [] (1, 2));
+    alice := optimalExpectedTurns(4);
+    check(abs(alice - 5.673651) < 0.0000005, "Alice's game = 5.673651");
+    buildGame(12, [] (1, 2, 3, 4, 5, 6));
+    bob := optimalExpectedTurns(12);
+    check(abs(bob - 50.317928) < 0.0000005, "problem 640");
+    finishTests("problem_640");
+  end func;

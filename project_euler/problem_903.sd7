@@ -1,0 +1,297 @@
+(********************************************************************)
+(*  Total Permutation Powers                                        *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_903/sol1.py                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+    in integer: modulus) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: factor is 0;
+    var integer: exp is 0;
+  begin
+    factor := base mod modulus;
+    exp := exponent;
+    while exp > 0 do
+      if odd(exp) then
+        power := (power * factor) mod modulus;
+      end if;
+      factor := (factor * factor) mod modulus;
+      exp := exp >> 1;
+    end while;
+  end func;
+
+(* Exact lexicographic rank (1-based) of a small permutation. *)
+const func integer: rankPerm (in array integer: perm) is func
+  result
+    var integer: rankValue is 1;
+  local
+    var array boolean: seen is 0 times FALSE;
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: x is 0;
+    var integer: smaller is 0;
+    var integer: v is 0;
+    var integer: weight is 1;
+  begin
+    n := length(perm);
+    seen := (n + 1) times FALSE;
+    for i range 1 to n do
+      x := perm[i];
+      smaller := 0;
+      for v range 1 to x - 1 do
+        if not seen[v] then
+          incr(smaller);
+        end if;
+      end for;
+      seen[x] := TRUE;
+      weight := 1;
+      for v range 2 to n - i do
+        weight *:= v;
+      end for;
+      rankValue +:= smaller * weight;
+    end for;
+  end func;
+
+(* Adds sum over powers of one permutation to total. *)
+const proc: brutePowers (in integer: n, in array integer: perm,
+    inout integer: total) is func
+  local
+    var integer: factorialN is 1;
+    var integer: power is 0;
+    var integer: idx is 0;
+    var array integer: current is 0 times 0;
+    var array integer: nextState is 0 times 0;
+  begin
+    for idx range 2 to n do
+      factorialN *:= idx;
+    end for;
+    current := perm;
+    for power range 1 to factorialN do
+      nextState := n times 0;
+      for idx range 1 to n do
+        nextState[idx] := perm[current[idx]];
+      end for;
+      current := nextState;
+      total +:= rankPerm(current);
+    end for;
+  end func;
+
+const proc: brutePermutations (in integer: n, in integer: position,
+    inout array integer: perm, inout array boolean: used,
+    inout integer: total) is func
+  local
+    var integer: candidate is 0;
+  begin
+    if position > n then
+      brutePowers(n, perm, total);
+    else
+      for candidate range 1 to n do
+        if not used[candidate] then
+          used[candidate] := TRUE;
+          perm[position] := candidate;
+          brutePermutations(n, position + 1, perm, used, total);
+          used[candidate] := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* Brute force Q(n), used only for tiny n. *)
+const func integer: bruteQ (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: perm is 0 times 0;
+    var array boolean: used is 0 times FALSE;
+  begin
+    perm := n times 0;
+    used := (n + 1) times FALSE;
+    brutePermutations(n, 1, perm, used, total);
+  end func;
+
+const func integer: computeQ (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: inverses is 0 times 0;
+    var array integer: harmonic is 0 times 0;
+    var array integer: mu is 0 times 0;
+    var array integer: fSums is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var array boolean: isComposite is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: prime is 0;
+    var integer: v is 0;
+    var integer: partial is 0;
+    var integer: d is 0;
+    var integer: md is 0;
+    var integer: c is 0;
+    var integer: hValue is 0;
+    var integer: s2 is 0;
+    var integer: term is 0;
+    var integer: s is 0;
+    var integer: numAlpha is 0;
+    var integer: alpha is 0;
+    var integer: denomBeta is 0;
+    var integer: beta is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: invN2 is 0;
+    var integer: invN3 is 0;
+    var integer: paramA is 0;
+    var integer: paramB is 0;
+    var integer: eta is 0;
+    var integer: bConst is 0;
+    var integer: cZero is 0;
+    var integer: slope is 0;
+    var integer: invTwo is 0;
+    var integer: factPart is 1;
+    var integer: sumOne is 0;
+    var integer: sumTwo is 0;
+    var integer: m is 0;
+    var integer: eRank is 0;
+    var integer: factN is 0;
+  begin
+    if n <= 3 then
+      answer := bruteQ(n) mod MODULUS;
+    else
+      (* modular inverses 1..n *)
+      inverses := (n + 1) times 0;
+      inverses[1] := 1;
+      for i range 2 to n do
+        inverses[i] := MODULUS -
+            ((MODULUS div i) * inverses[MODULUS mod i]) mod MODULUS;
+      end for;
+
+      (* harmonic numbers H[k] = sum inv[1..k] mod MODULUS *)
+      harmonic := (n + 1) times 0;
+      partial := 0;
+      for i range 1 to n do
+        partial +:= inverses[i];
+        if partial >= MODULUS then
+          partial -:= MODULUS;
+        end if;
+        harmonic[i] := partial;
+      end for;
+
+      (* Mobius function by a linear sieve *)
+      mu := (n + 1) times 0;
+      mu[1] := 1;
+      primes := 0 times 0;
+      isComposite := (n + 1) times FALSE;
+      for i range 2 to n do
+        if not isComposite[i] then
+          primes &:= i;
+          mu[i] := -1;
+        end if;
+        j := 1;
+        while j <= length(primes) do
+          prime := primes[j];
+          v := i * prime;
+          if v > n then
+            j := length(primes) + 1;
+          else
+            isComposite[v] := TRUE;
+            if i mod prime = 0 then
+              mu[v] := 0;
+              j := length(primes) + 1;
+            else
+              mu[v] := -mu[i];
+              incr(j);
+            end if;
+          end if;
+        end while;
+      end for;
+
+      (* F[s] = sum_{d|s} mu(d)/d * H[s/d - 1] *)
+      fSums := (n + 1) times 0;
+      for d range 1 to n do
+        md := mu[d];
+        if md <> 0 then
+          if md = 1 then
+            c := inverses[d];
+          else
+            c := MODULUS - inverses[d];
+          end if;
+          m := 1;
+          s2 := d;
+          while s2 <= n do
+            if m = 1 then
+              hValue := 0;
+            else
+              hValue := harmonic[m - 1];
+            end if;
+            fSums[s2] := (fSums[s2] + c * hValue) mod MODULUS;
+            incr(m);
+            s2 +:= d;
+          end while;
+        end if;
+      end for;
+
+      (* S = sum_{s=2..n} H[floor(n/s)] * 2 F[s] / s *)
+      s := 0;
+      for s2 range 2 to n do
+        term := harmonic[n div s2] * ((2 * fSums[s2]) mod MODULUS) mod MODULUS;
+        term := term * inverses[s2] mod MODULUS;
+        s := (s + term) mod MODULUS;
+      end for;
+
+      numAlpha := (n mod MODULUS - harmonic[n] + s) mod MODULUS;
+      alpha := numAlpha * inverses[n] mod MODULUS;
+      alpha := alpha * inverses[n - 1] mod MODULUS;
+
+      denomBeta := (2 * n * (n - 1)) mod MODULUS;
+      beta := harmonic[n div 2] * modPow(denomBeta, MODULUS - 2, MODULUS) mod
+          MODULUS;
+
+      p := harmonic[n] * inverses[n] mod MODULUS;
+      q := ((1 - p) mod MODULUS) * inverses[n - 1] mod MODULUS;
+
+      invN2 := inverses[n - 2];
+      invN3 := inverses[n - 3];
+
+      paramA := ((p - alpha) mod MODULUS) * invN2 mod MODULUS;
+      paramB := ((q - beta) mod MODULUS) * invN2 mod MODULUS;
+      eta := ((q - paramA - paramB) mod MODULUS) * invN3 mod MODULUS;
+
+      bConst := ((n - 2) * (n - 3) div 2) mod MODULUS;
+      cZero := (beta + ((n - 3) mod MODULUS) * paramB) mod MODULUS;
+      cZero := (cZero + ((n - 1) mod MODULUS) * paramA) mod MODULUS;
+      cZero := (cZero + eta * bConst) mod MODULUS;
+      slope := (paramB - paramA) mod MODULUS;
+
+      invTwo := (MODULUS + 1) div 2;
+      factPart := 1;
+      sumOne := 0;
+      sumTwo := 0;
+      for m range 1 to n - 1 do
+        factPart := (factPart * m) mod MODULUS;
+        sumOne := (sumOne + factPart * m) mod MODULUS;
+        sumTwo := (sumTwo + factPart * m mod MODULUS * (m + 1) mod MODULUS *
+            invTwo) mod MODULUS;
+      end for;
+      factN := factPart * n mod MODULUS;
+
+      eRank := (1 + cZero * sumOne + slope * sumTwo) mod MODULUS;
+      answer := factN * factN mod MODULUS * eRank mod MODULUS;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeQ(2) = 5, "Q(2) = 5");
+    check(computeQ(3) = 88, "Q(3) = 88");
+    check(computeQ(6) = 133103808, "Q(6) = 133103808");
+    check(computeQ(10) = 468421536, "Q(10) = 468421536");
+    check(computeQ(1000000) = 128553191, "problem 903");
+    finishTests("problem_903");
+  end func;

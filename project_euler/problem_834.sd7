@@ -1,0 +1,276 @@
+(********************************************************************)
+(*  Add and Divide                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_834      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: divData is new struct
+    var array integer: divs is 0 times 0;
+    (* pre[k] = sum of divs[1 .. k-1], so pre has length(divs) + 1 entries *)
+    var array integer: pre is 0 times 0;
+    var integer: total is 0;
+  end struct;
+
+(* Smallest prime factor table for 0..limit (linear sieve). *)
+const func array integer: buildSpf (in integer: limit) is func
+  result
+    var array integer: spf is 0 times 0;
+  local
+    var array integer: primes is 0 times 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: k is 0;
+    var boolean: inner is FALSE;
+  begin
+    spf := (limit + 1) times 0;
+    for i range 2 to limit do
+      if spf[i] = 0 then
+        spf[i] := i;
+        primes &:= [] (i);
+      end if;
+      k := 1;
+      inner := TRUE;
+      while k <= length(primes) and inner do
+        p := primes[k];
+        ip := i * p;
+        if ip > limit then
+          inner := FALSE;
+        else
+          spf[ip] := p;
+          if p = spf[i] then
+            inner := FALSE;
+          end if;
+        end if;
+        incr(k);
+      end while;
+    end for;
+    if limit >= 1 then
+      spf[1] := 1;
+    end if;
+  end func;
+
+(* Largest power of two dividing x (x > 0). *)
+const func integer: twoPower (in integer: x) is func
+  result
+    var integer: two is 1;
+  local
+    var integer: y is 0;
+  begin
+    y := x;
+    two := 1;
+    while y mod 2 = 0 do
+      y := y div 2;
+      two *:= 2;
+    end while;
+  end func;
+
+const func divData: divisorsWithPrefix (in integer: oddX,
+    in array integer: spf) is func
+  result
+    var divData: data is divData.value;
+  local
+    var array integer: factors is 0 times 0;
+    var array integer: exps is 0 times 0;
+    var array integer: divs is 0 times 0;
+    var array integer: pre is 0 times 0;
+    var integer: x is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: baseLen is 0;
+    var integer: mult is 0;
+    var integer: s is 0;
+  begin
+    if oddX = 1 then
+      data.divs := [] (1);
+      data.pre := [] (0, 1);
+      data.total := 1;
+    else
+      x := oddX;
+      while x > 1 do
+        p := spf[x];
+        e := 0;
+        while x mod p = 0 do
+          x := x div p;
+          incr(e);
+        end while;
+        factors &:= [] (p);
+        exps &:= [] (e);
+      end while;
+      divs := [] (1);
+      for i range 1 to length(factors) do
+        p := factors[i];
+        e := exps[i];
+        baseLen := length(divs);
+        mult := 1;
+        for j range 1 to e do
+          mult *:= p;
+          for k range 1 to baseLen do
+            divs &:= [] (divs[k] * mult);
+          end for;
+        end for;
+      end for;
+      divs := sort(divs);
+      pre := [] (0);
+      s := 0;
+      for i range 1 to length(divs) do
+        s +:= divs[i];
+        pre &:= [] (s);
+      end for;
+      data.divs := divs;
+      data.pre := pre;
+      data.total := s;
+    end if;
+  end func;
+
+(* Over pairs (a, b) with a in smallDivs, b in largeDivs:
+   count = #{a*b > bound}, sum = sum of a*b over those pairs. *)
+const proc: countSumProductsGt (in array integer: smallDivs,
+    in array integer: largeDivs, in array integer: largePrefix,
+    in integer: largeTotal, in integer: bound,
+    inout integer: cnt, inout integer: sum) is func
+  local
+    var integer: a is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var integer: idx is 0;
+    var integer: threshold is 0;
+  begin
+    cnt := 0;
+    sum := 0;
+    for a range smallDivs do
+      threshold := bound div a;
+      lo := 1;
+      hi := length(largeDivs) + 1;
+      while lo < hi do
+        mid := (lo + hi) div 2;
+        if largeDivs[mid] <= threshold then
+          lo := mid + 1;
+        else
+          hi := mid;
+        end if;
+      end while;
+      idx := lo;
+      if idx <= length(largeDivs) then
+        cnt +:= length(largeDivs) - idx + 1;
+        sum +:= a * (largeTotal - largePrefix[idx]);
+      end if;
+    end for;
+  end func;
+
+const func integer: computeT (in integer: n, in integer: two,
+    in divData: dataA, in divData: dataB) is func
+  result
+    var integer: t is 0;
+  local
+    var array integer: small is 0 times 0;
+    var array integer: large is 0 times 0;
+    var array integer: preL is 0 times 0;
+    var integer: sumL is 0;
+    var integer: cnt1 is 0;
+    var integer: sum1 is 0;
+    var integer: cnt2 is 0;
+    var integer: sum2 is 0;
+    var integer: countTotal is 0;
+    var integer: sumD is 0;
+  begin
+    if length(dataA.divs) <= length(dataB.divs) then
+      small := dataA.divs;
+      large := dataB.divs;
+      preL := dataB.pre;
+      sumL := dataB.total;
+    else
+      small := dataB.divs;
+      large := dataA.divs;
+      preL := dataA.pre;
+      sumL := dataA.total;
+    end if;
+    countSumProductsGt(small, large, preL, sumL, n, cnt1, sum1);
+    countSumProductsGt(small, large, preL, sumL, n div two, cnt2, sum2);
+    countTotal := cnt1 + cnt2;
+    sumD := sum1 + two * sum2;
+    t := sumD - n * countTotal;
+  end func;
+
+const func integer: computeTSingle (in integer: n,
+    in array integer: spf) is func
+  result
+    var integer: t is 0;
+  local
+    var integer: even is 0;
+    var integer: B is 0;
+    var integer: A is 0;
+    var integer: two is 0;
+  begin
+    if n mod 2 = 1 then
+      even := n - 1;
+      B := n;
+    else
+      even := n;
+      B := n - 1;
+    end if;
+    two := twoPower(even);
+    A := even div two;
+    t := computeT(n, two, divisorsWithPrefix(A, spf),
+                  divisorsWithPrefix(B, spf));
+  end func;
+
+const func integer: computeU (in integer: N) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: spf is 0 times 0;
+    var integer: n is 0;
+    var integer: even is 0;
+    var integer: B is 0;
+    var integer: A is 0;
+    var integer: two is 0;
+    var integer: lastA is -1;
+    var integer: lastB is -1;
+    var divData: dataA is divData.value;
+    var divData: dataB is divData.value;
+  begin
+    spf := buildSpf(N);
+    total := 0;
+    lastA := -1;
+    lastB := -1;
+    for n range 3 to N do
+      if n mod 2 = 1 then
+        even := n - 1;
+        B := n;
+      else
+        even := n;
+        B := n - 1;
+      end if;
+      two := twoPower(even);
+      A := even div two;
+      if A <> lastA then
+        dataA := divisorsWithPrefix(A, spf);
+        lastA := A;
+      end if;
+      if B <> lastB then
+        dataB := divisorsWithPrefix(B, spf);
+        lastB := B;
+      end if;
+      total +:= computeT(n, two, dataA, dataB);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: spf100 is 0 times 0;
+  begin
+    spf100 := buildSpf(100);
+    check(computeTSingle(10, spf100) = 148, "T(10)");
+    check(computeTSingle(100, spf100) = 21828, "T(100)");
+    check(computeU(100) = 612572, "U(100)");
+    check(computeU(1234567) = 1254404167198752370, "problem 834");
+    finishTests("problem_834");
+  end func;

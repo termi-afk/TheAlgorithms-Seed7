@@ -1,0 +1,235 @@
+(********************************************************************)
+(*  Total Roundness                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_926      *)
+(*                                                                  *)
+(*  R(n) = sum over k>=1 of (number of k-th power divisors of n - 1) *)
+(*  For n! the exponent of a prime p is given by Legendre's formula. *)
+(*  D[k] holds the number of k-th power divisors of n! modulo MOD:   *)
+(*  for every prime with exponent e, D[k] is multiplied by           *)
+(*  (e div k + 1).  Quotient grouping keeps the work linear.         *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: square is 0;
+    var integer: remaining is 0;
+  begin
+    square := base mod MOD;
+    remaining := exponent;
+    while remaining > 0 do
+      if remaining mod 2 = 1 then
+        power := (power * square) mod MOD;
+      end if;
+      square := (square * square) mod MOD;
+      remaining := remaining div 2;
+    end while;
+  end func;
+
+const func integer: roundness (in integer: number, in integer: base) is func
+  result
+    var integer: zeros is 0;
+  local
+    var integer: rest is 0;
+  begin
+    rest := number;
+    while rest mod base = 0 do
+      rest := rest div base;
+      incr(zeros);
+    end while;
+  end func;
+
+const func integer: totalRoundnessSmall (in integer: number) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rest is 0;
+    var integer: divisor is 0;
+    var integer: expo is 0;
+    var integer: maxExpo is 0;
+    var array integer: exps is 0 times 0;
+    var array integer: d is 0 times 0;
+    var integer: k is 0;
+    var integer: e is 0;
+    var integer: kk is 0;
+  begin
+    rest := number;
+    exps := 0 times 0;
+    divisor := 2;
+    while divisor * divisor <= rest do
+      expo := 0;
+      while rest mod divisor = 0 do
+        rest := rest div divisor;
+        incr(expo);
+      end while;
+      if expo > 0 then
+        exps &:= expo;
+      end if;
+      if divisor = 2 then
+        divisor := 3;
+      else
+        divisor +:= 2;
+      end if;
+    end while;
+    if rest > 1 then
+      exps &:= 1;
+    end if;
+    if length(exps) > 0 then
+      maxExpo := exps[1];
+      for k range 2 to length(exps) do
+        if exps[k] > maxExpo then
+          maxExpo := exps[k];
+        end if;
+      end for;
+      d := (maxExpo + 1) times 1;
+      for k range 1 to length(exps) do
+        e := exps[k];
+        for kk range 1 to e do
+          d[kk + 1] *:= e div kk + 1;
+        end for;
+      end for;
+      total := -maxExpo;
+      for kk range 1 to maxExpo do
+        total +:= d[kk + 1];
+      end for;
+    end if;
+  end func;
+
+const proc: applyExponentUpdate (inout array integer: d,
+                                 in integer: expo, in integer: power) is func
+  local
+    var integer: k is 0;
+    var integer: q is 0;
+    var integer: last is 0;
+    var integer: mult is 0;
+    var integer: i is 0;
+  begin
+    k := 1;
+    while k <= expo do
+      q := expo div k;
+      last := expo div q;
+      mult := modPow(q + 1, power);
+      for i range k to last do
+        d[i + 1] := (d[i + 1] * mult) mod MOD;
+      end for;
+      k := last + 1;
+    end while;
+  end func;
+
+const func integer: totalRoundnessFactorial (in integer: number) is func
+  result
+    var integer: answer is 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: primeCount is 0;
+    var integer: size is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: j is 0;
+    var integer: limitIdx is 0;
+    var integer: maxExpo is 0;
+    var array integer: d is 0 times 0;
+    var integer: sq is 0;
+    var integer: split is 0;
+    var integer: expo is 0;
+    var integer: rest is 0;
+    var array integer: counts is 0 times 0;
+    var integer: total is 0;
+    var integer: t is 0;
+  begin
+    if number <= 1 then
+      answer := 0;
+    else
+      maxExpo := 0;
+      t := number;
+      while t > 0 do
+        t := t div 2;
+        maxExpo +:= t;
+      end while;
+      d := (maxExpo + 1) times 1;
+
+      size := (number + 1) div 2;
+      sieve := (size + 1) times TRUE;
+      sieve[1] := FALSE;
+      limitIdx := 1;
+      idx := 1;
+      while 2 * idx - 1 <= sqrt(number) do
+        if sieve[idx] then
+          p := 2 * idx - 1;
+          j := (p * p + 1) div 2;
+          while j <= size do
+            sieve[j] := FALSE;
+            j +:= p;
+          end while;
+        end if;
+        incr(idx);
+      end while;
+
+      primes := (size + 2) times 0;
+      primeCount := 1;
+      primes[1] := 2;
+      for idx range 1 to size do
+        if sieve[idx] then
+          incr(primeCount);
+          primes[primeCount] := 2 * idx - 1;
+        end if;
+      end for;
+
+      sq := sqrt(number);
+      split := 0;
+      idx := 1;
+      while idx <= primeCount and primes[idx] <= sq do
+        split := idx;
+        incr(idx);
+      end while;
+
+      for idx range 1 to split do
+        p := primes[idx];
+        expo := 0;
+        rest := number;
+        while rest > 0 do
+          rest := rest div p;
+          expo +:= rest;
+        end while;
+        applyExponentUpdate(d, expo, 1);
+      end for;
+
+      counts := (sq + 2) times 0;
+      for idx range split + 1 to primeCount do
+        p := primes[idx];
+        counts[number div p + 1] +:= 1;
+      end for;
+      for expo range 1 to sq do
+        if counts[expo + 1] > 0 then
+          applyExponentUpdate(d, expo, counts[expo + 1]);
+        end if;
+      end for;
+
+      total := 0;
+      for idx range 1 to maxExpo do
+        total := (total + d[idx + 1]) mod MOD;
+      end for;
+      answer := (total - maxExpo) mod MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(roundness(20, 2) = 2, "roundness(20, 2) = 2");
+    check(roundness(20, 4) = 1, "roundness(20, 4) = 1");
+    check(roundness(20, 5) = 1, "roundness(20, 5) = 1");
+    check(roundness(20, 10) = 1, "roundness(20, 10) = 1");
+    check(roundness(20, 20) = 1, "roundness(20, 20) = 1");
+    check(totalRoundnessSmall(20) = 6, "R(20) = 6");
+    check(totalRoundnessFactorial(10) = 312, "R(10!) = 312");
+    check(totalRoundnessFactorial(10000000) = 40410219, "problem 926");
+    finishTests("problem_926");
+  end func;

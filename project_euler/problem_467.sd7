@@ -1,0 +1,316 @@
+(********************************************************************)
+(*  Superinteger                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_467     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: BITS is 30;
+const integer: BASE30 is 1 << 30;
+const integer: MASK30 is BASE30 - 1;
+
+var array integer: halfPop is 32768 times 0;
+
+const proc: initHalfPop is func
+  local
+    var integer: i is 0;
+  begin
+    halfPop[1] := 0;
+    for i range 1 to 32767 do
+      halfPop[i + 1] := halfPop[(i div 2) + 1] + (i mod 2);
+    end for;
+  end func;
+
+const func integer: popcount30 (in integer: x) is func
+  result
+    var integer: count is 0;
+  begin
+    count := halfPop[(x mod 32768) + 1] + halfPop[(x div 32768) + 1];
+  end func;
+
+const func integer: digitalRoot (in integer: x) is func
+  result
+    var integer: r is 0;
+  begin
+    r := 1 + (x - 1) mod 9;
+  end func;
+
+const func integer: prefixPop (in array integer: rows, in integer: W,
+                               in integer: b, in integer: a) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: base is 0;
+    var integer: full is 0;
+    var integer: rem is 0;
+    var integer: w is 0;
+    var integer: x is 0;
+  begin
+    if a > 0 then
+      base := b * W;
+      full := a div BITS;
+      rem := a mod BITS;
+      for w range 1 to full do
+        count +:= popcount30(rows[base + w]);
+      end for;
+      if rem > 0 then
+        x := rows[base + full + 1] mod (1 << rem);
+        count +:= popcount30(x);
+      end if;
+    end if;
+  end func;
+
+const func string: scsString (in array integer: A,
+                              in array integer: B) is func
+  result
+    var string: out is "";
+  local
+    var integer: n is 0;
+    var integer: W is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: b is 0;
+    var integer: w is 0;
+    var integer: dgt is 0;
+    var integer: d is 0;
+    var integer: u is 0;
+    var integer: shifted is 0;
+    var integer: carry is 0;
+    var integer: borrow is 0;
+    var integer: diff is 0;
+    var integer: idx is 0;
+    var integer: basePrev is 0;
+    var integer: baseCur is 0;
+    var array integer: matches is 0 times 0;
+    var array integer: rows is 0 times 0;
+    var integer: ai is 0;
+    var integer: bj is 0;
+    var integer: a1 is 0;
+    var integer: b1 is 0;
+    var integer: a2 is 0;
+    var integer: b2 is 0;
+    var integer: l1 is 0;
+    var integer: l2 is 0;
+  begin
+    n := length(A);
+    W := (n + BITS - 1) div BITS;
+    matches := 10 * W times 0;
+
+    # X = reverse(A): bit position i-1 corresponds to A[n-i+1]
+    for i range 1 to n do
+      dgt := A[n - i + 1];
+      idx := (dgt - 1) * W + ((i - 1) div BITS) + 1;
+      matches[idx] +:= 1 << ((i - 1) mod BITS);
+    end for;
+
+    rows := ((n + 1) * W + 1) times 0;
+
+    for b range 1 to n do
+      dgt := B[n - b + 1];
+      basePrev := (b - 1) * W;
+      baseCur := b * W;
+      carry := 1;
+      borrow := 0;
+      for w range 1 to W do
+        d := rows[basePrev + w];
+        u := ord(bin64(d) | bin64(matches[(dgt - 1) * W + w]));
+        shifted := ((d << 1) mod BASE30) + carry;
+        carry := d >> (BITS - 1);
+        diff := u - shifted - borrow;
+        if diff < 0 then
+          diff +:= BASE30;
+          borrow := 1;
+        else
+          borrow := 0;
+        end if;
+        rows[baseCur + w] := ord(bin64(u) & ~bin64(diff));
+      end for;
+    end for;
+
+    i := 1;
+    j := 1;
+    while i <= n and j <= n do
+      ai := A[i];
+      bj := B[j];
+      if ai = bj then
+        d := ai;
+        incr(i);
+        incr(j);
+      else
+        a1 := n - i;
+        b1 := n - j + 1;
+        if a1 <= 0 or b1 <= 0 then
+          l1 := 0;
+        else
+          l1 := prefixPop(rows, W, b1, a1);
+        end if;
+        a2 := n - i + 1;
+        b2 := n - j;
+        if a2 <= 0 or b2 <= 0 then
+          l2 := 0;
+        else
+          l2 := prefixPop(rows, W, b2, a2);
+        end if;
+        if l1 > l2 or (l1 = l2 and ai < bj) then
+          d := ai;
+          incr(i);
+        else
+          d := bj;
+          incr(j);
+        end if;
+      end if;
+      out &:= str(d);
+    end while;
+    while i <= n do
+      out &:= str(A[i]);
+      incr(i);
+    end while;
+    while j <= n do
+      out &:= str(B[j]);
+      incr(j);
+    end while;
+  end func;
+
+const func integer: modOfDigits (in string: s, in integer: modulus) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: i is 0;
+    var integer: d is 0;
+  begin
+    for i range 1 to length(s) do
+      d := ord(s[i]) - ord('0');
+      value := (value * 10 + d) mod modulus;
+    end for;
+  end func;
+
+const func array integer: firstPrimes (in integer: count) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    const integer: LIMIT is 200000;
+    var array boolean: isPrime is (LIMIT + 1) times TRUE;
+    var integer: p is 0;
+    var integer: j is 0;
+    var integer: x is 0;
+  begin
+    isPrime[1] := FALSE;
+    isPrime[2] := FALSE;
+    for p range 2 to 447 do
+      if isPrime[p + 1] then
+        for j range p * p to LIMIT step p do
+          isPrime[j + 1] := FALSE;
+        end for;
+      end if;
+    end for;
+    x := 2;
+    while x <= LIMIT and length(primes) < count do
+      if isPrime[x + 1] then
+        primes &:= [] (x);
+      end if;
+      incr(x);
+    end while;
+  end func;
+
+const func array integer: firstComposites (in integer: count) is func
+  result
+    var array integer: comps is 0 times 0;
+  local
+    const integer: LIMIT is 200000;
+    var array boolean: isPrime is (LIMIT + 1) times TRUE;
+    var integer: p is 0;
+    var integer: j is 0;
+    var integer: x is 0;
+  begin
+    isPrime[1] := FALSE;
+    isPrime[2] := FALSE;
+    for p range 2 to 447 do
+      if isPrime[p + 1] then
+        for j range p * p to LIMIT step p do
+          isPrime[j + 1] := FALSE;
+        end for;
+      end if;
+    end for;
+    x := 4;
+    while x <= LIMIT and length(comps) < count do
+      if not isPrime[x + 1] then
+        comps &:= [] (x);
+      end if;
+      incr(x);
+    end while;
+  end func;
+
+const func integer: solve is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: comps is 0 times 0;
+    var array integer: PD is 0 times 0;
+    var array integer: CD is 0 times 0;
+    var integer: i is 0;
+    var string: s is "";
+  begin
+    primes := firstPrimes(10000);
+    comps := firstComposites(10000);
+    for i range 1 to 10000 do
+      PD &:= [] (digitalRoot(primes[i]));
+      CD &:= [] (digitalRoot(comps[i]));
+    end for;
+    s := scsString(PD, CD);
+    answer := modOfDigits(s, MOD);
+  end func;
+
+const func integer: solveSmall (in integer: count) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: comps is 0 times 0;
+    var array integer: PD is 0 times 0;
+    var array integer: CD is 0 times 0;
+    var integer: i is 0;
+  begin
+    primes := firstPrimes(count);
+    comps := firstComposites(count);
+    for i range 1 to count do
+      PD &:= [] (digitalRoot(primes[i]));
+      CD &:= [] (digitalRoot(comps[i]));
+    end for;
+    answer := modOfDigits(scsString(PD, CD), MOD);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: comps is 0 times 0;
+    var array integer: PD is 0 times 0;
+    var array integer: CD is 0 times 0;
+    var integer: i is 0;
+    var string: s is "";
+  begin
+    initHalfPop;
+    primes := firstPrimes(10);
+    comps := firstComposites(10);
+    for i range 1 to 10 do
+      PD &:= [] (digitalRoot(primes[i]));
+      CD &:= [] (digitalRoot(comps[i]));
+    end for;
+    s := "";
+    for i range 1 to 10 do
+      s &:= str(PD[i]);
+    end for;
+    check(s = "2357248152", "prime digital roots");
+    s := "";
+    for i range 1 to 10 do
+      s &:= str(CD[i]);
+    end for;
+    check(s = "4689135679", "composite digital roots");
+    check(scsString(PD, CD) = "2357246891352679", "example SCS");
+    check(solveSmall(100) = 771661825, "example mod");
+    check(solve = 775181359, "problem 467");
+    finishTests("problem_467");
+  end func;

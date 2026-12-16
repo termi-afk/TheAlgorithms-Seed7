@@ -1,0 +1,273 @@
+(********************************************************************)
+(*  Scatterstone Nim                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_629     *)
+(*                                                                  *)
+(*  Sprague-Grundy values per pile size, then count partitions of n  *)
+(*  whose nimber XOR is zero.  For k >= 4 the nimber is s - 1, so    *)
+(*  f(n,k) is constant from k = 4 on and g(n) = f(n,2) + f(n,3)      *)
+(*  + (n-3) * f(n,4).                                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: LIMIT is 200;
+
+var array array integer: xorTab is 0 times 0 times 0;
+var array integer: partitions is 0 times 0;
+var array integer: grundy2 is 0 times 0;
+var array integer: grundy3 is 0 times 0;
+var array integer: grundy4 is 0 times 0;
+
+const func integer: xorInt (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: bitValue is 1;
+  begin
+    x := a;
+    y := b;
+    while x <> 0 or y <> 0 do
+      if (x mod 2) <> (y mod 2) then
+        res +:= bitValue;
+      end if;
+      x := x div 2;
+      y := y div 2;
+      bitValue *:= 2;
+    end while;
+  end func;
+
+const proc: buildXorTable is func
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    xorTab := 256 times 256 times 0;
+    for a range 0 to 255 do
+      for b range 0 to 255 do
+        xorTab[a + 1][b + 1] := xorInt(a, b);
+      end for;
+    end for;
+  end func;
+
+const func integer: xorOf (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  begin
+    res := xorTab[a + 1][b + 1];
+  end func;
+
+const proc: buildPartitions is func
+  local
+    var integer: part is 0;
+    var integer: s is 0;
+  begin
+    partitions := (LIMIT + 1) times 0;
+    partitions[1] := 1;
+    for part range 1 to LIMIT do
+      for s range part to LIMIT do
+        partitions[s + 1] := partitions[s + 1] + partitions[s - part + 1];
+        if partitions[s + 1] >= MOD then
+          partitions[s + 1] -:= MOD;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: buildGrundy2 is func
+  local
+    var integer: s is 0;
+  begin
+    grundy2 := (LIMIT + 1) times 0;
+    for s range 2 to LIMIT do
+      if s mod 2 = 0 then
+        grundy2[s + 1] := 1;
+      end if;
+    end for;
+  end func;
+
+const proc: buildGrundy3 is func
+  local
+    var integer: n is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: maxB is 0;
+    var integer: mex is 0;
+    var array boolean: seen is 0 times FALSE;
+  begin
+    grundy3 := (LIMIT + 1) times 0;
+    for n range 2 to LIMIT do
+      seen := 256 times FALSE;
+      for a range 1 to n div 2 do
+        seen[xorOf(grundy3[a + 1], grundy3[n - a + 1]) + 1] := TRUE;
+      end for;
+      for a range 1 to n div 3 do
+        maxB := (n - a) div 2;
+        for b range a to maxB do
+          c := n - a - b;
+          if b <= c then
+            seen[xorOf(xorOf(grundy3[a + 1], grundy3[b + 1]),
+                       grundy3[c + 1]) + 1] := TRUE;
+          end if;
+        end for;
+      end for;
+      mex := 0;
+      while mex < 256 and seen[mex + 1] do
+        incr(mex);
+      end while;
+      grundy3[n + 1] := mex;
+    end for;
+  end func;
+
+const proc: buildGrundy4 is func
+  local
+    var integer: s is 0;
+  begin
+    grundy4 := (LIMIT + 1) times 0;
+    for s range 1 to LIMIT do
+      grundy4[s + 1] := s - 1;
+    end for;
+  end func;
+
+(* Number of partitions of n whose pile nimbers XOR to zero. *)
+const func integer: countLosing (in integer: n,
+                                 in array integer: grundy) is func
+  result
+    var integer: losing is 0;
+  local
+    var integer: maxG is 0;
+    var integer: width is 2;
+    var integer: s is 0;
+    var integer: size is 0;
+    var integer: g is 0;
+    var integer: pair is 0;
+    var integer: x is 0;
+    var integer: j is 0;
+    var integer: nv is 0;
+    var array array integer: dp is 0 times 0 times 0;
+  begin
+    for s range 1 to n do
+      if grundy[s + 1] > maxG then
+        maxG := grundy[s + 1];
+      end if;
+    end for;
+    width := 1;
+    while width < maxG + 1 do
+      width *:= 2;
+    end while;
+    if width < 2 then
+      width := 2;
+    end if;
+
+    dp := (n + 1) times width times 0;
+    dp[1][1] := 1;
+
+    for size range 1 to n do
+      g := grundy[size + 1];
+      pair := 2 * size;
+
+      (* Unlimited pairs of this pile size: XOR unchanged. *)
+      if pair <= n then
+        for s range pair to n do
+          for x range 0 to width - 1 do
+            if dp[s - pair + 1][x + 1] <> 0 then
+              nv := dp[s + 1][x + 1] + dp[s - pair + 1][x + 1];
+              if nv >= MOD then
+                nv -:= MOD;
+              end if;
+              dp[s + 1][x + 1] := nv;
+            end if;
+          end for;
+        end for;
+      end if;
+
+      (* Optional single pile: 0/1 coin, XOR with g. *)
+      for s range n downto size do
+        if g = 0 then
+          for x range 0 to width - 1 do
+            if dp[s - size + 1][x + 1] <> 0 then
+              nv := dp[s + 1][x + 1] + dp[s - size + 1][x + 1];
+              if nv >= MOD then
+                nv -:= MOD;
+              end if;
+              dp[s + 1][x + 1] := nv;
+            end if;
+          end for;
+        else
+          for x range 0 to width - 1 do
+            if dp[s - size + 1][x + 1] <> 0 then
+              j := xorOf(x, g);
+              nv := dp[s + 1][j + 1] + dp[s - size + 1][x + 1];
+              if nv >= MOD then
+                nv -:= MOD;
+              end if;
+              dp[s + 1][j + 1] := nv;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+
+    losing := dp[n + 1][1];
+  end func;
+
+const func integer: fValue (in integer: n, in integer: k) is func
+  result
+    var integer: wins is 0;
+  local
+    var integer: losing is 0;
+  begin
+    if k = 2 then
+      losing := countLosing(n, grundy2);
+    elsif k = 3 then
+      losing := countLosing(n, grundy3);
+    else
+      losing := countLosing(n, grundy4);
+    end if;
+    wins := (partitions[n + 1] - losing + MOD) mod MOD;
+  end func;
+
+const func integer: gValue (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: f2 is 0;
+    var integer: f3 is 0;
+    var integer: f4 is 0;
+  begin
+    if n < 2 then
+      total := 0;
+    else
+      f2 := fValue(n, 2);
+      if n = 2 then
+        total := f2;
+      else
+        f3 := fValue(n, 3);
+        if n = 3 then
+          total := (f2 + f3) mod MOD;
+        else
+          f4 := fValue(n, 4);
+          total := (f2 + f3 + (n - 3) * f4) mod MOD;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    buildXorTable;
+    buildPartitions;
+    buildGrundy2;
+    buildGrundy3;
+    buildGrundy4;
+    check(fValue(5, 2) = 3, "f(5,2)");
+    check(fValue(5, 3) = 5, "f(5,3)");
+    check(gValue(7) = 66, "g(7)");
+    check(gValue(10) = 291, "g(10)");
+    check(gValue(200) = 626616617, "problem 629");
+    finishTests("problem_629");
+  end func;

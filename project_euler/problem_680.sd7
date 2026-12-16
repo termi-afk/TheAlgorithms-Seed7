@@ -1,0 +1,498 @@
+(********************************************************************)
+(*  Yarra Gnisrever                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_680     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: NODE_CAPACITY is 2100000;
+const integer: STACK_CAPACITY is 200000;
+const integer: STRIDE is 12;
+const integer: F_LEFT is 1;
+const integer: F_RIGHT is 2;
+const integer: F_PRIO is 3;
+const integer: F_SEGLEN is 4;
+const integer: F_SEGSTART is 5;
+const integer: F_SEGDIR is 6;
+const integer: F_REV is 7;
+const integer: F_TOTLEN is 8;
+const integer: F_SEGSUM is 9;
+const integer: F_SEGK is 10;
+const integer: F_SUMVAL is 11;
+const integer: F_SUMPOS is 12;
+
+(*  All node fields live in one packed array (cache friendly).  *)
+var array integer: nodeData is 0 times 0;
+var array integer: splitLeftStack is 0 times 0;
+var array integer: splitRightStack is 0 times 0;
+var array integer: mergeStackNode is 0 times 0;
+var array integer: mergeStackFlag is 0 times 0;
+var integer: nodeCount is 0;
+var integer: randomSeed is 2463534242;
+var boolean: useMod is FALSE;
+var integer: theMod is 1000000000;
+
+const func integer: nextPriority is func
+  result
+    var integer: value is 0;
+  begin
+    randomSeed := (randomSeed * 1103515245 + 12345) mod 2147483648;
+    value := (randomSeed * 2654435761) mod 2147483648;
+  end func;
+
+const func integer: triMod (in integer: segCount) is func
+  result
+    var integer: tri is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    a := segCount;
+    b := segCount - 1;
+    if odd(a) then
+      b := b div 2;
+    else
+      a := a div 2;
+    end if;
+    tri := ((a mod theMod) * (b mod theMod)) mod theMod;
+  end func;
+
+const func integer: sqsumMod (in integer: segCount) is func
+  result
+    var integer: sqsum is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: partial is 0;
+  begin
+    a := segCount - 1;
+    b := segCount;
+    c := 2 * segCount - 1;
+    if odd(a) then
+      b := b div 2;
+    else
+      a := a div 2;
+    end if;
+    if a mod 3 = 0 then
+      a := a div 3;
+    elsif b mod 3 = 0 then
+      b := b div 3;
+    else
+      c := c div 3;
+    end if;
+    partial := ((a mod theMod) * (b mod theMod)) mod theMod;
+    sqsum := (partial * (c mod theMod)) mod theMod;
+  end func;
+
+(*  Sum and weighted position sum of the arithmetic segment
+    start + direction * k for k = 0 .. segCount-1.  *)
+const proc: segSums (in integer: segCount, in integer: start,
+                     in integer: direction,
+                     inout integer: valueSum, inout integer: posSum) is func
+  local
+    var integer: st is 0;
+    var integer: countM is 0;
+    var integer: tri is 0;
+    var integer: sq is 0;
+  begin
+    if useMod then
+      st := start mod theMod;
+      countM := segCount mod theMod;
+      tri := triMod(segCount);
+      sq := sqsumMod(segCount);
+      if direction = 1 then
+        valueSum := (st * countM + tri) mod theMod;
+        posSum := (st * tri + sq) mod theMod;
+      else
+        valueSum := (st * countM - tri) mod theMod;
+        posSum := (st * tri - sq) mod theMod;
+      end if;
+    else
+      tri := segCount * (segCount - 1) div 2;
+      sq := (segCount - 1) * segCount * (2 * segCount - 1) div 6;
+      if direction = 1 then
+        valueSum := start * segCount + tri;
+        posSum := start * tri + sq;
+      else
+        valueSum := start * segCount - tri;
+        posSum := start * tri - sq;
+      end if;
+    end if;
+  end func;
+
+const func integer: newNode (in integer: segCount, in integer: start,
+                             in integer: direction) is func
+  result
+    var integer: node is 0;
+  local
+    var integer: base is 0;
+    var integer: sVal is 0;
+    var integer: kVal is 0;
+  begin
+    incr(nodeCount);
+    node := nodeCount;
+    base := (node - 1) * STRIDE;
+    nodeData[base + F_LEFT] := 0;
+    nodeData[base + F_RIGHT] := 0;
+    nodeData[base + F_PRIO] := nextPriority;
+    nodeData[base + F_SEGLEN] := segCount;
+    nodeData[base + F_SEGSTART] := start;
+    nodeData[base + F_SEGDIR] := direction;
+    nodeData[base + F_REV] := 0;
+    nodeData[base + F_TOTLEN] := segCount;
+    segSums(segCount, start, direction, sVal, kVal);
+    nodeData[base + F_SEGSUM] := sVal;
+    nodeData[base + F_SEGK] := kVal;
+    nodeData[base + F_SUMVAL] := sVal;
+    nodeData[base + F_SUMPOS] := kVal;
+  end func;
+
+const proc: applyRev (in integer: node) is func
+  local
+    var integer: base is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: segCount is 0;
+    var integer: d is 0;
+  begin
+    if node <> 0 then
+      base := (node - 1) * STRIDE;
+      l := nodeData[base + F_LEFT];
+      r := nodeData[base + F_RIGHT];
+      nodeData[base + F_LEFT] := r;
+      nodeData[base + F_RIGHT] := l;
+      nodeData[base + F_REV] := 1 - nodeData[base + F_REV];
+      segCount := nodeData[base + F_SEGLEN];
+      d := nodeData[base + F_SEGDIR];
+      if segCount > 1 then
+        nodeData[base + F_SEGSTART] :=
+            nodeData[base + F_SEGSTART] + d * (segCount - 1);
+      end if;
+      nodeData[base + F_SEGDIR] := -d;
+      if useMod then
+        nodeData[base + F_SEGK] :=
+            (((segCount - 1) mod theMod) * nodeData[base + F_SEGSUM] -
+             nodeData[base + F_SEGK]) mod theMod;
+        nodeData[base + F_SUMPOS] :=
+            (((nodeData[base + F_TOTLEN] - 1) mod theMod) *
+             nodeData[base + F_SUMVAL] - nodeData[base + F_SUMPOS]) mod theMod;
+      else
+        nodeData[base + F_SEGK] :=
+            (segCount - 1) * nodeData[base + F_SEGSUM] -
+            nodeData[base + F_SEGK];
+        nodeData[base + F_SUMPOS] :=
+            (nodeData[base + F_TOTLEN] - 1) * nodeData[base + F_SUMVAL] -
+            nodeData[base + F_SUMPOS];
+      end if;
+    end if;
+  end func;
+
+const proc: pushNode (in integer: node) is func
+  local
+    var integer: base is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+  begin
+    if node <> 0 then
+      base := (node - 1) * STRIDE;
+      if nodeData[base + F_REV] = 1 then
+        l := nodeData[base + F_LEFT];
+        r := nodeData[base + F_RIGHT];
+        if l <> 0 then
+          applyRev(l);
+        end if;
+        if r <> 0 then
+          applyRev(r);
+        end if;
+        nodeData[base + F_REV] := 0;
+      end if;
+    end if;
+  end func;
+
+const proc: updateNode (in integer: node) is func
+  local
+    var integer: base is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: lenL is 0;
+    var integer: lenR is 0;
+    var integer: sL is 0;
+    var integer: sR is 0;
+    var integer: pL is 0;
+    var integer: pR is 0;
+  begin
+    if node <> 0 then
+      base := (node - 1) * STRIDE;
+      l := nodeData[base + F_LEFT];
+      r := nodeData[base + F_RIGHT];
+      lenL := 0;
+      sL := 0;
+      pL := 0;
+      if l <> 0 then
+        lenL := nodeData[(l - 1) * STRIDE + F_TOTLEN];
+        sL := nodeData[(l - 1) * STRIDE + F_SUMVAL];
+        pL := nodeData[(l - 1) * STRIDE + F_SUMPOS];
+      end if;
+      lenR := 0;
+      sR := 0;
+      pR := 0;
+      if r <> 0 then
+        lenR := nodeData[(r - 1) * STRIDE + F_TOTLEN];
+        sR := nodeData[(r - 1) * STRIDE + F_SUMVAL];
+        pR := nodeData[(r - 1) * STRIDE + F_SUMPOS];
+      end if;
+      nodeData[base + F_TOTLEN] := lenL + nodeData[base + F_SEGLEN] + lenR;
+      if useMod then
+        nodeData[base + F_SUMVAL] :=
+            (sL + nodeData[base + F_SEGSUM] + sR) mod theMod;
+        nodeData[base + F_SUMPOS] :=
+            (pL + ((lenL mod theMod) * nodeData[base + F_SEGSUM] +
+             nodeData[base + F_SEGK]) mod theMod + pR +
+             (((lenL + nodeData[base + F_SEGLEN]) mod theMod) * sR) mod
+             theMod) mod theMod;
+      else
+        nodeData[base + F_SUMVAL] := sL + nodeData[base + F_SEGSUM] + sR;
+        nodeData[base + F_SUMPOS] :=
+            pL + lenL * nodeData[base + F_SEGSUM] + nodeData[base + F_SEGK] +
+            pR + (lenL + nodeData[base + F_SEGLEN]) * sR;
+      end if;
+    end if;
+  end func;
+
+const func integer: mergeTreap (in integer: aIn, in integer: bIn) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: stackCount is 0;
+    var integer: node is 0;
+    var integer: base is 0;
+    var integer: wentRight is 0;
+  begin
+    a := aIn;
+    b := bIn;
+    stackCount := 0;
+    while a <> 0 and b <> 0 do
+      if nodeData[(a - 1) * STRIDE + F_PRIO] <
+          nodeData[(b - 1) * STRIDE + F_PRIO] then
+        pushNode(a);
+        incr(stackCount);
+        mergeStackNode[stackCount] := a;
+        mergeStackFlag[stackCount] := 1;
+        a := nodeData[(a - 1) * STRIDE + F_RIGHT];
+      else
+        pushNode(b);
+        incr(stackCount);
+        mergeStackNode[stackCount] := b;
+        mergeStackFlag[stackCount] := 0;
+        b := nodeData[(b - 1) * STRIDE + F_LEFT];
+      end if;
+    end while;
+    if a <> 0 then
+      root := a;
+    else
+      root := b;
+    end if;
+    while stackCount > 0 do
+      node := mergeStackNode[stackCount];
+      wentRight := mergeStackFlag[stackCount];
+      decr(stackCount);
+      base := (node - 1) * STRIDE;
+      if wentRight = 1 then
+        nodeData[base + F_RIGHT] := root;
+      else
+        nodeData[base + F_LEFT] := root;
+      end if;
+      updateNode(node);
+      root := node;
+    end while;
+  end func;
+
+const proc: splitTreap (in integer: rootIn, in integer: kIn,
+                        inout integer: leftOut, inout integer: rightOut) is func
+  local
+    var integer: root is 0;
+    var integer: k is 0;
+    var integer: leftCount is 0;
+    var integer: rightCount is 0;
+    var integer: base is 0;
+    var integer: l is 0;
+    var integer: lsize is 0;
+    var integer: segLength is 0;
+    var integer: x is 0;
+    var integer: oldRight is 0;
+    var integer: oldLen is 0;
+    var integer: oldStart is 0;
+    var integer: oldDir is 0;
+    var integer: start2 is 0;
+    var integer: len2 is 0;
+    var integer: node2 is 0;
+    var integer: sVal is 0;
+    var integer: kVal is 0;
+    var integer: node is 0;
+    var integer: leftRes is 0;
+    var integer: rightRes is 0;
+    var boolean: found is FALSE;
+  begin
+    root := rootIn;
+    k := kIn;
+    leftCount := 0;
+    rightCount := 0;
+    leftRes := 0;
+    rightRes := 0;
+    found := FALSE;
+    while root <> 0 and not found do
+      pushNode(root);
+      base := (root - 1) * STRIDE;
+      l := nodeData[base + F_LEFT];
+      lsize := 0;
+      if l <> 0 then
+        lsize := nodeData[(l - 1) * STRIDE + F_TOTLEN];
+      end if;
+      segLength := nodeData[base + F_SEGLEN];
+      if k < lsize then
+        incr(rightCount);
+        splitRightStack[rightCount] := root;
+        root := l;
+      elsif k > lsize + segLength then
+        k := k - lsize - segLength;
+        incr(leftCount);
+        splitLeftStack[leftCount] := root;
+        root := nodeData[base + F_RIGHT];
+      else
+        if k = lsize then
+          leftRes := l;
+          nodeData[base + F_LEFT] := 0;
+          updateNode(root);
+          rightRes := root;
+        elsif k = lsize + segLength then
+          rightRes := nodeData[base + F_RIGHT];
+          nodeData[base + F_RIGHT] := 0;
+          updateNode(root);
+          leftRes := root;
+        else
+          x := k - lsize;
+          oldRight := nodeData[base + F_RIGHT];
+          oldLen := segLength;
+          oldStart := nodeData[base + F_SEGSTART];
+          oldDir := nodeData[base + F_SEGDIR];
+          nodeData[base + F_SEGLEN] := x;
+          segSums(x, oldStart, oldDir, sVal, kVal);
+          nodeData[base + F_SEGSUM] := sVal;
+          nodeData[base + F_SEGK] := kVal;
+          start2 := oldStart + oldDir * x;
+          len2 := oldLen - x;
+          node2 := newNode(len2, start2, oldDir);
+          rightRes := mergeTreap(node2, oldRight);
+          nodeData[base + F_RIGHT] := 0;
+          updateNode(root);
+          leftRes := root;
+        end if;
+        found := TRUE;
+      end if;
+    end while;
+    if not found then
+      leftRes := 0;
+      rightRes := 0;
+    end if;
+    while leftCount > 0 do
+      node := splitLeftStack[leftCount];
+      decr(leftCount);
+      nodeData[(node - 1) * STRIDE + F_RIGHT] := leftRes;
+      updateNode(node);
+      leftRes := node;
+    end while;
+    while rightCount > 0 do
+      node := splitRightStack[rightCount];
+      decr(rightCount);
+      nodeData[(node - 1) * STRIDE + F_LEFT] := rightRes;
+      updateNode(node);
+      rightRes := node;
+    end while;
+    leftOut := leftRes;
+    rightOut := rightRes;
+  end func;
+
+const proc: reverseRange (inout integer: root, in integer: fromPos,
+                          in integer: toPos) is func
+  local
+    var integer: a is 0;
+    var integer: bc is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+  begin
+    splitTreap(root, fromPos, a, bc);
+    splitTreap(bc, toPos - fromPos + 1, b, c);
+    if b <> 0 then
+      applyRev(b);
+    end if;
+    root := mergeTreap(mergeTreap(a, b), c);
+  end func;
+
+const func integer: computeR (in integer: n, in integer: k, in boolean: modFlag,
+                              in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: root is 0;
+    var integer: fibA is 0;
+    var integer: fibB is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: s is 0;
+    var integer: iteration is 0;
+  begin
+    useMod := modFlag;
+    theMod := modulus;
+    nodeCount := 0;
+    randomSeed := 2463534242;
+    root := newNode(n, 0, 1);
+    fibA := 1 mod n;
+    fibB := 1 mod n;
+    for iteration range 1 to k do
+      if fibA < fibB then
+        l := fibA;
+        r := fibB;
+      else
+        l := fibB;
+        r := fibA;
+      end if;
+      reverseRange(root, l, r);
+      s := fibA + fibB;
+      if s >= n then
+        s -:= n;
+      end if;
+      fibA := fibB;
+      fibB := s;
+      s := fibA + fibB;
+      if s >= n then
+        s -:= n;
+      end if;
+      fibA := fibB;
+      fibB := s;
+    end for;
+    answer := nodeData[(root - 1) * STRIDE + F_SUMPOS];
+    if modFlag then
+      answer := answer mod modulus;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    nodeData := (NODE_CAPACITY * STRIDE) times 0;
+    splitLeftStack := STACK_CAPACITY times 0;
+    splitRightStack := STACK_CAPACITY times 0;
+    mergeStackNode := STACK_CAPACITY times 0;
+    mergeStackFlag := STACK_CAPACITY times 0;
+
+    check(computeR(5, 4, FALSE, 0) = 27, "R(5,4) = 27");
+    check(computeR(100, 100, FALSE, 0) = 246597, "R(10^2,10^2) = 246597");
+    check(computeR(10000, 10000, FALSE, 0) = 249275481640,
+          "R(10^4,10^4) = 249275481640");
+    check(computeR(1000000000000000000, 1000000, TRUE, 1000000000) = 563917241,
+          "problem 680");
+    finishTests("problem_680");
+  end func;

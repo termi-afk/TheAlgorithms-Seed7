@@ -1,0 +1,129 @@
+(********************************************************************)
+(*  Fermat Equation                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_753      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    if n > 0 then
+      r := sqrt(n);
+      while (r + 1) * (r + 1) <= n do
+        incr(r);
+      end while;
+      while r * r > n do
+        decr(r);
+      end while;
+    end if;
+  end func;
+
+(*  Prime sieve and the representation 4p = u^2 + 27 v^2 for the
+    primes p = 1 (mod 3), up to maxP.                                *)
+const proc: prepare (in integer: maxP, inout array boolean: isPrime,
+                     inout array integer: uByP) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: n4 is 0;
+    var integer: vmax is 0;
+    var integer: v is 0;
+    var integer: base is 0;
+    var integer: umax is 0;
+    var integer: u is 0;
+    var integer: p is 0;
+  begin
+    isPrime := (maxP + 1) times TRUE;
+    if maxP >= 1 then
+      isPrime[1] := FALSE;
+    end if;
+    i := 2;
+    while i * i <= maxP do
+      if isPrime[i] then
+        j := i * i;
+        while j <= maxP do
+          isPrime[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+
+    uByP := (maxP + 1) times 0;
+    n4 := 4 * maxP;
+    vmax := isqrt(n4 div 27);
+    for v range 1 to vmax do
+      base := 27 * v * v;
+      umax := isqrt(n4 - base);
+      u := v mod 2;
+      while u <= umax do
+        p := (u * u + base) div 4;
+        if p <= maxP and p mod 3 = 1 then
+          if p <> 2 and p mod 2 = 1 and isPrime[p] then
+            if uByP[p] = 0 then
+              uByP[p] := u;
+            end if;
+          end if;
+        end if;
+        u +:= 2;
+      end while;
+    end for;
+  end func;
+
+(*  F(p) for a prime p.                                            *)
+const func integer: fOfPrime (in integer: p, in array integer: uByP) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: u is 0;
+    var integer: ap is 0;
+  begin
+    if p = 3 then
+      count := 2;
+    elsif p mod 3 = 2 then
+      count := (p - 1) * (p - 2);
+    else
+      u := uByP[p];
+      if u mod 3 = 2 then
+        ap := u;
+      else
+        ap := -u;
+      end if;
+      count := (p - 1) * (p - ap - 8);
+    end if;
+  end func;
+
+const func integer: solve (in integer: limitExclusive) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: maxP is 0;
+    var array boolean: isPrime is 0 times FALSE;
+    var array integer: uByP is 0 times 0;
+    var integer: p is 0;
+  begin
+    if limitExclusive > 2 then
+      maxP := limitExclusive - 1;
+      prepare(maxP, isPrime, uByP);
+      for p range 2 to maxP do
+        if isPrime[p] then
+          total +:= fOfPrime(p, uByP);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var array integer: uByP is 0 times 0;
+  begin
+    prepare(10, isPrime, uByP);
+    check(fOfPrime(5, uByP) = 12, "F(5) = 12");
+    check(fOfPrime(7, uByP) = 0, "F(7) = 0");
+    check(solve(6000000) = 4714126766770661630, "problem 753");
+    finishTests("problem_753");
+  end func;

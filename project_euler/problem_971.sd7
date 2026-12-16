@@ -1,0 +1,136 @@
+(********************************************************************)
+(*  Modular Polynomial Composition                                  *)
+(*  For primes p = 1 (mod 5), f(x) = x^k + x mod p with k = (p+4)/5. *)
+(*  C(p) counts the periodic points of f; on the 5-element subgroup *)
+(*  mu5 the map is s -> s*(1+s)^n with n = (p-1)/5, and the number  *)
+(*  of periodic points is 1 + n*t where t counts mu5 elements on a  *)
+(*  cycle of that map.  S(N) sums C(p) over all p <= N.              *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bitset.s7i";
+  include "test.s7i";
+
+const func integer: powMod (in integer: b0, in integer: e0,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := b0 mod modulus;
+    e := e0;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func integer: periodicInMu5 (in integer: p) is func
+  result
+    var integer: t is 0;
+  local
+    var integer: n is 0;
+    var integer: a is 0;
+    var integer: zeta is 0;
+    var array integer: mu5 is 5 times 0;
+    var array integer: phiV is 5 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: cur is 0;
+    var integer: nextIdx is 0;
+    var integer: stepI is 0;
+    var integer: pw is 0;
+    var boolean: onCycle is FALSE;
+  begin
+    n := (p - 1) div 5;
+    a := 2;
+    zeta := powMod(a, n, p);
+    while zeta = 1 do
+      incr(a);
+      zeta := powMod(a, n, p);
+    end while;
+    mu5[1] := 1;
+    cur := 1;
+    for i range 2 to 5 do
+      cur := (cur * zeta) mod p;
+      mu5[i] := cur;
+    end for;
+    for i range 1 to 5 do
+      pw := powMod((1 + mu5[i]) mod p, n, p);
+      phiV[i] := (mu5[i] * pw) mod p;
+    end for;
+    for i range 1 to 5 do
+      cur := i;
+      onCycle := FALSE;
+      for stepI range 1 to 5 do
+        nextIdx := 0;
+        for j range 1 to 5 do
+          if mu5[j] = phiV[cur] then
+            nextIdx := j;
+          end if;
+        end for;
+        cur := nextIdx;
+        if cur = i then
+          onCycle := TRUE;
+        end if;
+      end for;
+      if onCycle then
+        incr(t);
+      end if;
+    end for;
+  end func;
+
+const func integer: computeS (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: half is 0;
+    var integer: root is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: startIdx is 0;
+    var integer: idx is 0;
+    var bitset: composite is EMPTY_SET;
+    var integer: n is 0;
+    var integer: t is 0;
+  begin
+    half := limit div 2 + 1;
+    root := 0;
+    while (root + 1) * (root + 1) <= limit do
+      incr(root);
+    end while;
+    for i range 1 to root div 2 do
+      p := 2 * i + 1;
+      if i not in composite then
+        startIdx := (p * p - 1) div 2;
+        idx := startIdx;
+        while idx < half do
+          incl(composite, idx);
+          idx +:= p;
+        end while;
+      end if;
+    end for;
+    for i range 1 to half - 1 do
+      p := 2 * i + 1;
+      if p <= limit and i not in composite then
+        if p >= 5 and p mod 5 = 1 then
+          n := (p - 1) div 5;
+          t := periodicInMu5(p);
+          total +:= 1 + n * t;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeS(11) = 7, "C(11) = 7");
+    check(computeS(100) = 127, "S(100) = 127");
+    check(computeS(100000000) = 33626723890930, "problem 971");
+    finishTests("problem_971");
+  end func;

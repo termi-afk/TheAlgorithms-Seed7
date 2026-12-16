@@ -1,0 +1,143 @@
+(********************************************************************)
+(*  Arithmetic Derivative                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_484      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var array integer: gPrimes is 0 times 0;
+
+const func integer: arithmeticDerivative (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: m is 0;
+    var integer: a is 0;
+    var integer: p is 0;
+  begin
+    if n <= 1 then
+      res := 0;
+    else
+      m := n;
+      if m mod 2 = 0 then
+        while m mod 2 = 0 do
+          m := m div 2;
+          incr(a);
+        end while;
+        res +:= a * (n div 2);
+      end if;
+      p := 3;
+      while p * p <= m do
+        if m mod p = 0 then
+          a := 0;
+          while m mod p = 0 do
+            m := m div p;
+            incr(a);
+          end while;
+          res +:= a * (n div p);
+        end if;
+        p := p + 2;
+      end while;
+      if m > 1 then
+        res +:= n div m;
+      end if;
+    end if;
+  end func;
+
+const func array integer: primesUpto (in integer: n) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var integer: size is 0;
+    var array boolean: sieve is 0 times FALSE;
+    var integer: limit is 0;
+    var integer: p is 0;
+    var integer: startPos is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+  begin
+    if n >= 2 then
+      size := n div 2 + 1;
+      sieve := size times TRUE;
+      sieve[1] := FALSE;
+      limit := sqrt(n);
+      for p range 3 to limit step 2 do
+        if sieve[p div 2 + 1] then
+          startPos := (p * p) div 2 + 1;
+          for j range startPos to size step p do
+            sieve[j] := FALSE;
+          end for;
+        end if;
+      end for;
+      primes &:= 2;
+      for i range 1 to size - 1 do
+        if sieve[i + 1] then
+          primes &:= 2 * i + 1;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: dfs (in integer: i0, in integer: L0) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: L is 0;
+    var integer: e is 0;
+    var integer: g is 0;
+    var integer: gp is 0;
+    var integer: c is 0;
+  begin
+    i := i0;
+    while i <= length(gPrimes) and gPrimes[i] * gPrimes[i] <= L0 do
+      p := gPrimes[i];
+      q := p * p;
+      L := L0 div q;
+      e := 1;
+      g := 1;
+      while L <> 0 do
+        gp := g;
+        incr(e);
+        if e <> 1 then
+          if e = p then
+            g := g * q;
+            e := 0;
+          else
+            g := g * p;
+          end if;
+          c := g - gp;
+          res +:= c * L;
+          if L > q then
+            res +:= c * dfs(i + 1, L);
+          end if;
+        end if;
+        L := L div p;
+      end while;
+      incr(i);
+    end while;
+  end func;
+
+const func integer: solve (in integer: N) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: limit is 0;
+  begin
+    limit := sqrt(N);
+    gPrimes := primesUpto(limit);
+    answer := N - 1 + dfs(1, N);
+  end func;
+
+const proc: main is func
+  begin
+    check(arithmeticDerivative(20) = 24, "example derivative of 20");
+    check(solve(10) = 17, "small N=10");
+    check(solve(100) = 440, "small N=100");
+    check(solve(1000) = 9249, "small N=1000");
+    check(solve(5000000000000000) = 8907904768686152599, "problem 484");
+    finishTests("problem_484");
+  end func;

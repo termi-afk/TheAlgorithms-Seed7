@@ -1,0 +1,190 @@
+(********************************************************************)
+(*  Least common multiple count                                     *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_379.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: isqrt (in integer: value) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 0;
+    var integer: high is 1;
+    var integer: middle is 0;
+  begin
+    if value > 0 then
+      while high <= value div high do
+        high *:= 2;
+      end while;
+      low := high div 2;
+      while low + 1 < high do
+        middle := (low + high) div 2;
+        if middle <= value div middle then
+          low := middle;
+        else
+          high := middle;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func integer: lowerBound (in array integer: values,
+                                in integer: count,
+                                in integer: target) is func
+  result
+    var integer: position is 0;
+  local
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: middle is 0;
+  begin
+    high := count + 1;
+    while low < high do
+      middle := (low + high) div 2;
+      if values[middle] < target then
+        low := middle + 1;
+      else
+        high := middle;
+      end if;
+    end while;
+    position := low;
+  end func;
+
+const func integer: sumTauSq (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: m is 0;
+    var integer: largeCount is 0;
+    var integer: valueCount is 0;
+    var array integer: values is 0 times 0;
+    var array integer: sums is 0 times 0;
+    var array integer: id2 is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var array boolean: composite is 0 times FALSE;
+    var integer: i is 0;
+    var integer: q is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: pSquared is 0;
+    var integer: prevSum is 0;
+    var integer: start is 0;
+    var integer: j is 0;
+    var integer: value is 0;
+    var integer: u is 0;
+    var integer: other is 0;
+    var integer: exponent is 0;
+    var integer: primeIndex is 0;
+  begin
+    m := isqrt(n);
+    largeCount := n div (m + 1);
+    valueCount := m + largeCount;
+
+    (* Build V: all distinct floor(n / i), in ascending order.
+     * The first m entries are 1..m; the remaining entries are
+     * floor(n / i) for i = largeCount down to 1. *)
+    values := valueCount times 0;
+    sums := valueCount times 0;
+    id2 := (m + 1) times 0;
+    for i range 1 to m do
+      values[i] := i;
+    end for;
+    idx := m;
+    for i range largeCount downto 1 do
+      incr(idx);
+      values[idx] := n div i;
+    end for;
+    for i range 1 to valueCount do
+      sums[i] := values[i] - 1;
+    end for;
+    for i range m + 1 to valueCount do
+      id2[n div values[i]] := i;
+    end for;
+
+    (* Sieve primes up to m. *)
+    composite := (m + 1) times FALSE;
+    for i range 2 to m do
+      if not composite[i] then
+        primes &:= [] (i);
+        if i <= m div i then
+          for j range i * i to m step i do
+            composite[j] := TRUE;
+          end for;
+        end if;
+      end if;
+    end for;
+
+    (* Lucy sieve: prime counting pi(v) for each key value v. *)
+    for primeIndex range 1 to length(primes) do
+      p := primes[primeIndex];
+      pSquared := p * p;
+      prevSum := sums[p - 1];
+      start := lowerBound(values, valueCount, pSquared);
+      j := valueCount;
+      while j >= start do
+        value := values[j];
+        u := value div p;
+        if u <= m then
+          other := sums[u];
+        else
+          other := sums[id2[n div u]];
+        end if;
+        sums[j] -:= other - prevSum;
+        decr(j);
+      end while;
+    end for;
+
+    (* Convert pi(v) into sum_{p<=v} f(p) where f(p) = tau(p^2) = 3. *)
+    for j range 1 to valueCount do
+      sums[j] *:= 3;
+    end for;
+
+    (* Un-Lucy: expand to the full multiplicative summatory of tau(k^2). *)
+    for primeIndex range length(primes) downto 1 do
+      p := primes[primeIndex];
+      pSquared := p * p;
+      prevSum := sums[p];
+      start := lowerBound(values, valueCount, pSquared);
+      j := valueCount;
+      while j >= start do
+        value := values[j];
+        u := value div p;
+        exponent := 1;
+        while u >= p do
+          if u <= m then
+            other := sums[u];
+          else
+            other := sums[id2[n div u]];
+          end if;
+          sums[j] +:= (2 * exponent + 1) * (other - prevSum) +
+                       (2 * (exponent + 1) + 1);
+          incr(exponent);
+          u := u div p;
+        end while;
+        decr(j);
+      end while;
+    end for;
+
+    total := sums[valueCount] + 1;
+  end func;
+
+const func integer: solve (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: ordered is 0;
+  begin
+    ordered := sumTauSq(n);
+    answer := (ordered + n) div 2;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000000) = 37429395, "example 10^6");
+    check(solve(1000000000000) = 132314136838185, "problem 379");
+    finishTests("problem_379");
+  end func;

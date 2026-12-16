@@ -1,0 +1,222 @@
+(********************************************************************)
+(*  Convex Path in Square                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_604      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    value := x;
+  end func;
+
+(* Floor of the real cube root of n, using integer-only binary search. *)
+const func integer: iroot3 (in integer: n) is func
+  result
+    var integer: lo is 0;
+  local
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    lo := 0;
+    hi := 1;
+    while hi <= n div hi div hi do
+      hi := hi * 2;
+    end while;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if mid <= n div mid div mid then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+  end func;
+
+const func array integer: sieveTotients (in integer: limit) is func
+  result
+    var array integer: phi is 0 times 0;
+  local
+    var array boolean: isComposite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: i is 2;
+    var integer: j is 1;
+    var integer: p is 0;
+    var integer: ip is 0;
+    var integer: phii is 0;
+    var boolean: stop is FALSE;
+  begin
+    phi := (limit + 1) times 0;
+    isComposite := (limit + 1) times FALSE;
+    if limit >= 1 then
+      phi[1] := 1;
+    end if;
+    for i range 2 to limit do
+      if not isComposite[i] then
+        primes &:= [] (i);
+        phi[i] := i - 1;
+      end if;
+      phii := phi[i];
+      j := 1;
+      stop := FALSE;
+      while j <= length(primes) and not stop do
+        p := primes[j];
+        ip := i * p;
+        if ip > limit then
+          stop := TRUE;
+        else
+          isComposite[ip] := TRUE;
+          if i mod p = 0 then
+            phi[ip] := phii * p;
+            stop := TRUE;
+          else
+            phi[ip] := phii * (p - 1);
+            incr(j);
+          end if;
+        end if;
+      end while;
+    end for;
+  end func;
+
+const func boolean: canAddSingle (in integer: sumS, in integer: r) is func
+  result
+    var boolean: possible is FALSE;
+  local
+    var integer: low is 0;
+    var integer: high is 0;
+    var integer: mid is 0;
+    var integer: span is 0;
+    var integer: d is 1;
+    var integer: a is 0;
+  begin
+    low := sumS - r;
+    if low < 1 then
+      low := 1;
+    end if;
+    high := r;
+    if high > sumS - 1 then
+      high := sumS - 1;
+    end if;
+    if low <= high then
+      mid := (low + high) div 2;
+      if gcd(mid, sumS) = 1 then
+        possible := TRUE;
+      else
+        span := high - low;
+        d := 1;
+        while d <= span and not possible do
+          a := mid + d;
+          if a <= high and gcd(a, sumS) = 1 then
+            possible := TRUE;
+          else
+            a := mid - d;
+            if a >= low and gcd(a, sumS) = 1 then
+              possible := TRUE;
+            end if;
+          end if;
+          incr(d);
+        end while;
+      end if;
+    end if;
+  end func;
+
+const func integer: F (in integer: N) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: M is 0;
+    var integer: target is 0;
+    var array integer: phi is 0 times 0;
+    var integer: sumPhi is 0;
+    var integer: sumSphi is 0;
+    var integer: t is 1;
+    var integer: basePhi is 0;
+    var integer: baseSphi is 0;
+    var integer: s is 0;
+    var integer: ph is 0;
+    var integer: newSphi is 0;
+    var boolean: exceeded is FALSE;
+    var integer: usedEach is 0;
+    var integer: R is 0;
+    var integer: s0 is 0;
+    var integer: p is 0;
+    var integer: add is 0;
+    var integer: r is 0;
+    var boolean: done is FALSE;
+  begin
+    if N < 1 then
+      answer := 1;
+    else
+      M := 3 * iroot3(N) + 1000;
+      if M < 10 then
+        M := 10;
+      end if;
+      target := 2 * N;
+      done := FALSE;
+      while not done do
+        phi := sieveTotients(M + 1);
+        sumPhi := 0;
+        sumSphi := 0;
+        t := 1;
+        basePhi := 0;
+        baseSphi := 0;
+        s := 2;
+        exceeded := FALSE;
+        while s <= M and not exceeded do
+          ph := phi[s];
+          newSphi := sumSphi + s * ph;
+          if newSphi <= target then
+            sumPhi := sumPhi + ph;
+            sumSphi := newSphi;
+            t := s;
+            basePhi := sumPhi;
+            baseSphi := sumSphi;
+            incr(s);
+          else
+            exceeded := TRUE;
+          end if;
+        end while;
+        if t < M then
+          usedEach := baseSphi div 2;
+          R := N - usedEach;
+          s0 := t + 1;
+          p := R div s0;
+          add := 2 * p;
+          r := R - p * s0;
+          if r > 0 and canAddSingle(s0, r) then
+            incr(add);
+          end if;
+          answer := basePhi + add + 1;
+          done := TRUE;
+        else
+          M := M * 2;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(F(1) = 2, "F(1)");
+    check(F(3) = 3, "F(3)");
+    check(F(9) = 6, "F(9)");
+    check(F(11) = 7, "F(11)");
+    check(F(100) = 30, "F(100)");
+    check(F(50000) = 1898, "F(50000)");
+    check(F(1000000000000000000) = 1398582231101, "problem 604");
+    finishTests("problem_604");
+  end func;

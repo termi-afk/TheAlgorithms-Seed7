@@ -1,0 +1,356 @@
+(********************************************************************)
+(*  Look and Say Sequence                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_419      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1073741824;  (* 2 ** 30 *)
+
+const type: intMatrix is array array integer;
+
+const func string: lookAndSay (in string: s) is func
+  result
+    var string: res is "";
+  local
+    var integer: n is 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var char: ch is ' ';
+  begin
+    n := length(s);
+    i := 1;
+    while i <= n do
+      ch := s[i];
+      j := i + 1;
+      while j <= n and s[j] = ch do
+        incr(j);
+      end while;
+      res &:= str(j - i) & str(ch);
+      i := j;
+    end while;
+  end func;
+
+const func boolean: spl00At (in string: s, in integer: pos) is func
+  result
+    var boolean: res is TRUE;
+  local
+    var integer: n is 0;
+  begin
+    n := length(s);
+    if pos + 2 <= n and pos >= 1 and s[pos] = '1' and
+       s[pos + 1] = '1' and s[pos + 2] = '1' then
+      res := TRUE;
+    elsif pos = n and pos >= 1 and s[pos] = '1' then
+      res := FALSE;
+    elsif pos + 1 <= n and pos >= 1 and s[pos] = '1' and s[pos + 1] = '1' then
+      res := FALSE;
+    elsif pos + 2 <= n and pos >= 1 and s[pos] = '1' and
+          s[pos + 1] = '2' and s[pos + 2] = '2' then
+      res := FALSE;
+    elsif pos + 2 <= n and pos >= 1 and s[pos] = '1' and
+          s[pos + 1] = '3' and s[pos + 2] = '3' then
+      res := FALSE;
+    elsif pos <= n and pos >= 1 and s[pos] = '2' then
+      res := FALSE;
+    elsif pos + 3 <= n and pos >= 1 and s[pos] = '3' and
+          s[pos + 1] = '1' and s[pos + 2] = '1' and s[pos + 3] = '1' then
+      res := FALSE;
+    elsif pos + 3 <= n and pos >= 1 and s[pos] = '3' and
+          s[pos + 1] = '2' and s[pos + 2] = '2' and s[pos + 3] = '2' then
+      res := FALSE;
+    elsif pos + 1 <= n and pos >= 1 and s[pos] = '3' and s[pos + 1] = '3' then
+      res := FALSE;
+    else
+      res := TRUE;
+    end if;
+  end func;
+
+const func boolean: spl0At (in string: s, in integer: pos) is func
+  result
+    var boolean: res is FALSE;
+  local
+    var integer: n is 0;
+    var char: ch is ' ';
+  begin
+    n := length(s);
+    ch := s[pos];
+    if ch = '1' and pos = n then
+      res := TRUE;
+    elsif ch = '1' and pos + 2 <= n and s[pos + 1] = '2' and
+          s[pos + 2] = '2' then
+      res := spl00At(s, pos + 3);
+    elsif ch = '2' then
+      res := spl00At(s, pos + 1);
+    elsif ch = '3' and pos = n then
+      res := TRUE;
+    elsif ch = '3' and pos + 2 <= n and s[pos + 1] = '2' and
+          s[pos + 2] = '2' then
+      res := spl00At(s, pos + 3);
+    else
+      res := FALSE;
+    end if;
+  end func;
+
+const func array string: splitElements (in string: s) is func
+  result
+    var array string: parts is 0 times "";
+  local
+    var integer: n is 0;
+    var integer: pos is 1;
+    var integer: startPos is 1;
+  begin
+    n := length(s);
+    startPos := 1;
+    for pos range 1 to n do
+      if spl0At(s, pos) then
+        parts &:= s[startPos .. pos];
+        startPos := pos + 1;
+      end if;
+    end for;
+    if startPos <= n then
+      parts &:= s[startPos .. n];
+    end if;
+  end func;
+
+const func intMatrix: matMul (in intMatrix: matA,
+                              in intMatrix: matB) is func
+  result
+    var intMatrix: res is 0 times 0 times 0;
+  local
+    var integer: size is 0;
+    var integer: i is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: aval is 0;
+  begin
+    size := length(matA);
+    res := size times (size times 0);
+    for i range 1 to size do
+      for k range 1 to size do
+        aval := matA[i][k];
+        if aval <> 0 then
+          for j range 1 to size do
+            res[i][j] := (res[i][j] + aval * matB[k][j]) mod MOD;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array integer: vecMul (in array integer: v,
+                                  in intMatrix: matrix) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: size is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: aval is 0;
+  begin
+    size := length(v);
+    res := size times 0;
+    for i range 1 to size do
+      aval := v[i];
+      if aval <> 0 then
+        for j range 1 to size do
+          res[j] := (res[j] + aval * matrix[i][j]) mod MOD;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array integer: vecMulPow (in array integer: v,
+                                     in intMatrix: matIn,
+                                     in integer: exp) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var intMatrix: mat is 0 times 0 times 0;
+    var integer: e is 0;
+  begin
+    res := v;
+    mat := matIn;
+    e := exp;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := vecMul(res, mat);
+      end if;
+      e := e div 2;
+      if e > 0 then
+        mat := matMul(mat, mat);
+      end if;
+    end while;
+  end func;
+
+var array string: decayElems is 0 times "";
+var array integer: ones is 0 times 0;
+var array integer: twos is 0 times 0;
+var array integer: threes is 0 times 0;
+
+const func integer: indexOfElement (in string: e) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: i is 1;
+    var boolean: stop is FALSE;
+  begin
+    while i <= length(decayElems) and not stop do
+      if decayElems[i] = e then
+        found := i;
+        stop := TRUE;
+      else
+        incr(i);
+      end if;
+    end while;
+  end func;
+
+const proc: addElement (in string: e) is func
+  local
+    var integer: idx is 0;
+  begin
+    idx := indexOfElement(e);
+    if idx = 0 then
+      decayElems &:= e;
+    end if;
+  end func;
+
+const func intMatrix: buildDecaySystem (in string: seedTerm) is func
+  result
+    var intMatrix: matrix is 0 times 0 times 0;
+  local
+    var array string: seedElements is 0 times "";
+    var array string: children is 0 times "";
+    var array integer: v0 is 0 times 0;
+    var string: e is "";
+    var string: child is "";
+    var integer: m is 0;
+    var integer: i is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: pos is 0;
+    var char: ch is ' ';
+  begin
+    seedElements := splitElements(seedTerm);
+    decayElems := 0 times "";
+    for e range seedElements do
+      addElement(e);
+    end for;
+    p := 1;
+    while p <= length(decayElems) do
+      e := decayElems[p];
+      children := splitElements(lookAndSay(e));
+      for child range children do
+        addElement(child);
+      end for;
+      incr(p);
+    end while;
+    m := length(decayElems);
+    matrix := m times (m times 0);
+    ones := m times 0;
+    twos := m times 0;
+    threes := m times 0;
+    for i range 1 to m do
+      e := decayElems[i];
+      children := splitElements(lookAndSay(e));
+      for child range children do
+        idx := indexOfElement(child);
+        matrix[i][idx] +:= 1;
+      end for;
+      for pos range 1 to length(e) do
+        ch := e[pos];
+        if ch = '1' then
+          incr(ones[i]);
+        elsif ch = '2' then
+          incr(twos[i]);
+        elsif ch = '3' then
+          incr(threes[i]);
+        end if;
+      end for;
+    end for;
+    v0 := m times 0;
+    for e range seedElements do
+      v0[indexOfElement(e)] +:= 1;
+    end for;
+  end func;
+
+const func array integer: solve (in integer: n) is func
+  result
+    var array integer: counts is 0 times 0;
+  local
+    var string: term is "1";
+    var integer: steps is 0;
+    var integer: i is 0;
+    var integer: a40 is 0;
+    var integer: b40 is 0;
+    var integer: c40 is 0;
+    var intMatrix: matrix is 0 times 0 times 0;
+    var array string: seedElements is 0 times "";
+    var array integer: v0 is 0 times 0;
+    var array integer: v is 0 times 0;
+    var integer: totalA is 0;
+    var integer: totalB is 0;
+    var integer: totalC is 0;
+    var integer: pos is 0;
+    var char: ch is ' ';
+  begin
+    steps := n;
+    if steps > 40 then
+      steps := 40;
+    end if;
+    i := 1;
+    while i < steps do
+      term := lookAndSay(term);
+      incr(i);
+    end while;
+    a40 := 0;
+    b40 := 0;
+    c40 := 0;
+    for pos range 1 to length(term) do
+      ch := term[pos];
+      if ch = '1' then
+        incr(a40);
+      elsif ch = '2' then
+        incr(b40);
+      elsif ch = '3' then
+        incr(c40);
+      end if;
+    end for;
+    if n <= 40 then
+      counts := [] (a40, b40, c40);
+    else
+      matrix := buildDecaySystem(term);
+      seedElements := splitElements(term);
+      v0 := length(decayElems) times 0;
+      for i range 1 to length(seedElements) do
+        v0[indexOfElement(seedElements[i])] +:= 1;
+      end for;
+      v := vecMulPow(v0, matrix, n - 40);
+      totalA := 0;
+      totalB := 0;
+      totalC := 0;
+      for i range 1 to length(v) do
+        if v[i] <> 0 then
+          totalA := (totalA + v[i] * ones[i]) mod MOD;
+          totalB := (totalB + v[i] * twos[i]) mod MOD;
+          totalC := (totalC + v[i] * threes[i]) mod MOD;
+        end if;
+      end for;
+      counts := [] (totalA, totalB, totalC);
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: ans is 0 times 0;
+  begin
+    check(solve(1) = [] (1, 0, 0), "example n=1");
+    check(solve(10) = [] (12, 4, 4), "example n=10");
+    check(solve(40) = [] (31254, 20259, 11625), "example n=40");
+    ans := solve(1000000000000);
+    check(ans[1] = 998567458, "problem 419 A");
+    check(ans[2] = 1046245404, "problem 419 B");
+    check(ans[3] = 43363922, "problem 419 C");
+    finishTests("problem_419");
+  end func;

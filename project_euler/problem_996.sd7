@@ -1,0 +1,221 @@
+(********************************************************************)
+(*  Counting tuples with bounded overtakes                          *)
+(*  F(n, k) = number of integer vectors (x_1, ..., x_n) with         *)
+(*  x_i >= 1, sum x_i <= k and a bounded number of overtakes,        *)
+(*  computed by a block generating function and a polynomial DP,    *)
+(*  evaluated modulo 1234567891.                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const integer: MOD is 1234567891;
+const integer: N is 123;
+const integer: K is 4567891;
+const integer: WIDTH is N + 1;
+
+const func integer: binomMod (in integer: n, in integer: k,
+                              in integer: modulus) is func
+  result
+    var integer: value is 0;
+  local
+    var bigInteger: kk is 0_;
+    var bigInteger: binom is 0_;
+  begin
+    if k < 0 or k > n then
+      value := 0;
+    else
+      kk := bigInteger(k);
+      binom := bigInteger(n) ! kk;
+      value := integer(binom mod bigInteger(modulus));
+    end if;
+  end func;
+
+(* Number of positive blocks of this length and cost. *)
+const func integer: blockCount (in integer: blockLength,
+                                in integer: cost,
+                                in integer: modulus) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: total is 0;
+    var integer: tooLarge is 0;
+  begin
+    if cost > 0 and 2 * cost >= blockLength then
+      total := binomMod(2 * cost - 1, blockLength - 1, modulus);
+      if cost >= blockLength then
+        tooLarge := binomMod(cost - 1, blockLength - 1, modulus);
+      else
+        tooLarge := 0;
+      end if;
+      count := (total - blockLength * tooLarge) mod modulus;
+    end if;
+  end func;
+
+(* Numerator P_length(q) of the block generating function. *)
+const proc: blockNumerator (in integer: blockLength, in integer: modulus,
+                            in integer: base, inout array integer: coeffs) is func
+  local
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: value is 0;
+    var integer: sign is 1;
+  begin
+    for j range 0 to blockLength do
+      value := 0;
+      for i range 0 to j do
+        if i mod 2 = 0 then
+          sign := 1;
+        else
+          sign := -1;
+        end if;
+        value := (value + sign * binomMod(blockLength, i, modulus)
+                  * blockCount(blockLength, j - i, modulus)) mod modulus;
+      end for;
+      coeffs[base + j + 1] := value;
+    end for;
+  end func;
+
+const proc: mulOneMinusQ (in array integer: src, in integer: srcLen,
+                          in integer: modulus,
+                          inout array integer: dst) is func
+  local
+    var integer: i is 0;
+  begin
+    dst := WIDTH times 0;
+    for i range 1 to srcLen do
+      dst[i] := (dst[i] + src[i]) mod modulus;
+      dst[i + 1] := (dst[i + 1] - src[i]) mod modulus;
+    end for;
+  end func;
+
+const proc: mulPoly (in array integer: a, in integer: aLen,
+                     in array integer: b, in integer: bBase,
+                     in integer: bLen, in integer: maxDegree,
+                     in integer: modulus,
+                     inout array integer: dst) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: lastJ is 0;
+    var integer: ai is 0;
+    var integer: bj is 0;
+  begin
+    dst := WIDTH times 0;
+    for i range 1 to aLen do
+      ai := a[i];
+      if ai <> 0 then
+        lastJ := min(bLen, maxDegree - i + 2);
+        if lastJ >= 1 then
+          for j range 1 to lastJ do
+            bj := b[bBase + j];
+            if bj <> 0 then
+              dst[i + j - 1] := (dst[i + j - 1] + ai * bj) mod modulus;
+            end if;
+          end for;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const proc: addToFlat (inout array integer: dst, in integer: dstBase,
+                       in array integer: src, in integer: srcLen,
+                       in integer: modulus) is func
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to srcLen do
+      dst[dstBase + i] := (dst[dstBase + i] + src[i]) mod modulus;
+    end for;
+  end func;
+
+(* Numerator N_n(q) of the generating function of all valid vectors. *)
+const func array integer: numeratorForAllValidVectors (in integer: n,
+                                                       in integer: modulus) is func
+  result
+    var array integer: numerator is 0 times 0;
+  local
+    var array integer: blockNum is 0 times 0;
+    var array integer: total is 0 times 0;
+    var array integer: zeroEnd is 0 times 0;
+    var array boolean: totalUsed is 0 times FALSE;
+    var array boolean: zeroEndUsed is 0 times FALSE;
+    var array integer: addZero is 0 times 0;
+    var array integer: product is 0 times 0;
+    var integer: pos is 0;
+    var integer: lengthVal is 0;
+    var integer: srcLen is 0;
+    var integer: index is 0;
+  begin
+    blockNum := (n + 1) * WIDTH times 0;
+    for lengthVal range 2 to n do
+      blockNumerator(lengthVal, modulus, (lengthVal - 1) * WIDTH, blockNum);
+    end for;
+
+    total := (n + 1) * WIDTH times 0;
+    zeroEnd := (n + 1) * WIDTH times 0;
+    totalUsed := (n + 1) times FALSE;
+    zeroEndUsed := (n + 1) times FALSE;
+    total[1] := 1;
+    zeroEnd[1] := 1;
+    totalUsed[1] := TRUE;
+    zeroEndUsed[1] := TRUE;
+
+    for pos range 0 to n do
+      if pos < n and totalUsed[pos + 1] then
+        srcLen := pos + 1;
+        mulOneMinusQ(total[pos * WIDTH + 1 .. (pos + 1) * WIDTH],
+                     srcLen, modulus, addZero);
+        addToFlat(total, (pos + 1) * WIDTH, addZero, srcLen + 1, modulus);
+        addToFlat(zeroEnd, (pos + 1) * WIDTH, addZero, srcLen + 1, modulus);
+        totalUsed[pos + 2] := TRUE;
+        zeroEndUsed[pos + 2] := TRUE;
+      end if;
+      if zeroEndUsed[pos + 1] then
+        for lengthVal range 2 to n - pos do
+          mulPoly(zeroEnd[pos * WIDTH + 1 .. (pos + 1) * WIDTH], pos + 1,
+                  blockNum, (lengthVal - 1) * WIDTH, lengthVal + 1,
+                  pos + lengthVal, modulus, product);
+          addToFlat(total, (pos + lengthVal) * WIDTH, product,
+                    pos + lengthVal + 1, modulus);
+          totalUsed[pos + lengthVal + 1] := TRUE;
+        end for;
+      end if;
+    end for;
+
+    numerator := WIDTH times 0;
+    for index range 1 to WIDTH do
+      numerator[index] := total[n * WIDTH + index];
+    end for;
+  end func;
+
+const func integer: countTuples (in integer: n, in integer: k,
+                                 in integer: modulus) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: maxCost is 0;
+    var array integer: numerator is 0 times 0;
+    var integer: degree is 0;
+    var integer: coeff is 0;
+    var integer: waysUpToCost is 0;
+  begin
+    maxCost := k div 2;
+    numerator := numeratorForAllValidVectors(n, modulus);
+    for degree range 0 to WIDTH - 1 do
+      coeff := numerator[degree + 1];
+      if coeff <> 0 and degree <= maxCost then
+        waysUpToCost := binomMod(maxCost - degree + n, n, modulus);
+        answer := (answer + coeff * waysUpToCost) mod modulus;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(countTuples(3, 4, MOD) = 8, "n=3 k=4");
+    check(countTuples(12, 34, 2500000000) = 2457178250, "n=12 k=34 exact");
+    check(countTuples(N, K, MOD) = 137726405, "problem 996");
+    finishTests("problem_996");
+  end func;

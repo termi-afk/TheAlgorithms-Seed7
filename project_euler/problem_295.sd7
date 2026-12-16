@@ -1,0 +1,501 @@
+(********************************************************************)
+(*  Lenticular Holes                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_295      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+var integer: gCap is 0;
+var array integer: gSlotKey is 0 times 0;
+var array integer: gSlotCnt is 0 times 0;
+var array integer: gSlotS1 is 0 times 0;
+var array integer: gSlotS2 is 0 times 0;
+var array integer: gSlotS3 is 0 times 0;
+var array integer: gSlotS4 is 0 times 0;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+const proc: hashAdd (in integer: r2, in integer: sv) is func
+  local
+    var integer: pos is 0;
+    var integer: c is 0;
+    var boolean: found is FALSE;
+    var boolean: dup is FALSE;
+  begin
+    pos := (r2 * 1000003) mod gCap;
+    while gSlotKey[pos + 1] <> 0 and not found do
+      if gSlotKey[pos + 1] = r2 then
+        found := TRUE;
+      else
+        pos := (pos + 1) mod gCap;
+      end if;
+    end while;
+    if found then
+      c := gSlotCnt[pos + 1];
+      dup := gSlotS1[pos + 1] = sv;
+      if not dup and c >= 2 then
+        dup := gSlotS2[pos + 1] = sv;
+      end if;
+      if not dup and c >= 3 then
+        dup := gSlotS3[pos + 1] = sv;
+      end if;
+      if not dup and c >= 4 then
+        dup := gSlotS4[pos + 1] = sv;
+      end if;
+      if not dup then
+        if c = 1 then
+          gSlotS2[pos + 1] := sv;
+        elsif c = 2 then
+          gSlotS3[pos + 1] := sv;
+        elsif c = 3 then
+          gSlotS4[pos + 1] := sv;
+        end if;
+        gSlotCnt[pos + 1] := c + 1;
+      end if;
+    else
+      gSlotKey[pos + 1] := r2;
+      gSlotCnt[pos + 1] := 1;
+      gSlotS1[pos + 1] := sv;
+    end if;
+  end func;
+
+const func boolean: lineHasPoint (in integer: u, in integer: v,
+                                  in integer: mm, in integer: k,
+                                  in integer: p, in integer: q) is func
+  result
+    var boolean: has is FALSE;
+  local
+    var integer: s is 0;
+    var integer: ax is 0;
+    var integer: ay is 0;
+    var integer: bx is 0;
+    var integer: by is 0;
+    var integer: r2 is 0;
+    var integer: x0 is 0;
+    var integer: y0 is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: numer is 0;
+    var integer: cross is 0;
+    var integer: absCross is 0;
+    var integer: crossSq is 0;
+    var integer: rs is 0;
+    var integer: d is 0;
+    var integer: sqrtD is 0;
+    var integer: p1 is 0;
+    var integer: p2 is 0;
+    var integer: q2 is 0;
+    var integer: tMin1 is 0;
+    var integer: tMax1 is 0;
+    var integer: tMin2 is 0;
+    var integer: tMax2 is 0;
+    var integer: jMin is 0;
+    var integer: jMax is 0;
+    var boolean: valid is TRUE;
+  begin
+    s := u * u + v * v;
+    ax := (u - mm * v) div 2;
+    ay := (v + mm * u) div 2;
+    bx := (u + mm * v) div 2;
+    by := (v - mm * u) div 2;
+    r2 := s * (1 + mm * mm) div 4;
+    x0 := -k * q;
+    y0 := k * p;
+
+    dx := x0 - ax;
+    dy := y0 - ay;
+    numer := u * dx + v * dy;
+    cross := u * dy - v * dx;
+    if cross < 0 then
+      absCross := -cross;
+    else
+      absCross := cross;
+    end if;
+    if absCross > 2000000000 then
+      valid := FALSE;
+    else
+      crossSq := absCross * absCross;
+      rs := r2 * s;
+      if crossSq >= rs then
+        valid := FALSE;
+      else
+        d := 4 * (rs - crossSq);
+        sqrtD := sqrt(d);
+        p1 := -2 * numer - sqrtD;
+        p2 := -2 * numer + sqrtD;
+        q2 := 2 * s;
+        tMin1 := -((-p1) mdiv q2);
+        tMax1 := (p2 - 1) mdiv q2;
+        if tMin1 > tMax1 then
+          valid := FALSE;
+        end if;
+      end if;
+    end if;
+
+    if valid then
+      dx := x0 - bx;
+      dy := y0 - by;
+      numer := u * dx + v * dy;
+      cross := u * dy - v * dx;
+      if cross < 0 then
+        absCross := -cross;
+      else
+        absCross := cross;
+      end if;
+      if absCross > 2000000000 then
+        valid := FALSE;
+      else
+        crossSq := absCross * absCross;
+        rs := r2 * s;
+        if crossSq >= rs then
+          valid := FALSE;
+        else
+          d := 4 * (rs - crossSq);
+          sqrtD := sqrt(d);
+          p1 := -2 * numer - sqrtD;
+          p2 := -2 * numer + sqrtD;
+          q2 := 2 * s;
+          tMin2 := -((-p1) mdiv q2);
+          tMax2 := (p2 - 1) mdiv q2;
+          if tMin2 > tMax2 then
+            valid := FALSE;
+          end if;
+        end if;
+      end if;
+    end if;
+
+    if valid then
+      if tMin1 > tMin2 then
+        jMin := tMin1;
+      else
+        jMin := tMin2;
+      end if;
+      if tMax1 < tMax2 then
+        jMax := tMax1;
+      else
+        jMax := tMax2;
+      end if;
+      has := jMin <= jMax;
+    end if;
+  end func;
+
+const func integer: minMForRep (in integer: u, in integer: v,
+                                in integer: mMax) is func
+  result
+    var integer: best is -1;
+  local
+    var integer: s is 0;
+    var integer: r0 is 0;
+    var integer: r1 is 0;
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: t0 is 0;
+    var integer: t1 is 0;
+    var integer: qv is 0;
+    var integer: tmp is 0;
+    var integer: g is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: m is 1;
+    var integer: kMax is 0;
+    var integer: k is 1;
+    var boolean: ok is TRUE;
+    var boolean: done is FALSE;
+  begin
+    s := u * u + v * v;
+    r0 := u;
+    r1 := v;
+    s0 := 1;
+    s1 := 0;
+    t0 := 0;
+    t1 := 1;
+    while r1 <> 0 do
+      qv := r0 div r1;
+      tmp := r0 - qv * r1;
+      r0 := r1;
+      r1 := tmp;
+      tmp := s0 - qv * s1;
+      s0 := s1;
+      s1 := tmp;
+      tmp := t0 - qv * t1;
+      t0 := t1;
+      t1 := tmp;
+    end while;
+    g := r0;
+    p := s0;
+    q := t0;
+    if g = 1 then
+      while m <= mMax and not done do
+        kMax := trunc(float(s) / (2.0 * (sqrt(float(1 + m * m)) + float(m))));
+        if kMax = 0 then
+          best := m;
+          done := TRUE;
+        else
+          ok := TRUE;
+          k := 1;
+          while k <= kMax and ok do
+            if lineHasPoint(u, v, m, k, p, q) then
+              ok := FALSE;
+            end if;
+            incr(k);
+          end while;
+          if ok then
+            best := m;
+            done := TRUE;
+          else
+            m +:= 2;
+          end if;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func integer: computeL (in integer: nLimit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: sLimit is 0;
+    var integer: maxUv is 0;
+    var integer: u is 1;
+    var integer: v is 1;
+    var integer: u2 is 0;
+    var integer: vLimit is 0;
+    var integer: sv is 0;
+    var array array integer: repsByS is 0 times (0 times 0);
+    var integer: mMaxSq is 0;
+    var integer: mMax is 0;
+    var integer: m0 is -1;
+    var integer: mr is -1;
+    var integer: idx is 0;
+    var integer: uu is 0;
+    var integer: vv is 0;
+    var integer: mm is 0;
+    var integer: r2 is 0;
+    var integer: pos is 0;
+    var integer: c is 0;
+    var integer: swapTmp is 0;
+    var array integer: singleCount is 0 times 0;
+    var array string: multiKeys is 0 times "";
+    var string: itemStr is "";
+    var array integer: tv is 0 times 0;
+    var array string: parts is 0 times "";
+    var integer: tLen is 0;
+    var integer: runCount is 0;
+    var array integer: mtVals is 0 times 0;
+    var array integer: mtLen is 0 times 0;
+    var array integer: mtCnt is 0 times 0;
+    var integer: multiLen is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: la is 0;
+    var integer: lb is 0;
+    var integer: va is 0;
+    var integer: vb is 0;
+    var integer: found is 0;
+    var integer: baseA is 0;
+    var integer: baseB is 0;
+    var integer: sumSingle is 0;
+  begin
+    sLimit := 4 * nLimit;
+    maxUv := sqrt(sLimit);
+    repsByS := (sLimit + 1) times (0 times 0);
+    u := 1;
+    while u <= maxUv do
+      u2 := u * u;
+      vLimit := sqrt(sLimit - u2);
+      v := 1;
+      while v <= vLimit do
+        if gcdInt(u, v) = 1 then
+          sv := u2 + v * v;
+          if sv <= sLimit then
+            repsByS[sv] &:= u;
+            repsByS[sv] &:= v;
+          end if;
+        end if;
+        v +:= 2;
+      end while;
+      u +:= 2;
+    end while;
+
+    gCap := 64;
+    while gCap < 16 * nLimit do
+      gCap := gCap * 2;
+    end while;
+    gSlotKey := gCap times 0;
+    gSlotCnt := gCap times 0;
+    gSlotS1 := gCap times 0;
+    gSlotS2 := gCap times 0;
+    gSlotS3 := gCap times 0;
+    gSlotS4 := gCap times 0;
+
+    for sv range 2 to sLimit do
+      if length(repsByS[sv]) > 0 then
+        mMaxSq := (4 * nLimit * nLimit) div sv - 1;
+        if mMaxSq >= 1 then
+          mMax := sqrt(mMaxSq);
+          if mMax >= 1 then
+            m0 := -1;
+            idx := 1;
+            while idx < length(repsByS[sv]) do
+              uu := repsByS[sv][idx];
+              vv := repsByS[sv][idx + 1];
+              mr := minMForRep(uu, vv, mMax);
+              if mr <> -1 and (m0 = -1 or mr < m0) then
+                m0 := mr;
+              end if;
+              idx +:= 2;
+            end while;
+            if m0 <> -1 then
+              mm := m0;
+              while mm <= mMax do
+                r2 := sv * (1 + mm * mm) div 4;
+                hashAdd(r2, sv);
+                mm +:= 2;
+              end while;
+            end if;
+          end if;
+        end if;
+      end if;
+    end for;
+
+    singleCount := (sLimit + 1) times 0;
+    multiKeys := 0 times "";
+    for pos range 0 to gCap - 1 do
+      if gSlotKey[pos + 1] <> 0 then
+        c := gSlotCnt[pos + 1];
+        if c = 1 then
+          singleCount[gSlotS1[pos + 1]] +:= 1;
+        elsif c >= 2 then
+          tv := c times 0;
+          tv[1] := gSlotS1[pos + 1];
+          if c >= 2 then
+            tv[2] := gSlotS2[pos + 1];
+          end if;
+          if c >= 3 then
+            tv[3] := gSlotS3[pos + 1];
+          end if;
+          if c >= 4 then
+            tv[4] := gSlotS4[pos + 1];
+          end if;
+          for a range 1 to c do
+            for b range a + 1 to c do
+              if tv[a] > tv[b] then
+                swapTmp := tv[a];
+                tv[a] := tv[b];
+                tv[b] := swapTmp;
+              end if;
+            end for;
+          end for;
+          itemStr := "";
+          for a range 1 to c do
+            if a > 1 then
+              itemStr &:= ",";
+            end if;
+            itemStr &:= str(tv[a]);
+          end for;
+          multiKeys &:= itemStr;
+        end if;
+      end if;
+    end for;
+
+    for sv range 1 to sLimit do
+      c := singleCount[sv];
+      if c > 0 then
+        total +:= c * (c + 1) div 2;
+      end if;
+    end for;
+
+    multiKeys := sort(multiKeys);
+    mtVals := 0 times 0;
+    mtLen := 0 times 0;
+    mtCnt := 0 times 0;
+    idx := 1;
+    while idx <= length(multiKeys) do
+      itemStr := multiKeys[idx];
+      runCount := 1;
+      pos := idx + 1;
+      while pos <= length(multiKeys) and multiKeys[pos] = itemStr do
+        incr(runCount);
+        incr(pos);
+      end while;
+      parts := split(itemStr, ',');
+      tLen := length(parts);
+      for a range 1 to 4 do
+        if a <= tLen then
+          mtVals &:= integer(parts[a]);
+        else
+          mtVals &:= 0;
+        end if;
+      end for;
+      mtLen &:= tLen;
+      mtCnt &:= runCount;
+      idx := pos;
+    end while;
+
+    multiLen := length(mtLen);
+    for a range 1 to multiLen do
+      c := mtCnt[a];
+      total +:= c * (c + 1) div 2;
+      baseA := (a - 1) * 4;
+      sumSingle := 0;
+      for p range 1 to mtLen[a] do
+        sumSingle +:= singleCount[mtVals[baseA + p]];
+      end for;
+      total +:= c * sumSingle;
+    end for;
+
+    for a range 1 to multiLen do
+      for b range a + 1 to multiLen do
+        la := mtLen[a];
+        lb := mtLen[b];
+        baseA := (a - 1) * 4;
+        baseB := (b - 1) * 4;
+        p := 1;
+        q := 1;
+        found := 0;
+        while p <= la and q <= lb and found = 0 do
+          va := mtVals[baseA + p];
+          vb := mtVals[baseB + q];
+          if va = vb then
+            found := 1;
+          elsif va < vb then
+            incr(p);
+          else
+            incr(q);
+          end if;
+        end while;
+        if found <> 0 then
+          total +:= mtCnt[a] * mtCnt[b];
+        end if;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeL(10) = 30, "L(10)");
+    check(computeL(100) = 3442, "L(100)");
+    check(computeL(100000) = 4884650818, "problem 295");
+    finishTests("problem_295");
+  end func;

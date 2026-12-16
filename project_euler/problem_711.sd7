@@ -1,0 +1,103 @@
+(********************************************************************)
+(*  Binary Blackboard                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_711      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD_711 is 1000000007;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: answer is 1;
+  local
+    var integer: basePower is 0;
+    var integer: remaining is 0;
+  begin
+    basePower := base mod modulus;
+    remaining := exponent;
+    answer := 1;
+    while remaining > 0 do
+      if odd(remaining) then
+        answer := (answer * basePower) mod modulus;
+      end if;
+      basePower := (basePower * basePower) mod modulus;
+      remaining := remaining div 2;
+    end while;
+  end func;
+
+const func integer: inverse (in integer: value) is
+  return modPow(value mod MOD_711, MOD_711 - 2, MOD_711);
+
+(* sum of 8^i for i = 0 .. count - 1 *)
+const func integer: sumPows8 (in integer: count) is func
+  result
+    var integer: sum is 0;
+  begin
+    if count > 0 then
+      sum := (modPow(8, count, MOD_711) - 1) * inverse(7) mod MOD_711;
+    end if;
+  end func;
+
+(* sum of 4^i for i = 1 .. last *)
+const func integer: sumPows4 (in integer: last) is func
+  result
+    var integer: sum is 0;
+  begin
+    if last > 0 then
+      sum := (modPow(4, last + 1, MOD_711) - 4) * inverse(3) mod MOD_711;
+    end if;
+  end func;
+
+(* sum of T_k for k = 0 .. upper, with T_0 = 0 *)
+const func integer: sumTUpto (in integer: upper) is func
+  result
+    var integer: sum is 0;
+  local
+    var integer: tVal is 0;
+    var integer: pow2 is 1;
+    var integer: pow4 is 1;
+    var integer: add is 0;
+    var integer: k is 0;
+  begin
+    for k range 1 to upper do
+      add := (pow2 + 2) * pow4 mod MOD_711;
+      tVal := (2 * tVal + add) mod MOD_711;
+      sum := (sum + tVal) mod MOD_711;
+      pow2 := (2 * pow2) mod MOD_711;
+      pow4 := (4 * pow4) mod MOD_711;
+    end for;
+  end func;
+
+(* S(N): sum of all winning n <= 2^N, modulo 1_000_000_007 *)
+const func integer: winningSum (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: half is 0;
+    var integer: aPart is 0;
+    var integer: bPart is 0;
+  begin
+    if n mod 2 = 0 then
+      half := n div 2;
+      aPart := (sumPows8(half) + sumTUpto(half - 1)) mod MOD_711;
+      bPart := (sumPows4(half) - half) mod MOD_711;
+      answer := (aPart + modPow(4, half, MOD_711) + bPart) mod MOD_711;
+    else
+      half := (n - 1) div 2;
+      aPart := (sumPows8(half + 1) + sumTUpto(half)) mod MOD_711;
+      bPart := (sumPows4(half) - half) mod MOD_711;
+      answer := (aPart + bPart) mod MOD_711;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(winningSum(4) = 46, "S(4)");
+    check(winningSum(12) = 54532, "S(12)");
+    check(winningSum(1234) = 690421393, "S(1234)");
+    check(winningSum(12345678) = 541510990, "problem 711");
+    finishTests("problem_711");
+  end func;

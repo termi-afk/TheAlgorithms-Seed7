@@ -1,0 +1,99 @@
+(********************************************************************)
+(*  Mex Sequence                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_832      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: INV2 is 500000004;  (* inverse of 2 modulo MOD *)
+
+const func integer: modMul (in integer: a, in integer: b) is func
+  result
+    var integer: r is 0;
+  begin
+    r := (a * b) mod MOD;  (* a, b < MOD so the product fits into 64 bits *)
+  end func;
+
+(* Sum of the integers x, x+1, ..., x+length-1 modulo MOD. *)
+const func integer: rangeSum (in integer: x, in integer: count) is func
+  result
+    var integer: s is 0;
+  local
+    var integer: hi is 0;
+    var integer: lo is 0;
+  begin
+    hi := modMul((x + count - 1) mod MOD, (x + count) mod MOD);
+    lo := modMul((x - 1) mod MOD, x mod MOD);
+    s := modMul((hi - lo) mod MOD, INV2);
+  end func;
+
+const func integer: mValue (in integer: n0, in integer: a0, in integer: b0,
+    in integer: c0, in integer: i) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: n is 0;
+    var integer: power is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: sPower is 0;
+    var integer: part is 0;
+  begin
+    n := n0;
+    a := a0;
+    b := b0;
+    c := c0;
+    if n > 0 then
+      power := 4 ** i;
+      if power < n then
+        res := (mValue(power, a, b, c, i) +
+                mValue(n - power, 4 * a, 4 * b, 4 * c, i + 1)) mod MOD;
+      elsif power = n then
+        res := (rangeSum(a, power) + rangeSum(b, power) +
+                rangeSum(c, power)) mod MOD;
+      else
+        sPower := power div 4;
+        part := n;
+        if part > sPower then
+          part := sPower;
+        end if;
+        res := mValue(part, a, b, c, i - 1);
+        part := n - sPower;
+        if part > 0 then
+          if part > sPower then
+            part := sPower;
+          end if;
+          res := (res + mValue(part, a + sPower, b + 2 * sPower,
+                               c + 3 * sPower, i - 1)) mod MOD;
+        end if;
+        part := n - 2 * sPower;
+        if part > 0 then
+          if part > sPower then
+            part := sPower;
+          end if;
+          res := (res + mValue(part, a + 2 * sPower, b + 3 * sPower,
+                               c + sPower, i - 1)) mod MOD;
+        end if;
+        part := n - 3 * sPower;
+        if part > 0 then
+          if part > sPower then
+            part := sPower;
+          end if;
+          res := (res + mValue(part, a + 3 * sPower, b + sPower,
+                               c + 2 * sPower, i - 1)) mod MOD;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(mValue(10, 1, 2, 3, 0) = 642, "M(10)");
+    check(mValue(1000, 1, 2, 3, 0) = 5432148, "M(1000)");
+    check(mValue(1000000000000000000, 1, 2, 3, 0) = 552839586,
+          "problem 832");
+    finishTests("problem_832");
+  end func;

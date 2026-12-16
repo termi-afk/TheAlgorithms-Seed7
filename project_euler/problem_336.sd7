@@ -1,0 +1,126 @@
+(********************************************************************)
+(*  Maximix arrangements                                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_336      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func string: reverseFrom (in string: text, in integer: startPos) is func
+  result
+    var string: result is "";
+  local
+    var integer: pos is 0;
+  begin
+    if startPos > 1 then
+      result := text[1 .. startPos - 1];
+    end if;
+    for pos range length(text) downto startPos do
+      result &:= text[pos];
+    end for;
+  end func;
+
+const func string: nextPermutation (in string: text) is func
+  result
+    var string: result is "";
+  local
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: pos is 0;
+  begin
+    n := length(text);
+    i := n - 1;
+    while i >= 1 and ord(text[i]) >= ord(text[i + 1]) do
+      decr(i);
+    end while;
+    if i >= 1 then
+      j := n;
+      while ord(text[j]) <= ord(text[i]) do
+        decr(j);
+      end while;
+      if i > 1 then
+        result := text[1 .. i - 1];
+      end if;
+      result &:= text[j];
+      for pos range n downto i + 1 do
+        if pos = j then
+          result &:= text[i];
+        else
+          result &:= text[pos];
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func string: solve (in integer: trainLength, in integer: stopWhenFound) is func
+  result
+    var string: answer is "";
+  local
+    var string: train is "CABDEFGHIJKLM";
+    var string: current is "";
+    var string: nextTrain is "";
+    var integer: maxRotations is 0;
+    var integer: numFound is 0;
+    var integer: rotations is 0;
+    var integer: expect is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: done is FALSE;
+    var boolean: stopped is FALSE;
+  begin
+    train := train[1 .. trainLength];
+    maxRotations := (trainLength - 1) * 2 - 1;
+    while not done do
+      current := train;
+      expect := ord('A');
+      rotations := 0;
+      i := 1;
+      stopped := FALSE;
+      while i <= trainLength - 1 and not stopped do
+        if ord(current[i]) = expect then
+          stopped := TRUE;
+        elsif ord(current[trainLength]) = expect and i <> trainLength - 1 then
+          stopped := TRUE;
+        else
+          j := i + 1;
+          while ord(current[j]) <> expect do
+            incr(j);
+          end while;
+          if j < trainLength then
+            current := reverseFrom(current, j);
+            incr(rotations);
+          end if;
+          current := reverseFrom(current, i);
+          incr(rotations);
+          expect +:= 1;
+          incr(i);
+        end if;
+      end while;
+
+      if rotations = maxRotations then
+        incr(numFound);
+        if numFound = stopWhenFound then
+          answer := train;
+          done := TRUE;
+        end if;
+      end if;
+
+      if not done then
+        nextTrain := nextPermutation(train);
+        if nextTrain = "" then
+          answer := train;
+          done := TRUE;
+        else
+          train := nextTrain;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(6, 10) = "DFAECB", "problem statement example");
+    check(solve(11, 2011) = "CAGBIHEFJDK", "problem 336");
+    finishTests("problem_336");
+  end func;

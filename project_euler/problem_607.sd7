@@ -1,0 +1,112 @@
+(********************************************************************)
+(*  Marsh Crossing                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_607      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const array integer: SPEEDS is [] (10, 9, 8, 7, 6, 5, 10);
+
+var array float: pointX is 8 times 0.0;
+var array float: pointY is 8 times 0.0;
+var bigInteger: randomSeed is 0_;
+
+(*  64 bit linear congruential generator (as in the reference). *)
+const func integer: nextRandom is func
+  result
+    var integer: value is 0;
+  begin
+    randomSeed := (6364136223846793005_ * randomSeed + 1_) mod
+        18446744073709551616_;
+    value := integer(randomSeed >> 30);
+  end func;
+
+const func float: duration is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: i is 1;
+    var float: diffX is 0.0;
+    var float: diffY is 0.0;
+  begin
+    for i range 1 to 7 do
+      diffX := pointX[i] - pointX[i + 1];
+      diffY := pointY[i] - pointY[i + 1];
+      total +:= sqrt(diffX * diffX + diffY * diffY) / flt(SPEEDS[i]);
+    end for;
+  end func;
+
+const proc: initialPoints is func
+  local
+    var float: scaling is 0.0;
+    var float: direct is 0.0;
+    var float: current is 0.0;
+    var integer: i is 1;
+  begin
+    scaling := sqrt(2.0);
+    direct := 50.0 * scaling;
+    current := ((100.0 - direct) / 2.0) / scaling;
+    pointX[1] := 0.0;
+    pointY[1] := 0.0;
+    pointX[2] := current;
+    pointY[2] := current;
+    for i range 1 to 5 do
+      pointX[i + 2] := current + flt(i) * 10.0;
+      pointY[i + 2] := current + flt(i) * 10.0;
+    end for;
+    pointX[8] := 100.0 / scaling;
+    pointY[8] := 100.0 / scaling;
+  end func;
+
+const proc: mutate (in float: delta) is func
+  local
+    var float: oldDuration is 0.0;
+    var float: change is 0.0;
+    var integer: pointId is 0;
+  begin
+    oldDuration := duration;
+    change := delta;
+    if nextRandom mod 2 = 1 then
+      change := -change;
+    end if;
+    pointId := nextRandom mod 6 + 2;
+    pointY[pointId] +:= change;
+    if duration >= oldDuration then
+      pointY[pointId] -:= change;
+    end if;
+  end func;
+
+const func float: solve is func
+  result
+    var float: answer is 0.0;
+  local
+    var float: delta is 0.01;
+    var integer: iteration is 1;
+  begin
+    initialPoints;
+    randomSeed := 0_;
+    delta := 0.01;
+    while delta >= 0.00001 do
+      for iteration range 1 to 10000 do
+        mutate(delta);
+      end for;
+      delta := delta / 10.0;
+    end while;
+    answer := duration;
+  end func;
+
+const proc: main is func
+  local
+    var float: directTime is 0.0;
+    var float: bestTime is 0.0;
+  begin
+    initialPoints;
+    directTime := duration;
+    check(abs(directTime - 13.4738) < 0.00005, "direct path takes 13.4738 days");
+    bestTime := solve;
+    check(abs(bestTime - 13.1265108586) < 0.00000000005, "problem 607");
+    finishTests("problem_607");
+  end func;

@@ -1,0 +1,362 @@
+(********************************************************************)
+(*  Factorisation Triples                                           *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_418      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func array integer: primeSieve (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if limit >= 2 then
+      sieve := (limit + 1) times TRUE;
+      sieve[1] := FALSE;
+      i := 2;
+      while i * i <= limit do
+        if sieve[i] then
+          j := i * i;
+          while j <= limit do
+            sieve[j] := FALSE;
+            j +:= i;
+          end while;
+        end if;
+        incr(i);
+      end while;
+      for i range 2 to limit do
+        if sieve[i] then
+          primes &:= i;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: legendreExponent (in integer: n, in integer: p) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: q is 0;
+  begin
+    q := n;
+    while q > 0 do
+      q := q div p;
+      total +:= q;
+    end while;
+  end func;
+
+const func bigInteger: factorialBig (in integer: n) is func
+  result
+    var bigInteger: value is 1_;
+  local
+    var integer: i is 1;
+  begin
+    for i range 2 to n do
+      value *:= bigInteger(i);
+    end for;
+  end func;
+
+const func integer: chooseSplit (in array integer: exps,
+                                 in integer: maxDivisors) is func
+  result
+    var integer: split is 0;
+  local
+    var integer: divisorCount is 1;
+    var integer: i is 1;
+    var boolean: stop is FALSE;
+  begin
+    while i <= length(exps) and not stop do
+      if i > 1 then
+        if divisorCount * (exps[i] + 1) > maxDivisors then
+          stop := TRUE;
+        end if;
+      end if;
+      if not stop then
+        divisorCount *:= exps[i] + 1;
+        split := i;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const func array integer: generateDivisors (in array integer: primes,
+                                             in array integer: exps,
+                                             in integer: first,
+                                             in integer: last,
+                                             in integer: limit) is func
+  result
+    var array integer: divisors is [] (1);
+  local
+    var array integer: nextDivisors is 0 times 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: k is 0;
+    var integer: pe is 0;
+    var integer: d is 0;
+  begin
+    for idx range first to last do
+      p := primes[idx];
+      e := exps[idx];
+      nextDivisors := 0 times 0;
+      pe := 1;
+      for k range 0 to e do
+        for d range divisors do
+          if d <= limit div pe then
+            nextDivisors &:= d * pe;
+          end if;
+        end for;
+        if k < e then
+          pe *:= p;
+        end if;
+      end for;
+      divisors := nextDivisors;
+    end for;
+  end func;
+
+const func integer: lowerBound (in array integer: sorted, in integer: value) is func
+  result
+    var integer: lo is 1;
+  local
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(sorted) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if sorted[mid] < value then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+  end func;
+
+const func integer: upperBound (in array integer: sorted, in integer: value) is func
+  result
+    var integer: lo is 1;
+  local
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := length(sorted) + 1;
+    while lo < hi do
+      mid := (lo + hi) div 2;
+      if sorted[mid] <= value then
+        lo := mid + 1;
+      else
+        hi := mid;
+      end if;
+    end while;
+  end func;
+
+const func array integer: divisorsInRange (in integer: low,
+                                           in integer: high,
+                                           in array integer: divs1Sorted,
+                                           in array integer: divs2) is func
+  result
+    var array integer: res is 0 times 0;
+  local
+    var integer: d2 is 0;
+    var integer: lo is 0;
+    var integer: hi is 0;
+    var integer: first is 0;
+    var integer: last is 0;
+    var integer: i is 0;
+  begin
+    if low <= high then
+      for d2 range divs2 do
+        lo := (low + d2 - 1) div d2;
+        hi := high div d2;
+        if lo <= hi then
+          first := lowerBound(divs1Sorted, lo);
+          last := upperBound(divs1Sorted, hi);
+          for i range first to last - 1 do
+            res &:= divs1Sorted[i] * d2;
+          end for;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func boolean: findBestTriple (in bigInteger: n,
+                                    in array integer: aList,
+                                    in array integer: cList,
+                                    inout integer: bestA,
+                                    inout integer: bestB,
+                                    inout integer: bestC) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var bigInteger: ac is 0_;
+    var bigInteger: bBig is 0_;
+  begin
+    for a range aList do
+      for c range cList do
+        if c >= a then
+          ac := bigInteger(a) * bigInteger(c);
+          if n mod ac = 0_ then
+            bBig := n div ac;
+            if bBig >= bigInteger(a) and bBig <= bigInteger(c) then
+              b := integer(bBig);
+              if not found or
+                 bigInteger(c) * bigInteger(bestA) <
+                 bigInteger(bestC) * bigInteger(a) then
+                bestA := a;
+                bestB := b;
+                bestC := c;
+                found := TRUE;
+              end if;
+            end if;
+          end if;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: integerCubeRoot (in bigInteger: n) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    while bigInteger(hi) ** 3 <= n do
+      lo := hi;
+      hi *:= 2;
+    end while;
+    while lo + 1 < hi do
+      mid := (lo + hi) div 2;
+      if bigInteger(mid) ** 3 <= n then
+        lo := mid;
+      else
+        hi := mid;
+      end if;
+    end while;
+    root := lo;
+  end func;
+
+const func integer: fFactorial (in integer: k) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: exps is 0 times 0;
+    var integer: split is 0;
+    var integer: maxH is 0;
+    var array integer: divs1 is 0 times 0;
+    var array integer: divs2 is 0 times 0;
+    var bigInteger: n is 0_;
+    var integer: cbrt is 0;
+    var integer: w is 0;
+    var integer: aLow is 0;
+    var integer: aHigh is 0;
+    var integer: cLow is 0;
+    var integer: cHigh is 0;
+    var array integer: aList is 0 times 0;
+    var array integer: cList is 0 times 0;
+    var integer: bestA is 0;
+    var integer: bestB is 0;
+    var integer: bestC is 0;
+    var boolean: found is FALSE;
+    var integer: i is 0;
+  begin
+    primes := primeSieve(k);
+    for i range 1 to length(primes) do
+      exps &:= legendreExponent(k, primes[i]);
+    end for;
+    split := chooseSplit(exps, 1000000);
+    n := factorialBig(k);
+    cbrt := integerCubeRoot(n);
+    maxH := cbrt + cbrt div 20 + 2;
+    divs1 := generateDivisors(primes, exps, 1, split, maxH);
+    divs1 := sort(divs1);
+    if split < length(primes) then
+      divs2 := generateDivisors(primes, exps, split + 1, length(primes), maxH);
+    else
+      divs2 := [] (1);
+    end if;
+
+    w := cbrt div 1000000;
+    if w < 1 then
+      w := 1;
+    end if;
+    while not found and w <= cbrt div 20 do
+      aLow := cbrt - w - 2;
+      if aLow < 1 then
+        aLow := 1;
+      end if;
+      aHigh := cbrt + 2;
+      cLow := cbrt - 2;
+      if cLow < 1 then
+        cLow := 1;
+      end if;
+      cHigh := cbrt + w + 2;
+      aList := divisorsInRange(aLow, aHigh, divs1, divs2);
+      cList := divisorsInRange(cLow, cHigh, divs1, divs2);
+      if length(aList) > 0 and length(cList) > 0 then
+        if findBestTriple(n, aList, cList, bestA, bestB, bestC) then
+          found := TRUE;
+        end if;
+      end if;
+      w *:= 2;
+    end while;
+    if found then
+      answer := bestA + bestB + bestC;
+    end if;
+  end func;
+
+const func integer: fSmall (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: a is 1;
+    var integer: b is 1;
+    var integer: c is 0;
+    var integer: m is 0;
+    var integer: bestA is 0;
+    var integer: bestB is 0;
+    var integer: bestC is 0;
+    var boolean: found is FALSE;
+  begin
+    while a * a * a <= n do
+      if n mod a = 0 then
+        m := n div a;
+        b := a;
+        while b * b <= m do
+          if m mod b = 0 then
+            c := m div b;
+            if b <= c then
+              if not found or c * bestA < bestC * a then
+                bestA := a;
+                bestB := b;
+                bestC := c;
+                found := TRUE;
+              end if;
+            end if;
+          end if;
+          incr(b);
+        end while;
+      end if;
+      incr(a);
+    end while;
+    total := bestA + bestB + bestC;
+  end func;
+
+const proc: main is func
+  begin
+    check(fSmall(165) = 19, "example f(165)");
+    check(fSmall(100100) = 142, "example f(100100)");
+    check(fFactorial(20) = 4034872, "example f(20!)");
+    check(fFactorial(43) = 1177163565297340320, "problem 418");
+    finishTests("problem_418");
+  end func;

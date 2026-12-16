@@ -1,0 +1,100 @@
+(********************************************************************)
+(*  Largest Integer Divisible by Two Primes                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_347      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func array boolean: fillSieve (in integer: limit) is func
+  result
+    var array boolean: sieve is 0 times FALSE;
+  local
+    var integer: p is 3;
+    var integer: m is 0;
+  begin
+    sieve := (limit div 2 + 2) times TRUE;
+    sieve[1] := FALSE;
+    p := 3;
+    while p * p <= limit do
+      if sieve[p div 2 + 1] then
+        m := p * p;
+        while m <= limit do
+          sieve[m div 2 + 1] := FALSE;
+          m +:= 2 * p;
+        end while;
+      end if;
+      p +:= 2;
+    end while;
+  end func;
+
+const func boolean: isPrime (in array boolean: sieve, in integer: x) is func
+  result
+    var boolean: prime is FALSE;
+  begin
+    if x = 2 then
+      prime := TRUE;
+    elsif x > 2 and x mod 2 <> 0 then
+      prime := sieve[x div 2 + 1];
+    end if;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+    var integer: maxProduct is 0;
+    var integer: product is 0;
+    var integer: current is 0;
+  begin
+    sieve := fillSieve(limit);
+    i := 2;
+    while i * i <= limit do
+      if isPrime(sieve, i) then
+        if i = 2 then
+          j := 3;
+        else
+          j := i + 2;
+        end if;
+        while i * j <= limit do
+          if isPrime(sieve, j) then
+            maxProduct := 0;
+            product := i * j;
+            while product <= limit do
+              current := product;
+              while current * j <= limit do
+                current *:= j;
+              end while;
+              if current > maxProduct then
+                maxProduct := current;
+              end if;
+              product *:= i;
+            end while;
+            total +:= maxProduct;
+          end if;
+          j +:= 2;
+        end while;
+        if i = 2 then
+          i := 3;
+        else
+          i +:= 2;
+        end if;
+      else
+        if i = 2 then
+          i := 3;
+        else
+          i +:= 2;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(100) = 2262, "sum for N = 100");
+    check(solve(10000000) = 11109800204052, "problem 347");
+    finishTests("problem_347");
+  end func;

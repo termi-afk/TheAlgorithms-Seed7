@@ -1,0 +1,185 @@
+(********************************************************************)
+(*  The Last Question                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_480      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const string: PHRASE is
+    "thereisasyetinsufficientdataforameaningfulanswer";
+const integer: MAX_LEN is 15;
+
+var array char: letters is 0 times 'a';
+var array integer: baseCounts is 0 times 0;
+var array integer: letterOf is 26 times 0;
+var array array integer: comb is 16 times (16 times 0);
+
+const proc: initData is func
+  local
+    var array integer: counts is 26 times 0;
+    var array integer: fact is 17 times 0;
+    var integer: i is 0;
+    var integer: c is 0;
+    var integer: n is 0;
+    var integer: k is 0;
+  begin
+    for i range 1 to length(PHRASE) do
+      c := ord(PHRASE[i]) - ord('a') + 1;
+      counts[c] +:= 1;
+    end for;
+    for c range 1 to 26 do
+      if counts[c] > 0 then
+        letters &:= char(ord('a') + c - 1);
+        baseCounts &:= counts[c];
+        letterOf[c] := length(letters);
+      end if;
+    end for;
+    fact[1] := 1;
+    for i range 1 to MAX_LEN do
+      fact[i + 1] := fact[i] * i;
+    end for;
+    for n range 0 to MAX_LEN do
+      for k range 0 to n do
+        comb[n + 1][k + 1] := fact[n + 1] div (fact[k + 1] * fact[n - k + 1]);
+      end for;
+    end for;
+  end func;
+
+const func bigInteger: countSuffix (in array integer: counts,
+    in integer: k) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var array bigInteger: dp is 0 times 0_;
+    var array bigInteger: next is 0 times 0_;
+    var integer: idx is 0;
+    var integer: c is 0;
+    var integer: lenIdx is 0;
+    var integer: t is 0;
+    var integer: maxCopies is 0;
+    var bigInteger: value is 0_;
+  begin
+    dp := (k + 1) times 0_;
+    next := (k + 1) times 0_;
+    dp[1] := 1_;
+    for idx range 1 to length(counts) do
+      c := counts[idx];
+      next := dp;
+      for lenIdx range 0 to k do
+        value := dp[lenIdx + 1];
+        if value <> 0_ then
+          maxCopies := c;
+          if k - lenIdx < maxCopies then
+            maxCopies := k - lenIdx;
+          end if;
+          for t range 1 to maxCopies do
+            next[lenIdx + t + 1] +:= value * bigInteger(comb[lenIdx + t + 1][t + 1]);
+          end for;
+        end if;
+      end for;
+      dp := next;
+    end for;
+    for lenIdx range 0 to k do
+      total +:= dp[lenIdx + 1];
+    end for;
+  end func;
+
+const func bigInteger: rankOf (in string: word) is func
+  result
+    var bigInteger: rank is 0_;
+  local
+    var array integer: counts is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: letterCount is 0;
+    var integer: idx is 0;
+  begin
+    counts := baseCounts;
+    letterCount := length(letters);
+    for i range 1 to length(word) do
+      for j range 1 to letterCount do
+        if letters[j] < word[i] and counts[j] <> 0 then
+          counts[j] -:= 1;
+          rank +:= countSuffix(counts, MAX_LEN - i);
+          counts[j] +:= 1;
+        end if;
+      end for;
+      idx := letterOf[ord(word[i]) - ord('a') + 1];
+      counts[idx] -:= 1;
+      if i < length(word) then
+        rank +:= 1_;
+      end if;
+    end for;
+    rank +:= 1_;
+  end func;
+
+const func string: wordAt (in bigInteger: position) is func
+  result
+    var string: prefix is "";
+  local
+    var array integer: counts is 0 times 0;
+    var integer: j is 0;
+    var integer: letterCount is 0;
+    var integer: remaining is 0;
+    var boolean: chosen is FALSE;
+    var boolean: done is FALSE;
+    var bigInteger: p is 0_;
+    var bigInteger: cnt is 0_;
+  begin
+    counts := baseCounts;
+    letterCount := length(letters);
+    p := position;
+    while not done do
+      if length(prefix) > 0 then
+        if p = 1_ then
+          done := TRUE;
+        else
+          p -:= 1_;
+        end if;
+      end if;
+      if not done then
+        chosen := FALSE;
+        remaining := MAX_LEN - (length(prefix) + 1);
+        j := 1;
+        while not chosen and j <= letterCount do
+          if counts[j] <> 0 then
+            counts[j] -:= 1;
+            cnt := countSuffix(counts, remaining);
+            if p > cnt then
+              p -:= cnt;
+              counts[j] +:= 1;
+            else
+              prefix &:= letters[j];
+              chosen := TRUE;
+            end if;
+          end if;
+          incr(j);
+        end while;
+        if not chosen then
+          done := TRUE;
+        end if;
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  local
+    var bigInteger: target is 0_;
+  begin
+    initData;
+    check(wordAt(10_) = "aaaaaacdee", "example W(10)");
+    check(rankOf("aaaaaacdee") = 10_, "example P(aaaaaacdee)");
+    check(wordAt(115246685191495243_) = "euler", "example W(euler)");
+    check(rankOf("euler") = 115246685191495243_, "example P(euler)");
+    check(wordAt(525069350231428029_) = "ywuuttttssssrrr",
+          "example W(last)");
+    check(rankOf("ywuuttttssssrrr") = 525069350231428029_,
+          "example P(last)");
+    target := rankOf("legionary") + rankOf("calorimeters") -
+              rankOf("annihilate") + rankOf("orchestrated") -
+              rankOf("fluttering");
+    check(wordAt(target) = "turnthestarson", "problem 480");
+    finishTests("problem_480");
+  end func;

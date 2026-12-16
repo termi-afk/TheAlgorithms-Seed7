@@ -1,0 +1,59 @@
+(********************************************************************)
+(*  Expected Minimal Fractional Value                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_965      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(*  F(N) = expected value of min({n x}) for 0 < n <= N, x uniform in [0,1].
+    Summing the contribution 1/(2 b d^2) over adjacent Farey fractions
+    a/b < c/d of order N gives F(N).  We walk the Farey sequence with the
+    standard next-term recurrence and use compensated summation.          *)
+const func float: expectedMin (in integer: n) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: a is 0;
+    var integer: b is 1;
+    var integer: c is 1;
+    var integer: d is 0;
+    var integer: k is 0;
+    var integer: a2 is 0;
+    var integer: b2 is 0;
+    var integer: c2 is 0;
+    var integer: d2 is 0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var float: comp is 0.0;
+    var float: term is 0.0;
+  begin
+    d := n;
+    while not (a = 1 and b = 1) do
+      term := 0.5 / (flt(b) * flt(d) * flt(d));
+      y := term - comp;
+      t := total + y;
+      comp := (t - total) - y;
+      total := t;
+      k := (n + b) div d;
+      a2 := c;
+      b2 := d;
+      c2 := k * c - a;
+      d2 := k * d - b;
+      a := a2;
+      b := b2;
+      c := c2;
+      d := d2;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(expectedMin(1) - 0.5) < 1.0e-15, "F(1) = 1/2");
+    check(abs(expectedMin(4) - 0.25) < 1.0e-15, "F(4) = 1/4");
+    check(abs(expectedMin(10) - 0.1319444444444) < 1.0e-12, "F(10)");
+    check((expectedMin(10000) digits 13) = "0.0003452201133", "problem 965");
+    finishTests("problem_965");
+  end func;

@@ -1,0 +1,415 @@
+(********************************************************************)
+(*  Problem 994: Counting triangles                                  *)
+(*  T(m,n) = number of non-degenerate triangles with vertices among  *)
+(*  the grid points of an m x n lattice, modulo 10^9 + 7.             *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: SIEVE_LIMIT is 70000000;
+const integer: CACHE_SIZE is 262144;
+
+var integer: INV2 is 0;
+var integer: INV6 is 0;
+
+var array integer: phi is 0 times 0;
+var array integer: pref0 is 0 times 0;
+var array integer: pref1 is 0 times 0;
+var array integer: pref2 is 0 times 0;
+
+(* Open addressing cache for the summatory totient values. *)
+var array integer: cacheKey is 0 times 0;
+var array integer: cacheVal0 is 0 times 0;
+var array integer: cacheVal1 is 0 times 0;
+var array integer: cacheVal2 is 0 times 0;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        value := value * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e >> 1;
+    end while;
+  end func;
+
+const func integer: c2Mod (in integer: x) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: xm is 0;
+  begin
+    xm := x mod MOD;
+    value := xm * ((xm - 1) mod MOD) mod MOD * INV2 mod MOD;
+  end func;
+
+const func integer: c3Mod (in integer: x) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: xm is 0;
+  begin
+    xm := x mod MOD;
+    value := xm * ((xm - 1) mod MOD) mod MOD *
+             ((xm - 2) mod MOD) mod MOD * INV6 mod MOD;
+  end func;
+
+(* 1 + ... + n, modulo MOD. *)
+const func integer: p1 (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: nm is 0;
+  begin
+    nm := n mod MOD;
+    value := nm * ((nm + 1) mod MOD) mod MOD * INV2 mod MOD;
+  end func;
+
+(* 1^2 + ... + n^2, modulo MOD. *)
+const func integer: p2 (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: nm is 0;
+  begin
+    nm := n mod MOD;
+    value := nm * ((nm + 1) mod MOD) mod MOD *
+             ((2 * nm + 1) mod MOD) mod MOD * INV6 mod MOD;
+  end func;
+
+(* 1^3 + ... + n^3, modulo MOD. *)
+const func integer: p3 (in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: s is 0;
+  begin
+    s := p1(n);
+    value := s * s mod MOD;
+  end func;
+
+const proc: buildTotientPrefix (in integer: limit) is func
+  local
+    var array boolean: composite is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var integer: primeCount is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var boolean: innerDone is FALSE;
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+    var integer: ph is 0;
+    var integer: im is 0;
+  begin
+    phi := limit times 0;
+    composite := limit times FALSE;
+    primes := (limit div 10 + 100) times 0;
+    primeCount := 0;
+    phi[1] := 1;
+    for i range 2 to limit do
+      if not composite[i] then
+        incr(primeCount);
+        primes[primeCount] := i;
+        phi[i] := i - 1;
+      end if;
+      innerDone := FALSE;
+      j := 1;
+      while j <= primeCount and not innerDone do
+        p := primes[j];
+        if i * p > limit then
+          innerDone := TRUE;
+        else
+          composite[i * p] := TRUE;
+          if i mod p = 0 then
+            phi[i * p] := phi[i] * p;
+            innerDone := TRUE;
+          else
+            phi[i * p] := phi[i] * (p - 1);
+          end if;
+        end if;
+        incr(j);
+      end while;
+    end for;
+
+    pref0 := limit times 0;
+    pref1 := limit times 0;
+    pref2 := limit times 0;
+    s0 := 0;
+    s1 := 0;
+    s2 := 0;
+    for i range 1 to limit do
+      ph := phi[i];
+      im := i mod MOD;
+      s0 := (s0 + ph) mod MOD;
+      s1 := (s1 + im * ph) mod MOD;
+      s2 := (s2 + im * im mod MOD * ph) mod MOD;
+      pref0[i] := s0;
+      pref1[i] := s1;
+      pref2[i] := s2;
+    end for;
+  end func;
+
+const func integer: cacheSlot (in integer: slotKey) is func
+  result
+    var integer: slot is 0;
+  begin
+    slot := slotKey mod CACHE_SIZE + 1;
+    while cacheKey[slot] <> 0 and cacheKey[slot] <> slotKey do
+      slot := slot mod CACHE_SIZE + 1;
+    end while;
+  end func;
+
+(* Summatory values of phi(d), d*phi(d) and d^2*phi(d), modulo MOD. *)
+const proc: values (in integer: n, inout integer: f0, inout integer: f1,
+                    inout integer: f2) is func
+  local
+    var integer: l is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: rMod is 0;
+    var integer: lMod is 0;
+    var integer: rPlus is 0;
+    var integer: sum0 is 0;
+    var integer: sum1 is 0;
+    var integer: sum2 is 0;
+    var integer: sub0 is 0;
+    var integer: sub1 is 0;
+    var integer: sub2 is 0;
+    var integer: slot is 0;
+    var integer: p1r is 0;
+    var integer: p2r is 0;
+    var integer: prevP1 is 0;
+    var integer: prevP2 is 0;
+  begin
+    if n = 0 then
+      f0 := 0;
+      f1 := 0;
+      f2 := 0;
+    elsif n <= SIEVE_LIMIT then
+      f0 := pref0[n];
+      f1 := pref1[n];
+      f2 := pref2[n];
+    else
+      slot := cacheSlot(n);
+      if cacheKey[slot] = n then
+        f0 := cacheVal0[slot];
+        f1 := cacheVal1[slot];
+        f2 := cacheVal2[slot];
+      else
+        f0 := p1(n);
+        f1 := p2(n);
+        f2 := p3(n);
+
+        prevP1 := 1;
+        prevP2 := 1;
+        l := 2;
+        lMod := 2;
+        while l <= n do
+          q := n div l;
+          r := n div q;
+          rMod := r mod MOD;
+          if rMod = MOD - 1 then
+            rPlus := 0;
+          else
+            rPlus := rMod + 1;
+          end if;
+          p1r := rMod * rPlus mod MOD * INV2 mod MOD;
+          if 2 * rMod + 1 >= MOD then
+            p2r := rMod * rPlus mod MOD * (2 * rMod + 1 - MOD) mod MOD *
+                   INV6 mod MOD;
+          else
+            p2r := rMod * rPlus mod MOD * (2 * rMod + 1) mod MOD *
+                   INV6 mod MOD;
+          end if;
+          sum0 := rMod - lMod + 1;
+          if sum0 < 0 then
+            sum0 +:= MOD;
+          elsif sum0 >= MOD then
+            sum0 -:= MOD;
+          end if;
+          sum1 := p1r - prevP1;
+          if sum1 < 0 then
+            sum1 +:= MOD;
+          end if;
+          sum2 := p2r - prevP2;
+          if sum2 < 0 then
+            sum2 +:= MOD;
+          end if;
+          if q <= SIEVE_LIMIT then
+            sub0 := pref0[q];
+            sub1 := pref1[q];
+            sub2 := pref2[q];
+          else
+            values(q, sub0, sub1, sub2);
+          end if;
+          f0 := (f0 - sum0 * sub0) mod MOD;
+          f1 := (f1 - sum1 * sub1) mod MOD;
+          f2 := (f2 - sum2 * sub2) mod MOD;
+
+          prevP1 := p1r;
+          prevP2 := p2r;
+          l := r + 1;
+          lMod := rMod + 1;
+          if lMod >= MOD then
+            lMod -:= MOD;
+          end if;
+        end while;
+        slot := cacheSlot(n);
+        cacheKey[slot] := n;
+        cacheVal0[slot] := f0;
+        cacheVal1[slot] := f1;
+        cacheVal2[slot] := f2;
+      end if;
+    end if;
+  end func;
+
+const func integer: nonconcurrentCandidateCount (in integer: m,
+                                                 in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: twoSameBottom is 0;
+    var integer: distinctBottoms is 0;
+    var integer: mm is 0;
+    var integer: nm is 0;
+  begin
+    mm := m mod MOD;
+    nm := n mod MOD;
+    twoSameBottom := mm * ((m - 1) mod MOD) mod MOD * nm mod MOD *
+                     ((n - 1) mod MOD) mod MOD * ((n + 1) mod MOD) mod MOD *
+                     INV6 mod MOD;
+    distinctBottoms := c3Mod(m) * ((c3Mod(n + 2) - n) mod MOD) mod MOD;
+    value := (twoSameBottom + distinctBottoms) mod MOD;
+  end func;
+
+(* Sum gcd(a,b)*(m-a)*(n-b) for 1 <= a < m, 1 <= b < n, modulo MOD. *)
+const func integer: weightedGcdSum (in integer: m, in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: m1 is 0;
+    var integer: n1 is 0;
+    var integer: upper is 0;
+    var integer: l is 0;
+    var integer: qm is 0;
+    var integer: qn is 0;
+    var integer: r is 0;
+    var integer: r0 is 0;
+    var integer: r1 is 0;
+    var integer: r2 is 0;
+    var integer: l0 is 0;
+    var integer: l1 is 0;
+    var integer: l2 is 0;
+    var integer: s0 is 0;
+    var integer: s1 is 0;
+    var integer: s2 is 0;
+    var integer: qmMod is 0;
+    var integer: qnMod is 0;
+    var integer: a0m is 0;
+    var integer: a1m is 0;
+    var integer: a0n is 0;
+    var integer: a1n is 0;
+    var integer: c0 is 0;
+    var integer: c1 is 0;
+    var integer: c2 is 0;
+    var integer: mm is 0;
+    var integer: nm is 0;
+  begin
+    m1 := m - 1;
+    n1 := n - 1;
+    if m1 < n1 then
+      upper := m1;
+    else
+      upper := n1;
+    end if;
+    mm := m mod MOD;
+    nm := n mod MOD;
+    l := 1;
+    while l <= upper do
+      qm := m1 div l;
+      qn := n1 div l;
+      r := m1 div qm;
+      if n1 div qn < r then
+        r := n1 div qn;
+      end if;
+      if upper < r then
+        r := upper;
+      end if;
+
+      values(r, r0, r1, r2);
+      values(l - 1, l0, l1, l2);
+      s0 := (r0 - l0) mod MOD;
+      s1 := (r1 - l1) mod MOD;
+      s2 := (r2 - l2) mod MOD;
+
+      qmMod := qm mod MOD;
+      qnMod := qn mod MOD;
+
+      a0m := qmMod * mm mod MOD;
+      a1m := -qmMod * ((qm + 1) mod MOD) mod MOD * INV2 mod MOD;
+      a0n := qnMod * nm mod MOD;
+      a1n := -qnMod * ((qn + 1) mod MOD) mod MOD * INV2 mod MOD;
+
+      c0 := a0m * a0n mod MOD;
+      c1 := (a0m * a1n + a1m * a0n) mod MOD;
+      c2 := a1m * a1n mod MOD;
+
+      total := (total + c0 * s0 + c1 * s1 + c2 * s2) mod MOD;
+      l := r + 1;
+    end while;
+  end func;
+
+const func integer: concurrentTripleCount (in integer: m,
+                                           in integer: n) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: gcdPart is 0;
+    var integer: endpointPairs is 0;
+  begin
+    gcdPart := weightedGcdSum(m, n);
+    endpointPairs := c2Mod(m) * c2Mod(n) mod MOD;
+    value := (gcdPart - endpointPairs) mod MOD;
+  end func;
+
+const func integer: T (in integer: m, in integer: n) is func
+  result
+    var integer: value is 0;
+  begin
+    value := (nonconcurrentCandidateCount(m, n) -
+              concurrentTripleCount(m, n)) mod MOD;
+  end func;
+
+const proc: initConstants is func
+  begin
+    INV2 := (MOD + 1) div 2;
+    INV6 := powMod(6, MOD - 2, MOD);
+    cacheKey := CACHE_SIZE times 0;
+    cacheVal0 := CACHE_SIZE times 0;
+    cacheVal1 := CACHE_SIZE times 0;
+    cacheVal2 := CACHE_SIZE times 0;
+  end func;
+
+const proc: main is func
+  begin
+    initConstants();
+    buildTotientPrefix(SIEVE_LIMIT);
+    check(T(2, 3) = 8, "T(2,3)");
+    check(T(3, 5) = 146, "T(3,5)");
+    check(T(12, 23) = 756716, "T(12,23)");
+    check(T(123400000000, 234500000000) = 350247268, "problem 994");
+    finishTests("problem_994");
+  end func;

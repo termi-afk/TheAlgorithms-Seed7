@@ -1,0 +1,226 @@
+(********************************************************************)
+(*  Where are the Odds?                                             *)
+(*                                                                  *)
+(*  s_n is the n-th positive integer whose binary representation    *)
+(*  does not contain "111".  F(N) is the sum of n^2 over the n <= N *)
+(*  for which s_n is odd.  The valid numbers are counted with a     *)
+(*  digit DP over (remaining bits, trailing ones); alongside the    *)
+(*  counts we track the sum and the sum of squares of the ranks of  *)
+(*  the odd completions.  F(10^16) is requested modulo 10^9 + 7.    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+const integer: MAX_REM is 200;
+
+var array array integer: dpCount is (MAX_REM + 1) times 3 times 0;
+var array array integer: dpOddCnt is (MAX_REM + 1) times 3 times 0;
+var array array integer: dpOddSum is (MAX_REM + 1) times 3 times 0;
+var array array integer: dpOddSum2 is (MAX_REM + 1) times 3 times 0;
+var integer: maxRem is 0;
+
+const proc: buildDpUntil (in integer: totalNeeded) is func
+  local
+    var integer: idx is 0;
+    var integer: cons is 0;
+    var integer: c0 is 0;
+    var integer: c0m is 0;
+    var integer: count1 is 0;
+    var integer: oc0 is 0;
+    var integer: oc1 is 0;
+    var integer: os0 is 0;
+    var integer: os1 is 0;
+    var integer: os20 is 0;
+    var integer: os21 is 0;
+    var integer: cumulative is 0;
+  begin
+    for cons range 1 to 3 do
+      dpCount[1][cons] := 1;
+      dpOddCnt[1][cons] := 0;
+      dpOddSum[1][cons] := 0;
+      dpOddSum2[1][cons] := 0;
+    end for;
+    dpOddCnt[1][2] := 1;
+    dpOddSum[1][2] := 1;
+    dpOddSum2[1][2] := 1;
+    dpOddCnt[1][3] := 1;
+    dpOddSum[1][3] := 1;
+    dpOddSum2[1][3] := 1;
+    idx := 0;
+    cumulative := dpCount[1][2];
+    while cumulative < totalNeeded do
+      c0 := dpCount[idx + 1][1];
+      c0m := c0 mod MOD;
+      for cons range 0 to 2 do
+        oc0 := dpOddCnt[idx + 1][1];
+        os0 := dpOddSum[idx + 1][1];
+        os20 := dpOddSum2[idx + 1][1];
+        if cons < 2 then
+          count1 := dpCount[idx + 1][cons + 2];
+          oc1 := dpOddCnt[idx + 1][cons + 2];
+          os1 := dpOddSum[idx + 1][cons + 2];
+          os21 := dpOddSum2[idx + 1][cons + 2];
+        else
+          count1 := 0;
+          oc1 := 0;
+          os1 := 0;
+          os21 := 0;
+        end if;
+        dpCount[idx + 2][cons + 1] := c0 + count1;
+        dpOddCnt[idx + 2][cons + 1] := (oc0 + oc1) mod MOD;
+        dpOddSum[idx + 2][cons + 1] := (os0 + os1 + oc1 * c0m) mod MOD;
+        dpOddSum2[idx + 2][cons + 1] := (os20 + os21 +
+            (2 * c0m mod MOD) * os1 + oc1 * (c0m * c0m mod MOD)) mod MOD;
+      end for;
+      incr(idx);
+      cumulative +:= dpCount[idx + 1][2];
+    end while;
+    maxRem := idx;
+  end func;
+
+const proc: prefixOddAggregates (in integer: remIdx, in integer: cons,
+                                 in integer: t, inout integer: oc,
+                                 inout integer: os, inout integer: os2) is func
+  local
+    var integer: total is 0;
+    var integer: c0 is 0;
+    var integer: c0m is 0;
+    var integer: oc0 is 0;
+    var integer: os0 is 0;
+    var integer: os20 is 0;
+    var integer: oc1 is 0;
+    var integer: os1 is 0;
+    var integer: os21 is 0;
+  begin
+    if t <= 0 then
+      oc := 0;
+      os := 0;
+      os2 := 0;
+    else
+      total := dpCount[remIdx + 1][cons + 1];
+      if t >= total then
+        oc := dpOddCnt[remIdx + 1][cons + 1];
+        os := dpOddSum[remIdx + 1][cons + 1];
+        os2 := dpOddSum2[remIdx + 1][cons + 1];
+      elsif remIdx = 0 then
+        if cons > 0 then
+          oc := 1;
+          os := 1;
+          os2 := 1;
+        else
+          oc := 0;
+          os := 0;
+          os2 := 0;
+        end if;
+      else
+        c0 := dpCount[remIdx][1];
+        if t <= c0 then
+          prefixOddAggregates(remIdx - 1, 0, t, oc, os, os2);
+        else
+          oc0 := dpOddCnt[remIdx][1];
+          os0 := dpOddSum[remIdx][1];
+          os20 := dpOddSum2[remIdx][1];
+          prefixOddAggregates(remIdx - 1, cons + 1, t - c0, oc1, os1, os21);
+          c0m := c0 mod MOD;
+          oc := (oc0 + oc1) mod MOD;
+          os := (os0 + os1 + oc1 * c0m) mod MOD;
+          os2 := (os20 + os21 + (2 * c0m mod MOD) * os1 +
+                  oc1 * (c0m * c0m mod MOD)) mod MOD;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: computeF (in integer: n) is func
+  result
+    var integer: ans is 0;
+  local
+    var integer: prev is 0;
+    var integer: remaining is 0;
+    var integer: remIdx is 0;
+    var integer: blockTotal is 0;
+    var integer: take is 0;
+    var integer: oc is 0;
+    var integer: os is 0;
+    var integer: os2 is 0;
+    var integer: prevMod is 0;
+  begin
+    ans := 0;
+    prev := 0;
+    remaining := n;
+    for remIdx range 0 to maxRem do
+      if remaining <> 0 then
+        blockTotal := dpCount[remIdx + 1][2];
+        if blockTotal <= remaining then
+          take := blockTotal;
+        else
+          take := remaining;
+        end if;
+        if take = blockTotal then
+          oc := dpOddCnt[remIdx + 1][2];
+          os := dpOddSum[remIdx + 1][2];
+          os2 := dpOddSum2[remIdx + 1][2];
+        else
+          prefixOddAggregates(remIdx, 1, take, oc, os, os2);
+        end if;
+        prevMod := prev mod MOD;
+        ans := (ans + oc * (prevMod * prevMod mod MOD) +
+                (2 * prevMod mod MOD) * os + os2) mod MOD;
+        prev +:= take;
+        remaining -:= take;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isValidNo111 (in integer: number) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var integer: x is 0;
+    var integer: consec is 0;
+  begin
+    x := number;
+    while x <> 0 do
+      if x mod 2 = 1 then
+        incr(consec);
+        if consec = 3 then
+          valid := FALSE;
+        end if;
+      else
+        consec := 0;
+      end if;
+      x := x div 2;
+    end while;
+  end func;
+
+const func integer: bruteS (in integer: n) is func
+  result
+    var integer: nthValue is 0;
+  local
+    var integer: found is 0;
+    var integer: x is 1;
+  begin
+    while found < n do
+      if isValidNo111(x) then
+        incr(found);
+        if found = n then
+          nthValue := x;
+        end if;
+      end if;
+      if found < n then
+        incr(x);
+      end if;
+    end while;
+  end func;
+
+const proc: main is func
+  begin
+    buildDpUntil(10000000000000000);
+    check(bruteS(1) = 1, "s_1 = 1");
+    check(bruteS(7) = 8, "s_7 = 8");
+    check(computeF(10) = 199, "F(10) = 199");
+    check(computeF(10000000000000000) = 674045136, "problem 912");
+    finishTests("problem_912");
+  end func;

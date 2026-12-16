@@ -1,0 +1,116 @@
+(********************************************************************)
+(*  Investigating Gaussian Integers                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_153      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+(**
+ *  Sum_{k=1..n} k * floor(n/k), grouped by equal quotients.
+ *)
+const func integer: groupedSum (in integer: n) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 1;
+    var integer: q is 0;
+    var integer: k2 is 0;
+  begin
+    if n > 0 then
+      k := 1;
+      while k <= n do
+        q := n div k;
+        k2 := n div q;
+        total +:= q * (k + k2) * (k2 - k + 1) div 2;
+        k := k2 + 1;
+      end while;
+    end if;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: cache is 0 times 0;
+    var integer: cacheLimit is 0;
+    var integer: a is 0;
+    var integer: a2 is 0;
+    var integer: b is 0;
+    var integer: b2 is 0;
+    var integer: bmax is 0;
+    var integer: maxA is 0;
+    var integer: v is 0;
+    var integer: q is 0;
+    var integer: term is 0;
+  begin
+    cacheLimit := 100000;
+    if limit < cacheLimit then
+      cacheLimit := limit;
+    end if;
+    cache := (cacheLimit + 1) times 0;
+
+    answer := groupedSum(limit);
+
+    q := limit div 2;
+    if q <= cacheLimit then
+      if cache[q] = 0 then
+        cache[q] := groupedSum(q);
+      end if;
+      term := cache[q];
+    else
+      term := groupedSum(q);
+    end if;
+    answer +:= 2 * term;
+
+    maxA := sqrt(limit div 2);
+    for a range 1 to maxA do
+      a2 := a * a;
+      b := a + 1;
+      bmax := sqrt(limit - a2);
+      b2 := b * b;
+      while b <= bmax do
+        if gcd(a, b) = 1 then
+          v := a2 + b2;
+          q := limit div v;
+          if q <= cacheLimit then
+            if cache[q] = 0 then
+              cache[q] := groupedSum(q);
+            end if;
+            term := cache[q];
+          else
+            term := groupedSum(q);
+          end if;
+          answer +:= 2 * (a + b) * term;
+        end if;
+        incr(b);
+        b2 +:= 2 * b - 1;
+      end while;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(5) = 35, "example limit 5");
+    check(solution(100000) = 17924657155, "example limit 100000");
+    check(solution(100000000) = 17971254122360635, "problem 153");
+    finishTests("problem_153");
+  end func;

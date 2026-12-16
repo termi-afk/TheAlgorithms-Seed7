@@ -1,0 +1,179 @@
+(********************************************************************)
+(*  Remarkable Triangles                                           *)
+(*  Ported from the Python reference solver: project_euler/problem_883 *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* Integer square root: floor(sqrt(n)) for n >= 0. *)
+const func integer: isqrt (in integer: n) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: next is 0;
+  begin
+    if n <= 0 then
+      root := 0;
+    else
+      root := 1 << ((bitLength(n) + 1) div 2);
+      next := (root + n div root) div 2;
+      while next < root do
+        root := next;
+        next := (root + n div root) div 2;
+      end while;
+      while root * root > n do
+        decr(root);
+      end while;
+      while (root + 1) * (root + 1) <= n do
+        incr(root);
+      end while;
+    end if;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: rest is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      rest := x mod y;
+      x := y;
+      y := rest;
+    end while;
+    g := x;
+  end func;
+
+(* Number of integer pairs (x,y) with x^2 + x*y + y^2 <= bound,
+   including the origin. *)
+const func integer: countHexPoints (in integer: bound) is func
+  result
+    var integer: points is 0;
+  local
+    var integer: total is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: q is 0;
+    var integer: diff is 0;
+  begin
+    if bound <= 0 then
+      points := 1;
+    else
+      total := 0;
+      i := 1;
+      while i <= bound do
+        q := bound div i;
+        j := bound div q;
+        diff := 0;
+        if j mod 3 = 1 then
+          incr(diff);
+        end if;
+        if (i - 1) mod 3 = 1 then
+          decr(diff);
+        end if;
+        total +:= q * diff;
+        i := j + 1;
+      end while;
+      points := 1 + 6 * total;
+    end if;
+  end func;
+
+(* Number of remarkable triangles with inradius <= rNum / rDen. *)
+const func integer: remarkable (in integer: rNum, in integer: rDen) is func
+  result
+    var integer: triangles is 0;
+  local
+    var integer: dMax is 0;
+    var array integer: mult is 0 times 0;
+    var array integer: omega is 0 times 0;
+    var integer: nMax is 0;
+    var integer: p is 0;
+    var integer: k is 0;
+    var integer: t is 0;
+    var integer: v is 0;
+    var integer: vMax is 0;
+    var integer: a is 0;
+    var integer: aMax is 0;
+    var integer: u is 0;
+    var integer: disc is 0;
+    var integer: d is 0;
+    var integer: b is 0;
+    var integer: pts is 0;
+    var integer: totalScalene is 0;
+    var integer: cNum is 0;
+    var integer: equiPoints is 0;
+    var integer: beq is 0;
+    var integer: mMul is 0;
+  begin
+    dMax := isqrt((12 * rNum * rNum) div (rDen * rDen));
+    mult := (dMax + 1) times 0;
+
+    (* Family 1: d = 3*t, multiplicity 2^(omega(t)-1). *)
+    nMax := dMax div 3;
+    omega := (nMax + 1) times 0;
+    for p range 2 to nMax do
+      if omega[p] = 0 then
+        for k range p to nMax step p do
+          incr(omega[k]);
+        end for;
+      end if;
+    end for;
+    for t range 2 to nMax do
+      if t mod 3 <> 1 then
+        mult[3 * t] +:= 1 << (omega[t] - 1);
+      end if;
+    end for;
+
+    (* Family 2: d = a*(a+3v) with gcd(u,v) = 1, u mod 3 <> v mod 3. *)
+    vMax := dMax div 3;
+    for v range 1 to vMax do
+      disc := 9 * v * v + 4 * dMax;
+      aMax := (isqrt(disc) - 3 * v) div 2;
+      if aMax > 0 then
+        for a range 1 to aMax do
+          u := v + a;
+          if u mod 3 <> v mod 3 and gcdInt(u, v) = 1 then
+            d := a * (a + 3 * v);
+            mult[d] +:= 1;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    (* Sum contributions over d. *)
+    totalScalene := 0;
+    cNum := 12 * rNum * rNum;
+    for d range 1 to dMax do
+      mMul := mult[d];
+      if mMul <> 0 then
+        b := cNum div (rDen * rDen * d * d);
+        if b <> 0 then
+          if d mod 3 = 0 then
+            pts := countHexPoints(b) - 1;
+          else
+            pts := countHexPoints(b div 3) - 1;
+          end if;
+          totalScalene +:= 2 * mMul * pts;
+        end if;
+      end if;
+    end for;
+
+    (* Equilateral triangles. *)
+    beq := (4 * rNum * rNum) div (rDen * rDen);
+    equiPoints := countHexPoints(beq) - 1;
+    triangles := totalScalene + equiPoints div 3;
+  end func;
+
+const proc: main is func
+  begin
+    check(remarkable(1, 2) = 2, "T(0.5) = 2");
+    check(remarkable(2, 1) = 44, "T(2) = 44");
+    check(remarkable(10, 1) = 1302, "T(10) = 1302");
+    check(remarkable(1000000, 1) = 14854003484704, "problem 883");
+    finishTests("problem_883");
+  end func;

@@ -1,0 +1,164 @@
+(********************************************************************)
+(*  Every Day Is a Holiday                                          *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_645      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+var array float: glX is 64 times 0.0;
+var array float: glW is 64 times 0.0;
+
+(*  64-point Gauss-Legendre nodes and weights on [-1, 1].  *)
+const proc: initGaussLegendre (in integer: n) is func
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: m is 0;
+    var integer: iter is 0;
+    var float: z is 0.0;
+    var float: z1 is 0.0;
+    var float: p1 is 0.0;
+    var float: p2 is 0.0;
+    var float: p3 is 0.0;
+    var float: pp is 0.0;
+    var float: w is 0.0;
+    var boolean: done is FALSE;
+  begin
+    m := (n + 1) div 2;
+    for i range 0 to m - 1 do
+      z := cos(PI * (flt(i) + 0.75) / (flt(n) + 0.5));
+      done := FALSE;
+      iter := 0;
+      while not done and iter < 30 do
+        p1 := 1.0;
+        p2 := 0.0;
+        for j range 1 to n do
+          p3 := p2;
+          p2 := p1;
+          p1 := (flt(2 * j - 1) * z * p2 - flt(j - 1) * p3) / flt(j);
+        end for;
+        pp := flt(n) * (z * p1 - p2) / (z * z - 1.0);
+        z1 := z;
+        z := z1 - p1 / pp;
+        if abs(z - z1) < 1.0e-15 then
+          done := TRUE;
+        end if;
+        incr(iter);
+      end while;
+      glX[i + 1] := -z;
+      glX[n - i] := z;
+      w := 2.0 / ((1.0 - z * z) * (pp * pp));
+      glW[i + 1] := w;
+      glW[n - i] := w;
+    end for;
+  end func;
+
+(*  x ** D for a float base and an integer exponent.  *)
+const func float: powIntD (in float: x, in integer: d) is func
+  result
+    var float: value is 0.0;
+  local
+    var float: ax is 0.0;
+    var float: lnx is 0.0;
+  begin
+    if x = 0.0 then
+      value := 0.0;
+    else
+      ax := abs(x);
+      if ax > 0.9 then
+        lnx := log1p(ax - 1.0);
+      else
+        lnx := log(ax);
+      end if;
+      value := exp(flt(d) * lnx);
+      if x < 0.0 and odd(d) then
+        value := -value;
+      end if;
+    end if;
+  end func;
+
+(*  Probability that a length-d cyclic Bernoulli(p) binary string has
+    no adjacent ones.  *)
+const func float: qNoAdjacentCycle (in integer: d, in float: p) is func
+  result
+    var float: q is 0.0;
+  local
+    var float: a is 0.0;
+    var float: disc is 0.0;
+    var float: lam1 is 0.0;
+    var float: lam2 is 0.0;
+  begin
+    if p <= 0.0 then
+      q := 1.0;
+    elsif p >= 1.0 then
+      q := 0.0;
+    else
+      a := 1.0 - p;
+      disc := sqrt(a * (1.0 + 3.0 * p));
+      lam1 := (a + disc) * 0.5;
+      lam2 := (a - disc) * 0.5;
+      q := powIntD(lam1, d) + powIntD(lam2, d);
+    end if;
+  end func;
+
+const func float: integrand (in integer: d, in float: t) is func
+  result
+    var float: value is 0.0;
+  begin
+    value := 1.0 - qNoAdjacentCycle(d, exp(-t));
+  end func;
+
+const func float: integrateOnInterval (in integer: d, in float: a,
+                                      in float: b) is func
+  result
+    var float: s is 0.0;
+  local
+    var float: mid is 0.0;
+    var float: half is 0.0;
+    var integer: i is 0;
+  begin
+    mid := (a + b) * 0.5;
+    half := (b - a) * 0.5;
+    for i range 1 to 64 do
+      s +:= glW[i] * integrand(d, mid + half * glX[i]);
+    end for;
+    s := half * s;
+  end func;
+
+const func float: expectedEmperors (in integer: d) is func
+  result
+    var float: total is 0.0;
+  local
+    var float: tMax is 25.0;
+    var integer: segments is 5;
+    var float: segmentStep is 0.0;
+    var float: a is 0.0;
+    var float: b is 0.0;
+    var integer: i is 0;
+  begin
+    segmentStep := tMax / flt(segments);
+    a := 0.0;
+    for i range 1 to segments do
+      if i = segments then
+        b := tMax;
+      else
+        b := a + segmentStep;
+      end if;
+      total +:= integrateOnInterval(d, a, b);
+      a := b;
+    end for;
+    total := flt(d) * total;
+  end func;
+
+const proc: main is func
+  begin
+    initGaussLegendre(64);
+    check(abs(expectedEmperors(2) - 1.0) < 1.0e-10, "E(2) = 1");
+    check(abs(expectedEmperors(5) - 31.0 / 6.0) < 1.0e-9, "E(5) = 31/6");
+    check(abs(expectedEmperors(365) - 1174.3501) < 5.0e-4, "E(365) ~= 1174.3501");
+    check((expectedEmperors(10000) digits 4) = "48894.2174", "problem 645");
+    finishTests("problem_645");
+  end func;

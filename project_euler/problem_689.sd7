@@ -1,0 +1,180 @@
+(********************************************************************)
+(*  Binary Series                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_689      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: TERMS is 200;
+const float: LIMIT is 1200.0;
+const float: EPS is 1.0e-12;
+
+var array float: inv2i2 is 0 times 0.0;
+var float: tail4 is 0.0;
+var float: beta is 0.0;
+var float: integTotal is 0.0;
+
+(*
+ *  Product over i of cos(t/(2 i^2)), with a tail correction using
+ *  log(cos x) ~ -x^2/2 and sum_{i>N} 1/i^4.
+ *)
+const func float: prodCos (in float: t) is func
+  result
+    var float: p is 1.0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to TERMS do
+      p := p * cos(t * inv2i2[i]);
+    end for;
+    p := p * exp(-(t * t) * tail4 / 8.0);
+  end func;
+
+(*
+ *  Integrand: sin(beta*t)/t * prodCos(t), with its limit at t = 0.
+ *)
+const func float: integrand (in float: t) is func
+  result
+    var float: value is 0.0;
+  begin
+    if t = 0.0 then
+      value := beta;
+    else
+      value := (sin(beta * t) / t) * prodCos(t);
+    end if;
+  end func;
+
+(*
+ *  Adaptive Simpson integration, recursive with Richardson extrapolation.
+ *)
+const proc: adaptiveSimpson (in float: a, in float: b, in float: fa,
+                             in float: fm, in float: fb, in float: s,
+                             in float: eps) is func
+  local
+    var float: m is 0.0;
+    var float: lm is 0.0;
+    var float: rm is 0.0;
+    var float: flm is 0.0;
+    var float: frm is 0.0;
+    var float: sLeft is 0.0;
+    var float: sRight is 0.0;
+    var float: s2 is 0.0;
+    var float: half is 0.0;
+  begin
+    m := (a + b) * 0.5;
+    lm := (a + m) * 0.5;
+    rm := (m + b) * 0.5;
+    flm := integrand(lm);
+    frm := integrand(rm);
+    sLeft := (m - a) * (fa + 4.0 * flm + fm) / 6.0;
+    sRight := (b - m) * (fm + 4.0 * frm + fb) / 6.0;
+    s2 := sLeft + sRight;
+    if abs(s2 - s) <= 15.0 * eps then
+      integTotal +:= s2 + (s2 - s) / 15.0;
+    else
+      half := eps * 0.5;
+      adaptiveSimpson(a, m, fa, flm, fm, sLeft, half);
+      adaptiveSimpson(m, b, fm, frm, fb, sRight, half);
+    end if;
+  end func;
+
+(*
+ *  p(0.5) = P(S > 0.5) via Gil-Pelaez inversion.
+ *)
+const func float: solve is func
+  result
+    var float: p is 0.0;
+  local
+    var float: a is 0.5;
+    var float: mu is 0.0;
+    var float: fa is 0.0;
+    var float: fm is 0.0;
+    var float: fb is 0.0;
+    var float: s is 0.0;
+    var float: m is 0.0;
+    var float: iVal is 0.0;
+    var integer: i is 1;
+    var float: partial4 is 0.0;
+    var float: zeta4 is 0.0;
+    var float: ii is 0.0;
+  begin
+    mu := (PI * PI) / 12.0;
+    beta := mu - a;
+    inv2i2 := TERMS times 0.0;
+    for i range 1 to TERMS do
+      inv2i2[i] := 1.0 / (2.0 * float(i) * float(i));
+    end for;
+    zeta4 := (PI * PI * PI * PI) / 90.0;
+    partial4 := 0.0;
+    for i range 1 to TERMS do
+      ii := float(i);
+      partial4 +:= 1.0 / (ii * ii * ii * ii);
+    end for;
+    tail4 := zeta4 - partial4;
+
+    fa := integrand(0.0);
+    fb := integrand(LIMIT);
+    m := LIMIT * 0.5;
+    fm := integrand(m);
+    s := LIMIT * (fa + 4.0 * fm + fb) / 6.0;
+    integTotal := 0.0;
+    adaptiveSimpson(0.0, LIMIT, fa, fm, fb, s, EPS);
+    iVal := integTotal;
+    p := 0.5 + iVal / PI;
+  end func;
+
+(*
+ *  i-th binary digit after the point of num/den (exact integer math).
+ *)
+const func integer: binaryDigitAfterPoint (in integer: numIn, in integer: den,
+                                           in integer: i) is func
+  result
+    var integer: bit is 0;
+  local
+    var integer: num is 0;
+    var integer: n is 1;
+  begin
+    num := numIn;
+    for n range 1 to i do
+      num := num * 2;
+      bit := num div den;
+      num := num mod den;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var float: p is 0.0;
+    var integer: i is 1;
+    var boolean: digitsOk is TRUE;
+    var integer: scaled is 0;
+    var string: digits is "";
+  begin
+    # Statement example: 1/4 has binary digits 0.01.
+    for i range 1 to 40 do
+      if i = 2 then
+        if binaryDigitAfterPoint(1, 4, i) <> 1 then
+          digitsOk := FALSE;
+        end if;
+      else
+        if binaryDigitAfterPoint(1, 4, i) <> 0 then
+          digitsOk := FALSE;
+        end if;
+      end if;
+    end for;
+    check(digitsOk, "binary digits of 1/4");
+
+    p := solve;
+    check(abs(p - 0.56565454) < 5.0e-9, "p(0.5) ~ 0.56565454");
+
+    scaled := round(p * 100000000.0);
+    digits := str(scaled);
+    while length(digits) < 8 do
+      digits := "0" & digits;
+    end while;
+    check("0." & digits = "0.56565454", "problem 689");
+    finishTests("problem_689");
+  end func;

@@ -1,0 +1,240 @@
+(********************************************************************)
+(*  Pythagorean Tree                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_395      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "float.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: nodeType is new struct
+    var float: px is 0.0;
+    var float: py is 0.0;
+    var float: ux is 0.0;
+    var float: uy is 0.0;
+    var float: vx is 0.0;
+    var float: vy is 0.0;
+    var float: s is 0.0;
+  end struct;
+
+const type: nodeArray is array nodeType;
+
+const float: K_U is 16.0 / 25.0;
+const float: K_V is 12.0 / 25.0;
+
+const func float: radiusUnitTree is func
+  result
+    var float: r is 0.0;
+  begin
+    r := 5.0 * sqrt(13.0 / 10.0);
+  end func;
+
+const func nodeType: makeChild (in float: x1, in float: y1,
+    in float: x2, in float: y2, in float: rx, in float: ry) is func
+  result
+    var nodeType: child is nodeType.value;
+  local
+    var float: ux is 0.0;
+    var float: uy is 0.0;
+    var float: px is 0.0;
+    var float: py is 0.0;
+    var float: qx is 0.0;
+    var float: qy is 0.0;
+    var float: cross is 0.0;
+    var float: tmp is 0.0;
+  begin
+    ux := x2 - x1;
+    uy := y2 - y1;
+    cross := ux * (ry - y1) - uy * (rx - x1);
+    if cross > 0.0 then
+      px := x2;
+      py := y2;
+      qx := x1;
+      qy := y1;
+      ux := -ux;
+      uy := -uy;
+    else
+      px := x1;
+      py := y1;
+      qx := x2;
+      qy := y2;
+    end if;
+    tmp := qx - px;
+    if tmp <> ux then
+      ux := tmp;
+    end if;
+    tmp := qy - py;
+    if tmp <> uy then
+      uy := tmp;
+    end if;
+    child.px := px;
+    child.py := py;
+    child.ux := ux;
+    child.uy := uy;
+    child.vx := -uy;
+    child.vy := ux;
+    child.s := sqrt(ux * ux + uy * uy);
+  end func;
+
+const func array nodeType: children (in nodeType: node) is func
+  result
+    var array nodeType: result is 0 times nodeType.value;
+  local
+    var float: ax is 0.0;
+    var float: ay is 0.0;
+    var float: bx is 0.0;
+    var float: by is 0.0;
+    var float: cx is 0.0;
+    var float: cy is 0.0;
+  begin
+    ax := node.px + node.vx;
+    ay := node.py + node.vy;
+    bx := node.px + node.ux + node.vx;
+    by := node.py + node.uy + node.vy;
+    cx := ax + K_U * node.ux + K_V * node.vx;
+    cy := ay + K_U * node.uy + K_V * node.vy;
+    result &:= makeChild(ax, ay, cx, cy, bx, by);
+    result &:= makeChild(bx, by, cx, cy, ax, ay);
+  end func;
+
+const proc: heapPush (inout array nodeType: heap, in nodeType: node) is func
+  local
+    var integer: index is 0;
+    var integer: parent is 0;
+    var nodeType: tmp is nodeType.value;
+  begin
+    heap &:= node;
+    index := length(heap);
+    while index > 1 do
+      parent := index div 2;
+      if heap[parent].s < heap[index].s then
+        tmp := heap[parent];
+        heap[parent] := heap[index];
+        heap[index] := tmp;
+        index := parent;
+      else
+        index := 1;
+      end if;
+    end while;
+  end func;
+
+const func nodeType: heapPop (inout array nodeType: heap) is func
+  result
+    var nodeType: res is nodeType.value;
+  local
+    var nodeType: last is nodeType.value;
+    var nodeType: tmp is nodeType.value;
+    var integer: index is 1;
+    var integer: left is 2;
+    var integer: right is 3;
+    var integer: largest is 0;
+    var integer: size is 0;
+    var boolean: done is FALSE;
+  begin
+    res := heap[1];
+    last := remove(heap, length(heap));
+    size := length(heap);
+    if size > 0 then
+      heap[1] := last;
+      index := 1;
+      while 2 * index <= size and not done do
+        left := 2 * index;
+        right := left + 1;
+        largest := index;
+        if heap[left].s > heap[largest].s then
+          largest := left;
+        end if;
+        if right <= size and heap[right].s > heap[largest].s then
+          largest := right;
+        end if;
+        if largest = index then
+          done := TRUE;
+        else
+          tmp := heap[index];
+          heap[index] := heap[largest];
+          heap[largest] := tmp;
+          index := largest;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const func float: boundingBoxArea is func
+  result
+    var float: area is 0.0;
+  local
+    var array nodeType: heap is 0 times nodeType.value;
+    var nodeType: root is nodeType.value;
+    var nodeType: node is nodeType.value;
+    var array nodeType: kids is 0 times nodeType.value;
+    var float: xmin is 0.0;
+    var float: xmax is 1.0;
+    var float: ymin is 0.0;
+    var float: ymax is 1.0;
+    var float: cx is 0.0;
+    var float: cy is 0.0;
+    var float: rad is 0.0;
+    var float: r is 0.0;
+    var float: eps is 0.000000000001;
+    var float: x is 0.0;
+    var float: y is 0.0;
+    var integer: k is 0;
+  begin
+    r := radiusUnitTree;
+    root.px := 0.0;
+    root.py := 0.0;
+    root.ux := 1.0;
+    root.uy := 0.0;
+    root.vx := 0.0;
+    root.vy := 1.0;
+    root.s := 1.0;
+    kids := children(root);
+    for k range 1 to length(kids) do
+      heapPush(heap, kids[k]);
+    end for;
+    while length(heap) > 0 do
+      node := heapPop(heap);
+      cx := node.px + 0.5 * (node.ux + node.vx);
+      cy := node.py + 0.5 * (node.uy + node.vy);
+      rad := node.s * r;
+      if not (cx + rad <= xmax + eps and cx - rad >= xmin - eps and
+              cy + rad <= ymax + eps and cy - rad >= ymin - eps) then
+        for k range 1 to 4 do
+          if k = 1 then
+            x := node.px; y := node.py;
+          elsif k = 2 then
+            x := node.px + node.ux; y := node.py + node.uy;
+          elsif k = 3 then
+            x := node.px + node.ux + node.vx;
+            y := node.py + node.uy + node.vy;
+          else
+            x := node.px + node.vx; y := node.py + node.vy;
+          end if;
+          if x < xmin then
+            xmin := x;
+          elsif x > xmax then
+            xmax := x;
+          end if;
+          if y < ymin then
+            ymin := y;
+          elsif y > ymax then
+            ymax := y;
+          end if;
+        end for;
+        kids := children(node);
+        for k range 1 to length(kids) do
+          heapPush(heap, kids[k]);
+        end for;
+      end if;
+    end while;
+    area := (xmax - xmin) * (ymax - ymin);
+  end func;
+
+const proc: main is func
+  begin
+    check(abs(boundingBoxArea - 28.2453753155) < 0.0000000001,
+          "problem 395");
+    finishTests("problem_395");
+  end func;

@@ -1,0 +1,151 @@
+(********************************************************************)
+(*  A Messy Dinner                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_746      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(*  Arrays are 1-based: the value for v is stored at index v+1.  *)
+var array integer: fact is 0 times 0;
+var array integer: invfact is 0 times 0;
+var array integer: inv is 0 times 0;
+var array integer: pow4 is 0 times 0;
+var integer: modMinus2 is 1000000005;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exponent;
+    res := 1;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod MOD;
+      end if;
+      b := (b * b) mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+const proc: buildTables (in integer: maxN) is func
+  local
+    var integer: i is 0;
+  begin
+    fact := (4 * maxN + 2) times 0;
+    invfact := (4 * maxN + 2) times 0;
+    inv := (maxN + 2) times 0;
+    pow4 := (maxN + 2) times 0;
+    fact[1] := 1;   (* 0! *)
+    for i range 1 to 4 * maxN do
+      fact[i + 1] := (fact[i] * i) mod MOD;
+    end for;
+    invfact[4 * maxN + 1] := modPow(fact[4 * maxN + 1], modMinus2);
+    for i range 4 * maxN downto 1 do
+      invfact[i] := (invfact[i + 1] * i) mod MOD;
+    end for;
+    inv[2] := 1;   (* inverse of 1 *)
+    for i range 2 to maxN do
+      inv[i + 1] := MOD - (MOD div i) * inv[(MOD mod i) + 1] mod MOD;
+    end for;
+    pow4[1] := 1;
+    for i range 1 to maxN do
+      pow4[i + 1] := (pow4[i] * 4) mod MOD;
+    end for;
+  end func;
+
+const func integer: nCk (in integer: n, in integer: k) is func
+  result
+    var integer: res is 0;
+  begin
+    if k < 0 or k > n then
+      res := 0;
+    else
+      res := (((fact[n + 1] * invfact[k + 1]) mod MOD) *
+              invfact[n - k + 1]) mod MOD;
+    end if;
+  end func;
+
+(*  M(n): seatings of n families (4 members each) around a circular
+ *  table with men and women alternating, no family fully together.
+ *  Rotation is not factored out; both alternating patterns counted.   *)
+const func integer: M (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: total is 0;
+    var integer: nPk is 1;
+    var integer: kk is 0;
+    var integer: dCount is 0;
+    var integer: rem is 0;
+    var integer: waysRest is 0;
+    var integer: term is 0;
+  begin
+    if n <= 1 then
+      res := 0;
+    else
+      total := 0;
+      nPk := 1;
+      for kk range 0 to n do
+        if kk > 0 then
+          nPk := (nPk * (n - (kk - 1))) mod MOD;
+        end if;
+        if kk = 0 then
+          dCount := 1;
+        else
+          dCount := (4 * n) mod MOD;
+          dCount := (dCount * inv[kk + 1]) mod MOD;
+          dCount := (dCount * nCk(4 * n - 3 * kk - 1, kk - 1)) mod MOD;
+        end if;
+        rem := 2 * (n - kk);
+        waysRest := (fact[rem + 1] * fact[rem + 1]) mod MOD;
+        term := nPk;
+        term := (term * dCount) mod MOD;
+        term := (term * pow4[kk + 1]) mod MOD;
+        term := (term * waysRest) mod MOD;
+        if kk mod 2 = 1 then
+          total := (total - term) mod MOD;
+        else
+          total := (total + term) mod MOD;
+        end if;
+      end for;
+      res := (2 * total) mod MOD;
+    end if;
+  end func;
+
+const func integer: S (in integer: n) is func
+  result
+    var integer: acc is 0;
+  local
+    var integer: kk is 0;
+  begin
+    acc := 0;
+    for kk range 2 to n do
+      acc := (acc + M(kk)) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var integer: target is 2021;
+    var integer: maxN is 0;
+  begin
+    maxN := target;
+    if maxN < 10 then
+      maxN := 10;
+    end if;
+    buildTables(maxN);
+    check(M(1) = 0, "M(1) = 0");
+    check(M(2) = 896, "M(2) = 896");
+    check(M(3) = 890880, "M(3) = 890880");
+    check(M(10) mod MOD = 170717180, "M(10) mod 1e9+7");
+    check(S(10) mod MOD = 399291975, "S(10) mod 1e9+7");
+    check(S(target) mod MOD = 867150922, "problem 746");
+    finishTests("problem_746");
+  end func;

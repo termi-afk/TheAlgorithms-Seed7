@@ -1,0 +1,125 @@
+(********************************************************************)
+(*  Triple Product                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_831      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: DEG is 5;
+
+(* Multiply two polynomials truncated to degree <= DEG (index 1 = degree 0). *)
+const func array bigInteger: polyMulTrunc (in array bigInteger: a,
+    in array bigInteger: b) is func
+  result
+    var array bigInteger: res is (DEG + 1) times 0_;
+  local
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+  begin
+    for i range 1 to DEG + 1 do
+      if a[i] <> 0_ then
+        for j range 1 to DEG + 1 do
+          if b[j] <> 0_ then
+            k := i + j - 2;
+            if k <= DEG then
+              res[k + 1] +:= a[i] * b[j];
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array bigInteger: polyPowTrunc (in array bigInteger: base,
+    in integer: exp0) is func
+  result
+    var array bigInteger: res is (DEG + 1) times 0_;
+  local
+    var array bigInteger: b is 0 times 0_;
+    var integer: e is 0;
+  begin
+    res[1] := 1_;
+    b := base;
+    e := exp0;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := polyMulTrunc(res, b);
+      end if;
+      e := e div 2;
+      if e > 0 then
+        b := polyMulTrunc(b, b);
+      end if;
+    end while;
+  end func;
+
+(* g(m) = 7^m * coeffC(m) with [x^5] (1+x)^5 Q(x)^m. *)
+const func bigInteger: coeffC (in integer: m) is func
+  result
+    var bigInteger: c is 0_;
+  local
+    var array bigInteger: Q is (DEG + 1) times 0_;
+    var array bigInteger: A is (DEG + 1) times 0_;
+    var array bigInteger: Qm is 0 times 0_;
+    var array bigInteger: AQm is 0 times 0_;
+  begin
+    Q := [] (1_, 3_, 5_, 5_, 3_, 1_);
+    Qm := polyPowTrunc(Q, m);
+    A := [] (1_, 5_, 10_, 10_, 5_, 1_);  (* C(5,k), k = 0..5 *)
+    AQm := polyMulTrunc(A, Qm);
+    c := AQm[DEG + 1];
+  end func;
+
+const func bigInteger: gValue (in integer: m) is func
+  result
+    var bigInteger: g is 0_;
+  begin
+    g := bigInteger(7) ** m * coeffC(m);
+  end func;
+
+const func string: toBase7 (in bigInteger: n0) is func
+  result
+    var string: s is "";
+  local
+    var bigInteger: n is 0_;
+    var bigInteger: q is 0_;
+    var integer: digit is 0;
+  begin
+    n := n0;
+    if n = 0_ then
+      s := "0";
+    else
+      while n > 0_ do
+        q := n div 7_;
+        digit := integer(n - q * 7_);
+        s := str(digit) & s;
+        n := q;
+      end while;
+    end if;
+  end func;
+
+(* First k base-7 digits of g(m) = 7^m * coeffC(m). *)
+const func string: firstDigitsBase7 (in integer: m, in integer: k) is func
+  result
+    var string: s is "";
+  local
+    var string: c7 is "";
+    var integer: need is 0;
+  begin
+    c7 := toBase7(coeffC(m));
+    if length(c7) >= k then
+      s := c7[1 .. k];
+    else
+      need := k - length(c7);
+      s := c7 & "0" mult need;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(gValue(10) = bigInteger(127278262644918), "g(10)");
+    check(firstDigitsBase7(142857, 10) = "5226432553", "problem 831");
+    finishTests("problem_831");
+  end func;

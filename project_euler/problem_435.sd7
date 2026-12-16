@@ -1,0 +1,121 @@
+(********************************************************************)
+(*  Polynomials of Fibonacci Numbers                                *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const func bigInteger: powModBig (in bigInteger: baseIn,
+                                  in integer: exponent,
+                                  in bigInteger: modulus) is func
+  result
+    var bigInteger: result is 1_;
+  local
+    var bigInteger: base is 0_;
+    var integer: exp is 0;
+  begin
+    base := baseIn mod modulus;
+    exp := exponent;
+    while exp > 0 do
+      if exp mod 2 = 1 then
+        result := (result * base) mod modulus;
+      end if;
+      base := (base * base) mod modulus;
+      exp := exp div 2;
+    end while;
+  end func;
+
+const func bigInteger: fibMod (in integer: n, in bigInteger: modulus) is func
+  result
+    var bigInteger: result is 0_;
+  local
+    var integer: bit is 1;
+    var bigInteger: v1 is 1_;
+    var bigInteger: v2 is 1_;
+    var bigInteger: v3 is 0_;
+    var bigInteger: calc is 0_;
+    var bigInteger: nv1 is 0_;
+    var bigInteger: nv2 is 0_;
+    var bigInteger: nv3 is 0_;
+  begin
+    if n = 0 then
+      result := 0_;
+    else
+      bit := 1;
+      while bit <= n div 2 do
+        bit *:= 2;
+      end while;
+      bit := bit div 2;  (* skip the leading bit *)
+      while bit > 0 do
+        calc := (v2 * v2) mod modulus;
+        nv1 := (v1 * v1 + calc) mod modulus;
+        nv2 := ((v1 + v3) * v2) mod modulus;
+        nv3 := (calc + v3 * v3) mod modulus;
+        v1 := nv1;
+        v2 := nv2;
+        v3 := nv3;
+        if (n div bit) mod 2 <> 0 then
+          nv1 := (v1 + v2) mod modulus;
+          nv2 := v1 mod modulus;
+          nv3 := v2 mod modulus;
+          v1 := nv1;
+          v2 := nv2;
+          v3 := nv3;
+        end if;
+        bit := bit div 2;
+      end while;
+      result := v2 mod modulus;
+    end if;
+  end func;
+
+const func bigInteger: F (in integer: n, in integer: x,
+                          in bigInteger: modulus) is func
+  result
+    var bigInteger: answer is 0_;
+  local
+    var integer: den is 0;
+    var bigInteger: m is 0_;
+    var bigInteger: fn is 0_;
+    var bigInteger: fn1 is 0_;
+    var bigInteger: num is 0_;
+  begin
+    if x = 0 then
+      answer := 0_;
+    else
+      den := x * x + x - 1;
+      m := modulus * bigInteger(den);
+      fn := fibMod(n, m);
+      fn1 := fibMod(n + 1, m);
+      num := (fn * powModBig(bigInteger(x), n + 2, m) +
+              fn1 * powModBig(bigInteger(x), n + 1, m) -
+              bigInteger(x)) mod m;
+      answer := num div bigInteger(den);
+    end if;
+  end func;
+
+const func bigInteger: compute (in integer: n, in integer: limit,
+                                in bigInteger: modulus) is func
+  result
+    var bigInteger: total is 0_;
+  local
+    var integer: x is 0;
+  begin
+    for x range 0 to limit do
+      total := (total + F(n, x, modulus)) mod modulus;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var bigInteger: mod is 1_;
+    var integer: i is 1;
+  begin
+    for i range 1 to 15 do
+      mod *:= bigInteger(i);
+    end for;
+    check(F(7, 11, 1000000000000_) = 268357683_, "F(7, 11, 10^12)");
+    check(str(compute(1000000000000000, 100, mod)) = "252541322550",
+          "problem 435");
+    finishTests("problem_435");
+  end func;

@@ -1,0 +1,177 @@
+(********************************************************************)
+(*  Seventeen Points                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_794      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+(* On step n the points x1..xn (sorted) must satisfy: the k-th smallest
+   point lies in [k/n, (k+1)/n).  Hence the procedure is determined by
+   the insertion position of each new point in the sorted order.  For a
+   fixed history, each point's feasible interval is the intersection of
+   the half open intervals imposed at every later step; the minimal sum
+   is obtained by taking every point at the maximum of its lower bounds.
+   A depth first search over all feasible histories finds F(17).       *)
+
+var array integer: scale is 0 times 0;
+var integer: denom is 1;
+var integer: bestScaled is -1;
+var boolean: existsMax is FALSE;
+var integer: maxNGlobal is 0;
+var integer: targetN is 0;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    res := x;
+  end func;
+
+const proc: rec (in integer: n, in array integer: order, in array integer: lowB,
+                 in array integer: uppB, in integer: sumL) is func
+  local
+    var integer: m is 0;
+    var integer: sc is 0;
+    var integer: insertPos is 0;
+    var array integer: newOrder is 0 times 0;
+    var array integer: newL is 0 times 0;
+    var array integer: newU is 0 times 0;
+    var integer: newSum is 0;
+    var boolean: feasible is TRUE;
+    var integer: k is 0;
+    var integer: pid is 0;
+    var integer: lb is 0;
+    var integer: ub is 0;
+    var integer: j is 0;
+  begin
+    if n = targetN then
+      if bestScaled < 0 or sumL < bestScaled then
+        bestScaled := sumL;
+      end if;
+    end if;
+    if n = maxNGlobal then
+      existsMax := TRUE;
+    else
+      m := n + 1;
+      sc := scale[m];
+      for insertPos range 1 to m do
+        newOrder := m times 0;
+        for j range 1 to insertPos - 1 do
+          newOrder[j] := order[j];
+        end for;
+        newOrder[insertPos] := m;
+        for j range insertPos to n do
+          newOrder[j + 1] := order[j];
+        end for;
+        newL := lowB;
+        newU := uppB;
+        newSum := sumL;
+        feasible := TRUE;
+        k := 1;
+        while k <= m and feasible do
+          pid := newOrder[k];
+          lb := (k - 1) * sc;
+          ub := k * sc;
+          if lb > newL[pid] then
+            newSum +:= lb - newL[pid];
+            newL[pid] := lb;
+          end if;
+          if ub < newU[pid] then
+            newU[pid] := ub;
+          end if;
+          if newL[pid] >= newU[pid] then
+            feasible := FALSE;
+          end if;
+          incr(k);
+        end while;
+        if feasible then
+          rec(m, newOrder, newL, newU, newSum);
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: searchBestSum (in integer: maxN, in integer: target) is func
+  result
+    var integer: res is 0;
+  local
+    var array integer: lowB is 0 times 0;
+    var array integer: uppB is 0 times 0;
+    var array integer: order is 0 times 0;
+    var integer: i is 0;
+  begin
+    denom := 1;
+    for i range 1 to maxN do
+      denom := denom div gcd(denom, i) * i;
+    end for;
+    scale := maxN + 1 times 0;
+    for i range 1 to maxN do
+      scale[i] := denom div i;
+    end for;
+    lowB := maxN + 1 times 0;
+    uppB := maxN + 1 times denom;
+    order := 1 times 1;
+    bestScaled := -1;
+    existsMax := FALSE;
+    maxNGlobal := maxN;
+    targetN := target;
+    rec(1, order, lowB, uppB, 0);
+    res := bestScaled;
+  end func;
+
+(* valueScaled / denom with 12 decimal places, rounded half up. *)
+const func string: formatScaled (in integer: valueScaled) is func
+  result
+    var string: res is "";
+  local
+    var bigInteger: scaled is 0_;
+    var bigInteger: den is 1_;
+    var bigInteger: rounded is 0_;
+    var integer: intPart is 0;
+    var integer: fracPart is 0;
+    var string: fracStr is "";
+  begin
+    den := bigInteger(denom);
+    scaled := bigInteger(valueScaled) * 1000000000000_;
+    rounded := scaled div den;
+    if 2_ * (scaled mod den) >= den then
+      rounded := rounded + 1_;
+    end if;
+    intPart := integer(rounded div 1000000000000_);
+    fracPart := integer(rounded mod 1000000000000_);
+    fracStr := str(fracPart);
+    while length(fracStr) < 12 do
+      fracStr := "0" & fracStr;
+    end while;
+    res := str(intPart) & "." & fracStr;
+  end func;
+
+const proc: main is func
+  local
+    var integer: best4 is 0;
+    var integer: d4 is 0;
+    var integer: best17 is 0;
+  begin
+    best4 := searchBestSum(4, 4);
+    d4 := denom;
+    check(best4 >= 0, "F(4) exists");
+    check(best4 * 2 = 3 * d4, "F(4) = 1.5");
+    best17 := searchBestSum(18, 17);
+    check(not existsMax, "cannot place 18 points");
+    check(best17 >= 0, "F(17) exists");
+    check(formatScaled(best17) = "8.146681749623", "problem 794");
+    finishTests("problem_794");
+  end func;

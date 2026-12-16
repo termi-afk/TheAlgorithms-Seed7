@@ -1,0 +1,212 @@
+(********************************************************************)
+(*  Repeated Permutation                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_483      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "test.s7i";
+
+const func integer: intGcd (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    result := x;
+  end func;
+
+const func integer: intLcm (in integer: a, in integer: b) is func
+  result
+    var integer: result is 0;
+  begin
+    result := (a div intGcd(a, b)) * b;
+  end func;
+
+const func integer: mapFind (in array integer: keys, in integer: keyVal) is func
+  result
+    var integer: found is 0;
+  local
+    var integer: i is 1;
+  begin
+    while found = 0 and i <= length(keys) do
+      if keys[i] = keyVal then
+        found := i;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: mapAdd (inout array integer: keys, inout array float: vals,
+                    in integer: keyVal, in float: addVal) is func
+  local
+    var integer: pos is 0;
+  begin
+    pos := mapFind(keys, keyVal);
+    if pos = 0 then
+      keys &:= keyVal;
+      vals &:= addVal;
+    else
+      vals[pos] +:= addVal;
+    end if;
+  end func;
+
+const func string: formatSci10 (in float: x) is func
+  result
+    var string: formatted is "";
+  local
+    var string: s is "";
+    var string: mant is "";
+    var string: expPart is "";
+    var integer: pos is 0;
+    var integer: e is 0;
+  begin
+    s := x sci 9;
+    pos := length(s);
+    while pos >= 1 and s[pos] <> 'e' do
+      decr(pos);
+    end while;
+    mant := s[1 .. pos - 1];
+    expPart := s[pos + 1 ..];
+    e := integer(expPart);
+    formatted := mant & "e" & str(e);
+  end func;
+
+const func float: expectedOrder (in integer: n) is func
+  result
+    var float: answer is 0.0;
+  local
+    var array integer: lpf is 0 times 0;
+    var array integer: primes is 0 times 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var array array integer: byLpf is 0 times (0 times 0);
+    var integer: c is 0;
+    var array array integer: dpKeys is 0 times (0 times 0);
+    var array array float: dpVals is 0 times (0 times 0.0);
+    var float: fixedWeight is 1.0;
+    var integer: used is 0;
+    var array array integer: newKeys is 0 times (0 times 0);
+    var array array float: newVals is 0 times (0 times 0.0);
+    var array float: factors is 0 times 0.0;
+    var float: term is 1.0;
+    var integer: pIdx is 0;
+    var integer: cIdx is 0;
+    var integer: mIdx is 0;
+    var integer: kIdx is 0;
+    var integer: maxM is 0;
+    var integer: L0 is 0;
+    var float: v0 is 0.0;
+    var integer: L1 is 0;
+    var integer: used1 is 0;
+    var float: p2 is 0.0;
+    var array integer: compKeys is 0 times 0;
+    var array float: compVals is 0 times 0.0;
+    var integer: l is 0;
+    var float: curVal is 0.0;
+  begin
+    lpf := (n + 1) times 0;
+    for p range 2 to n do
+      if lpf[p] = 0 then
+        primes &:= p;
+        for m range p to n step p do
+          lpf[m] := p;
+        end for;
+      end if;
+    end for;
+
+    byLpf := (n + 1) times (0 times 0);
+    for c range 2 to n do
+      byLpf[lpf[c]] &:= c;
+    end for;
+
+    dpKeys := (n + 1) times (0 times 0);
+    dpVals := (n + 1) times (0 times 0.0);
+    dpKeys[1] &:= 1;
+    dpVals[1] &:= 1.0;
+    fixedWeight := 1.0;
+    for used range 1 to n do
+      fixedWeight := fixedWeight / flt(used);
+      dpKeys[used + 1] &:= 1;
+      dpVals[used + 1] &:= fixedWeight;
+    end for;
+
+    for pIdx range length(primes) downto 1 do
+      p := primes[pIdx];
+      for cIdx range 1 to length(byLpf[p]) do
+        c := byLpf[p][cIdx];
+        newKeys := dpKeys;
+        newVals := dpVals;
+
+        factors := 0 times 0.0;
+        term := 1.0;
+        for m range 1 to n div c do
+          term := term / flt(c * m);
+          factors &:= term;
+        end for;
+
+        for used range 0 to n - c do
+          if length(dpKeys[used + 1]) > 0 then
+            maxM := (n - used) div c;
+            for kIdx range 1 to length(dpKeys[used + 1]) do
+              L0 := dpKeys[used + 1][kIdx];
+              v0 := dpVals[used + 1][kIdx];
+              L1 := intLcm(L0, c);
+              used1 := used;
+              for mIdx range 1 to maxM do
+                used1 := used1 + c;
+                mapAdd(newKeys[used1 + 1], newVals[used1 + 1],
+                       L1, v0 * factors[mIdx]);
+              end for;
+            end for;
+          end if;
+        end for;
+
+        dpKeys := newKeys;
+        dpVals := newVals;
+      end for;
+
+      p2 := flt(p) * flt(p);
+      for used range 0 to n do
+        if length(dpKeys[used + 1]) > 0 then
+          compKeys := 0 times 0;
+          compVals := 0 times 0.0;
+          for kIdx range 1 to length(dpKeys[used + 1]) do
+            l := dpKeys[used + 1][kIdx];
+            curVal := dpVals[used + 1][kIdx];
+            while l mod p = 0 do
+              l := l div p;
+              curVal := curVal * p2;
+            end while;
+            mapAdd(compKeys, compVals, l, curVal);
+          end for;
+          dpKeys[used + 1] := compKeys;
+          dpVals[used + 1] := compVals;
+        end if;
+      end for;
+    end for;
+
+    answer := 0.0;
+    for kIdx range 1 to length(dpKeys[n + 1]) do
+      l := dpKeys[n + 1][kIdx];
+      answer +:= flt(l) * flt(l) * dpVals[n + 1][kIdx];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(formatSci10(expectedOrder(3)) = "5.166666667e0", "example n=3");
+    check(formatSci10(expectedOrder(5)) = "1.734166667e1", "example n=5");
+    check(formatSci10(expectedOrder(20)) = "5.106136147e3", "example n=20");
+    check(formatSci10(expectedOrder(350)) = "4.993401567e22", "problem 483");
+    finishTests("problem_483");
+  end func;

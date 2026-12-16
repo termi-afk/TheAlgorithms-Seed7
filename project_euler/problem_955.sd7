@@ -1,0 +1,303 @@
+(********************************************************************)
+(*  Finding Triangles                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_955      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(* ------------------------------------------------------------------ *)
+(* 64 bit modular arithmetic helpers (values stay below about 10^13)  *)
+(* ------------------------------------------------------------------ *)
+
+const func integer: intGcd (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      g := y;
+      y := x mod y;
+      x := g;
+    end while;
+    g := x;
+  end func;
+
+const func integer: mulMod (in integer: a, in integer: b, in integer: n) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a mod n;
+    y := b mod n;
+    r := 0;
+    while y > 0 do
+      if odd(y) then
+        r := (r + x) mod n;
+      end if;
+      x := (2 * x) mod n;
+      y := y div 2;
+    end while;
+  end func;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: r is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := base mod modulus;
+    y := exponent;
+    r := 1 mod modulus;
+    while y > 0 do
+      if odd(y) then
+        r := mulMod(r, x, modulus);
+      end if;
+      x := mulMod(x, x, modulus);
+      y := y div 2;
+    end while;
+  end func;
+
+const func boolean: isPrime (in integer: n) is func
+  result
+    var boolean: prime is FALSE;
+  local
+    var array integer: smallPrimes is [](2, 3, 5, 7, 11, 13, 17, 19, 23, 29);
+    var array integer: bases is
+        [](2, 325, 9375, 28178, 450775, 9780504, 1795265022);
+    var integer: p is 0;
+    var integer: d is 0;
+    var integer: s is 0;
+    var integer: a is 0;
+    var integer: x is 0;
+    var boolean: composite is FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if n >= 2 then
+      prime := TRUE;
+      for i range 1 to length(smallPrimes) do
+        p := smallPrimes[i];
+        if n mod p = 0 then
+          prime := n = p;
+        end if;
+      end for;
+      if prime and n > 29 then
+        d := n - 1;
+        s := 0;
+        while not odd(d) do
+          incr(s);
+          d := d div 2;
+        end while;
+        for i range 1 to length(bases) do
+          a := bases[i];
+          if a mod n <> 0 then
+            x := powMod(a, d, n);
+            if x <> 1 and x <> n - 1 then
+              composite := TRUE;
+              for j range 1 to s - 1 do
+                x := mulMod(x, x, n);
+                if x = n - 1 then
+                  composite := FALSE;
+                end if;
+              end for;
+              if composite then
+                prime := FALSE;
+              end if;
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+var integer: rhoSeed is 12345;
+
+const func integer: nextRandom (in integer: bound) is func
+  result
+    var integer: r is 0;
+  begin
+    rhoSeed := (rhoSeed * 1103515245 + 12345) mod 2147483648;
+    r := rhoSeed mod bound;
+  end func;
+
+const func integer: pollardsRho (in integer: n) is func
+  result
+    var integer: divisor is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: c is 0;
+    var integer: d is 0;
+    var boolean: found is FALSE;
+  begin
+    if n mod 2 = 0 then
+      divisor := 2;
+    elsif n mod 3 = 0 then
+      divisor := 3;
+    else
+      while not found do
+        x := 2 + nextRandom(n - 3);
+        y := x;
+        c := 1 + nextRandom(n - 2);
+        d := 1;
+        while d = 1 do
+          x := (mulMod(x, x, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          y := (mulMod(y, y, n) + c) mod n;
+          d := intGcd(abs(x - y), n);
+        end while;
+        if d <> n then
+          divisor := d;
+          found := TRUE;
+        end if;
+      end while;
+    end if;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Factorization of 64 bit numbers into prime power lists             *)
+(* ------------------------------------------------------------------ *)
+
+var array integer: factorPrimes is 0 times 0;
+var array integer: factorExps is 0 times 0;
+
+const proc: addFactor (in integer: p, in integer: e) is func
+  local
+    var integer: i is 1;
+    var boolean: found is FALSE;
+  begin
+    i := 1;
+    while i <= length(factorPrimes) and not found do
+      if factorPrimes[i] = p then
+        factorExps[i] +:= e;
+        found := TRUE;
+      end if;
+      incr(i);
+    end while;
+    if not found then
+      factorPrimes &:= p;
+      factorExps &:= e;
+    end if;
+  end func;
+
+const proc: factorRec (in integer: n) is func
+  local
+    var integer: d is 0;
+  begin
+    if n > 1 then
+      if isPrime(n) then
+        addFactor(n, 1);
+      else
+        d := pollardsRho(n);
+        factorRec(d);
+        factorRec(n div d);
+      end if;
+    end if;
+  end func;
+
+(* ------------------------------------------------------------------ *)
+(* Divisors of 2 * a as big integers, and the next triangle jump      *)
+(* ------------------------------------------------------------------ *)
+
+var array bigInteger: divisors is 0 times 0_;
+
+const proc: appendDivisors (in integer: idx, in bigInteger: current) is func
+  local
+    var bigInteger: value is 0_;
+    var integer: e is 0;
+  begin
+    if idx > length(factorPrimes) then
+      divisors &:= current;
+    else
+      value := current;
+      for e range 0 to factorExps[idx] do
+        appendDivisors(idx + 1, value);
+        value := value * bigInteger(factorPrimes[idx]);
+      end for;
+    end if;
+  end func;
+
+(* Returns the new triangular value and the number of sequence steps. *)
+const func bigInteger: nextTriangleJump (in bigInteger: aTri,
+                                         inout bigInteger: stepK) is func
+  result
+    var bigInteger: newA is 0_;
+  local
+    var bigInteger: doubled is 0_;
+    var bigInteger: root is 0_;
+    var bigInteger: x is 0_;
+    var bigInteger: y is 0_;
+    var bigInteger: diff is 0_;
+    var bigInteger: minK is 0_;
+    var boolean: haveK is FALSE;
+    var integer: i is 0;
+    var integer: t is 0;
+  begin
+    doubled := 2_ * aTri;
+    root := doubled;
+    root := sqrt(root);
+    t := integer(root);
+    factorPrimes := 0 times 0;
+    factorExps := 0 times 0;
+    factorRec(t);
+    factorRec(t + 1);
+    divisors := 0 times 0_;
+    appendDivisors(1, 1_);
+    for i range 1 to length(divisors) do
+      x := divisors[i];
+      y := doubled div x;
+      diff := x - y;
+      if diff > 1_ and odd(diff) then
+        if not haveK or (diff - 1_) div 2_ < minK then
+          minK := (diff - 1_) div 2_;
+          haveK := TRUE;
+        end if;
+      end if;
+    end for;
+    stepK := minK;
+    newA := aTri + minK * (minK + 1_) div 2_;
+  end func;
+
+(* Index of the kth triangle number in the sequence; endA gets its value. *)
+const func bigInteger: indexOfKthTriangular (in integer: kth,
+                                             inout bigInteger: endA) is func
+  result
+    var bigInteger: index is 0_;
+  local
+    var bigInteger: a is 3_;
+    var bigInteger: stepK is 0_;
+    var integer: i is 0;
+  begin
+    index := 0_;
+    a := 3_;
+    if kth > 1 then
+      for i range 2 to kth do
+        a := nextTriangleJump(a, stepK);
+        index := index + stepK;
+      end for;
+    end if;
+    endA := a;
+  end func;
+
+const proc: main is func
+  local
+    var bigInteger: index is 0_;
+    var bigInteger: value is 0_;
+  begin
+    index := indexOfKthTriangular(10, value);
+    check(index = 2964_, "10th triangle index");
+    check(value = 1439056_, "10th triangle value");
+    index := indexOfKthTriangular(70, value);
+    check(index = 6795261671274_, "problem 955");
+    finishTests("problem_955");
+  end func;

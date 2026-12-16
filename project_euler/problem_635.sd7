@@ -1,0 +1,187 @@
+(********************************************************************)
+(*  Subset Sums                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_635      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000009;
+const integer: INV2 is 500000005;
+const integer: K9 is 500000009;
+const integer: BLOCK is 262144;
+
+const func integer: modPow (in integer: base, in integer: exponent) is func
+  result
+    var integer: power is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        power := (power * b) mod MOD;
+      end if;
+      b := (b * b) mod MOD;
+      e := e div 2;
+    end while;
+  end func;
+
+(* Replace values[1..n] by their modular inverses (batch inversion). *)
+const proc: batchInvert (inout array integer: values) is func
+  local
+    var array integer: pref is 0 times 0;
+    var integer: n is 0;
+    var integer: i is 0;
+    var integer: acc is 0;
+    var integer: v is 0;
+  begin
+    n := length(values);
+    if n > 0 then
+      pref := n times 1;
+      acc := 1;
+      for i range 1 to n do
+        pref[i] := acc;
+        acc := (acc * values[i]) mod MOD;
+      end for;
+      acc := modPow(acc, MOD - 2);
+      for i range n downto 1 do
+        v := values[i];
+        values[i] := (pref[i] * acc) mod MOD;
+        acc := (acc * v) mod MOD;
+      end for;
+    end if;
+  end func;
+
+(* Odd-only sieve: isPrime[x] tells whether 2*x-1 is prime, 1 <= x <= limit div 2 + 1. *)
+const func array boolean: sieveOdd (in integer: limit) is func
+  result
+    var array boolean: isPrime is (limit div 2 + 1) times TRUE;
+  local
+    var integer: p is 3;
+    var integer: mult is 0;
+  begin
+    isPrime[1] := FALSE;
+    while p * p <= limit do
+      if isPrime[p div 2 + 1] then
+        mult := (p * p) div 2;
+        while mult <= limit div 2 do
+          isPrime[mult + 1] := FALSE;
+          mult +:= p;
+        end while;
+      end if;
+      p +:= 2;
+    end while;
+  end func;
+
+const proc: computeS2S3 (in integer: l, inout integer: s2, inout integer: s3) is func
+  local
+    var array boolean: isPrime is 0 times FALSE;
+    var integer: maxI is 0;
+    var integer: i0 is 0;
+    var integer: cnt is 0;
+    var integer: j is 0;
+    var integer: i is 0;
+    var integer: invp is 0;
+    var integer: invh is 0;
+    var integer: invn2 is 0;
+    var integer: cVal is 2;
+    var integer: dVal is 3;
+    var integer: a1 is 3;
+    var integer: a3 is 5;
+    var integer: t1 is 2;
+    var integer: t2 is 5;
+    var integer: t3 is 7;
+    var integer: t4 is 4;
+    var array integer: halfInv is 0 times 0;
+    var array integer: oddInv is 0 times 0;
+    var array integer: a1Inv is 0 times 0;
+    var array integer: a3Inv is 0 times 0;
+  begin
+    s2 := 0;
+    s3 := 0;
+    if l >= 2 then
+      isPrime := sieveOdd(l);
+      s2 := 2;
+      s3 := 6;
+      maxI := (l - 1) div 2;
+      i0 := 0;
+      while i0 <= maxI do
+        cnt := BLOCK;
+        if maxI + 1 - i0 < cnt then
+          cnt := maxI + 1 - i0;
+        end if;
+        halfInv := cnt times 0;
+        for j range 1 to cnt do
+          halfInv[j] := i0 + j;
+        end for;
+        batchInvert(halfInv);
+        oddInv := (cnt + 1) times 0;
+        for j range 1 to cnt + 1 do
+          oddInv[j] := 2 * (i0 + j - 1) + 1;
+        end for;
+        batchInvert(oddInv);
+        a1Inv := cnt times 0;
+        for j range 1 to cnt do
+          a1Inv[j] := 4 * (i0 + j) - 1;
+        end for;
+        batchInvert(a1Inv);
+        a3Inv := cnt times 0;
+        for j range 1 to cnt do
+          a3Inv[j] := 4 * (i0 + j) + 1;
+        end for;
+        batchInvert(a3Inv);
+        for j range 1 to cnt do
+          i := i0 + j - 1;
+          if i >= 1 and isPrime[i + 1] then
+            invp := oddInv[j];
+            s2 := (s2 + (cVal + 4 * i) * invp) mod MOD;
+            s3 := (s3 + (dVal + 6 * i) * invp) mod MOD;
+          end if;
+          invh := halfInv[j];
+          invn2 := oddInv[j + 1];
+          cVal := (cVal * a1) mod MOD;
+          cVal := (cVal * a3) mod MOD;
+          cVal := (cVal * invh) mod MOD;
+          cVal := (cVal * invn2) mod MOD;
+          cVal := (cVal * 2) mod MOD;
+          dVal := (dVal * K9) mod MOD;
+          dVal := (dVal * t1) mod MOD;
+          dVal := (dVal * t2) mod MOD;
+          dVal := (dVal * t3) mod MOD;
+          dVal := (dVal * t4) mod MOD;
+          dVal := (dVal * invh) mod MOD;
+          dVal := (dVal * invn2) mod MOD;
+          dVal := (dVal * a1Inv[j]) mod MOD;
+          dVal := (dVal * a3Inv[j]) mod MOD;
+          a1 +:= 4;
+          a3 +:= 4;
+          t1 +:= 3;
+          t2 +:= 6;
+          t3 +:= 6;
+          t4 +:= 3;
+        end for;
+        i0 +:= cnt;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  local
+    var integer: s2 is 0;
+    var integer: s3 is 0;
+    var integer: answer is 0;
+  begin
+    check((9 * INV2) mod MOD = K9, "9/2 constant");
+    computeS2S3(10, s2, s3);
+    check(s2 = 554, "S_2(10) = 554");
+    computeS2S3(100, s2, s3);
+    check(s2 = 100433628, "S_2(100)");
+    check(s3 = 855618282, "S_3(100)");
+    computeS2S3(100000000, s2, s3);
+    answer := (s2 + s3) mod MOD;
+    check(answer = 689294705, "problem 635");
+    finishTests("problem_635");
+  end func;

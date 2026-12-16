@@ -1,0 +1,259 @@
+(********************************************************************)
+(*  Clock Sequence II                                               *)
+(*                                                                  *)
+(*  A clock sequence is a periodic sequence of positive integers    *)
+(*  that can be cut into contiguous segments whose n-th segment      *)
+(*  sums to n.  C(N) counts the clock sequences of period at most N. *)
+(*                                                                  *)
+(*  For a modulus m let k(m) be the number of distinct triangular    *)
+(*  residues modulo m.  Clearly k is multiplicative, so all m with   *)
+(*  k(m) <= N are enumerated as products of prime powers.  B[p]      *)
+(*  counts sequences of period dividing p and A[p] those of minimal  *)
+(*  period p (Moebius inversion).  Finally C is the prefix sum of A. *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1111211113;
+const integer: N is 10000;
+
+const func array integer: sievePrimes (in integer: limit) is func
+  result
+    var array integer: primes is 0 times 0;
+  local
+    var array boolean: comp is 0 times FALSE;
+    var integer: i is 2;
+    var integer: j is 0;
+  begin
+    comp := (limit + 1) times FALSE;
+    while i * i <= limit do
+      if not comp[i + 1] then
+        j := i * i;
+        while j <= limit do
+          comp[j + 1] := TRUE;
+          j +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    for i range 2 to limit do
+      if not comp[i + 1] then
+        primes &:= i;
+      end if;
+    end for;
+  end func;
+
+var array integer: allM is 0 times 0;
+var array integer: allK is 0 times 0;
+var array integer: allMOpt is 0 times 0;
+
+const proc: dfsModuli (in integer: startIdx, in integer: mCur, in integer: kCur,
+                       in array integer: primes,
+                       in array integer: optStart,
+                       in array integer: optCount,
+                       in array integer: optK) is func
+  local
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: minKFactor is 0;
+    var integer: oi is 0;
+    var integer: kNew is 0;
+    var boolean: stopOuter is FALSE;
+    var boolean: stopInner is FALSE;
+  begin
+    allM &:= mCur;
+    allK &:= kCur;
+    j := startIdx;
+    while j <= length(primes) and not stopOuter do
+      p := primes[j];
+      if p = 2 then
+        minKFactor := 2;
+      else
+        minKFactor := (p + 1) div 2;
+      end if;
+      if kCur * minKFactor > N then
+        stopOuter := TRUE;
+      else
+        oi := optStart[j];
+        stopInner := FALSE;
+        while oi < optStart[j] + optCount[j] and not stopInner do
+          kNew := kCur * optK[oi];
+          if kNew > N then
+            stopInner := TRUE;
+          else
+            dfsModuli(j + 1, mCur * allMOpt[oi], kNew, primes, optStart, optCount, optK);
+          end if;
+          incr(oi);
+        end while;
+      end if;
+      incr(j);
+    end while;
+  end func;
+
+const proc: generateModuli (in integer: maxK,
+                            in array integer: primes) is func
+  local
+    var array integer: optStart is 0 times 0;
+    var array integer: optCount is 0 times 0;
+    var array integer: optK is 0 times 0;
+    var integer: j is 1;
+    var integer: p is 0;
+    var integer: mVal is 0;
+    var integer: kVal is 0;
+    var integer: e is 0;
+    var integer: count is 0;
+  begin
+    allMOpt := 0 times 0;
+    optK := 0 times 0;
+    optStart := (length(primes) + 1) times 0;
+    optCount := (length(primes) + 1) times 0;
+    for j range 1 to length(primes) do
+      p := primes[j];
+      optStart[j] := length(optK) + 1;
+      count := 0;
+      if p = 2 then
+        mVal := 2;
+        kVal := 2;
+      else
+        mVal := p;
+        kVal := (p + 1) div 2;
+        e := 1;
+      end if;
+      while kVal <= maxK do
+        allMOpt &:= mVal;
+        optK &:= kVal;
+        incr(count);
+        if p = 2 then
+          mVal *:= 2;
+          kVal *:= 2;
+        else
+          incr(e);
+          mVal *:= p;
+          if e mod 2 = 0 then
+            kVal := p * kVal - (p - 1);
+          else
+            kVal := p * kVal - (p - 1) div 2;
+          end if;
+        end if;
+      end while;
+      optCount[j] := count;
+    end for;
+    dfsModuli(1, 1, 1, primes, optStart, optCount, optK);
+  end func;
+
+const proc: main is func
+  local
+    var array integer: primes is 0 times 0;
+    var array integer: bArr is (N + 1) times 0;
+    var array integer: inv is (N + 1) times 0;
+    var array integer: mu is (N + 1) times 1;
+    var array integer: aArr is (N + 1) times 0;
+    var array integer: cArr is (N + 1) times 0;
+    var integer: i is 2;
+    var integer: j is 0;
+    var integer: pairIdx is 1;
+    var integer: mVal is 0;
+    var integer: kVal is 0;
+    var integer: nVal is 0;
+    var integer: rmax is 0;
+    var integer: r is 0;
+    var integer: c is 1;
+    var integer: v is 0;
+    var integer: idx is 0;
+    var integer: d is 0;
+    var integer: md is 0;
+    var integer: q is 0;
+    var integer: s is 0;
+    var integer: p is 0;
+  begin
+    primes := sievePrimes(2 * N);
+    generateModuli(N, primes);
+
+    inv[1] := 0;
+    inv[1 + 1] := 1;
+    for i range 2 to N do
+      inv[i + 1] := (MOD - (MOD div i) * inv[MOD mod i + 1] mod MOD) mod MOD;
+    end for;
+
+    for pairIdx range 1 to length(allM) do
+      mVal := allM[pairIdx];
+      kVal := allK[pairIdx];
+      if kVal <= N then
+        nVal := mVal - kVal;
+        if nVal >= 0 then
+          rmax := N - kVal;
+          if nVal < rmax then
+            rmax := nVal;
+          end if;
+          v := bArr[kVal + 1] + 1;
+          if v >= MOD then
+            v -:= MOD;
+          end if;
+          bArr[kVal + 1] := v;
+          c := 1;
+          for r range 1 to rmax do
+            c := (c * ((nVal - r + 1) mod MOD)) mod MOD;
+            c := (c * inv[r + 1]) mod MOD;
+            idx := kVal + r + 1;
+            v := bArr[idx] + c;
+            if v >= MOD then
+              v -:= MOD;
+            end if;
+            bArr[idx] := v;
+          end for;
+        end if;
+      end if;
+    end for;
+
+    mu[1] := 0;
+    for j range 1 to length(primes) do
+      p := primes[j];
+      if p <= N then
+        i := p;
+        while i <= N do
+          mu[i + 1] := -mu[i + 1];
+          i +:= p;
+        end while;
+        i := p * p;
+        while i <= N do
+          mu[i + 1] := 0;
+          i +:= p * p;
+        end while;
+      end if;
+    end for;
+
+    for d range 1 to N do
+      md := mu[d + 1];
+      if md <> 0 then
+        for q range 1 to N div d do
+          idx := d * q + 1;
+          if md = 1 then
+            v := aArr[idx] + bArr[q + 1];
+            if v >= MOD then
+              v -:= MOD;
+            end if;
+            aArr[idx] := v;
+          else
+            v := aArr[idx] - bArr[q + 1];
+            if v < 0 then
+              v +:= MOD;
+            end if;
+            aArr[idx] := v;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    s := 0;
+    for i range 1 to N do
+      s := (s + aArr[i + 1]) mod MOD;
+      cArr[i + 1] := s;
+    end for;
+
+    check(cArr[3 + 1] = 3, "C(3) = 3");
+    check(cArr[4 + 1] = 7, "C(4) = 7");
+    check(cArr[10 + 1] = 561, "C(10) = 561");
+    check(cArr[N + 1] = 451822602, "problem 908");
+    finishTests("problem_908");
+  end func;

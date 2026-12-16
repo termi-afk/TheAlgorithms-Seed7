@@ -1,0 +1,155 @@
+(********************************************************************)
+(*  Balanced integer                                               *)
+(*  Count balanced positive integers with at most 100 digits       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 1000000007;
+const integer: ALPHABET_SIZE is 10;
+const integer: MAX_SIDE is 10;
+const integer: MAX_DIGITS is MAX_SIDE * MAX_SIDE;
+
+var array integer: gFactorials is 0 times 0;
+var array integer: gShape is 0 times 0;
+var integer: gMaxDigits is 0;
+var integer: gBalancedAll is 0;
+var integer: gBalancedEndingNine is 0;
+
+const func integer: powMod (in integer: baseArg, in integer: exponentArg,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: base is 0;
+    var integer: exponent is 0;
+  begin
+    base := baseArg mod modulus;
+    exponent := exponentArg;
+    while exponent > 0 do
+      if exponent mod 2 = 1 then
+        value := value * base mod modulus;
+      end if;
+      base := base * base mod modulus;
+      exponent := exponent div 2;
+    end while;
+  end func;
+
+const func integer: shapeWeight is func
+  result
+    var integer: weight is 0;
+  local
+    var array integer: columnHeights is 0 times 0;
+    var integer: size is 0;
+    var integer: height is 0;
+    var integer: width is 0;
+    var integer: rowIndex is 0;
+    var integer: colIndex is 0;
+    var integer: rowLength is 0;
+    var integer: hook is 0;
+    var integer: contentFactor is 0;
+    var integer: numerator is 1;
+    var integer: denominator is 1;
+    var integer: col is 0;
+    var integer: row is 0;
+  begin
+    height := length(gShape);
+    width := gShape[1];
+    columnHeights := width times 0;
+    for col range 1 to width do
+      for row range 1 to height do
+        if gShape[row] >= col then
+          incr(columnHeights[col]);
+        end if;
+      end for;
+    end for;
+
+    size := 0;
+    for row range 1 to height do
+      size +:= gShape[row];
+    end for;
+    numerator := gFactorials[size + 1];
+    denominator := 1;
+    for rowIndex range 1 to height do
+      rowLength := gShape[rowIndex];
+      for colIndex range 1 to rowLength do
+        hook := rowLength - colIndex + columnHeights[colIndex]
+            - rowIndex + 1;
+        contentFactor := ALPHABET_SIZE + colIndex - rowIndex;
+        numerator := numerator * contentFactor mod MODULUS;
+        denominator := denominator * hook mod MODULUS;
+        denominator := denominator * hook mod MODULUS;
+      end for;
+    end for;
+    weight := numerator * powMod(denominator, MODULUS - 2, MODULUS) mod MODULUS;
+  end func;
+
+const proc: processShape is func
+  local
+    var integer: size is 0;
+    var integer: width is 0;
+    var integer: height is 0;
+    var integer: weight is 0;
+    var integer: row is 0;
+  begin
+    size := 0;
+    for row range 1 to length(gShape) do
+      size +:= gShape[row];
+    end for;
+    width := gShape[1];
+    height := length(gShape);
+    weight := shapeWeight;
+    if size <= gMaxDigits and width = height then
+      gBalancedAll := (gBalancedAll + weight) mod MODULUS;
+    end if;
+    if size + 1 <= gMaxDigits and height = width + 1 then
+      gBalancedEndingNine := (gBalancedEndingNine + weight) mod MODULUS;
+    end if;
+  end func;
+
+const proc: genPartitions (in integer: limit, in integer: remainingLen) is func
+  local
+    var integer: part is 0;
+  begin
+    if length(gShape) > 0 then
+      processShape;
+    end if;
+    if remainingLen > 0 then
+      for part range limit downto 1 do
+        gShape &:= part;
+        genPartitions(part, remainingLen - 1);
+        gShape := gShape[1 .. length(gShape) - 1];
+      end for;
+    end if;
+  end func;
+
+const func integer: countBalancedPositive (in integer: maxDigits) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: index is 0;
+  begin
+    gFactorials := (MAX_DIGITS + 1) times 1;
+    for index range 1 to MAX_DIGITS do
+      gFactorials[index + 1] := gFactorials[index] * index mod MODULUS;
+    end for;
+    gShape := 0 times 0;
+    gMaxDigits := maxDigits;
+    gBalancedAll := 0;
+    if maxDigits >= 1 then
+      gBalancedEndingNine := 1;
+    else
+      gBalancedEndingNine := 0;
+    end if;
+    genPartitions(MAX_SIDE, MAX_SIDE);
+    answer := ((gBalancedAll - gBalancedEndingNine) mod MODULUS + MODULUS)
+        mod MODULUS;
+  end func;
+
+const proc: main is func
+  begin
+    check(countBalancedPositive(4) = 2274, "balanced positive 4");
+    check(countBalancedPositive(MAX_DIGITS) = 452448508, "problem 1004");
+    finishTests("problem_1004");
+  end func;

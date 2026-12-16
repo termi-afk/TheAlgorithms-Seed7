@@ -1,0 +1,133 @@
+(********************************************************************)
+(*  Roman Numerals II                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_610      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "bigrat.s7i";
+  include "test.s7i";
+
+const array integer: ROMAN_VALUES is [] (1000, 900, 500, 400, 100, 90,
+                                         50, 40, 10, 9, 5, 4, 1);
+const array string: ROMAN_TOKENS is [] ("M", "CM", "D", "CD", "C", "XC",
+                                        "L", "XL", "X", "IX", "V", "IV", "I");
+const string: LETTERS is "IVXLCDM";
+
+var array string: gRomans is 0 times "";
+var array integer: gRomanVals is 0 times 0;
+var array integer: gRomanLens is 0 times 0;
+var array bigRational: gExpect is 0 times bigRational.value;
+var bigRational: gAnswer is bigRational.value;
+
+const func string: toMinRoman (in integer: n) is func
+  result
+    var string: roman is "";
+  local
+    var integer: rest is 0;
+    var integer: i is 1;
+  begin
+    rest := n;
+    for i range 1 to length(ROMAN_VALUES) do
+      while rest >= ROMAN_VALUES[i] do
+        roman &:= ROMAN_TOKENS[i];
+        rest -:= ROMAN_VALUES[i];
+      end while;
+    end for;
+  end func;
+
+const func integer: romanIndex (in string: r) is func
+  result
+    var integer: idx is 0;
+  local
+    var integer: i is 1;
+  begin
+    i := 1;
+    while idx = 0 and i <= length(gRomans) do
+      if gRomans[i] = r then
+        idx := i;
+      end if;
+      incr(i);
+    end while;
+  end func;
+
+const proc: buildRomans is func
+  local
+    var integer: n is 0;
+    var string: r is "";
+  begin
+    gRomans := 999 times "";
+    gRomanVals := 999 times 0;
+    gRomanLens := 999 times 0;
+    gExpect := 999 times bigRational.value;
+    for n range 1 to 999 do
+      r := toMinRoman(n);
+      gRomans[n] := r;
+      gRomanVals[n] := n;
+      gRomanLens[n] := length(r);
+    end for;
+  end func;
+
+const proc: computeExpected is func
+  local
+    var integer: maxLen is 0;
+    var integer: curLen is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: extCount is 0;
+    var integer: idx is 0;
+    var integer: v is 0;
+    var string: r is "";
+    var string: ext is "";
+    var bigRational: numer is bigRational.value;
+    var bigRational: denom is bigRational.value;
+    var bigRational: pStop is bigRational.value;
+    var bigRational: pLetter is bigRational.value;
+    var bigRational: sumInitial is bigRational.value;
+  begin
+    pStop := 1_ / 50_;
+    pLetter := 7_ / 50_;
+    for i range 1 to 999 do
+      if gRomanLens[i] > maxLen then
+        maxLen := gRomanLens[i];
+      end if;
+    end for;
+    for curLen range maxLen downto 1 do
+      for i range 1 to 999 do
+        if gRomanLens[i] = curLen then
+          r := gRomans[i];
+          v := gRomanVals[i];
+          extCount := 0;
+          numer := pStop * bigRational(v);
+          for j range 1 to 7 do
+            ext := r & LETTERS[j .. j];
+            idx := romanIndex(ext);
+            if idx <> 0 then
+              incr(extCount);
+              numer +:= pLetter * gExpect[idx];
+            end if;
+          end for;
+          denom := pStop + pLetter * bigRational(extCount);
+          gExpect[i] := numer / denom;
+        end if;
+      end for;
+    end for;
+    sumInitial := gExpect[romanIndex("I")] + gExpect[romanIndex("V")] +
+                  gExpect[romanIndex("X")] + gExpect[romanIndex("L")] +
+                  gExpect[romanIndex("C")] + gExpect[romanIndex("D")];
+    gAnswer := pLetter * (bigRational(1000) + sumInitial) /
+               (bigRational(1) - pLetter);
+  end func;
+
+const proc: main is func
+  local
+    var string: rendered is "";
+  begin
+    check(toMinRoman(49) = "XLIX", "49 = XLIX");
+    check(toMinRoman(1994) = "MCMXCIV", "1994 = MCMXCIV");
+    buildRomans;
+    computeExpected;
+    rendered := gAnswer digits 8;
+    check(rendered = "319.30207833", "problem 610");
+    finishTests("problem_610");
+  end func;

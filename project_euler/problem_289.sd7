@@ -1,0 +1,264 @@
+(********************************************************************)
+(*  Eulerian Cycles                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_289      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 10000000000;
+const integer: MAP_CAP is 4096;
+
+const array integer: CONNECTIONS is [] (
+  1111, 1114, 1133, 1134, 1131, 1211, 1214,
+  1221, 1222, 1224, 1231, 1232, 1233, 1234);
+
+var array integer: outStates is 20 times 0;
+var integer: outCount is 0;
+
+const func integer: repState (in integer: state) is func
+  result
+    var integer: res is 0;
+  local
+    var array integer: mapping is 16 times 0;
+    var integer: nxt is 0;
+    var integer: i is 0;
+    var integer: x is 0;
+  begin
+    if state = 0 then
+      res := 0;
+    else
+      i := 0;
+      while (state >> (4 * i)) <> 0 do
+        x := (state >> (4 * i)) mod 16;
+        if mapping[x + 1] = 0 then
+          incr(nxt);
+          mapping[x + 1] := nxt;
+        end if;
+        res := res + (mapping[x + 1] - 1) * (1 << (4 * i));
+        incr(i);
+      end while;
+    end if;
+  end func;
+
+const func integer: mergeLabel (in integer: state, in integer: src,
+                                in integer: dst, in integer: m) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: i is 1;
+    var integer: shift is 0;
+  begin
+    res := state;
+    for i range 1 to m + 4 do
+      shift := 4 * (i - 1);
+      if ((res >> shift) mod 16) = src then
+        res := res + (dst - src) * (1 << shift);
+      end if;
+    end for;
+  end func;
+
+const func integer: countLabel (in integer: state, in integer: label,
+                                in integer: m) is func
+  result
+    var integer: cnt is 0;
+  local
+    var integer: value is 0;
+    var integer: i is 1;
+  begin
+    value := state;
+    for i range 1 to m + 4 do
+      if value mod 16 = label then
+        incr(cnt);
+      end if;
+      value := value >> 4;
+    end for;
+  end func;
+
+const proc: transitions (in integer: state, in integer: x,
+                         in integer: y, in integer: n, in integer: m,
+                         in boolean: final) is func
+  local
+    var integer: newColor is 0;
+    var array integer: colors is 4 times 0;
+    var array integer: idx is 4 times 0;
+    var integer: ci is 1;
+    var integer: cval is 0;
+    var integer: kk is 0;
+    var boolean: ok is TRUE;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: src is 0;
+    var integer: dst is 0;
+    var integer: cur is 0;
+    var integer: old is 0;
+  begin
+    outCount := 0;
+    newColor := 0;
+    if x <> n and y <> m then
+      newColor := 15;
+    end if;
+    colors[1] := (state >> (4 * y)) mod 16;
+    colors[2] := (state >> (4 * (y + 1))) mod 16;
+    colors[3] := (state >> (4 * (y + 2))) mod 16;
+    colors[4] := newColor;
+
+    for ci range 1 to 14 do
+      cval := CONNECTIONS[ci];
+      idx[1] := cval div 1000 - 1;
+      idx[2] := (cval div 100) mod 10 - 1;
+      idx[3] := (cval div 10) mod 10 - 1;
+      idx[4] := cval mod 10 - 1;
+
+      kk := (state << 4) + newColor;
+      ok := TRUE;
+      for i range 1 to 4 do
+        if ok and colors[i] = 0 then
+          for j range 1 to 4 do
+            if ok and (colors[j] = 0) <> (idx[i] = idx[j]) then
+              ok := FALSE;
+            end if;
+          end for;
+        end if;
+      end for;
+
+      if ok then
+        for i range 1 to 4 do
+          if kk <> -1 and (i - 1) <> idx[i] then
+            if i = 4 then
+              src := newColor;
+            else
+              src := (kk >> (4 * (y + i))) mod 16;
+            end if;
+            dst := (kk >> (4 * (y + idx[i] + 1))) mod 16;
+            if src <> 0 then
+              if dst = 0 or src = dst then
+                kk := -1;
+              else
+                kk := mergeLabel(kk, src, dst, m);
+              end if;
+            end if;
+          end if;
+        end for;
+
+        if kk <> -1 then
+          cur := kk mod 16;
+          kk := kk >> 4;
+          old := (kk >> (4 * (y + 1))) mod 16;
+          if countLabel(kk, old, m) > 1 or old = cur or final then
+            kk := kk + (cur - old) * (1 << (4 * (y + 1)));
+            if y = m then
+              kk := kk << 4;
+            end if;
+            incr(outCount);
+            outStates[outCount] := repState(kk);
+          end if;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func integer: mapHash (in integer: mapKey) is func
+  result
+    var integer: h is 1;
+  begin
+    h := (((mapKey mod MAP_CAP) + ((mapKey div MAP_CAP) mod MAP_CAP)) mod MAP_CAP) + 1;
+  end func;
+
+const proc: mapAdd (inout array integer: keys, inout array integer: vals,
+                    in integer: mapKey, in integer: mapVal,
+                    in integer: modulo) is func
+  local
+    var integer: idx is 0;
+  begin
+    idx := mapHash(mapKey);
+    while keys[idx] <> -1 and keys[idx] <> mapKey do
+      incr(idx);
+      if idx > MAP_CAP then
+        idx := 1;
+      end if;
+    end while;
+    if keys[idx] = -1 then
+      keys[idx] := mapKey;
+      vals[idx] := mapVal mod modulo;
+    else
+      vals[idx] := (vals[idx] + mapVal) mod modulo;
+    end if;
+  end func;
+
+const func integer: mapGet (in array integer: keys,
+                            in array integer: vals,
+                            in integer: mapKey) is func
+  result
+    var integer: foundVal is 0;
+  local
+    var integer: idx is 0;
+  begin
+    idx := mapHash(mapKey);
+    while keys[idx] <> -1 and keys[idx] <> mapKey do
+      incr(idx);
+      if idx > MAP_CAP then
+        idx := 1;
+      end if;
+    end while;
+    if keys[idx] = mapKey then
+      foundVal := vals[idx];
+    else
+      foundVal := 0;
+    end if;
+  end func;
+
+const func integer: L (in integer: mIn, in integer: nIn,
+                       in integer: modulo) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: m is 0;
+    var integer: n is 0;
+    var array integer: dpKeys is MAP_CAP times -1;
+    var array integer: dpVals is MAP_CAP times 0;
+    var array integer: nextKeys is MAP_CAP times -1;
+    var array integer: nextVals is MAP_CAP times 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var boolean: final is FALSE;
+    var integer: k is 1;
+    var integer: t is 1;
+  begin
+    m := mIn;
+    n := nIn;
+    if m > n then
+      m := nIn;
+      n := mIn;
+    end if;
+    mapAdd(dpKeys, dpVals, 0, 1, modulo);
+    for x range 0 to n do
+      for y range 0 to m do
+        final := x = n and y = m;
+        for k range 1 to MAP_CAP do
+          nextKeys[k] := -1;
+          nextVals[k] := 0;
+        end for;
+        for k range 1 to MAP_CAP do
+          if dpKeys[k] <> -1 then
+            transitions(dpKeys[k], x, y, n, m, final);
+            for t range 1 to outCount do
+              mapAdd(nextKeys, nextVals, outStates[t], dpVals[k], modulo);
+            end for;
+          end if;
+        end for;
+        dpKeys := nextKeys;
+        dpVals := nextVals;
+      end for;
+    end for;
+    answer := mapGet(dpKeys, dpVals, 0) mod modulo;
+  end func;
+
+const proc: main is func
+  begin
+    check(L(1, 2, MOD) = 2, "example L(1,2)");
+    check(L(2, 2, MOD) = 37, "example L(2,2)");
+    check(L(3, 3, MOD) = 104290, "example L(3,3)");
+    check(L(6, 10, MOD) = 6567944538, "problem 289");
+    finishTests("problem_289");
+  end func;

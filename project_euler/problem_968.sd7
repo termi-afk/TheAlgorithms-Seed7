@@ -1,0 +1,423 @@
+(********************************************************************)
+(*  5D Summation                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_968      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000007;
+
+(* Rows of the exponent matrix H (15 x 5, stored row-major). *)
+const array integer: H is [] (
+    1,  1,  0,  0,  0,
+    1,  0,  1,  0,  0,
+    1,  0,  0,  1,  0,
+    1,  0,  0,  0,  1,
+    0,  1,  1,  0,  0,
+    0,  1,  0,  1,  0,
+    0,  1,  0,  0,  1,
+    0,  0,  1,  1,  0,
+    0,  0,  1,  0,  1,
+    0,  0,  0,  1,  1,
+   -1,  0,  0,  0,  0,
+    0, -1,  0,  0,  0,
+    0,  0, -1,  0,  0,
+    0,  0,  0, -1,  0,
+    0,  0,  0,  0, -1);
+
+const array integer: PRIMES is [] (2, 3, 5, 7, 11);
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := res * b mod modulus;
+      end if;
+      b := b * b mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+(* Determinant of a size x size matrix (row-major flat). *)
+const func integer: det (in array integer: mat, in integer: size) is func
+  result
+    var integer: s is 0;
+  local
+    var array integer: minor is 0 times 0;
+    var integer: j is 0;
+    var integer: r is 0;
+    var integer: c is 0;
+    var integer: col is 0;
+  begin
+    if size = 1 then
+      s := mat[1];
+    else
+      for j range 1 to size do
+        if mat[j] <> 0 then
+          minor := ((size - 1) ** 2) times 0;
+          for r range 2 to size do
+            col := 1;
+            for c range 1 to size do
+              if c <> j then
+                minor[(r - 2) * (size - 1) + col] := mat[(r - 1) * size + c];
+                incr(col);
+              end if;
+            end for;
+          end for;
+          if j mod 2 = 1 then
+            s +:= mat[j] * det(minor, size - 1);
+          else
+            s -:= mat[j] * det(minor, size - 1);
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(* Adjugate-style matrix: o[i][j] = (-1)^(i+j) det(M without row j, col i). *)
+const proc: adjugate (in array integer: mat, in integer: size,
+                      inout array integer: o) is func
+  local
+    var array integer: minor is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: r is 0;
+    var integer: c is 0;
+    var integer: sign is 1;
+    var integer: rOffset is 0;
+    var integer: cOffset is 0;
+  begin
+    o := size * size times 0;
+    for i range 1 to size do
+      for j range 1 to size do
+        minor := ((size - 1) ** 2) times 0;
+        for r range 1 to size do
+          if r <> j then
+            if r > j then
+              rOffset := r - 2;
+            else
+              rOffset := r - 1;
+            end if;
+            for c range 1 to size do
+              if c <> i then
+                if c > i then
+                  cOffset := c - 2;
+                else
+                  cOffset := c - 1;
+                end if;
+                minor[rOffset * (size - 1) + cOffset + 1] := mat[(r - 1) * size + c];
+              end if;
+            end for;
+          end if;
+        end for;
+        if (i + j) mod 2 = 0 then
+          sign := 1;
+        else
+          sign := -1;
+        end if;
+        o[(i - 1) * size + j] := sign * det(minor, size - 1);
+      end for;
+    end for;
+  end func;
+
+(* Weight of an exponent vector. *)
+const func integer: wgt (in array integer: v) is func
+  result
+    var integer: z is 1;
+  local
+    var integer: k is 0;
+    var integer: q is 0;
+    var integer: e is 0;
+  begin
+    for k range 1 to 5 do
+      q := PRIMES[k];
+      e := v[k];
+      if e >= 0 then
+        z := z * modPow(q, e, MOD) mod MOD;
+      else
+        z := z * modPow(modPow(q, -e, MOD), MOD - 2, MOD) mod MOD;
+      end if;
+    end for;
+  end func;
+
+(* Number represented by an exponent vector, 0 if some exponent is negative. *)
+const func integer: fval (in array integer: v) is func
+  result
+    var integer: z is 1;
+  local
+    var integer: k is 0;
+    var integer: e is 0;
+    var boolean: ok is TRUE;
+  begin
+    for k range 1 to 5 do
+      e := v[k];
+      if e < 0 then
+        ok := FALSE;
+      end if;
+    end for;
+    if not ok then
+      z := 0;
+    else
+      for k range 1 to 5 do
+        z := z * modPow(PRIMES[k], v[k], MOD) mod MOD;
+      end for;
+    end if;
+  end func;
+
+var array integer: xMask is 0 times 0;
+var array integer: xDet is 0 times 0;
+var array integer: xAdj is 0 times 0;
+var array integer: xR is 0 times 0;
+var array integer: xDen is 0 times 0;
+
+const proc: buildData is func
+  local
+    var array integer: idx is 5 times 0;
+    var integer: i1 is 0;
+    var integer: i2 is 0;
+    var integer: i3 is 0;
+    var integer: i4 is 0;
+    var integer: i5 is 0;
+    var array integer: b5 is 25 times 0;
+    var array integer: adj is 25 times 0;
+    var array integer: rv is 25 times 0;
+    var array integer: v is 5 times 0;
+    var integer: detVal is 0;
+    var integer: mask is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: dot is 0;
+    var integer: den is 1;
+    var integer: off is 0;
+    var boolean: keep is FALSE;
+  begin
+    for i1 range 0 to 10 do
+      for i2 range i1 + 1 to 11 do
+        for i3 range i2 + 1 to 12 do
+          for i4 range i3 + 1 to 13 do
+            for i5 range i4 + 1 to 14 do
+              idx[1] := i1;
+              idx[2] := i2;
+              idx[3] := i3;
+              idx[4] := i4;
+              idx[5] := i5;
+              mask := 0;
+              for k range 1 to 5 do
+                mask +:= 1 << idx[k];
+                for j range 1 to 5 do
+                  b5[(k - 1) * 5 + j] := H[idx[k] * 5 + j];
+                end for;
+              end for;
+              detVal := det(b5, 5);
+              keep := abs(detVal) = 1 or abs(detVal) = 2;
+              if keep then
+                adjugate(b5, 5, adj);
+                den := 1;
+                for i range 1 to 5 do
+                  for k range 1 to 5 do
+                    v[k] := adj[(k - 1) * 5 + i];
+                  end for;
+                  dot := 0;
+                  for k range 1 to 5 do
+                    dot +:= b5[(i - 1) * 5 + k] * v[k];
+                  end for;
+                  if dot > 0 then
+                    for k range 1 to 5 do
+                      v[k] := -v[k];
+                    end for;
+                  end if;
+                  for k range 1 to 5 do
+                    rv[(i - 1) * 5 + k] := v[k];
+                  end for;
+                  den := den * modPow((1 - wgt(v)) mod MOD, MOD - 2, MOD) mod MOD;
+                end for;
+                xMask &:= mask;
+                xDet &:= detVal;
+                off := (length(xDet) - 1) * 25;
+                for k range 1 to 25 do
+                  xAdj &:= adj[k];
+                  xR &:= rv[k];
+                end for;
+                xDen &:= den;
+              end if;
+            end for;
+          end for;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const func integer: computeP (in array integer: lst) is func
+  result
+    var integer: t is 0;
+  local
+    var array integer: b is 15 times 0;
+    var array integer: bn is 5 times 0;
+    var array integer: xn is 5 times 0;
+    var array integer: expv is 5 times 0;
+    var array integer: tv is 5 times 0;
+    var array integer: dr is 25 times 0;
+    var integer: e is 0;
+    var integer: k is 0;
+    var integer: j is 0;
+    var integer: bit is 0;
+    var integer: entry is 0;
+    var integer: detVal is 0;
+    var integer: idx is 0;
+    var integer: vv is 0;
+    var integer: uu is 0;
+    var integer: eq is 0;
+    var integer: da is 0;
+    var integer: tw is 0;
+    var integer: num is 0;
+    var integer: msk is 0;
+    var integer: off is 0;
+    var boolean: ok is TRUE;
+    var boolean: divisible is TRUE;
+    var boolean: feasible is TRUE;
+  begin
+    for k range 1 to 10 do
+      b[k] := lst[k];
+    end for;
+    for k range 11 to 15 do
+      b[k] := 0;
+    end for;
+    for entry range 1 to length(xDet) do
+      off := (entry - 1) * 25;
+      k := 0;
+      for bit range 0 to 14 do
+        if (xMask[entry] >> bit) mod 2 = 1 then
+          incr(k);
+          bn[k] := b[bit + 1];
+        end if;
+      end for;
+      for k range 1 to 5 do
+        vv := 0;
+        for j range 1 to 5 do
+          vv +:= xAdj[off + (k - 1) * 5 + j] * bn[j];
+        end for;
+        xn[k] := vv;
+      end for;
+      detVal := xDet[entry];
+      ok := TRUE;
+      eq := 0;
+      idx := 1;
+      while ok and idx <= 15 do
+        vv := 0;
+        for j range 1 to 5 do
+          vv +:= H[(idx - 1) * 5 + j] * xn[j];
+        end for;
+        uu := b[idx] * detVal;
+        if (detVal > 0 and vv > uu) or (detVal < 0 and vv < uu) then
+          ok := FALSE;
+        else
+          if vv = uu then
+            incr(eq);
+          end if;
+        end if;
+        incr(idx);
+      end while;
+      if ok and eq = 5 then
+        da := abs(detVal);
+        if da = 1 then
+          for k range 1 to 5 do
+            expv[k] := xn[k] mdiv detVal;
+          end for;
+          t := (t + fval(expv) * xDen[entry]) mod MOD;
+        else
+          for k range 1 to 25 do
+            dr[k] := detVal * xR[off + k];
+          end for;
+          tw := da * 2;
+          num := 0;
+          for msk range 0 to 31 do
+            for j range 1 to 5 do
+              tv[j] := 2 * xn[j];
+            end for;
+            for e range 1 to 5 do
+              if (msk >> (e - 1)) mod 2 = 1 then
+                for j range 1 to 5 do
+                  tv[j] +:= dr[(e - 1) * 5 + j];
+                end for;
+              end if;
+            end for;
+            divisible := TRUE;
+            for j range 1 to 5 do
+              if tv[j] mod tw <> 0 then
+                divisible := FALSE;
+              end if;
+            end for;
+            if divisible then
+              for j range 1 to 5 do
+                expv[j] := tv[j] mdiv (2 * detVal);
+              end for;
+              feasible := TRUE;
+              for idx range 1 to 15 do
+                vv := 0;
+                for j range 1 to 5 do
+                  vv +:= H[(idx - 1) * 5 + j] * expv[j];
+                end for;
+                if vv > b[idx] then
+                  feasible := FALSE;
+                end if;
+              end for;
+              if feasible then
+                num := (num + fval(expv)) mod MOD;
+              end if;
+            end if;
+          end for;
+          t := (t + num * xDen[entry]) mod MOD;
+        end if;
+      end if;
+    end for;
+  end func;
+
+const func array integer: genSequence (in integer: count) is func
+  result
+    var array integer: a is 0 times 0;
+  local
+    var integer: i is 0;
+  begin
+    a := count times 0;
+    a[1] := 1;
+    a[2] := 7;
+    for i range 3 to count do
+      a[i] := (7 * a[i - 1] + a[i - 2] * a[i - 2]) mod MOD;
+    end for;
+  end func;
+
+const func integer: computeS (in integer: rounds) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: seq is 0 times 0;
+    var array integer: chunk is 10 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    seq := genSequence(10 * rounds + 5);
+    for i range 0 to rounds - 1 do
+      for j range 1 to 10 do
+        chunk[j] := seq[10 * i + j];
+      end for;
+      total := (total + computeP(chunk)) mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    buildData;
+    check(computeP([] (1, 2, 3, 4, 5, 6, 7, 8, 9, 10)) = 799809376, "P(1..10)");
+    check(computeS(100) = 885362394, "problem 968");
+    finishTests("problem_968");
+  end func;

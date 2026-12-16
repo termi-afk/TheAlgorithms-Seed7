@@ -1,0 +1,199 @@
+(********************************************************************)
+(*  Lattice Points Enclosed by Parabola and Line                    *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+const integer: MOD is 100000000;
+const integer: MOD2 is 200000000;
+
+const func integer: mulMod (in integer: x, in integer: y, in integer: m) is func
+  result
+    var integer: r is 0;
+  local
+    var array integer: chunks is 5 times 0;
+    var integer: a is 0;
+    var integer: i is 1;
+  begin
+    a := x;
+    for i range 1 to 5 do
+      chunks[i] := a mod 32768;
+      a := a div 32768;
+    end for;
+    r := 0;
+    for i range 5 downto 1 do
+      r := (r * 32768 + chunks[i] * y) mod m;
+    end for;
+  end func;
+
+const func integer: G (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: m is 0;
+    var integer: x is 0;
+    var integer: n2 is 0;
+    var integer: n3 is 0;
+    var integer: n4 is 0;
+    var integer: num is 0;
+  begin
+    if n >= 0 then
+      m := 48 * MOD;
+      x := n mod m;
+      n2 := mulMod(x, x, m);
+      n3 := mulMod(n2, x, m);
+      n4 := mulMod(n2, n2, m);
+      num := (n4 + 2 * n3 + 11 * n2 + 34 * x + 24) mod m;
+      res := (num div 24) mod MOD2;
+    end if;
+  end func;
+
+const func integer: g (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: m is 0;
+    var integer: x is 0;
+    var integer: x2 is 0;
+    var integer: x3 is 0;
+    var integer: num is 0;
+  begin
+    m := 12 * MOD;
+    x := n mod m;
+    x2 := mulMod(x, x, m);
+    x3 := mulMod(x2, x, m);
+    num := (x3 + 5 * x + 6) mod m;
+    res := (num div 6) mod MOD2;
+  end func;
+
+const func integer: H (in integer: n) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: m is 0;
+    var integer: x is 0;
+    var integer: x2 is 0;
+    var integer: x3 is 0;
+    var integer: x4 is 0;
+    var integer: x5 is 0;
+    var integer: num is 0;
+  begin
+    if n >= 0 then
+      m := 120 * MOD2;
+      x := n mod m;
+      x2 := mulMod(x, x, m);
+      x3 := mulMod(x2, x, m);
+      x4 := mulMod(x2, x2, m);
+      x5 := mulMod(x4, x, m);
+      num := (x5 + 5 * x4 + 25 * x3 + 115 * x2 + 214 * x + 120) mod m;
+      res := (num div 120) mod MOD2;
+    end if;
+  end func;
+
+const func integer: sumG (in integer: l, in integer: r) is func
+  result
+    var integer: res is 0;
+  begin
+    if l <= r then
+      res := (H(r) - H(l - 1)) mod MOD2;
+    end if;
+  end func;
+
+const func integer: integerSqrt (in integer: n) is func
+  result
+    var integer: s is 0;
+  begin
+    s := trunc(sqrt(float(n)));
+    while (s + 1) * (s + 1) <= n do
+      incr(s);
+    end while;
+    while s * s > n do
+      decr(s);
+    end while;
+  end func;
+
+const func integer: compute (in integer: N) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: s is 0;
+    var integer: total is 0;
+    var integer: f1 is 0;
+    var integer: fn is 0;
+    var integer: hi is 0;
+    var integer: smallSum is 0;
+    var integer: largeSum is 0;
+    var integer: p is 0;
+    var integer: m is 0;
+    var integer: l is 0;
+    var integer: r is 0;
+    var integer: diag is 0;
+  begin
+    s := integerSqrt(N);
+    total := (2 * G(N) - 1) mod MOD2;
+
+    if N >= 1 then
+      f1 := (G(N + 1) + G(N - 2) - 1) mod MOD2;
+      total := (total + 2 * f1) mod MOD2;
+    end if;
+
+    if N >= 2 then
+      fn := (g(N) + g(N + 1)) mod MOD2;
+      total := (total + 2 * fn) mod MOD2;
+    end if;
+
+    if s > N - 1 then
+      hi := N - 1;
+    else
+      hi := s;
+    end if;
+    if hi >= 2 then
+      smallSum := 0;
+      for p range 2 to hi do
+        m := N div p;
+        smallSum := (smallSum + G(m + p) + G(m - p) - 1) mod MOD2;
+      end for;
+      total := (total + 2 * smallSum) mod MOD2;
+    end if;
+
+    largeSum := 0;
+    for m range 1 to s do
+      l := N div (m + 1) + 1;
+      r := N div m;
+      if r > s then
+        if l <= s then
+          l := s + 1;
+        end if;
+        if l <= r then
+          if r = N and N >= l then
+            if l <= N - 1 then
+              largeSum := (largeSum + sumG(l + m, N - 1 + m) -
+                           sumG(l - m - 1, N - 1 - m - 1)) mod MOD2;
+            end if;
+          else
+            largeSum := (largeSum + sumG(l + m, r + m) -
+                         sumG(l - m - 1, r - m - 1)) mod MOD2;
+          end if;
+        end if;
+      end if;
+    end for;
+    total := (total + 2 * largeSum) mod MOD2;
+
+    if N div 2 < s then
+      diag := 2 * (N div 2) + 1;
+    else
+      diag := 2 * s + 1;
+    end if;
+    answer := ((total + diag) mod MOD2) div 2;
+    answer := answer mod MOD;
+  end func;
+
+const proc: main is func
+  begin
+    check(compute(5) = 344, "S(5)");
+    check(compute(100) = 26709528, "S(100)");
+    check(compute(1000000000000) = 18224771, "problem 403");
+    finishTests("problem_403");
+  end func;

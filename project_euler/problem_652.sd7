@@ -1,0 +1,210 @@
+(********************************************************************)
+(*  Distinct Values of a Proto-logarithmic Function                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_652      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const integer: ANSWER_MOD is 1000000000;
+const integer: TARGET is 1000000000000000000;
+
+const func integer: gcdOf (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := a;
+    y := b;
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+    g := x;
+  end func;
+
+(*  floor(n ** (1/k)) for n >= 0, k >= 1 (exact, via binary search).  *)
+const func integer: integerKthRoot (in integer: n, in integer: k) is func
+  result
+    var integer: root is 0;
+  local
+    var integer: low is 1;
+    var integer: high is 0;
+    var integer: mid is 0;
+  begin
+    if k <= 1 or n < 2 then
+      root := n;
+    else
+      high := 1 << ((bitLength(n) + k - 1) div k);
+      low := 1;
+      while low + 1 < high do
+        mid := (low + high) div 2;
+        if bigInteger(mid) ** k <= bigInteger(n) then
+          low := mid;
+        else
+          high := mid;
+        end if;
+      end while;
+      root := low;
+    end if;
+  end func;
+
+const func array integer: mobiusUpto (in integer: n) is func
+  result
+    var array integer: mu is 0 times 0;
+  local
+    var array integer: primeList is 0 times 0;
+    var array boolean: isComp is 0 times FALSE;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: v is 0;
+    var boolean: done is FALSE;
+  begin
+    mu := (n + 1) times 0;
+    isComp := (n + 1) times FALSE;
+    mu[1] := 1;
+    for i range 2 to n do
+      if not isComp[i] then
+        primeList &:= i;
+        mu[i] := -1;
+      end if;
+      done := FALSE;
+      j := 1;
+      while j <= length(primeList) and not done do
+        p := primeList[j];
+        v := i * p;
+        if v > n then
+          done := TRUE;
+        else
+          isComp[v] := TRUE;
+          if i mod p = 0 then
+            mu[v] := 0;
+            done := TRUE;
+          else
+            mu[v] := -mu[i];
+          end if;
+        end if;
+        incr(j);
+      end while;
+    end for;
+  end func;
+
+const func array integer: totientPrefix (in integer: n) is func
+  result
+    var array integer: pref is 0 times 0;
+  local
+    var array integer: phi is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    phi := (n + 1) times 0;
+    for i range 1 to n do
+      phi[i] := i;
+    end for;
+    for i range 2 to n do
+      if phi[i] = i then
+        j := i;
+        while j <= n do
+          phi[j] := phi[j] - phi[j] div i;
+          j := j + i;
+        end while;
+      end if;
+    end for;
+    pref := (n + 1) times 0;
+    pref[1] := phi[1];
+    for i range 2 to n do
+      pref[i] := pref[i - 1] + phi[i];
+    end for;
+  end func;
+
+(*  Count integers u with 2 <= u <= x that are not perfect powers.  *)
+const func integer: primitiveCount (in integer: x, in array integer: mu) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: k is 0;
+    var integer: d is 0;
+    var integer: md is 0;
+  begin
+    if x >= 2 then
+      k := bitLength(x) - 1;
+      for d range 1 to k do
+        md := mu[d];
+        if md <> 0 then
+          total := total + md * (integerKthRoot(x, d) - 1);
+        end if;
+      end for;
+    end if;
+  end func;
+
+(*  D(N) modulo 10^9.  *)
+const func integer: bigD (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: l is 0;
+    var array integer: mu is 0 times 0;
+    var array integer: phisum is 0 times 0;
+    var integer: rational is 0;
+    var array integer: rootN is 0 times 0;
+    var array integer: pcount is 0 times 0;
+    var array integer: cnt is 0 times 0;
+    var integer: e is 0;
+    var integer: k is 0;
+    var integer: t is 0;
+    var integer: s is 0;
+    var integer: ce is 0;
+  begin
+    if n >= 2 then
+      l := bitLength(n) - 1;
+      mu := mobiusUpto(l);
+      phisum := totientPrefix(l);
+      rational := 2 * phisum[l] - 1;
+      rootN := (l + 2) times 0;
+      for e range 1 to l + 1 do
+        rootN[e] := integerKthRoot(n, e);
+      end for;
+      pcount := (l + 2) times 0;
+      for e range 1 to l + 1 do
+        pcount[e] := primitiveCount(rootN[e], mu);
+      end for;
+      cnt := (l + 1) times 0;
+      for e range 1 to l do
+        cnt[e] := pcount[e];
+      end for;
+      t := 0;
+      for e range 1 to l do
+        ce := cnt[e];
+        if ce <> 0 then
+          for k range 1 to l do
+            if gcdOf(e, k) = 1 then
+              t := (t + (ce mod ANSWER_MOD) * (cnt[k] mod ANSWER_MOD))
+                     mod ANSWER_MOD;
+            end if;
+          end for;
+        end if;
+      end for;
+      s := 0;
+      for k range 1 to l do
+        s := (s + ((pcount[k] - pcount[k + 1]) mod ANSWER_MOD) *
+                   ((2 * phisum[k] - 1) mod ANSWER_MOD)) mod ANSWER_MOD;
+      end for;
+      answer := (rational + t - s) mod ANSWER_MOD;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(bigD(5) = 13, "D(5) = 13");
+    check(bigD(10) = 69, "D(10) = 69");
+    check(bigD(100) = 9607, "D(100) = 9607");
+    check(bigD(10000) = 99959605, "D(10000) = 99959605");
+    check(bigD(TARGET) = 983924497, "problem 652");
+    finishTests("problem_652");
+  end func;

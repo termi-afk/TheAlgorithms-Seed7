@@ -1,0 +1,284 @@
+(********************************************************************)
+(*  Biclinic Integral Quadrilaterals                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_311      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: curN is 0;
+var integer: curS is 0;
+var array integer: gcnt is 0 times 0;
+var array integer: gchi is 0 times 0;
+var array integer: primes is 0 times 0;
+
+const func integer: chi4 (in integer: n) is func
+  result
+    var integer: value is 0;
+  begin
+    if n mod 2 = 0 then
+      value := 0;
+    elsif n mod 4 = 1 then
+      value := 1;
+    else
+      value := -1;
+    end if;
+  end func;
+
+const func integer: prefixChi (in integer: x) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: r is 0;
+  begin
+    r := x mod 4;
+    if r = 1 or r = 2 then
+      value := 1;
+    else
+      value := 0;
+    end if;
+  end func;
+
+const func integer: idxOf (in integer: x) is func
+  result
+    var integer: idx is 0;
+  begin
+    if x <= curS then
+      idx := x;
+    else
+      idx := curS + curN div x;
+    end if;
+  end func;
+
+const func integer: Gval (in integer: k, in integer: x) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: id is 0;
+    var integer: t is 0;
+  begin
+    if x >= 2 then
+      id := idxOf(x);
+      t := gcnt[id] - 1 + gchi[id];
+      value := (1 << (k - 1)) * t;
+    end if;
+  end func;
+
+const func integer: rec (in integer: k, in integer: n, in integer: start) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: prevp is 1;
+    var integer: capped is 0;
+    var boolean: cls is FALSE;
+    var integer: pe is 0;
+    var integer: e is 0;
+    var integer: fpe is 0;
+  begin
+    if start = 0 then
+      prevp := 1;
+    else
+      prevp := primes[start];
+    end if;
+    if n < prevp then
+      capped := n;
+    else
+      capped := prevp;
+    end if;
+    res +:= Gval(k, n) - Gval(k, capped);
+    if start < length(primes) then
+      j := start + 1;
+      while j <= length(primes) do
+        p := primes[j];
+        if p * p > n then
+          j := length(primes);
+        else
+          cls := p mod 4 = 1;
+          if cls then
+            res +:= (1 << k) * (rec(k, n div p, j) - 1);
+          end if;
+          pe := p * p;
+          e := 2;
+          while pe <= n do
+            if cls then
+              if k = 1 then
+                fpe := e + 1;
+              elsif k = 2 then
+                fpe := (e + 1) * (e + 1);
+              else
+                fpe := (e + 1) * (e + 1) * (e + 1);
+              end if;
+            else
+              if e mod 2 = 0 then
+                fpe := 1;
+              else
+                fpe := 0;
+              end if;
+            end if;
+            if fpe <> 0 then
+              res +:= fpe * rec(k, n div pe, j);
+            end if;
+            pe := pe * p;
+            incr(e);
+          end while;
+        end if;
+        incr(j);
+      end while;
+    end if;
+  end func;
+
+const func integer: solution (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: sums is 5 times 0;
+    var array integer: spf is 0 times 0;
+    var integer: k is 0;
+    var integer: total is 0;
+    var integer: x is 0;
+    var integer: s is 0;
+    var integer: tmp is 0;
+    var integer: R is 0;
+    var integer: p is 0;
+    var integer: e is 0;
+    var integer: m is 0;
+    var integer: c3 is 0;
+    var integer: specialActual is 0;
+    var integer: specialBase is 0;
+    var integer: nsum is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p2 is 0;
+    var integer: spc is 0;
+    var integer: spchi is 0;
+    var integer: cp is 0;
+    var integer: id is 0;
+    var integer: idq is 0;
+  begin
+    curN := limit div 4;
+    curS := sqrt(curN);
+    gcnt := (2 * curS + 2) times 0;
+    gchi := (2 * curS + 2) times 0;
+    primes := 0 times 0;
+
+    for x range 1 to curS do
+      gcnt[x] := x - 1;
+      gchi[x] := prefixChi(x) - 1;
+    end for;
+    i := 1;
+    while i <= curS do
+      x := curN div i;
+      if x > curS then
+        id := idxOf(x);
+        gcnt[id] := x - 1;
+        gchi[id] := prefixChi(x) - 1;
+      end if;
+      incr(i);
+    end while;
+
+    for p range 2 to curS do
+      if gcnt[p] <> gcnt[p - 1] then
+        p2 := p * p;
+        spc := gcnt[p - 1];
+        spchi := gchi[p - 1];
+        cp := chi4(p);
+        i := 1;
+        x := curN;
+        while i <= curS and x > curS and x >= p2 do
+          id := idxOf(x);
+          idq := idxOf(x div p);
+          gcnt[id] -:= gcnt[idq] - spc;
+          gchi[id] -:= cp * (gchi[idq] - spchi);
+          incr(i);
+          if i <= curS then
+            x := curN div i;
+          end if;
+        end while;
+        if p2 <= curS then
+          x := curS;
+          while x >= p2 do
+            idq := x div p;
+            gcnt[x] -:= gcnt[idq] - spc;
+            gchi[x] -:= cp * (gchi[idq] - spchi);
+            decr(x);
+          end while;
+        end if;
+      end if;
+    end for;
+
+    for x range 3 to curS do
+      if gcnt[x] <> gcnt[x - 1] then
+        primes &:= [] (x);
+      end if;
+    end for;
+
+    for k range 1 to 3 do
+      total := 0;
+      x := curN;
+      while x > 0 do
+        total +:= rec(k, x, 0);
+        x := x div 2;
+      end while;
+      sums[k] := total;
+    end for;
+
+    spf := (curS + 1) times 0;
+    for i range 2 to curS do
+      if spf[i] = 0 then
+        j := i;
+        while j <= curS do
+          if spf[j] = 0 then
+            spf[j] := i;
+          end if;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+
+    for s range 1 to curS do
+      tmp := s;
+      R := 1;
+      while tmp > 1 do
+        p := spf[tmp];
+        e := 0;
+        while tmp mod p = 0 do
+          tmp := tmp div p;
+          incr(e);
+        end while;
+        if p mod 4 = 1 then
+          R *:= 2 * e + 1;
+        end if;
+      end while;
+      m := (R - 1) div 2;
+      if m >= 3 then
+        c3 := m * (m - 1) * (m - 2) div 6;
+      else
+        c3 := 0;
+      end if;
+      specialActual +:= c3;
+      specialBase +:= R * R * R - 6 * R * R + 8 * R;
+      if 2 * s * s <= curN then
+        m := (R + 1) div 2;
+        if m >= 3 then
+          c3 := m * (m - 1) * (m - 2) div 6;
+        else
+          c3 := 0;
+        end if;
+        specialActual +:= c3;
+        specialBase +:= R * R * R - 6 * R * R + 8 * R;
+      end if;
+    end for;
+
+    nsum := sums[3] - 6 * sums[2] + 8 * sums[1];
+    answer := (nsum - specialBase) div 48 + specialActual;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution(10000) = 49, "example B(10000)");
+    check(solution(1000000) = 38239, "example B(1000000)");
+    check(solution(10000000000) = 2466018557, "problem 311");
+    finishTests("problem_311");
+  end func;

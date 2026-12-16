@@ -1,0 +1,161 @@
+(********************************************************************)
+(*  Special subset sums: optimum                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_103      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: arraySum (in array integer: a) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(a) do
+      total +:= a[i];
+    end for;
+  end func;
+
+const func boolean: isSpecialSumSet (in array integer: nums) is func
+  result
+    var boolean: valid is TRUE;
+  local
+    var array integer: a is 0 times 0;
+    var integer: n is 0;
+    var integer: limit is 0;
+    var integer: m is 0;
+    var integer: i is 1;
+    var integer: s is 0;
+    var integer: k is 1;
+    var integer: smallSum is 0;
+    var integer: largeSum is 0;
+    var integer: totalSum is 0;
+    var array boolean: seen is 0 times FALSE;
+  begin
+    a := sort(nums);
+    n := length(a);
+    limit := 1 << n;
+    totalSum := arraySum(a);
+    seen := (totalSum + 1) times FALSE;
+    for m range 1 to limit - 1 do
+      s := 0;
+      for i range 1 to n do
+        if (m div (1 << (i - 1))) mod 2 = 1 then
+          s +:= a[i];
+        end if;
+      end for;
+      if seen[s + 1] then
+        valid := FALSE;
+      else
+        seen[s + 1] := TRUE;
+      end if;
+    end for;
+    if valid then
+      for k range 1 to n - 1 do
+        smallSum := 0;
+        for i range 1 to k + 1 do
+          smallSum +:= a[i];
+        end for;
+        largeSum := 0;
+        for i range n - k + 1 to n do
+          largeSum +:= a[i];
+        end for;
+        if smallSum <= largeSum then
+          valid := FALSE;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func string: setString (in array integer: a) is func
+  result
+    var string: result is "";
+  local
+    var integer: i is 1;
+  begin
+    for i range 1 to length(a) do
+      result &:= str(a[i]);
+    end for;
+  end func;
+
+const proc: dfs (in integer: i, in integer: last, in array integer: sums,
+    in integer: sumsCount, in integer: total, in integer: d,
+    in array integer: base, inout array integer: cur,
+    inout array integer: best, inout integer: bestSum) is func
+  local
+    var array boolean: seen is 2000 times FALSE;
+    var array integer: newSums is 128 times 0;
+    var integer: s is 1;
+    var integer: delta is 0;
+    var integer: x is 0;
+    var boolean: ok is TRUE;
+  begin
+    if total < bestSum then
+      if i > length(base) then
+        if isSpecialSumSet(cur) then
+          best := cur;
+          bestSum := total;
+        end if;
+      else
+        seen := 2000 times FALSE;
+        for s range 1 to sumsCount do
+          seen[sums[s] + 1] := TRUE;
+        end for;
+        for delta range -d to d do
+          x := base[i] + delta;
+          if x > last then
+            ok := TRUE;
+            for s range 1 to sumsCount do
+              if seen[sums[s] + x + 1] then
+                ok := FALSE;
+              end if;
+            end for;
+            if ok then
+              for s range 1 to sumsCount do
+                newSums[s] := sums[s];
+                newSums[sumsCount + s] := sums[s] + x;
+              end for;
+              cur[i] := x;
+              dfs(i + 1, x, newSums, 2 * sumsCount, total + x, d,
+                  base, cur, best, bestSum);
+            end if;
+          end if;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const func string: solve is func
+  result
+    var string: answer is "";
+  local
+    var array integer: prev6 is [] (11, 18, 19, 20, 22, 25);
+    var array integer: base is 7 times 0;
+    var array integer: cur is 7 times 0;
+    var array integer: best is 7 times 0;
+    var integer: mid is 0;
+    var integer: bestSum is 1000000000;
+    var integer: d is 0;
+    var array integer: initialSums is 1 times 0;
+  begin
+    mid := prev6[(length(prev6) - 1) div 2 + 1];
+    base[1] := mid;
+    for d range 1 to length(prev6) do
+      base[d + 1] := mid + prev6[d];
+    end for;
+    initialSums[1] := 0;
+    for d range 0 to 6 do
+      dfs(1, 0, initialSums, 1, 0, d, base, cur, best, bestSum);
+    end for;
+    answer := setString(best);
+  end func;
+
+const proc: main is func
+  begin
+    check(arraySum([] (11, 18, 19, 20, 22, 25)) = 115, "opt6 sum");
+    check(setString([] (11, 18, 19, 20, 22, 25)) = "111819202225", "opt6 string");
+    check(isSpecialSumSet([] (11, 18, 19, 20, 22, 25)), "opt6 special");
+    check(solve = "20313839404245", "problem 103");
+    finishTests("problem_103");
+  end func;

@@ -1,0 +1,247 @@
+(********************************************************************)
+(*  Amoebas in a 2D Grid                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_762      *)
+(********************************************************************)
+
+(*  Shot-vector automaton on 4 rows: a state is a 4-tuple s with
+    sum(s) <= 3 (35 states).  A column with shot vector s contributes
+    t = (s0+s3, s1+s0, s2+s1, s3+s2); a 4-bit mask p marks the amoebas
+    that stay in this column, the next shot vector is t - p.          *)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000000;
+
+var integer: stateCount is 0;
+var integer: terminal is 0;
+var integer: startState is 0;
+var array integer: stateComp is 0 times 0;    (* state i: comps at (i-1)*4 + j + 1 *)
+var array integer: idxTable is 256 times 0;
+var array integer: order is 0 times 0;
+var array integer: toV is 0 times 0;
+var array integer: toW is 0 times 0;
+var array integer: toCount is 0 times 0;
+
+const proc: buildStates is func
+  local
+    var integer: a0 is 0;
+    var integer: a1 is 0;
+    var integer: a2 is 0;
+    var integer: a3 is 0;
+    var integer: stateKey is 0;
+  begin
+    stateComp := 0 times 0;
+    idxTable := 256 times 0;
+    for a0 range 0 to 3 do
+      for a1 range 0 to 3 - a0 do
+        for a2 range 0 to 3 - a0 - a1 do
+          for a3 range 0 to 3 - a0 - a1 - a2 do
+            stateComp &:= a0;
+            stateComp &:= a1;
+            stateComp &:= a2;
+            stateComp &:= a3;
+            stateKey := ((a0 * 4 + a1) * 4 + a2) * 4 + a3;
+            idxTable[stateKey + 1] := length(stateComp) div 4;
+          end for;
+        end for;
+      end for;
+    end for;
+    stateCount := length(stateComp) div 4;
+    terminal := idxTable[1];
+    startState := idxTable[65];   (* (1,0,0,0): key 64 *)
+  end func;
+
+const func array integer: expandState (in integer: state) is func
+  result
+    var array integer: t is 4 times 0;
+  local
+    var integer: a0 is 0;
+    var integer: a1 is 0;
+    var integer: a2 is 0;
+    var integer: a3 is 0;
+  begin
+    a0 := stateComp[(state - 1) * 4 + 1];
+    a1 := stateComp[(state - 1) * 4 + 2];
+    a2 := stateComp[(state - 1) * 4 + 3];
+    a3 := stateComp[(state - 1) * 4 + 4];
+    t[1] := a0 + a3;
+    t[2] := a1 + a0;
+    t[3] := a2 + a1;
+    t[4] := a3 + a2;
+  end func;
+
+const func boolean: stateLess (in integer: s1, in integer: s2) is func
+  result
+    var boolean: less is FALSE;
+  local
+    var integer: sum1 is 0;
+    var integer: sum2 is 0;
+    var integer: j is 1;
+    var boolean: decided is FALSE;
+  begin
+    for j range 1 to 4 do
+      sum1 +:= stateComp[(s1 - 1) * 4 + j];
+      sum2 +:= stateComp[(s2 - 1) * 4 + j];
+    end for;
+    if sum1 <> sum2 then
+      less := sum1 < sum2;
+    else
+      j := 1;
+      while j <= 4 and not decided do
+        if stateComp[(s1 - 1) * 4 + j] <> stateComp[(s2 - 1) * 4 + j] then
+          less := stateComp[(s1 - 1) * 4 + j] < stateComp[(s2 - 1) * 4 + j];
+          decided := TRUE;
+        end if;
+        incr(j);
+      end while;
+    end if;
+  end func;
+
+const proc: buildOrder is func
+  local
+    var integer: i is 1;
+    var integer: j is 0;
+    var integer: tmp is 0;
+  begin
+    order := stateCount times 0;
+    for i range 1 to stateCount do
+      order[i] := i;
+    end for;
+    for i range 2 to stateCount do
+      tmp := order[i];
+      j := i - 1;
+      while j >= 1 and stateLess(tmp, order[j]) do
+        order[j + 1] := order[j];
+        decr(j);
+      end while;
+      order[j + 1] := tmp;
+    end for;
+  end func;
+
+const proc: buildTransitions is func
+  local
+    var integer: u is 0;
+    var array integer: t is 4 times 0;
+    var integer: mask is 0;
+    var integer: b0 is 0;
+    var integer: b1 is 0;
+    var integer: b2 is 0;
+    var integer: b3 is 0;
+    var integer: n0 is 0;
+    var integer: n1 is 0;
+    var integer: n2 is 0;
+    var integer: n3 is 0;
+    var integer: stateKey is 0;
+    var integer: target is 0;
+    var integer: weight is 0;
+    var integer: slot is 0;
+  begin
+    toV := stateCount * 16 times 0;
+    toW := stateCount * 16 times 0;
+    toCount := stateCount times 0;
+    for u range 1 to stateCount do
+      if u <> terminal then
+        t := expandState(u);
+        for mask range 0 to 15 do
+          b0 := mask mod 2;
+          b1 := (mask >> 1) mod 2;
+          b2 := (mask >> 2) mod 2;
+          b3 := (mask >> 3) mod 2;
+          n0 := t[1] - b0;
+          n1 := t[2] - b1;
+          n2 := t[3] - b2;
+          n3 := t[4] - b3;
+          if n0 >= 0 and n1 >= 0 and n2 >= 0 and n3 >= 0 and
+             n0 <= 3 and n1 <= 3 and n2 <= 3 and n3 <= 3 and
+             n0 + n1 + n2 + n3 <= 3 then
+            stateKey := ((n0 * 4 + n1) * 4 + n2) * 4 + n3;
+            target := idxTable[stateKey + 1];
+            if target <> 0 then
+              weight := b0 + b1 + b2 + b3;
+              incr(toCount[u]);
+              slot := (u - 1) * 16 + toCount[u];
+              toV[slot] := target;
+              toW[slot] := weight;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func array integer: computeAll (in integer: maxN) is func
+  result
+    var array integer: cVals is 0 times 0;
+  local
+    var array array integer: layers is 5 times 35 times 0;
+    var array integer: cur is 35 times 0;
+    var integer: mmax is 0;
+    var array integer: endCount is 0 times 0;
+    var integer: m is 0;
+    var integer: oi is 0;
+    var integer: u is 0;
+    var integer: curVal is 0;
+    var integer: slot is 0;
+    var integer: target is 0;
+    var integer: weight is 0;
+    var integer: nm is 0;
+    var integer: n is 0;
+    var integer: li is 0;
+  begin
+    mmax := maxN + 1;
+    endCount := (mmax + 1) times 0;
+    layers := 5 times stateCount times 0;
+    layers[1][startState] := 1;
+    for m range 0 to mmax do
+      cur := layers[1];
+      for oi range 1 to stateCount do
+        u := order[oi];
+        curVal := cur[u];
+        if curVal <> 0 then
+          for slot range 1 to toCount[u] do
+            target := toV[(u - 1) * 16 + slot];
+            weight := toW[(u - 1) * 16 + slot];
+            nm := m + weight;
+            if nm <= mmax then
+              if target = terminal then
+                endCount[nm + 1] := (endCount[nm + 1] + curVal) mod MOD;
+              elsif weight = 0 then
+                cur[target] := (cur[target] + curVal) mod MOD;
+              else
+                layers[weight + 1][target] :=
+                    (layers[weight + 1][target] + curVal) mod MOD;
+              end if;
+            end if;
+          end for;
+        end if;
+      end for;
+      for li range 1 to 4 do
+        layers[li] := layers[li + 1];
+      end for;
+      layers[5] := stateCount times 0;
+    end for;
+    cVals := (maxN + 1) times 0;
+    cVals[1] := 1;
+    for n range 1 to maxN do
+      cVals[n + 1] := endCount[n + 2] mod MOD;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: cVals is 0 times 0;
+  begin
+    buildStates;
+    buildOrder;
+    buildTransitions;
+    cVals := computeAll(100000);
+    check(cVals[3] = 2, "C(2) = 2");
+    check(cVals[11] = 1301, "C(10) = 1301");
+    check(cVals[21] = 5895236, "C(20) = 5895236");
+    check(cVals[101] = 125923036, "C(100) last nine digits");
+    check(cVals[100001] = 285528863, "problem 762");
+    finishTests("problem_762");
+  end func;
+
+

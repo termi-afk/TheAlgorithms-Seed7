@@ -1,0 +1,106 @@
+(********************************************************************)
+(*  Trillionaire                                                    *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_765                                        *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+(*  [C(n,0), C(n,1), ..., C(n,n)] as exact big integers.              *)
+const func array bigInteger: binomCoeffs (in integer: n) is func
+  result
+    var array bigInteger: coeffs is 0 times 0_;
+  local
+    var integer: k is 0;
+  begin
+    coeffs := [0 .. n] times 1_;
+    for k range 1 to n do
+      coeffs[k] := coeffs[k - 1] * bigInteger(n - k + 1) div bigInteger(k);
+    end for;
+  end func;
+
+(*  Optimal success probability for the game, rounded to 10 digits.   *)
+const func string: solve765 is func
+  result
+    var string: answer is "";
+  local
+    const integer: n is 1000;
+    const bigInteger: target is 1000000000000_;
+    var bigInteger: totalPaths is 1_;
+    var bigInteger: budget is 0_;
+    var array bigInteger: comb is 0 times 0_;
+    var array bigInteger: suffix is 0 times 0_;
+    var array bigInteger: pow2 is 0 times 0_;
+    var array bigInteger: pow3 is 0 times 0_;
+    var integer: k is 0;
+    var integer: k0 is 0;
+    var bigInteger: rem is 0_;
+    var bigInteger: num is 0_;
+    var bigInteger: den is 0_;
+    var bigInteger: scale is 0_;
+    var bigInteger: q is 0_;
+    var bigInteger: r is 0_;
+    var string: fracStr is "";
+    var integer: i is 0;
+  begin
+    totalPaths := 2_ ** n;
+    budget := totalPaths div target;
+
+    comb := binomCoeffs(n);
+
+    suffix := [0 .. n + 1] times 0_;
+    k := n;
+    while k >= 0 do
+      suffix[k] := suffix[k + 1] + comb[k];
+      decr(k);
+    end while;
+
+    (*  suffix[k0] > budget >= suffix[k0 + 1]                          *)
+    k0 := -1;
+    k := n;
+    while k >= 0 and k0 < 0 do
+      if suffix[k] > budget and budget >= suffix[k + 1] then
+        k0 := k;
+      end if;
+      decr(k);
+    end while;
+
+    rem := budget - suffix[k0 + 1];
+
+    pow2 := [0 .. n] times 1_;
+    pow3 := [0 .. n] times 1_;
+    for i range 1 to n do
+      pow2[i] := pow2[i - 1] * 2_;
+      pow3[i] := pow3[i - 1] * 3_;
+    end for;
+
+    den := 5_ ** n;
+    num := 0_;
+    for k range k0 + 1 to n do
+      num +:= comb[k] * pow3[k] * pow2[n - k];
+    end for;
+    if rem > 0_ then
+      num +:= rem * pow3[k0] * pow2[n - k0];
+    end if;
+
+    (*  Round num/den to 10 digits after the decimal point.            *)
+    scale := 10_ ** 10;
+    q := num * scale div den;
+    r := num * scale mod den;
+    if 2_ * r >= den then
+      q +:= 1_;
+    end if;
+    fracStr := str(q mod scale);
+    while length(fracStr) < 10 do
+      fracStr := "0" & fracStr;
+    end while;
+    answer := str(q div scale) & "." & fracStr;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve765() = "0.2429251641", "problem 765");
+    finishTests("problem_765");
+  end func;

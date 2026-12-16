@@ -1,0 +1,81 @@
+(********************************************************************)
+(*  Langton's Ant                                                   *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_349      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: SIZE is 128;
+const integer: CYCLE is 104;
+const integer: STOP_IF_SAME is 10;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: whiteCount is 0;
+  local
+    var array boolean: grid is SIZE * SIZE times FALSE;
+    var integer: x is SIZE div 2;
+    var integer: y is SIZE div 2;
+    var array integer: deltaX is [] (0, 1, 0, -1);
+    var array integer: deltaY is [] (1, 0, -1, 0);
+    var integer: direction is 0;
+    var integer: remainder is 0;
+    var integer: count is 0;
+    var integer: last is 0;
+    var array integer: lastDeltas is 0 times 0;
+    var integer: steps is 0;
+    var integer: pos is 0;
+    var integer: diff is 0;
+    var integer: scan is 0;
+    var integer: idx is 0;
+    var boolean: samesame is FALSE;
+    var boolean: finished is FALSE;
+  begin
+    remainder := limit mod CYCLE;
+    lastDeltas &:= 0;
+    while steps < limit and not finished do
+      if steps mod CYCLE = remainder then
+        diff := count - last;
+        lastDeltas &:= diff;
+        last := count;
+        if length(lastDeltas) >= STOP_IF_SAME then
+          samesame := TRUE;
+          scan := length(lastDeltas) - STOP_IF_SAME + 1;
+          while scan <= length(lastDeltas) and samesame do
+            if lastDeltas[scan] <> diff then
+              samesame := FALSE;
+            end if;
+            incr(scan);
+          end while;
+          if samesame then
+            count +:= ((limit - steps) div CYCLE) * diff;
+            finished := TRUE;
+          end if;
+        end if;
+      end if;
+
+      if not finished then
+        pos := y * SIZE + x + 1;
+        if grid[pos] then
+          grid[pos] := FALSE;
+          count -:= 1;
+          direction := (direction + 3) mod 4;
+        else
+          grid[pos] := TRUE;
+          count +:= 1;
+          direction := (direction + 1) mod 4;
+        end if;
+        x +:= deltaX[direction + 1];
+        y +:= deltaY[direction + 1];
+        incr(steps);
+      end if;
+    end while;
+    whiteCount := count;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(1000000000000000000) = 115384615384614952, "problem 349");
+    finishTests("problem_349");
+  end func;

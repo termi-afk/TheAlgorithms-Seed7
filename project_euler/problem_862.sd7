@@ -1,0 +1,127 @@
+(********************************************************************)
+(*  Larger Digit Permutation                                        *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_862      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* fact[i] = (i-1)!, so fact[c+1] = c! for c >= 0. *)
+var array integer: fact862 is 0 times 0;
+var integer: fk1_862 is 0;
+var integer: r862 is 0;
+var integer: denom0_862 is 0;
+var integer: total862 is 0;
+
+const func array integer: factorials (in integer: n) is func
+  result
+    var array integer: fact is n + 2 times 1;
+  local
+    var integer: i is 0;
+  begin
+    for i range 2 to n + 1 do
+      fact[i] := fact[i - 1] * (i - 1);
+    end for;
+  end func;
+
+(* Assign multiplicities to digits 1..9 (digit 9 takes the rest). *)
+const proc: multiplicityRec (in integer: digit, in integer: rem,
+    in integer: denomProd) is func
+  local
+    var integer: c is 0;
+    var integer: denom is 0;
+    var integer: distinct is 0;
+  begin
+    if digit = 10 then
+      if rem = 0 then
+        denom := denom0_862 * denomProd;
+        (* Number of distinct valid k-digit permutations: *)
+        distinct := (r862 * fk1_862) div denom;
+        total862 +:= distinct * (distinct - 1) div 2;
+      end if;
+    elsif digit = 9 then
+      multiplicityRec(10, 0, denomProd * fact862[rem + 1]);
+    else
+      for c range 0 to rem do
+        multiplicityRec(digit + 1, rem - c, denomProd * fact862[c + 1]);
+      end for;
+    end if;
+  end func;
+
+const func integer: digitPermutationSum (in integer: k) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: d0 is 0;
+    var integer: r is 0;
+  begin
+    if k > 1 then
+      fact862 := factorials(k);
+      fk1_862 := fact862[k];  (* (k-1)! *)
+      total862 := 0;
+      for d0 range 0 to k do
+        r := k - d0;
+        if r > 0 then
+          denom0_862 := fact862[d0 + 1];  (* d0! *)
+          r862 := r;
+          multiplicityRec(1, r, 1);
+        end if;
+      end for;
+      total := total862;
+    end if;
+  end func;
+
+(* Brute force T(n) for small n: enumerate digit permutations. *)
+var integer: bruteTarget is 0;
+var integer: bruteCount is 0;
+var array integer: bruteDigits is 10 times 0;
+var integer: bruteLen is 0;
+
+const proc: bruteRec (in integer: depth, in integer: value) is func
+  local
+    var integer: d is 0;
+  begin
+    if depth = bruteLen then
+      if value > bruteTarget then
+        incr(bruteCount);
+      end if;
+    else
+      for d range 0 to 9 do
+        if bruteDigits[d + 1] > 0 then
+          if depth > 0 or d <> 0 then
+            decr(bruteDigits[d + 1]);
+            bruteRec(depth + 1, value * 10 + d);
+            incr(bruteDigits[d + 1]);
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+const func integer: tBruteForce (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: t is 0;
+  begin
+    bruteTarget := n;
+    bruteCount := 0;
+    bruteLen := 0;
+    bruteDigits := 10 times 0;
+    t := n;
+    while t > 0 do
+      incr(bruteDigits[t mod 10 + 1]);
+      t := t div 10;
+      incr(bruteLen);
+    end while;
+    bruteRec(0, 0);
+    answer := bruteCount;
+  end func;
+
+const proc: main is func
+  begin
+    check(tBruteForce(2302) = 4, "T(2302) = 4");
+    check(digitPermutationSum(3) = 1701, "S(3) = 1701");
+    check(digitPermutationSum(12) = 6111397420935766740, "problem 862");
+    finishTests("problem_862");
+  end func;

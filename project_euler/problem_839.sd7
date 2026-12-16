@@ -1,0 +1,121 @@
+(********************************************************************)
+(*  Beans in Bowls                                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_839      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+  include "bigint.s7i";
+
+const integer: SEQ_MOD is 50515093;
+const integer: SEQ_START is 290797;
+const integer: FLUSH_EVERY is 10000;
+
+(*  Pooled-block stabilization: the final nondecreasing configuration is
+    the isotonic regression of the initial sequence.  The number of moves
+    equals the drop of the total of all prefix sums.                       *)
+const func integer: computeB (in integer: n) is func
+  result
+    var integer: steps is 0;
+  local
+    var array integer: lens is 0 times 0;
+    var array integer: sums is 0 times 0;
+    var integer: size is 0;
+    var integer: s is 0;
+    var integer: v is 0;
+    var integer: prefix is 0;
+    var bigInteger: initialTotal is 0_;
+    var integer: initialChunk is 0;
+    var bigInteger: finalTotal is 0_;
+    var integer: finalChunk is 0;
+    var integer: last is 0;
+    var integer: lLeft is 0;
+    var integer: tLeft is 0;
+    var integer: lRight is 0;
+    var integer: tRight is 0;
+    var integer: running is 0;
+    var integer: base is 0;
+    var integer: rem is 0;
+    var integer: lowCount is 0;
+    var integer: value is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: processed is 0;
+    var boolean: merged is TRUE;
+  begin
+    if n <= 1 then
+      steps := 0;
+    else
+      lens := n times 0;
+      sums := n times 0;
+      size := 0;
+      s := SEQ_START;
+      prefix := 0;
+      initialTotal := 0_;
+      initialChunk := 0;
+      for i range 1 to n do
+        v := s;
+        prefix +:= v;
+        initialChunk +:= prefix;
+        if i mod FLUSH_EVERY = 0 then
+          initialTotal := initialTotal + bigInteger(initialChunk);
+          initialChunk := 0;
+        end if;
+        incr(size);
+        lens[size] := 1;
+        sums[size] := v;
+        merged := TRUE;
+        while size >= 2 and merged do
+          last := size;
+          lLeft := lens[last - 1];
+          tLeft := sums[last - 1];
+          lRight := lens[last];
+          tRight := sums[last];
+          if (tLeft + lLeft - 1) div lLeft <= tRight div lRight then
+            merged := FALSE;
+          else
+            lens[last - 1] := lLeft + lRight;
+            sums[last - 1] := tLeft + tRight;
+            decr(size);
+          end if;
+        end while;
+        s := (v * v) mod SEQ_MOD;
+      end for;
+      initialTotal := initialTotal + bigInteger(initialChunk);
+
+      finalTotal := 0_;
+      finalChunk := 0;
+      running := 0;
+      processed := 0;
+      for i range 1 to size do
+        base := sums[i] div lens[i];
+        rem := sums[i] mod lens[i];
+        lowCount := lens[i] - rem;
+        for j range 1 to lens[i] do
+          if j <= lowCount then
+            value := base;
+          else
+            value := base + 1;
+          end if;
+          running +:= value;
+          finalChunk +:= running;
+          incr(processed);
+          if processed mod FLUSH_EVERY = 0 then
+            finalTotal := finalTotal + bigInteger(finalChunk);
+            finalChunk := 0;
+          end if;
+        end for;
+      end for;
+      finalTotal := finalTotal + bigInteger(finalChunk);
+      steps := integer(initialTotal - finalTotal);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(computeB(5) = 0, "B(5) = 0");
+    check(computeB(6) = 14263289, "B(6) = 14263289");
+    check(computeB(100) = 3284417556, "B(100) = 3284417556");
+    check(computeB(10000000) = 150893234438294408, "problem 839");
+    finishTests("problem_839");
+  end func;

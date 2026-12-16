@@ -1,0 +1,247 @@
+(********************************************************************)
+(*  Triangles Containing the Origin                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_184      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+const type: rayType is new struct
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: w is 0;
+  end struct;
+
+const type: rayArray is array rayType;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: x is 0;
+  local
+    var integer: y is 0;
+    var integer: t is 0;
+  begin
+    x := abs(a);
+    y := abs(b);
+    while y <> 0 do
+      t := x mod y;
+      x := y;
+      y := t;
+    end while;
+  end func;
+
+const func integer: compare (in rayType: a, in rayType: b) is func
+  result
+    var integer: cmp is 0;
+  local
+    var integer: ha is 0;
+    var integer: hb is 0;
+    var integer: cross is 0;
+    var integer: da is 0;
+    var integer: db is 0;
+  begin
+    if a.dy > 0 or (a.dy = 0 and a.dx > 0) then
+      ha := 0;
+    else
+      ha := 1;
+    end if;
+    if b.dy > 0 or (b.dy = 0 and b.dx > 0) then
+      hb := 0;
+    else
+      hb := 1;
+    end if;
+    if ha <> hb then
+      if ha < hb then
+        cmp := -1;
+      else
+        cmp := 1;
+      end if;
+    else
+      cross := a.dx * b.dy - a.dy * b.dx;
+      if cross > 0 then
+        cmp := -1;
+      elsif cross < 0 then
+        cmp := 1;
+      else
+        da := a.dx * a.dx + a.dy * a.dy;
+        db := b.dx * b.dx + b.dy * b.dy;
+        if da < db then
+          cmp := -1;
+        elsif da > db then
+          cmp := 1;
+        else
+          cmp := 0;
+        end if;
+      end if;
+    end if;
+  end func;
+
+ENABLE_SORT(rayArray);
+
+const func integer: comb3 (in integer: n) is func
+  result
+    var integer: r is 0;
+  begin
+    if n >= 3 then
+      r := n * (n - 1) * (n - 2) div 6;
+    end if;
+  end func;
+
+const func boolean: angleLtPi (in integer: ax, in integer: ay,
+    in integer: bx, in integer: by) is func
+  result
+    var boolean: r is FALSE;
+  local
+    var integer: cross is 0;
+    var integer: dot is 0;
+  begin
+    cross := ax * by - ay * bx;
+    if cross > 0 then
+      r := TRUE;
+    elsif cross < 0 then
+      r := FALSE;
+    else
+      dot := ax * bx + ay * by;
+      r := dot > 0;
+    end if;
+  end func;
+
+const func integer: countTriangles (in integer: r) is func
+  result
+    var integer: answer is 0;
+  local
+    const integer: OFFSET is 105;
+    const integer: SIZE is 211;
+    const integer: TABLE is SIZE * SIZE + 1;
+    var integer: r2 is 0;
+    var array integer: rayW is TABLE times 0;
+    var integer: totalPoints is 0;
+    var integer: x is 0;
+    var integer: y is 0;
+    var integer: maxY2 is 0;
+    var integer: yLim is 0;
+    var integer: g is 0;
+    var integer: dx is 0;
+    var integer: dy is 0;
+    var integer: rkey is 0;
+    var rayArray: vecs is 0 times rayType.value;
+    var rayType: aRay is rayType.value;
+    var integer: m is 0;
+    var array integer: vx is 0 times 0;
+    var array integer: vy is 0 times 0;
+    var array integer: vw is 0 times 0;
+    var array integer: pref is 0 times 0;
+    var integer: i is 0;
+    var integer: i0 is 0;
+    var integer: j0 is 0;
+    var integer: W is 0;
+    var integer: wi is 0;
+    var integer: badOpen is 0;
+    var integer: total is 0;
+    var array integer: linePos is TABLE times 0;
+    var array integer: lineNeg is TABLE times 0;
+    var integer: P is 0;
+    var integer: Q is 0;
+    var integer: S is 0;
+    var integer: boundary is 0;
+  begin
+    r2 := r * r;
+    for x range -(r - 1) to r - 1 do
+      maxY2 := r2 - 1 - x * x;
+      if maxY2 >= 0 then
+        yLim := 0;
+        while (yLim + 1) * (yLim + 1) <= maxY2 do
+          yLim +:= 1;
+        end while;
+        for y range -yLim to yLim do
+          if x <> 0 or y <> 0 then
+            g := gcd(x, y);
+            dx := x div g;
+            dy := y div g;
+            rkey := (dx + OFFSET) * SIZE + (dy + OFFSET);
+            rayW[rkey] +:= 1;
+            totalPoints +:= 1;
+          end if;
+        end for;
+      end if;
+    end for;
+
+    for rkey range 1 to TABLE - 1 do
+      if rayW[rkey] <> 0 then
+        aRay.dx := rkey div SIZE - OFFSET;
+        aRay.dy := rkey mod SIZE - OFFSET;
+        aRay.w := rayW[rkey];
+        vecs &:= aRay;
+      end if;
+    end for;
+
+    vecs := sort(vecs);
+    m := length(vecs);
+    vx := 2 * m times 0;
+    vy := 2 * m times 0;
+    vw := 2 * m times 0;
+    pref := (2 * m + 1) times 0;
+    for i range 1 to m do
+      vx[i] := vecs[i].dx;
+      vy[i] := vecs[i].dy;
+      vw[i] := vecs[i].w;
+      vx[i + m] := vecs[i].dx;
+      vy[i + m] := vecs[i].dy;
+      vw[i + m] := vecs[i].w;
+    end for;
+    pref[1] := 0;
+    for i range 1 to 2 * m do
+      pref[i + 1] := pref[i] + vw[i];
+    end for;
+
+    j0 := 0;
+    for i0 range 0 to m - 1 do
+      if j0 < i0 then
+        j0 := i0;
+      end if;
+      while j0 < i0 + m and
+          angleLtPi(vx[i0 + 1], vy[i0 + 1], vx[j0 + 1], vy[j0 + 1]) do
+        j0 +:= 1;
+      end while;
+      W := pref[j0 + 1] - pref[i0 + 1];
+      wi := vw[i0 + 1];
+      badOpen +:= comb3(W) - comb3(W - wi);
+    end for;
+
+    total := comb3(totalPoints);
+
+    for i range 1 to m do
+      dx := vecs[i].dx;
+      dy := vecs[i].dy;
+      if dx < 0 or (dx = 0 and dy < 0) then
+        rkey := (-dx + OFFSET) * SIZE + (-dy + OFFSET);
+        lineNeg[rkey] +:= vecs[i].w;
+      else
+        rkey := (dx + OFFSET) * SIZE + (dy + OFFSET);
+        linePos[rkey] +:= vecs[i].w;
+      end if;
+    end for;
+
+    boundary := 0;
+    for rkey range 1 to TABLE - 1 do
+      P := linePos[rkey];
+      Q := lineNeg[rkey];
+      if P <> 0 and Q <> 0 then
+        S := P + Q;
+        boundary +:= P * Q * (totalPoints - S);
+        boundary +:= comb3(S) - comb3(P) - comb3(Q);
+      end if;
+    end for;
+
+    answer := total - badOpen - boundary;
+  end func;
+
+const proc: main is func
+  begin
+    check(countTriangles(2) = 8, "example r=2");
+    check(countTriangles(3) = 360, "example r=3");
+    check(countTriangles(5) = 10600, "example r=5");
+    check(countTriangles(105) = 1725323624056, "problem 184");
+    finishTests("problem_184");
+  end func;

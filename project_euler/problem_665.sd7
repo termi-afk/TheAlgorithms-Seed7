@@ -1,0 +1,141 @@
+(********************************************************************)
+(*  Proportionate Nim                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_665     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* Successor disjoint-set structure: find the smallest y >= x that is unused. *)
+const func integer: dsuFind (inout array integer: parent, in integer: x0) is func
+  result
+    var integer: x is 0;
+  begin
+    x := x0;
+    while parent[x] <> x do
+      parent[x] := parent[parent[x]];
+      x := parent[x];
+    end while;
+  end func;
+
+const proc: dsuMark (inout array integer: parent, in integer: x) is func
+  begin
+    if parent[x] = x then
+      parent[x] := dsuFind(parent, x + 1);
+    end if;
+  end func;
+
+(*
+   Losing positions (n,m), n<=m, are built greedily: for increasing
+   smallest unused coordinate a choose the smallest b>a that collides
+   neither in coordinates, nor in differences, nor in x-2y values.
+   Returns the sum of n+m over losing positions with n+m <= M.
+*)
+const func integer: f (in integer: M) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: half is 0;
+    var integer: maxCoord is 0;
+    var array integer: coordParent is 0 times 0;
+    var array integer: diffParent is 0 times 0;
+    var array integer: vParent is 0 times 0;
+    var integer: vOffset is 0;
+    var integer: vLen is 0;
+    var integer: i is 0;
+    var integer: a is 1;
+    var integer: b is 0;
+    var integer: d is 0;
+    var integer: nd is 0;
+    var integer: v1 is 0;
+    var integer: v2 is 0;
+    var integer: i1 is 0;
+    var integer: i2 is 0;
+    var integer: ni is 0;
+    var integer: nextV is 0;
+    var boolean: done is FALSE;
+    var boolean: foundB is FALSE;
+    var integer: s is 0;
+  begin
+    if M >= 0 then
+      half := M div 2;
+      maxCoord := M * 5 div 4 + 100;
+
+      coordParent := (maxCoord + 3) times 0;
+      diffParent := (maxCoord + 3) times 0;
+      for i range 1 to maxCoord + 3 do
+        coordParent[i] := i;
+        diffParent[i] := i;
+      end for;
+
+      vOffset := 2 * maxCoord;
+      vLen := 3 * maxCoord + 1;
+      vParent := (vLen + 3) times 0;
+      for i range 1 to vLen + 3 do
+        vParent[i] := i;
+      end for;
+
+      (* Base losing position (0,0) seeds the invariants. *)
+      dsuMark(coordParent, 1);
+      dsuMark(diffParent, 1);
+      dsuMark(vParent, vOffset + 1);
+
+      total := 0;
+      a := 1;
+      done := FALSE;
+      while not done do
+        a := dsuFind(coordParent, a + 1) - 1;
+        if a > half then
+          done := TRUE;
+        else
+          b := a + 1;
+          foundB := FALSE;
+          while not foundB do
+            b := dsuFind(coordParent, b + 1) - 1;
+            d := b - a;
+            if diffParent[d + 1] <> d + 1 then
+              nd := dsuFind(diffParent, d + 1) - 1;
+              b := a + nd;
+            else
+              v1 := b - 2 * a;
+              i1 := v1 + vOffset;
+              if vParent[i1 + 1] <> i1 + 1 then
+                ni := dsuFind(vParent, i1 + 1) - 1;
+                nextV := ni - vOffset;
+                b := 2 * a + nextV;
+              else
+                v2 := a - 2 * b;
+                i2 := v2 + vOffset;
+                if vParent[i2 + 1] <> i2 + 1 then
+                  b := b + 1;
+                else
+                  foundB := TRUE;
+                end if;
+              end if;
+            end if;
+          end while;
+
+          dsuMark(coordParent, a + 1);
+          dsuMark(coordParent, b + 1);
+          dsuMark(diffParent, d + 1);
+          dsuMark(vParent, v1 + vOffset + 1);
+          dsuMark(vParent, v2 + vOffset + 1);
+
+          s := a + b;
+          if s <= M then
+            total +:= s;
+          end if;
+          a := a + 1;
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(f(10) = 21, "example f(10)");
+    check(f(100) = 1164, "example f(100)");
+    check(f(1000) = 117002, "example f(1000)");
+    check(f(10000000) = 11541685709674, "problem 665");
+    finishTests("problem_665");
+  end func;

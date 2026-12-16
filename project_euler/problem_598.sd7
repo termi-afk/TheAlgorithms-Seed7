@@ -1,0 +1,386 @@
+(********************************************************************)
+(*  Split Divisibilities                                            *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_598      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: LOW_PRIMES is [] (2, 3, 5, 7, 11, 13, 17, 19, 23);
+const array integer: HIGH_PRIMES is [] (29, 31, 37, 41, 43, 47);
+
+(*  A vector of nine exponent differences is packed into one integer.
+    The field ranges are wide enough for every state and query that
+    occurs (checked against the reference).                            *)
+const array integer: SHIFTS is [] (0, 7, 13, 19, 24, 28, 31, 34, 37);
+const array integer: OFFSETS is [] (64, 32, 32, 16, 8, 4, 4, 4, 4);
+
+const integer: COUNT_BITS is 23;
+const integer: COUNT_MASK is 8388607;
+
+var array array integer: vecLow is 100 times 9 times 0;
+var array array integer: vecHigh is 100 times 6 times 0;
+var array boolean: hasBig is 100 times FALSE;
+
+const proc: precomputeVectors is func
+  local
+    var integer: n is 1;
+    var integer: value is 0;
+    var integer: i is 1;
+    var integer: p is 0;
+  begin
+    for n range 1 to 99 do
+      value := n;
+      for i range 1 to 9 do
+        p := LOW_PRIMES[i];
+        while value mod p = 0 do
+          value := value div p;
+          incr(vecLow[n][i]);
+        end while;
+      end for;
+      for i range 1 to 6 do
+        p := HIGH_PRIMES[i];
+        while value mod p = 0 do
+          value := value div p;
+          incr(vecHigh[n][i]);
+        end while;
+      end for;
+      hasBig[n] := value > 1;
+    end for;
+  end func;
+
+const func array integer: subVec (in array integer: a,
+    in array integer: b) is func
+  result
+    var array integer: diff is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    diff := length(a) times 0;
+    for i range 1 to length(a) do
+      diff[i] := a[i] - b[i];
+    end for;
+  end func;
+
+const func array integer: addVec (in array integer: a,
+    in array integer: b) is func
+  result
+    var array integer: sum is 0 times 0;
+  local
+    var integer: i is 1;
+  begin
+    sum := length(a) times 0;
+    for i range 1 to length(a) do
+      sum[i] := a[i] + b[i];
+    end for;
+  end func;
+
+const func integer: packComponents (in array integer: values) is func
+  result
+    var integer: packedKey is 0;
+  local
+    var integer: j is 1;
+  begin
+    for j range 1 to 9 do
+      packedKey +:= (values[j] + OFFSETS[j]) << SHIFTS[j];
+    end for;
+  end func;
+
+(*  Replace the sorted state set by its expansion with all deltas.
+    Counts are carried in the low bits while sorting.                  *)
+const proc: expandStates (inout array integer: keys,
+    inout array integer: counts, in array integer: deltas) is func
+  local
+    var array integer: combined is 0 times 0;
+    var array integer: newKeys is 0 times 0;
+    var array integer: newCounts is 0 times 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: pos is 0;
+    var integer: packedKey is 0;
+    var integer: total is 0;
+  begin
+    combined := (length(keys) * length(deltas)) times 0;
+    pos := 0;
+    for i range 1 to length(keys) do
+      for j range 1 to length(deltas) do
+        incr(pos);
+        combined[pos] := ((keys[i] + deltas[j]) << COUNT_BITS) + counts[i];
+      end for;
+    end for;
+    combined := sort(combined);
+    newKeys := 0 times 0;
+    newCounts := 0 times 0;
+    pos := 1;
+    while pos <= length(combined) do
+      packedKey := combined[pos] >> COUNT_BITS;
+      total := combined[pos] mod (COUNT_MASK + 1);
+      incr(pos);
+      while pos <= length(combined) and
+          (combined[pos] >> COUNT_BITS) = packedKey do
+        total +:= combined[pos] mod (COUNT_MASK + 1);
+        incr(pos);
+      end while;
+      newKeys &:= packedKey;
+      newCounts &:= total;
+    end while;
+    keys := newKeys;
+    counts := newCounts;
+  end func;
+
+const func integer: lookupCount (in array integer: keys,
+    in array integer: counts, in integer: packedKey) is func
+  result
+    var integer: value is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+    var boolean: found is FALSE;
+  begin
+    lo := 1;
+    hi := length(keys);
+    while lo <= hi and not found do
+      mid := (lo + hi) div 2;
+      if keys[mid] = packedKey then
+        value := counts[mid];
+        found := TRUE;
+      elsif keys[mid] < packedKey then
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+  end func;
+
+const func array integer: optionsFor (in integer: e) is func
+  result
+    var array integer: deltas is 0 times 0;
+  local
+    var integer: x is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+    var integer: j is 1;
+    var integer: delta is 0;
+  begin
+    for x range 0 to e do
+      u := x + 1;
+      v := e - x + 1;
+      delta := 0;
+      for j range 1 to 9 do
+        delta +:= (vecLow[u][j] - vecLow[v][j]) << SHIFTS[j];
+      end for;
+      deltas &:= delta;
+    end for;
+  end func;
+
+(*  C(100!) = |{a : a | 100!, d(a) = d(100!/a)}| / 2 (100! is not square). *)
+const func integer: solveHundredFactorial is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: bigEs is [] (24, 16, 9, 7, 5, 5, 4);
+    var array integer: dpKeys is 0 times 0;
+    var array integer: dpCounts is 0 times 0;
+    var array integer: deltas is 0 times 0;
+    var array integer: zeroVector is 9 times 0;
+    var array integer: sKeys is 0 times 0;
+    var array integer: sCounts is 0 times 0;
+    var array integer: dlow2 is 0 times 0;
+    var array integer: dhigh2 is 0 times 0;
+    var array integer: dlow3 is 0 times 0;
+    var array integer: dhigh3 is 0 times 0;
+    var array integer: dlow is 0 times 0;
+    var array integer: target is 9 times 0;
+    var array integer: query is 9 times 0;
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: u2 is 1;
+    var integer: v2 is 1;
+    var integer: u3 is 1;
+    var integer: v3 is 1;
+    var integer: s is 1;
+    var integer: s2 is 0;
+    var integer: s3 is 0;
+    var integer: subtotal is 0;
+    var boolean: cancel is TRUE;
+  begin
+    dpKeys := [] (packComponents(zeroVector));
+    dpCounts := [] (1);
+    for i range 1 to 7 do
+      deltas := optionsFor(bigEs[i]);
+      expandStates(dpKeys, dpCounts, deltas);
+    end for;
+
+    (* Distribution of the small prime groups over (d2, d3). *)
+    sKeys := [] (packComponents(zeroVector));
+    sCounts := [] (1);
+    deltas := [] (1, -1);
+    for i range 1 to 10 do
+      expandStates(sKeys, sCounts, deltas);
+    end for;
+    deltas := [] (128, 0, -128);
+    for i range 1 to 4 do
+      expandStates(sKeys, sCounts, deltas);
+    end for;
+    deltas := [] (-2, 127, -127, 2);
+    for i range 1 to 2 do
+      expandStates(sKeys, sCounts, deltas);
+    end for;
+
+    answer := 0;
+    for u2 range 1 to 98 do
+      v2 := 99 - u2;
+      if not hasBig[u2] and not hasBig[v2] then
+        dlow2 := subVec(vecLow[u2], vecLow[v2]);
+        dhigh2 := subVec(vecHigh[u2], vecHigh[v2]);
+        for u3 range 1 to 49 do
+          v3 := 50 - u3;
+          dlow3 := subVec(vecLow[u3], vecLow[v3]);
+          dhigh3 := subVec(vecHigh[u3], vecHigh[v3]);
+          cancel := TRUE;
+          for j range 1 to 6 do
+            if dhigh2[j] + dhigh3[j] <> 0 then
+              cancel := FALSE;
+            end if;
+          end for;
+          if cancel then
+            dlow := addVec(dlow2, dlow3);
+            target[1] := -dlow[1];
+            target[2] := -dlow[2];
+            for j range 3 to 9 do
+              target[j] := -dlow[j];
+            end for;
+            subtotal := 0;
+            for s range 1 to length(sCounts) do
+              s2 := (sKeys[s] mod 128) - 64;
+              s3 := ((sKeys[s] >> 7) mod 64) - 32;
+              query := target;
+              query[1] := target[1] - s2;
+              query[2] := target[2] - s3;
+              subtotal +:= sCounts[s] *
+                  lookupCount(dpKeys, dpCounts, packComponents(query));
+            end for;
+            answer +:= subtotal;
+          end if;
+        end for;
+      end if;
+    end for;
+    answer := answer div 2;
+  end func;
+
+(*  Brute force C(n) from a prime exponent list, for the small checks. *)
+const proc: dfsExponents (in array integer: exps, in integer: index,
+    in integer: divisorsA, in integer: divisorsB,
+    inout integer: count) is func
+  local
+    var integer: e is 0;
+    var integer: x is 0;
+  begin
+    if index > length(exps) then
+      if divisorsA = divisorsB then
+        incr(count);
+      end if;
+    else
+      e := exps[index];
+      for x range 0 to e do
+        dfsExponents(exps, index + 1, divisorsA * (x + 1),
+            divisorsB * (e - x + 1), count);
+      end for;
+    end if;
+  end func;
+
+const func integer: bruteCount (in array integer: exps) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: count is 0;
+    var integer: i is 1;
+    var boolean: isSquare is TRUE;
+  begin
+    dfsExponents(exps, 1, 1, 1, count);
+    for i range 1 to length(exps) do
+      if exps[i] mod 2 <> 0 then
+        isSquare := FALSE;
+      end if;
+    end for;
+    if isSquare then
+      answer := (count + 1) div 2;
+    else
+      answer := count div 2;
+    end if;
+  end func;
+
+const func array integer: factorizeSmall (in integer: n) is func
+  result
+    var array integer: exps is 0 times 0;
+  local
+    var integer: value is 0;
+    var integer: d is 2;
+    var integer: e is 0;
+  begin
+    value := n;
+    d := 2;
+    while d * d <= value do
+      e := 0;
+      while value mod d = 0 do
+        value := value div d;
+        incr(e);
+      end while;
+      if e > 0 then
+        exps &:= e;
+      end if;
+      if d = 2 then
+        d := 3;
+      else
+        d +:= 2;
+      end if;
+    end while;
+    if value > 1 then
+      exps &:= 1;
+    end if;
+  end func;
+
+const func array integer: factorialExponents (in integer: n) is func
+  result
+    var array integer: exps is 0 times 0;
+  local
+    var integer: p is 2;
+    var integer: m is 0;
+    var integer: e is 0;
+    var boolean: prime is TRUE;
+    var integer: d is 2;
+  begin
+    for p range 2 to n do
+      prime := TRUE;
+      d := 2;
+      while d * d <= p and prime do
+        if p mod d = 0 then
+          prime := FALSE;
+        end if;
+        incr(d);
+      end while;
+      if prime then
+        e := 0;
+        m := n;
+        while m > 0 do
+          m := m div p;
+          e +:= m;
+        end while;
+        exps &:= e;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: exps is 0 times 0;
+  begin
+    precomputeVectors;
+    exps := factorizeSmall(48);
+    check(bruteCount(exps) = 1, "C(48) = 1");
+    exps := factorialExponents(10);
+    check(bruteCount(exps) = 3, "C(10!) = 3");
+    check(solveHundredFactorial = 543194779059, "problem 598");
+    finishTests("problem_598");
+  end func;

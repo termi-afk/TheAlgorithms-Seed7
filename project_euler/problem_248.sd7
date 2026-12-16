@@ -1,0 +1,198 @@
+(********************************************************************)
+(*  Euler's Totient Function Equals 13!                             *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_248      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "array.s7i";
+  include "test.s7i";
+
+var integer: factorialValue is 0;
+var integer: factorLimit is 13;
+var array integer: factorCount is 0 times 0;
+var array integer: candidates is 0 times 0;
+var array integer: results is 0 times 0;
+var array integer: smallPrimes is 0 times 0;
+
+const proc: buildPrimes (in integer: limit) is func
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var integer: i is 0;
+    var integer: multiple is 0;
+  begin
+    sieve := (limit + 1) times TRUE;
+    sieve[1] := FALSE;
+    i := 2;
+    while i * i <= limit do
+      if sieve[i] then
+        multiple := i * i;
+        while multiple <= limit do
+          sieve[multiple] := FALSE;
+          multiple +:= i;
+        end while;
+      end if;
+      incr(i);
+    end while;
+    smallPrimes := 0 times 0;
+    for i range 2 to limit do
+      if sieve[i] then
+        smallPrimes &:= i;
+      end if;
+    end for;
+  end func;
+
+const func boolean: isPrime (in integer: n) is func
+  result
+    var boolean: prime is TRUE;
+  local
+    var integer: index is 1;
+    var integer: count is 0;
+    var integer: p is 0;
+  begin
+    if n < 2 then
+      prime := FALSE;
+    elsif n = 2 then
+      prime := TRUE;
+    elsif n mod 2 = 0 then
+      prime := FALSE;
+    else
+      count := length(smallPrimes);
+      while index <= count do
+        p := smallPrimes[index];
+        if p * p > n then
+          index := count + 1;
+        elsif n mod p = 0 then
+          prime := FALSE;
+          index := count + 1;
+        else
+          incr(index);
+        end if;
+      end while;
+    end if;
+  end func;
+
+const proc: findCandidates (in integer: number, in integer: lastPrime) is func
+  local
+    var integer: base is 0;
+    var integer: exponent is 0;
+    var integer: current is 0;
+    var integer: stride is 0;
+    var integer: p is 0;
+  begin
+    current := number;
+    if lastPrime < factorLimit then
+      p := lastPrime + 1;
+      while p <= factorLimit and base = 0 do
+        if factorCount[p] > 0 then
+          base := p;
+        else
+          incr(p);
+        end if;
+      end while;
+    end if;
+    if base = 0 then
+      if isPrime(number + 1) then
+        candidates &:= number + 1;
+      end if;
+    else
+      exponent := factorCount[base];
+      for stride range 0 to exponent do
+        findCandidates(current, base);
+        current := current * base;
+      end for;
+    end if;
+  end func;
+
+const proc: search (in integer: number, in integer: phi,
+                    in integer: largestPrime) is func
+  local
+    var integer: index is 1;
+    var integer: count is 0;
+    var integer: current is 0;
+    var integer: nextNumber is 0;
+    var integer: nextPhi is 0;
+    var boolean: stop is FALSE;
+  begin
+    count := length(candidates);
+    index := 1;
+    while index <= count and candidates[index] < largestPrime do
+      incr(index);
+    end while;
+    while index <= count and not stop do
+      current := candidates[index];
+      if current = largestPrime then
+        if phi > factorialValue div current then
+          stop := TRUE;
+        else
+          nextPhi := phi * current;
+        end if;
+      else
+        if phi > factorialValue div (current - 1) then
+          stop := TRUE;
+        else
+          nextPhi := phi * (current - 1);
+        end if;
+      end if;
+      if not stop then
+        nextNumber := number * current;
+        if nextPhi = factorialValue then
+          results &:= nextNumber;
+          stop := TRUE;
+        else
+          if factorialValue mod nextPhi = 0 then
+            search(nextNumber, nextPhi, current);
+          end if;
+          incr(index);
+        end if;
+      end if;
+    end while;
+  end func;
+
+const func integer: solve (in integer: thirteen, in integer: index) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: i is 0;
+    var integer: reduceValue is 0;
+    var array integer: unique is 0 times 0;
+    var integer: value is 0;
+  begin
+    factorialValue := 1;
+    for i range 2 to thirteen do
+      factorialValue *:= i;
+    end for;
+    factorLimit := thirteen;
+    factorCount := (thirteen + 1) times 0;
+    reduceValue := factorialValue;
+    for i range 2 to thirteen do
+      while reduceValue mod i = 0 do
+        factorCount[i] +:= 1;
+        reduceValue := reduceValue div i;
+      end while;
+    end for;
+    if length(smallPrimes) = 0 then
+      buildPrimes(100000);
+    end if;
+    candidates := 0 times 0;
+    results := 0 times 0;
+    findCandidates(1, 1);
+    candidates := sort(candidates);
+    unique := 0 times 0;
+    for i range 1 to length(candidates) do
+      value := candidates[i];
+      if length(unique) = 0 or unique[length(unique)] <> value then
+        unique &:= value;
+      end if;
+    end for;
+    candidates := unique;
+    search(1, 1, 1);
+    results := sort(results);
+    answer := results[index];
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(13, 1) = 6227180929, "first number with phi(n) = 13!");
+    check(solve(13, 150000) = 23507044290, "problem 248");
+    finishTests("problem_248");
+  end func;

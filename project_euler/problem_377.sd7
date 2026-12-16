@@ -1,0 +1,130 @@
+(********************************************************************)
+(*  Sum of digits - experience #13                                  *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_377      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MAT_SIZE is 18;
+const integer: MOD is 1000000000;
+
+const func integer: matAt (in integer: row, in integer: col) is func
+  result
+    var integer: idx is 0;
+  begin
+    idx := (row - 1) * MAT_SIZE + col;
+  end func;
+
+const func array integer: buildTransitionMatrix is func
+  result
+    var array integer: m is 324 times 0;
+  local
+    var integer: j is 0;
+  begin
+    for j range 0 to 8 do
+      m[matAt(1, j + 1)] := 10;
+    end for;
+    for j range 1 to 8 do
+      m[matAt(j + 1, j)] := 1;
+    end for;
+    for j range 0 to 8 do
+      m[matAt(10, j + 1)] := j + 1;
+    end for;
+    for j range 0 to 8 do
+      m[matAt(10, 10 + j)] := 1;
+    end for;
+    for j range 10 to 17 do
+      m[matAt(j + 1, j)] := 1;
+    end for;
+  end func;
+
+const func array integer: matMul (in array integer: a,
+                                  in array integer: b) is func
+  result
+    var array integer: res is 324 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: t is 1;
+    var integer: av is 0;
+    var integer: idxR is 0;
+  begin
+    for i range 1 to MAT_SIZE do
+      for t range 1 to MAT_SIZE do
+        av := a[matAt(i, t)];
+        if av <> 0 then
+          for j range 1 to MAT_SIZE do
+            if b[matAt(t, j)] <> 0 then
+              idxR := matAt(i, j);
+              res[idxR] := (res[idxR] + av * b[matAt(t, j)]) mod MOD;
+            end if;
+          end for;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func array integer: matVec (in array integer: a,
+                                  in array integer: v) is func
+  result
+    var array integer: res is 18 times 0;
+  local
+    var integer: i is 1;
+    var integer: j is 1;
+    var integer: s is 0;
+  begin
+    for i range 1 to MAT_SIZE do
+      s := 0;
+      for j range 1 to MAT_SIZE do
+        if a[matAt(i, j)] <> 0 and v[j] <> 0 then
+          s := (s + a[matAt(i, j)] * v[j]) mod MOD;
+        end if;
+      end for;
+      res[i] := s;
+    end for;
+  end func;
+
+const func integer: fValue (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: exp is 0;
+    var integer: j is 1;
+    var array integer: base is 324 times 0;
+    var array integer: v is 18 times 0;
+    var array integer: v0 is 18 times 0;
+  begin
+    base := buildTransitionMatrix;
+    for j range 1 to MAT_SIZE do
+      v0[j] := 0;
+    end for;
+    v0[1] := 1;
+    v := v0;
+    exp := n;
+    while exp > 0 do
+      if exp mod 2 = 1 then
+        v := matVec(base, v);
+      end if;
+      exp := exp div 2;
+      if exp > 0 then
+        base := matMul(base, base);
+      end if;
+    end while;
+    answer := v[10];
+  end func;
+
+const proc: main is func
+  local
+    var integer: total is 0;
+    var integer: powerOf13 is 1;
+    var integer: i is 1;
+  begin
+    check(fValue(5) = 17891, "sum for digit sum 5");
+    for i range 1 to 17 do
+      powerOf13 := powerOf13 * 13;
+      total := (total + fValue(powerOf13)) mod MOD;
+    end for;
+    check(total = 732385277, "problem 377");
+    finishTests("problem_377");
+  end func;

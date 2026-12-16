@@ -1,0 +1,101 @@
+(********************************************************************)
+(*  Cookie Game                                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_859      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+(* Combinatorial game value g(n) of a single pile of n cookies,
+   stored at index n+1. *)
+const func array integer: pileValueTable (in integer: nMax) is func
+  result
+    var array integer: g is (nMax + 1) times 0;
+  local
+    var integer: n is 0;
+    var integer: m is 0;
+    var integer: option is 0;
+  begin
+    for n range 1 to nMax do
+      if odd(n) then
+        m := n >> 1;
+        option := 2 * g[m + 1];
+        if option < 0 then
+          g[n + 1] := 0;
+        else
+          g[n + 1] := option + 1;
+        end if;
+      else
+        m := n >> 1;
+        option := 2 * g[m];
+        if option > 0 then
+          g[n + 1] := 0;
+        else
+          g[n + 1] := option - 1;
+        end if;
+      end if;
+    end for;
+  end func;
+
+(* Number of unordered partitions of n whose total game value is <= 0. *)
+const func integer: countEvenWins (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: g is 0 times 0;
+    var array integer: dp is 0 times 0;
+    var integer: vMin is 0;
+    var integer: width is 0;
+    var integer: offset is 0;
+    var integer: size is 0;
+    var integer: dv is 0;
+    var integer: cookies is 0;
+    var integer: vi is 0;
+    var integer: srcBase is 0;
+    var integer: dstBase is 0;
+    var integer: shift is 0;
+    var integer: limit is 0;
+  begin
+    g := pileValueTable(n);
+    vMin := -(n div 2);
+    width := n - vMin + 1;
+    offset := -vMin;
+
+    dp := ((n + 1) * width) times 0;
+    dp[offset + 1] := 1;
+
+    for size range 1 to n do
+      dv := g[size + 1];
+      if dv >= 0 then
+        for cookies range size to n do
+          srcBase := (cookies - size) * width;
+          dstBase := cookies * width;
+          for vi range dv to width - 1 do
+            dp[dstBase + vi + 1] +:= dp[srcBase + vi - dv + 1];
+          end for;
+        end for;
+      else
+        shift := -dv;
+        limit := width - shift;
+        for cookies range size to n do
+          srcBase := (cookies - size) * width;
+          dstBase := cookies * width;
+          for vi range 0 to limit - 1 do
+            dp[dstBase + vi + 1] +:= dp[srcBase + vi + shift + 1];
+          end for;
+        end for;
+      end if;
+    end for;
+
+    for vi range 0 to offset do
+      answer +:= dp[n * width + vi + 1];
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(countEvenWins(5) = 2, "C(5) = 2");
+    check(countEvenWins(16) = 64, "C(16) = 64");
+    check(countEvenWins(300) = 1527162658488196, "problem 859");
+    finishTests("problem_859");
+  end func;

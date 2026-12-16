@@ -1,0 +1,75 @@
+(********************************************************************)
+(*  Functional inverse of x^10                                      *)
+(*  Coefficient of x^10 in the functional inverse of x - x^10       *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MODULUS is 1000000007;
+const integer: TARGET is 10000000;
+
+const func integer: powMod (in integer: baseArg, in integer: exponentArg,
+    in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: base is 0;
+    var integer: exponent is 0;
+  begin
+    base := baseArg mod modulus;
+    exponent := exponentArg;
+    while exponent > 0 do
+      if exponent mod 2 = 1 then
+        value := value * base mod modulus;
+      end if;
+      base := base * base mod modulus;
+      exponent := exponent div 2;
+    end while;
+  end func;
+
+const func integer: functionalInverseX10 (in integer: limit) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: b is 10 times 0;
+    var integer: n is 0;
+    var integer: n2 is 0;
+    var integer: odd is 0;
+    var integer: accumulator is 0;
+    var integer: doubleFactorial is 1;
+    var integer: scale is 0;
+    var integer: interpolationSum is 0;
+    var integer: monicPart is 0;
+    var integer: index is 0;
+  begin
+    b[1] := 1;
+    for n range 1 to limit do
+      n2 := n * n mod MODULUS;
+      odd := 2 * n - 1;
+      accumulator := (n2 * odd mod MODULUS * accumulator
+          + n * doubleFactorial mod MODULUS * b[10]) mod MODULUS;
+      for index range 10 downto 2 do
+        b[index] := (n2 * b[index] + b[index - 1]) mod MODULUS;
+      end for;
+      b[1] := n2 * b[1] mod MODULUS;
+      doubleFactorial := doubleFactorial * odd mod MODULUS;
+    end for;
+    scale := b[1] * doubleFactorial mod MODULUS;
+    interpolationSum := accumulator
+        * powMod(scale, MODULUS - 2, MODULUS) mod MODULUS;
+    monicPart := b[10];
+    if (limit - 9) mod 2 <> 0 then
+      monicPart := -monicPart;
+    end if;
+    answer := ((monicPart - interpolationSum) mod MODULUS + MODULUS)
+        mod MODULUS;
+  end func;
+
+const proc: main is func
+  begin
+    check(functionalInverseX10(9) = 1, "functional inverse 9");
+    check(functionalInverseX10(10) = 48808808, "functional inverse 10");
+    check(functionalInverseX10(TARGET) = 282031486, "problem 1008");
+    finishTests("problem_1008");
+  end func;

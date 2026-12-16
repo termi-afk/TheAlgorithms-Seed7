@@ -1,0 +1,268 @@
+(********************************************************************)
+(*  Tiling Dodecagon                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_867      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD867 is 1000000007;
+const integer: MAXL867 is 19;
+
+var array array integer: indepMasks is 20 times 0 times 0;
+var array integer: hMemo is 11 times -1;
+var array array integer: fMemo is 11 times 11 times -1;
+var array array integer: rMemo is 11 times 11 times -1;
+
+(* All bitmasks of length bits with no two adjacent 1-bits. *)
+const proc: buildIndep is func
+  local
+    var integer: bits is 0;
+    var integer: m is 0;
+    var integer: x is 0;
+    var integer: prev is 0;
+    var boolean: ok is TRUE;
+  begin
+    for bits range 0 to MAXL867 do
+      indepMasks[bits + 1] := 0 times 0;
+      for m range 0 to (1 << bits) - 1 do
+        ok := TRUE;
+        x := m;
+        prev := 0;
+        while x > 0 do
+          if x mod 2 = 1 and prev = 1 then
+            ok := FALSE;
+          end if;
+          prev := x mod 2;
+          x := x >> 1;
+        end while;
+        if ok then
+          indepMasks[bits + 1] &:= m;
+        end if;
+      end for;
+    end for;
+  end func;
+
+const func integer: orMasked (in integer: a, in integer: b,
+    in integer: mask) is func
+  result
+    var integer: res is 0;
+  local
+    var integer: bitVal is 1;
+    var integer: x is 0;
+    var integer: y is 0;
+  begin
+    x := a;
+    y := b;
+    while bitVal <= mask do
+      if x mod 2 = 1 or y mod 2 = 1 then
+        res +:= bitVal;
+      end if;
+      x := x >> 1;
+      y := y >> 1;
+      bitVal := bitVal << 1;
+    end while;
+  end func;
+
+const func integer: powMod867 (in integer: base, in integer: exponent) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod MOD867;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod MOD867;
+      end if;
+      b := (b * b) mod MOD867;
+      e := e div 2;
+    end while;
+  end func;
+
+(* Subset-sum (zeta) transform: out[mask] = sum of values[sub], sub subset mask. *)
+const proc: subsetSums (in array integer: values, in integer: bits,
+    inout array integer: outArr) is func
+  local
+    var integer: i is 0;
+    var integer: stepSize is 0;
+    var integer: blockSize is 0;
+    var integer: start is 0;
+    var integer: mid is 0;
+    var integer: m is 0;
+    var integer: s is 0;
+    var integer: size is 0;
+  begin
+    outArr := values;
+    size := 1 << bits;
+    for i range 0 to bits - 1 do
+      stepSize := 1 << i;
+      blockSize := stepSize << 1;
+      start := 0;
+      while start < size do
+        mid := start + stepSize;
+        for m range mid to start + blockSize - 1 do
+          s := outArr[m + 1] + outArr[m - stepSize + 1];
+          if s >= MOD867 then
+            s -:= MOD867;
+          end if;
+          outArr[m + 1] := s;
+        end for;
+        start +:= blockSize;
+      end while;
+    end for;
+  end func;
+
+(* Count independent sets on a layered lattice given by its row lengths. *)
+const func integer: countIndependentSets (in array integer: rowLengths) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: rows is 0;
+    var integer: L0 is 0;
+    var integer: Lc is 0;
+    var integer: Ln is 0;
+    var integer: i is 0;
+    var integer: m is 0;
+    var integer: b is 0;
+    var integer: forb is 0;
+    var integer: allowed is 0;
+    var integer: fullmask is 0;
+    var array integer: dp is 0 times 0;
+    var array integer: dp2 is 0 times 0;
+    var array integer: subs is 0 times 0;
+    var integer: idx is 0;
+  begin
+    rows := length(rowLengths);
+    if rows = 0 then
+      total := 1;
+    else
+      L0 := rowLengths[1];
+      dp := (1 << L0) times 0;
+      for idx range 1 to length(indepMasks[L0 + 1]) do
+        dp[indepMasks[L0 + 1][idx] + 1] := 1;
+      end for;
+      for i range 2 to rows do
+        Lc := rowLengths[i - 1];
+        Ln := rowLengths[i];
+        subsetSums(dp, Lc, subs);
+        fullmask := (1 << Lc) - 1;
+        dp2 := (1 << Ln) times 0;
+        for idx range 1 to length(indepMasks[Ln + 1]) do
+          b := indepMasks[Ln + 1][idx];
+          if Ln = Lc + 1 then
+            forb := orMasked(b, b >> 1, fullmask);
+          else
+            forb := orMasked(b, b << 1, fullmask);
+          end if;
+          allowed := fullmask - forb;
+          dp2[b + 1] := subs[allowed + 1];
+        end for;
+        dp := dp2;
+      end for;
+      total := 0;
+      for idx range 1 to length(indepMasks[rowLengths[rows] + 1]) do
+        m := indepMasks[rowLengths[rows] + 1][idx];
+        total := (total + dp[m + 1]) mod MOD867;
+      end for;
+    end if;
+  end func;
+
+(* Hexagon of side n: row lengths n..2n-1, 2n-2..n. *)
+const func integer: countH (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: lengths is 0 times 0;
+    var integer: i is 0;
+  begin
+    if hMemo[n + 1] >= 0 then
+      answer := hMemo[n + 1];
+    else
+      lengths := 0 times 0;
+      for i range n to 2 * n - 1 do
+        lengths &:= i;
+      end for;
+      i := 2 * n - 2;
+      while i >= n do
+        lengths &:= i;
+        decr(i);
+      end while;
+      answer := countIndependentSets(lengths);
+      hMemo[n + 1] := answer;
+    end if;
+  end func;
+
+(* Truncated triangle: rows h-1 with lengths n-2, n-3, ..., n-h. *)
+const func integer: countF (in integer: n, in integer: h) is func
+  result
+    var integer: answer is 0;
+  local
+    var array integer: lengths is 0 times 0;
+    var integer: i is 0;
+    var integer: v is 0;
+  begin
+    if fMemo[n + 1][h + 1] >= 0 then
+      answer := fMemo[n + 1][h + 1];
+    else
+      lengths := 0 times 0;
+      for i range 0 to h - 2 do
+        v := n - 2 - i;
+        if v < 0 then
+          v := 0;
+        end if;
+        lengths &:= v;
+      end for;
+      answer := countIndependentSets(lengths);
+      fMemo[n + 1][h + 1] := answer;
+    end if;
+  end func;
+
+(* Recursion on equiangular 12-gons with alternating sides u and v. *)
+const func integer: countR (in integer: u, in integer: v) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: w is 0;
+    var integer: corner is 0;
+  begin
+    if rMemo[u + 1][v + 1] >= 0 then
+      answer := rMemo[u + 1][v + 1];
+    elsif v = 0 then
+      answer := countH(u);
+      rMemo[u + 1][1] := answer;
+    else
+      if u = 1 and v = 1 then
+        answer := 1;
+      else
+        answer := 0;
+      end if;
+      for w range 0 to u - 1 do
+        corner := countF(u, u - w);
+        answer := (answer + countR(v, w) * powMod867(corner, 6)) mod MOD867;
+      end for;
+      rMemo[u + 1][v + 1] := answer;
+    end if;
+  end func;
+
+const func integer: countT (in integer: n) is func
+  result
+    var integer: answer is 0;
+  begin
+    answer := 2 * countR(n, n);
+    if n = 1 then
+      decr(answer);
+    end if;
+    answer := answer mod MOD867;
+  end func;
+
+const proc: main is func
+  begin
+    buildIndep;
+    check(countT(1) = 5, "T(1) = 5");
+    check(countT(2) = 48, "T(2) = 48");
+    check(countT(10) = 870557257, "problem 867");
+    finishTests("problem_867");
+  end func;

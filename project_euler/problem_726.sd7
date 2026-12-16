@@ -1,0 +1,89 @@
+(********************************************************************)
+(*  Falling Bottles                                                 *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_726      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: MOD is 1000000033;
+
+const func integer: modPow (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: res is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if e mod 2 = 1 then
+        res := (res * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e div 2;
+    end while;
+  end func;
+
+const func array integer: fValues (in integer: n, in integer: mod) is func
+  result
+    var array integer: f is 0 times 0;
+  local
+    var array integer: invOdd is 0 times 0;
+    var integer: k is 1;
+    var integer: layer is 2;
+    var integer: x is 0;
+    var integer: curN is 1;
+    var integer: pow2 is 2;
+    var integer: mersPrefix is 1;
+    var integer: oddInvPrefix is 1;
+    var integer: curF is 1;
+  begin
+    if n >= 1 then
+      f := n times 0;
+      invOdd := n times 0;
+      f[1] := 1 mod mod;
+      for k range 1 to n do
+        invOdd[k] := modPow(2 * k - 1, mod - 2, mod);
+      end for;
+      for layer range 2 to n do
+        for x range curN + 1 to curN + layer do
+          curF := (curF * x) mod mod;
+        end for;
+        curN +:= layer;
+        pow2 := (pow2 * 2) mod mod;
+        mersPrefix := (mersPrefix * (pow2 - 1)) mod mod;
+        oddInvPrefix := (oddInvPrefix * invOdd[layer]) mod mod;
+        curF := (curF * mersPrefix) mod mod;
+        curF := (curF * oddInvPrefix) mod mod;
+        f[layer] := curF;
+      end for;
+    end if;
+  end func;
+
+const func integer: solve (in integer: n, in integer: mod) is func
+  result
+    var integer: total is 0;
+  local
+    var array integer: f is 0 times 0;
+    var integer: k is 1;
+  begin
+    f := fValues(n, mod);
+    for k range 1 to n do
+      total := (total + f[k]) mod mod;
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var array integer: f is 0 times 0;
+  begin
+    f := fValues(3, MOD);
+    check(f[1] = 1, "f(1) = 1");
+    check(f[2] = 6, "f(2) = 6");
+    check(f[3] = 1008, "f(3) = 1008");
+    check(solve(10000, MOD) = 578040951, "problem 726");
+    finishTests("problem_726");
+  end func;

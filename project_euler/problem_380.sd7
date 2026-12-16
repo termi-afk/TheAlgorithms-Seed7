@@ -1,0 +1,200 @@
+(********************************************************************)
+(*  Amazing Mazes!                                                   *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_380.py                                     *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "test.s7i";
+
+(* Add an undirected edge to the Laplacian minor, dropping vertex 1. *)
+const proc: addEdge (inout array array integer: laplacian,
+                     in integer: u, in integer: v) is func
+  local
+    var integer: uu is 0;
+    var integer: vv is 0;
+  begin
+    if u <> 1 then
+      uu := u - 1;
+      laplacian[uu][uu] +:= 1;
+    end if;
+    if v <> 1 then
+      vv := v - 1;
+      laplacian[vv][vv] +:= 1;
+    end if;
+    if u <> 1 and v <> 1 then
+      laplacian[uu][vv] -:= 1;
+      laplacian[vv][uu] -:= 1;
+    end if;
+  end func;
+
+(* Fraction-free Bareiss determinant of a symmetric positive definite
+ * integer matrix whose leading principal minors are non-zero. *)
+const func integer: determinantBareiss
+    (inout array array integer: a, in integer: size) is func
+  result
+    var integer: determinant is 0;
+  local
+    var integer: k is 1;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: pivot is 0;
+    var integer: previous is 1;
+  begin
+    if size = 0 then
+      determinant := 1;
+    elsif size = 1 then
+      determinant := a[1][1];
+    else
+      for k range 1 to size - 1 do
+        pivot := a[k][k];
+        for i range k + 1 to size do
+          for j range k + 1 to size do
+            a[i][j] := a[i][j] * pivot - a[i][k] * a[k][j];
+            if k > 1 then
+              a[i][j] := a[i][j] div previous;
+            end if;
+          end for;
+          a[i][k] := 0;
+        end for;
+        for j range k + 1 to size do
+          a[k][j] := 0;
+        end for;
+        previous := pivot;
+      end for;
+      determinant := a[size][size];
+    end if;
+  end func;
+
+const func integer: spanningTreesExact (in integer: m, in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: vertexCount is 0;
+    var integer: size is 0;
+    var array array integer: laplacian is 0 times (0 times 0);
+    var integer: r is 0;
+    var integer: c is 0;
+    var integer: u is 0;
+    var integer: v is 0;
+  begin
+    vertexCount := m * n;
+    if vertexCount = 1 then
+      count := 1;
+    else
+      size := vertexCount - 1;
+      laplacian := size times (size times 0);
+      for r range 1 to m do
+        for c range 1 to n do
+          u := (r - 1) * n + c;
+          if r < m then
+            v := r * n + c;
+            addEdge(laplacian, u, v);
+          end if;
+          if c < n then
+            v := (r - 1) * n + c + 1;
+            addEdge(laplacian, u, v);
+          end if;
+        end for;
+      end for;
+      count := determinantBareiss(laplacian, size);
+    end if;
+  end func;
+
+const func float: log10SpanningTrees (in integer: m, in integer: n) is func
+  result
+    var float: total is 0.0;
+  local
+    var array float: a is 0 times 0.0;
+    var array float: b is 0 times 0.0;
+    var float: compensation is 0.0;
+    var float: ai is 0.0;
+    var float: eigenvalue is 0.0;
+    var float: y is 0.0;
+    var float: t is 0.0;
+    var integer: i is 0;
+    var integer: j is 0;
+  begin
+    if m * n = 1 then
+      total := 0.0;
+    else
+      a := m times 0.0;
+      b := n times 0.0;
+      for i range 1 to m do
+        a[i] := 2.0 * cos(PI * float(i - 1) / float(m));
+      end for;
+      for j range 1 to n do
+        b[j] := 2.0 * cos(PI * float(j - 1) / float(n));
+      end for;
+      total := -log10(float(m * n));
+      compensation := 0.0;
+      for i range 1 to m do
+        ai := a[i];
+        for j range 1 to n do
+          if i <> 1 or j <> 1 then
+            eigenvalue := 4.0 - ai - b[j];
+            y := log10(eigenvalue) - compensation;
+            t := total + y;
+            compensation := (t - total) - y;
+            total := t;
+          end if;
+        end for;
+      end for;
+    end if;
+  end func;
+
+(* Python-style round-half-to-even of a float to an integer. *)
+const func integer: roundHalfEven (in float: x) is func
+  result
+    var integer: r is 0;
+  begin
+    r := round(x);
+    if abs(x - float(r)) = 0.5 and abs(r) mod 2 = 1 then
+      if r > 0 then
+        decr(r);
+      else
+        incr(r);
+      end if;
+    end if;
+  end func;
+
+const func string: formatSciFromLog10 (in float: log10x,
+                                       in integer: sig) is func
+  result
+    var string: formatted is "";
+  local
+    var integer: exponent is 0;
+    var float: mantissa is 0.0;
+    var integer: digits is 0;
+    var integer: fractional is 0;
+    var string: fractionalPart is "";
+  begin
+    exponent := trunc(floor(log10x));
+    mantissa := 10.0 ** (log10x - float(exponent));
+    digits := roundHalfEven(mantissa * 10000.0);
+    if digits >= 100000 then
+      digits := 10000;
+      incr(exponent);
+    end if;
+    fractional := digits mod 10000;
+    fractionalPart := str(fractional);
+    while length(fractionalPart) < sig - 1 do
+      fractionalPart := "0" & fractionalPart;
+    end while;
+    formatted := str(digits div 10000) & "." & fractionalPart &
+                 "e" & str(exponent);
+  end func;
+
+const proc: main is func
+  begin
+    check(spanningTreesExact(1, 1) = 1, "example 1x1");
+    check(spanningTreesExact(2, 2) = 4, "example 2x2");
+    check(spanningTreesExact(3, 4) = 2415, "example 3x4");
+    check(formatSciFromLog10(log10SpanningTrees(9, 12), 5) = "2.5720e46",
+          "example 9x12");
+    check(formatSciFromLog10(log10SpanningTrees(100, 500), 5) =
+          "6.3202e25093", "problem 380");
+    finishTests("problem_380");
+  end func;

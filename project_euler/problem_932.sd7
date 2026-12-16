@@ -1,0 +1,84 @@
+(********************************************************************)
+(*  2025 Numbers                                                    *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_932      *)
+(*                                                                  *)
+(*  A concatenation "ab" is a 2025-number if ab = (a + b)^2.         *)
+(*  T(n) is the sum of all 2025-numbers with n digits or less.       *)
+(*  For a fixed digit count n = len(b):                               *)
+(*      (a + b)^2 = a * 10^n + b                                     *)
+(*  is a quadratic in a whose discriminant is                          *)
+(*      v = 10^(2n) - 4b(10^n - 1).                                  *)
+(*  So only b with v > 0 and v a perfect square contribute.           *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "integer.s7i";
+  include "test.s7i";
+
+const func integer: compute (in integer: numDigits) is func
+  result
+    var integer: sum is -1;
+  local
+    var integer: n is 0;
+    var integer: b is 0;
+    var integer: lowB is 1;
+    var integer: highB is 9;
+    var integer: pow10 is 10;
+    var integer: v is 0;
+    var integer: root is 0;
+    var integer: a is 0;
+  begin
+    for n range 1 to numDigits div 2 do
+      pow10 := 10 ** n;
+      highB := pow10 - 1;
+      (* v > 0 only for b below this bound; larger b can never contribute. *)
+      if (pow10 * pow10) div (4 * (pow10 - 1)) < highB then
+        highB := (pow10 * pow10) div (4 * (pow10 - 1));
+      end if;
+      for b range lowB to highB do
+        v := 4 * b * (1 - pow10) + pow10 * pow10;
+        if v > 0 then
+          root := sqrt(v);
+          if root * root = v then
+            a := (pow10 - 2 * b + root) div 2;
+            sum +:= a * pow10 + b;
+            a := (pow10 - 2 * b - root) div 2;
+            sum +:= a * pow10 + b;
+          end if;
+        end if;
+      end for;
+      lowB := pow10;
+    end for;
+  end func;
+
+const func boolean: is2025Number (in integer: number) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var string: digits is "";
+    var integer: splitPos is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+  begin
+    digits := str(number);
+    for splitPos range 1 to length(digits) - 1 do
+      a := integer(digits[1 .. splitPos]);
+      b := integer(digits[splitPos + 1 ..]);
+      (* A concatenation has no leading zero in its second part. *)
+      if a > 0 and b > 0 and digits[splitPos + 1] <> '0' and
+          (a + b) ** 2 = number then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(is2025Number(2025), "2025 is a 2025-number");
+    check(is2025Number(3025), "3025 is a 2025-number");
+    check(is2025Number(81), "81 is a 2025-number");
+    check(not is2025Number(9801), "9801 is not a 2025-number");
+    check(compute(4) = 5131, "T(4) = 5131");
+    check(compute(16) = 72673459417881349, "problem 932");
+    finishTests("problem_932");
+  end func;

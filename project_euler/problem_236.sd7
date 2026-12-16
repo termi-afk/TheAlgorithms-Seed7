@@ -1,0 +1,218 @@
+(********************************************************************)
+(*  Luxury Hampers                                                  *)
+(*  Ported from TheAlgorithms/Python:                                *)
+(*  project_euler/problem_236/sol1.py                               *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const array integer: A_LIST is [] (5248, 1312, 2624, 5760, 3936);
+const array integer: B_LIST is [] (640, 1888, 3776, 3776, 5664);
+
+var integer: mCount is 0;
+var array integer: mNum is 1000 times 0;
+var array integer: mDen is 1000 times 0;
+
+const func integer: gcd (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: aa is 0;
+    var integer: bb is 0;
+    var integer: t is 0;
+  begin
+    aa := a;
+    bb := b;
+    while bb <> 0 do
+      t := aa mod bb;
+      aa := bb;
+      bb := t;
+    end while;
+    g := aa;
+  end func;
+
+const proc: addM (in integer: num, in integer: den) is func
+  local
+    var integer: g is 0;
+    var integer: n is 0;
+    var integer: d is 0;
+    var integer: i is 0;
+    var boolean: found is FALSE;
+  begin
+    g := gcd(num, den);
+    n := num div g;
+    d := den div g;
+    for i range 1 to mCount do
+      if mNum[i] = n and mDen[i] = d then
+        found := TRUE;
+      end if;
+    end for;
+    if not found then
+      incr(mCount);
+      mNum[mCount] := n;
+      mDen[mCount] := d;
+    end if;
+  end func;
+
+const proc: computeAll is func
+  local
+    var integer: sa is 0;
+    var integer: sb is 0;
+    var integer: s is 0;
+    var integer: r is 0;
+    var integer: rStart is 0;
+    var integer: t2Max is 0;
+    var integer: t3Max is 0;
+    var integer: t5Max is 0;
+    var integer: tMax is 0;
+    var integer: tmp is 0;
+    var integer: d1 is 0;
+    var integer: a1Base is 0;
+    var integer: b1Base is 0;
+    var integer: t1Max is 0;
+    var integer: d4 is 0;
+    var integer: a4Base is 0;
+    var integer: b4Base is 0;
+    var integer: t4Max is 0;
+    var integer: l is 0;
+    var integer: rr is 0;
+    var integer: denom is 0;
+    var integer: c1 is 0;
+    var integer: c4 is 0;
+    var integer: base is 0;
+    var integer: t1 is 0;
+    var integer: t4 is 0;
+    var integer: num is 0;
+    var integer: tSum is 0;
+    var boolean: found is FALSE;
+  begin
+    mCount := 0;
+    sa := 0;
+    sb := 0;
+    for tmp range 1 to 5 do
+      sa +:= A_LIST[tmp];
+      sb +:= B_LIST[tmp];
+    end for;
+
+    for s range 1 to A_LIST[2] do
+      rStart := (59 * s) div 41 + 1;
+      if rStart <= B_LIST[2] then
+        for r range rStart to B_LIST[2] do
+          if gcd(r, s) = 1 then
+            t2Max := A_LIST[2] div s;
+            tmp := B_LIST[2] div r;
+            if tmp < t2Max then
+              t2Max := tmp;
+            end if;
+
+            t3Max := A_LIST[3] div s;
+            tmp := B_LIST[3] div r;
+            if tmp < t3Max then
+              t3Max := tmp;
+            end if;
+
+            t5Max := A_LIST[5] div s;
+            tmp := B_LIST[5] div r;
+            if tmp < t5Max then
+              t5Max := tmp;
+            end if;
+
+            if t2Max >= 1 and t3Max >= 1 and t5Max >= 1 then
+              tMax := t2Max + t3Max + t5Max;
+
+              d1 := gcd(59 * s, 5 * r);
+              a1Base := (59 * s) div d1;
+              b1Base := (5 * r) div d1;
+              t1Max := A_LIST[1] div a1Base;
+              tmp := B_LIST[1] div b1Base;
+              if tmp < t1Max then
+                t1Max := tmp;
+              end if;
+
+              d4 := gcd(90 * s, 41 * r);
+              a4Base := (90 * s) div d4;
+              b4Base := (41 * r) div d4;
+              t4Max := A_LIST[4] div a4Base;
+              tmp := B_LIST[4] div b4Base;
+              if tmp < t4Max then
+                t4Max := tmp;
+              end if;
+
+              if t1Max >= 1 and t4Max >= 1 then
+                l := sb * 59 * s;
+                rr := sa * 41 * r;
+                denom := s * l - r * rr;
+                if denom <> 0 then
+                  c1 := b1Base * rr - a1Base * l;
+                  c4 := b4Base * rr - a4Base * l;
+
+                  found := FALSE;
+                  t1 := 1;
+                  while t1 <= t1Max and not found do
+                    base := c1 * t1;
+                    t4 := 1;
+                    while t4 <= t4Max and not found do
+                      num := base + c4 * t4;
+                      if num mod denom = 0 then
+                        tSum := num div denom;
+                        if tSum >= 3 and tSum <= tMax then
+                          addM(41 * r, 59 * s);
+                          found := TRUE;
+                        end if;
+                      end if;
+                      incr(t4);
+                    end while;
+                    incr(t1);
+                  end while;
+                end if;
+              end if;
+            end if;
+          end if;
+        end for;
+      end if;
+    end for;
+  end func;
+
+const func boolean: hasM (in integer: n, in integer: d) is func
+  result
+    var boolean: found is FALSE;
+  local
+    var integer: i is 0;
+  begin
+    for i range 1 to mCount do
+      if mNum[i] = n and mDen[i] = d then
+        found := TRUE;
+      end if;
+    end for;
+  end func;
+
+const func string: maxM is func
+  result
+    var string: answer is "";
+  local
+    var integer: bestN is 0;
+    var integer: bestD is 1;
+    var integer: i is 0;
+  begin
+    if mCount > 0 then
+      bestN := mNum[1];
+      bestD := mDen[1];
+      for i range 2 to mCount do
+        if mNum[i] * bestD > bestN * mDen[i] then
+          bestN := mNum[i];
+          bestD := mDen[i];
+        end if;
+      end for;
+      answer := str(bestN) & "/" & str(bestD);
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    computeAll;
+    check(mCount = 35, "35 possible m values");
+    check(hasM(1476, 1475), "1476/1475 is valid");
+    check(maxM = "123/59", "problem 236");
+    finishTests("problem_236");
+  end func;

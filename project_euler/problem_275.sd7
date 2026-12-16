@@ -1,0 +1,252 @@
+(********************************************************************)
+(*  Balanced Sculptures                                              *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_275      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: gN is 0;
+var integer: gW is 0;
+var integer: gYMax is 0;
+var integer: gShift is 0;
+var integer: gGrid is 0;
+var array integer: xOf is 0 times 0;
+var array integer: neighCount is 0 times 0;
+var array integer: neighCell is 0 times 0;
+var array boolean: seen is 0 times FALSE;
+var array integer: queue is 0 times 0;
+var integer: countAns is 0;
+
+const proc: buildGrid (in integer: n, in boolean: symmetric) is func
+  local
+    var integer: xmax is 0;
+    var integer: w is 0;
+    var integer: grid is 0;
+    var integer: y is 0;
+    var integer: xi is 0;
+    var integer: row is 0;
+    var integer: idx is 0;
+    var integer: x is 0;
+    var integer: c is 0;
+  begin
+    gN := n;
+    xmax := n - 1;
+    gYMax := n - 1;
+    w := 2 * xmax + 1;
+    gW := w;
+    gShift := xmax;
+    grid := w * (gYMax + 1);
+    gGrid := grid;
+    xOf := [0 .. grid - 1] times 0;
+    neighCount := [0 .. grid - 1] times 0;
+    neighCell := [0 .. 4 * grid - 1] times 0;
+    for y range 0 to gYMax do
+      row := y * w;
+      for xi range 0 to w - 1 do
+        idx := row + xi;
+        x := xi - gShift;
+        xOf[idx] := x;
+        c := 0;
+        if symmetric and x < 0 then
+          c := 0;
+        else
+          if (not symmetric and xi > 0) or (symmetric and xi > gShift) then
+            neighCell[4 * idx + c] := idx - 1;
+            incr(c);
+          end if;
+          if xi < w - 1 then
+            neighCell[4 * idx + c] := idx + 1;
+            incr(c);
+          end if;
+          if y > 0 then
+            neighCell[4 * idx + c] := idx - w;
+            incr(c);
+          end if;
+          if y < gYMax then
+            neighCell[4 * idx + c] := idx + w;
+            incr(c);
+          end if;
+        end if;
+        neighCount[idx] := c;
+      end for;
+    end for;
+  end func;
+
+const proc: recTotal (in integer: qBegin, in integer: qEnd,
+                      in integer: size, in integer: moment,
+                      in integer: minx, in integer: maxx) is func
+  local
+    var integer: r is 0;
+    var integer: i is 0;
+    var integer: cell is 0;
+    var integer: x is 0;
+    var integer: added is 0;
+    var integer: k is 0;
+    var integer: nb is 0;
+    var integer: nmin is 0;
+    var integer: nmax is 0;
+    var integer: j is 0;
+  begin
+    if size = gN then
+      if moment = 0 then
+        incr(countAns);
+      end if;
+    else
+      r := gN - size;
+      if moment + r * (minx - r) <= 0 and moment + r * (maxx + r) >= 0 then
+        i := qBegin;
+        while i < qEnd do
+          cell := queue[i];
+          x := xOf[cell];
+          added := 0;
+          k := 0;
+          while k < neighCount[cell] do
+            nb := neighCell[4 * cell + k];
+            if not seen[nb] then
+              seen[nb] := TRUE;
+              queue[qEnd + added] := nb;
+              incr(added);
+            end if;
+            incr(k);
+          end while;
+          if x < minx then
+            nmin := x;
+          else
+            nmin := minx;
+          end if;
+          if x > maxx then
+            nmax := x;
+          else
+            nmax := maxx;
+          end if;
+          recTotal(i + 1, qEnd + added, size + 1, moment + x, nmin, nmax);
+          j := qEnd;
+          while j < qEnd + added do
+            seen[queue[j]] := FALSE;
+            incr(j);
+          end while;
+          incr(i);
+        end while;
+      end if;
+    end if;
+  end func;
+
+const proc: recSym (in integer: qBegin, in integer: qEnd,
+                    in integer: fullSize) is func
+  local
+    var integer: i is 0;
+    var integer: cell is 0;
+    var integer: x is 0;
+    var integer: addWeight is 0;
+    var integer: newFull is 0;
+    var integer: added is 0;
+    var integer: k is 0;
+    var integer: nb is 0;
+    var integer: j is 0;
+  begin
+    if fullSize = gN then
+      incr(countAns);
+    else
+      i := qBegin;
+      while i < qEnd do
+        cell := queue[i];
+        x := xOf[cell];
+        if x = 0 then
+          addWeight := 1;
+        else
+          addWeight := 2;
+        end if;
+        newFull := fullSize + addWeight;
+        if newFull <= gN then
+          added := 0;
+          k := 0;
+          while k < neighCount[cell] do
+            nb := neighCell[4 * cell + k];
+            if not seen[nb] then
+              seen[nb] := TRUE;
+              queue[qEnd + added] := nb;
+              incr(added);
+            end if;
+            incr(k);
+          end while;
+          recSym(i + 1, qEnd + added, newFull);
+          j := qEnd;
+          while j < qEnd + added do
+            seen[queue[j]] := FALSE;
+            incr(j);
+          end while;
+        end if;
+        incr(i);
+      end while;
+    end if;
+  end func;
+
+const proc: initSearch (in boolean: symmetric) is func
+  local
+    var integer: root is 0;
+    var integer: qEnd is 0;
+    var integer: k is 0;
+    var integer: nb is 0;
+  begin
+    root := gShift;
+    seen := [0 .. gGrid - 1] times FALSE;
+    queue := [0 .. 16 * gN + 100] times 0;
+    seen[root] := TRUE;
+    qEnd := 0;
+    k := 0;
+    while k < neighCount[root] do
+      nb := neighCell[4 * root + k];
+      if not seen[nb] then
+        seen[nb] := TRUE;
+        queue[qEnd] := nb;
+        incr(qEnd);
+      end if;
+      incr(k);
+    end while;
+    countAns := 0;
+    if symmetric then
+      recSym(0, qEnd, 1);
+    else
+      recTotal(0, qEnd, 1, 0, 0, 0);
+    end if;
+  end func;
+
+const func integer: countTotalBalanced (in integer: n) is func
+  result
+    var integer: answer is 0;
+  begin
+    buildGrid(n, FALSE);
+    initSearch(FALSE);
+    answer := countAns;
+  end func;
+
+const func integer: countSymmetric (in integer: n) is func
+  result
+    var integer: answer is 0;
+  begin
+    buildGrid(n, TRUE);
+    initSearch(TRUE);
+    answer := countAns;
+  end func;
+
+const func integer: balancedSculptures (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: total is 0;
+    var integer: sym is 0;
+  begin
+    total := countTotalBalanced(n);
+    sym := countSymmetric(n);
+    answer := (total + sym) div 2;
+  end func;
+
+const proc: main is func
+  begin
+    check(balancedSculptures(6) = 18, "example order 6");
+    check(balancedSculptures(10) = 964, "example order 10");
+    check(balancedSculptures(15) = 360505, "example order 15");
+    check(balancedSculptures(18) = 15030564, "problem 275");
+    finishTests("problem_275");
+  end func;

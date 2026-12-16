@@ -1,0 +1,414 @@
+(********************************************************************)
+(*  Maximal Polygons                                                *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_564      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "float.s7i";
+  include "math.s7i";
+  include "bigint.s7i";
+  include "test.s7i";
+
+const integer: MAX_FACT is 110;
+
+var array bigInteger: factArr is 0 times 0_;
+var array integer: groupLen is 64 times 0;
+var array integer: groupCnt is 64 times 0;
+var integer: groupCount is 0;
+var array integer: parts is 64 times 0;
+var integer: partsLen is 0;
+var integer: gN is 0;
+var float: gS is 0.0;
+var float: gC is 0.0;
+var float: gTotalInv is 0.0;
+var bigInteger: gFactN is 0_;
+
+const proc: initFactorials is func
+  local
+    var integer: i is 0;
+  begin
+    factArr := (MAX_FACT + 2) times 0_;
+    factArr[1] := 1_;
+    for i range 1 to MAX_FACT do
+      factArr[i + 1] := factArr[i] * bigInteger(i);
+    end for;
+  end func;
+
+const func bigInteger: comb (in integer: n, in integer: k) is func
+  result
+    var bigInteger: value is 0_;
+  local
+    var integer: kk is 0;
+  begin
+    if k < 0 or k > n then
+      value := 0_;
+    else
+      kk := k;
+      if kk > n - kk then
+        kk := n - kk;
+      end if;
+      value := factArr[n + 1]
+             div (factArr[kk + 1] * factArr[n - kk + 1]);
+    end if;
+  end func;
+
+(* f(r) = sum c*asin(l/r) - pi, with derivative in dfOut. *)
+const func float: evalMinor (in float: r, inout float: dfOut) is func
+  result
+    var float: f is 0.0;
+  local
+    var integer: gi is 0;
+    var integer: l is 0;
+    var integer: c is 0;
+    var float: inv is 0.0;
+    var float: r2 is 0.0;
+    var float: df is 0.0;
+    var float: u is 0.0;
+    var float: t is 0.0;
+    var float: s is 0.0;
+  begin
+    inv := 1.0 / r;
+    r2 := r * r;
+    f := -PI;
+    df := 0.0;
+    for gi range 1 to groupCount do
+      l := groupLen[gi];
+      c := groupCnt[gi];
+      u := float(l) * inv;
+      t := 1.0 - u * u;
+      if t <= 0.0 then
+        t := 0.0;
+      end if;
+      s := sqrt(t);
+      if s < 1.0e-18 then
+        s := 1.0e-18;
+      end if;
+      f +:= float(c) * asin(u);
+      df -:= float(c) * float(l) / (r2 * s);
+    end for;
+    dfOut := df;
+  end func;
+
+(* One-major closure: sum c*asin(l/r) - 2*asin(L/r). *)
+const func float: evalMajor (in float: r, in integer: maxL,
+                             inout float: dfOut) is func
+  result
+    var float: f is 0.0;
+  local
+    var integer: gi is 0;
+    var integer: l is 0;
+    var integer: c is 0;
+    var float: inv is 0.0;
+    var float: r2 is 0.0;
+    var float: df is 0.0;
+    var float: u is 0.0;
+    var float: t is 0.0;
+    var float: s is 0.0;
+    var float: uL is 0.0;
+    var float: tL is 0.0;
+    var float: sL is 0.0;
+  begin
+    inv := 1.0 / r;
+    r2 := r * r;
+    f := 0.0;
+    df := 0.0;
+    for gi range 1 to groupCount do
+      l := groupLen[gi];
+      c := groupCnt[gi];
+      u := float(l) * inv;
+      t := 1.0 - u * u;
+      if t <= 0.0 then
+        t := 0.0;
+      end if;
+      s := sqrt(t);
+      if s < 1.0e-18 then
+        s := 1.0e-18;
+      end if;
+      f +:= float(c) * asin(u);
+      df -:= float(c) * float(l) / (r2 * s);
+    end for;
+    uL := float(maxL) * inv;
+    tL := 1.0 - uL * uL;
+    if tL <= 0.0 then
+      tL := 0.0;
+    end if;
+    sL := sqrt(tL);
+    if sL < 1.0e-18 then
+      sL := 1.0e-18;
+    end if;
+    f -:= 2.0 * asin(uL);
+    df +:= 2.0 * float(maxL) / (r2 * sL);
+    dfOut := df;
+  end func;
+
+const func float: maximalArea is func
+  result
+    var float: area is 0.0;
+  local
+    var integer: gi is 0;
+    var integer: l is 0;
+    var integer: c is 0;
+    var integer: maxL is 0;
+    var float: sumLen is 0.0;
+    var float: inv0 is 0.0;
+    var float: sumAsinAtMin is 0.0;
+    var float: u is 0.0;
+    var float: fAtLo is 0.0;
+    var boolean: allMinor is FALSE;
+    var float: r is 0.0;
+    var float: lo is 0.0;
+    var float: hi is 0.0;
+    var float: eps is 0.0;
+    var float: f is 0.0;
+    var float: df is 0.0;
+    var float: fHi is 0.0;
+    var float: rn is 0.0;
+    var integer: iter is 0;
+    var float: areaSum is 0.0;
+    var float: inv is 0.0;
+    var float: r2 is 0.0;
+    var float: t is 0.0;
+    var float: maxTerm is 0.0;
+    var float: term is 0.0;
+  begin
+    maxL := 0;
+    sumLen := 0.0;
+    for gi range 1 to groupCount do
+      l := groupLen[gi];
+      c := groupCnt[gi];
+      if l > maxL then
+        maxL := l;
+      end if;
+      sumLen +:= float(l * c);
+    end for;
+
+    inv0 := 1.0 / float(maxL);
+    sumAsinAtMin := 0.0;
+    for gi range 1 to groupCount do
+      l := groupLen[gi];
+      c := groupCnt[gi];
+      u := float(l) * inv0;
+      if u > 1.0 then
+        u := 1.0;
+      end if;
+      sumAsinAtMin +:= float(c) * asin(u);
+    end for;
+    allMinor := sumAsinAtMin >= PI - 1.0e-15;
+
+    if allMinor then
+      fAtLo := sumAsinAtMin - PI;
+      if abs(fAtLo) < 1.0e-15 then
+        r := float(maxL);
+      else
+        eps := 1.0e-15;
+        lo := float(maxL) * (1.0 + eps);
+        hi := lo * 2.0;
+        fHi := evalMinor(hi, df);
+        while fHi > 0.0 do
+          hi := hi * 2.0;
+          fHi := evalMinor(hi, df);
+        end while;
+        r := sumLen / PI;
+        if r <= lo or r >= hi then
+          r := 0.5 * (lo + hi);
+        end if;
+        iter := 1;
+        while iter <= 24 do
+          f := evalMinor(r, df);
+          if abs(f) < 1.0e-15 then
+            iter := 25;
+          else
+            if f > 0.0 then
+              lo := r;
+            else
+              hi := r;
+            end if;
+            rn := r - f / df;
+            if rn <= lo or rn >= hi or rn <> rn then
+              rn := 0.5 * (lo + hi);
+            end if;
+            r := rn;
+            if hi - lo < 1.0e-14 * hi then
+              iter := 25;
+            else
+              incr(iter);
+            end if;
+          end if;
+        end while;
+      end if;
+      inv := 1.0 / r;
+      areaSum := 0.0;
+      for gi range 1 to groupCount do
+        l := groupLen[gi];
+        c := groupCnt[gi];
+        u := float(l) * inv;
+        t := 1.0 - u * u;
+        if t > 0.0 then
+          areaSum +:= float(c) * float(l) * (r * sqrt(t));
+        end if;
+      end for;
+      area := 0.25 * areaSum;
+    else
+      eps := 1.0e-15;
+      lo := float(maxL) * (1.0 + eps);
+      hi := lo * 2.0;
+      fHi := evalMajor(hi, maxL, df);
+      while fHi < 0.0 do
+        hi := hi * 2.0;
+        fHi := evalMajor(hi, maxL, df);
+      end while;
+      r := lo * 1.1;
+      if r >= hi then
+        r := 0.5 * (lo + hi);
+      end if;
+      iter := 1;
+      while iter <= 24 do
+        f := evalMajor(r, maxL, df);
+        if abs(f) < 1.0e-15 then
+          iter := 25;
+        else
+          if f > 0.0 then
+            hi := r;
+          else
+            lo := r;
+          end if;
+          rn := r - f / df;
+          if rn <= lo or rn >= hi or rn <> rn then
+            rn := 0.5 * (lo + hi);
+          end if;
+          r := rn;
+          if hi - lo < 1.0e-14 * hi then
+            iter := 25;
+          else
+            incr(iter);
+          end if;
+        end if;
+      end while;
+      inv := 1.0 / r;
+      areaSum := 0.0;
+      maxTerm := 0.0;
+      for gi range 1 to groupCount do
+        l := groupLen[gi];
+        c := groupCnt[gi];
+        u := float(l) * inv;
+        t := 1.0 - u * u;
+        if t > 0.0 then
+          term := float(c) * float(l) * (r * sqrt(t));
+          areaSum +:= term;
+          if l = maxL then
+            maxTerm := float(l) * (r * sqrt(t));
+          end if;
+        end if;
+      end for;
+      areaSum -:= 2.0 * maxTerm;
+      area := 0.25 * areaSum;
+    end if;
+  end func;
+
+const proc: dfs (in integer: rem, in integer: maxP) is func
+  local
+    var integer: p is 0;
+    var integer: t is 0;
+    var integer: m0 is 0;
+    var bigInteger: denom is 0_;
+    var integer: i is 0;
+    var integer: v is 0;
+    var integer: j is 0;
+    var integer: cnt is 0;
+    var bigInteger: weight is 0_;
+    var float: area is 0.0;
+    var float: contrib is 0.0;
+    var float: y is 0.0;
+    var float: tt is 0.0;
+  begin
+    if rem = 0 then
+      t := partsLen;
+      m0 := gN - t;
+      denom := factArr[m0 + 1];
+      groupCount := 1;
+      groupLen[1] := 1;
+      groupCnt[1] := m0;
+      i := 1;
+      while i <= t do
+        v := parts[i];
+        j := i + 1;
+        while j <= t and parts[j] = v do
+          incr(j);
+        end while;
+        cnt := j - i;
+        incr(groupCount);
+        groupLen[groupCount] := v + 1;
+        groupCnt[groupCount] := cnt;
+        denom := denom * factArr[cnt + 1];
+        i := j;
+      end while;
+      weight := gFactN div denom;
+      area := maximalArea;
+      contrib := area * (float(str(weight)) * gTotalInv);
+      y := contrib - gC;
+      tt := gS + y;
+      gC := (tt - gS) - y;
+      gS := tt;
+    else
+      p := rem;
+      if maxP < p then
+        p := maxP;
+      end if;
+      while p >= 1 do
+        incr(partsLen);
+        parts[partsLen] := p;
+        dfs(rem - p, p);
+        decr(partsLen);
+        decr(p);
+      end while;
+    end if;
+  end func;
+
+const func float: expectedArea (in integer: n) is func
+  result
+    var float: value is 0.0;
+  local
+    var bigInteger: total is 0_;
+  begin
+    gN := n;
+    gS := 0.0;
+    gC := 0.0;
+    total := comb(2 * n - 4, n - 1);
+    gTotalInv := 1.0 / float(str(total));
+    gFactN := factArr[n + 1];
+    partsLen := 0;
+    dfs(n - 3, n - 3);
+    value := gS;
+  end func;
+
+const func float: solution (in integer: limit) is func
+  result
+    var float: total is 0.0;
+  local
+    var integer: n is 0;
+  begin
+    initFactorials;
+    total := 0.0;
+    for n range 3 to limit do
+      total +:= expectedArea(n);
+    end for;
+  end func;
+
+const proc: main is func
+  local
+    var float: e3 is 0.0;
+    var float: e4 is 0.0;
+    var float: s5 is 0.0;
+  begin
+    initFactorials;
+    e3 := expectedArea(3);
+    e4 := expectedArea(4);
+    s5 := e3 + e4 + expectedArea(5);
+    check(round(e3 * 1000000.0) = 433013, "E(3) = 0.433013");
+    check(round(e4 * 1000000.0) = 1299038, "E(4) = 1.299038");
+    check(round(s5 * 1000000.0) = 4604767, "S(5) = 4.604767");
+    check(round(solution(10) * 1000000.0) = 66955511, "S(10) = 66.955511");
+    check(round(solution(50) * 1000000.0) = 12363698850,
+          "problem 564");
+    finishTests("problem_564");
+  end func;

@@ -1,0 +1,181 @@
+(********************************************************************)
+(*  A Huge Binomial Coefficient                                     *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_365      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const integer: LIMIT_BINOMIAL_N is 1000000000000000000;
+const integer: LIMIT_BINOMIAL_K is 1000000000;
+const integer: LOWER_PRIME is 1000;
+const integer: UPPER_PRIME is 5000;
+
+const func integer: powMod (in integer: base, in integer: exponent,
+                            in integer: modulus) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: b is 0;
+    var integer: e is 0;
+  begin
+    b := base mod modulus;
+    e := exponent;
+    while e > 0 do
+      if odd(e) then
+        value := (value * b) mod modulus;
+      end if;
+      b := (b * b) mod modulus;
+      e := e >> 1;
+    end while;
+  end func;
+
+const func integer: binomModPrimeLucas (in integer: nArg,
+                                        in integer: kArg,
+                                        in integer: p) is func
+  result
+    var integer: res is 1;
+  local
+    var array integer: fact is 0 times 0;
+    var array integer: invFact is 0 times 0;
+    var integer: i is 0;
+    var integer: nn is 0;
+    var integer: kk is 0;
+    var integer: ni is 0;
+    var integer: ki is 0;
+    var integer: comb is 0;
+    var boolean: zero is FALSE;
+  begin
+    fact := p times 1;
+    for i range 1 to p - 1 do
+      fact[i + 1] := (fact[i] * i) mod p;
+    end for;
+
+    invFact := p times 1;
+    invFact[p] := powMod(fact[p], p - 2, p);
+    for i range p - 1 downto 1 do
+      invFact[i] := (invFact[i + 1] * i) mod p;
+    end for;
+
+    nn := nArg;
+    kk := kArg;
+    while (nn > 0 or kk > 0) and not zero do
+      ni := nn mod p;
+      ki := kk mod p;
+      if ki > ni then
+        zero := TRUE;
+      else
+        comb := fact[ni + 1] * invFact[ki + 1] mod p;
+        comb := comb * invFact[ni - ki + 1] mod p;
+        res := res * comb mod p;
+        nn := nn div p;
+        kk := kk div p;
+      end if;
+    end while;
+
+    if zero then
+      res := 0;
+    end if;
+  end func;
+
+const func integer: solution is func
+  result
+    var integer: total is 0;
+  local
+    var array boolean: sieve is 0 times FALSE;
+    var array integer: primes is 0 times 0;
+    var array integer: residues is 0 times 0;
+    var array integer: invRows is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: k is 0;
+    var integer: p is 0;
+    var integer: q is 0;
+    var integer: r is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: c is 0;
+    var integer: diff is 0;
+    var integer: t1 is 0;
+    var integer: t2 is 0;
+    var integer: x1 is 0;
+    var integer: pq is 0;
+    var integer: invP is 0;
+    var integer: invQ is 0;
+    var integer: invPQ is 0;
+    var integer: count is 0;
+    var integer: candidate is 0;
+    var integer: multiple is 0;
+  begin
+    sieve := (UPPER_PRIME + 1) times TRUE;
+    sieve[1] := FALSE;
+    sieve[2] := FALSE;
+    candidate := 2;
+    while candidate * candidate <= UPPER_PRIME do
+      if sieve[candidate + 1] then
+        multiple := candidate * candidate;
+        while multiple <= UPPER_PRIME do
+          sieve[multiple + 1] := FALSE;
+          multiple +:= candidate;
+        end while;
+      end if;
+      incr(candidate);
+    end while;
+
+    for candidate range LOWER_PRIME + 1 to UPPER_PRIME - 1 do
+      if sieve[candidate + 1] then
+        primes &:= candidate;
+      end if;
+    end for;
+    count := length(primes);
+
+    residues := 0 times 0;
+    for i range 1 to count do
+      residues &:= binomModPrimeLucas(LIMIT_BINOMIAL_N,
+                                      LIMIT_BINOMIAL_K, primes[i]);
+    end for;
+
+    invRows := (count * count) times 0;
+    for i range 1 to count - 1 do
+      for j range i + 1 to count do
+        invRows[(i - 1) * count + j] :=
+          powMod(primes[i], primes[j] - 2, primes[j]);
+      end for;
+    end for;
+
+    for i range 1 to count - 2 do
+      p := primes[i];
+      a := residues[i];
+      for j range i + 1 to count - 1 do
+        q := primes[j];
+        b := residues[j];
+        diff := b - a;
+        if diff < 0 then
+          diff +:= q;
+        end if;
+        t1 := (diff * invRows[(i - 1) * count + j]) mod q;
+        x1 := a + p * t1;
+        pq := p * q;
+
+        for k range j + 1 to count do
+          r := primes[k];
+          c := residues[k];
+          diff := c - (x1 mod r);
+          if diff < 0 then
+            diff +:= r;
+          end if;
+          invP := invRows[(i - 1) * count + k];
+          invQ := invRows[(j - 1) * count + k];
+          invPQ := (invP * invQ) mod r;
+          t2 := (diff * invPQ) mod r;
+          total +:= x1 + pq * t2;
+        end for;
+      end for;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solution = 162619462356610313, "problem 365");
+    finishTests("problem_365");
+  end func;

@@ -1,0 +1,444 @@
+(********************************************************************)
+(*  Strong Achilles Numbers                                         *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_302      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+var integer: limitG is 0;
+var integer: primeCountG is 0;
+var array integer: primesG is 0 times 0;
+var array integer: primeIndexG is 0 times 0;
+var array array integer: pm1P is 0 times 0 times 0;
+var array array integer: pm1E is 0 times 0 times 0;
+var array integer: pm1Count is 0 times 0;
+var array integer: phiExpG is 0 times 0;
+var array integer: onesList is 1024 times 0;
+var integer: onesCount is 0;
+var array integer: activeList is 1024 times 0;
+var integer: activeCount is 0;
+var array integer: chQi is 4096 times 0;
+var array integer: chOld is 4096 times 0;
+var integer: chCount is 0;
+
+const func integer: icbrt (in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: lo is 0;
+    var integer: hi is 1;
+    var integer: mid is 0;
+  begin
+    if n > 0 then
+      while hi * hi * hi <= n do
+        hi *:= 2;
+      end while;
+      while lo + 1 < hi do
+        mid := (lo + hi) div 2;
+        if mid * mid * mid <= n then
+          lo := mid;
+        else
+          hi := mid;
+        end if;
+      end while;
+      answer := lo;
+    end if;
+  end func;
+
+const func integer: gcdInt (in integer: a, in integer: b) is func
+  result
+    var integer: g is 0;
+  local
+    var integer: remY is 0;
+    var integer: tmpT is 0;
+  begin
+    g := a;
+    remY := b;
+    while remY <> 0 do
+      tmpT := g mod remY;
+      g := remY;
+      remY := tmpT;
+    end while;
+    if g < 0 then
+      g := -g;
+    end if;
+  end func;
+
+const proc: prepare (in integer: maxP) is func
+  local
+    var array integer: spf is 0 times 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var integer: p is 0;
+    var integer: idx is 0;
+    var integer: q is 0;
+    var integer: pr is 0;
+    var integer: e is 0;
+    var integer: cnt is 0;
+  begin
+    spf := (maxP + 1) times 0;
+    primesG := 0 times 0;
+    i := 2;
+    while i <= maxP do
+      if spf[i] = 0 then
+        spf[i] := i;
+        primesG &:= i;
+      end if;
+      j := 1;
+      while j <= length(primesG) do
+        p := primesG[j];
+        if p > spf[i] or i * p > maxP then
+          j := length(primesG) + 1;
+        else
+          spf[i * p] := p;
+          incr(j);
+        end if;
+      end while;
+      incr(i);
+    end while;
+    primeCountG := length(primesG);
+    primeIndexG := (maxP + 1) times 0;
+    for idx range 1 to primeCountG do
+      primeIndexG[primesG[idx]] := idx;
+    end for;
+    pm1P := (primeCountG + 1) times 8 times 0;
+    pm1E := (primeCountG + 1) times 8 times 0;
+    pm1Count := (primeCountG + 1) times 0;
+    for idx range 1 to primeCountG do
+      p := primesG[idx];
+      q := p - 1;
+      cnt := 0;
+      while q > 1 do
+        pr := spf[q];
+        e := 0;
+        while q mod pr = 0 do
+          q := q div pr;
+          incr(e);
+        end while;
+        incr(cnt);
+        pm1P[idx][cnt] := pr;
+        pm1E[idx][cnt] := e;
+      end while;
+      pm1Count[idx] := cnt;
+    end for;
+    phiExpG := (primeCountG + 1) times 0;
+  end func;
+
+const proc: addOne (in integer: qi) is func
+  local
+    var integer: t is 1;
+    var boolean: seen is FALSE;
+  begin
+    while t <= onesCount and not seen do
+      if onesList[t] = qi then
+        seen := TRUE;
+      end if;
+      incr(t);
+    end while;
+    if not seen then
+      incr(onesCount);
+      onesList[onesCount] := qi;
+    end if;
+  end func;
+
+const proc: removeOne (in integer: qi) is func
+  local
+    var integer: t is 1;
+    var boolean: found is FALSE;
+  begin
+    while t <= onesCount and not found do
+      if onesList[t] = qi then
+        onesList[t] := onesList[onesCount];
+        decr(onesCount);
+        found := TRUE;
+      else
+        incr(t);
+      end if;
+    end while;
+  end func;
+
+const proc: addActive (in integer: qi) is func
+  begin
+    incr(activeCount);
+    activeList[activeCount] := qi;
+  end func;
+
+const proc: removeActive (in integer: qi) is func
+  local
+    var integer: t is 1;
+    var boolean: found is FALSE;
+  begin
+    while t <= activeCount and not found do
+      if activeList[t] = qi then
+        activeList[t] := activeList[activeCount];
+        decr(activeCount);
+        found := TRUE;
+      else
+        incr(t);
+      end if;
+    end while;
+  end func;
+
+const proc: updateExp (in integer: qi, in integer: delta) is func
+  local
+    var integer: old is 0;
+    var integer: newExp is 0;
+  begin
+    old := phiExpG[qi];
+    newExp := old + delta;
+    incr(chCount);
+    chQi[chCount] := qi;
+    chOld[chCount] := old;
+    phiExpG[qi] := newExp;
+    if old = 0 then
+      addActive(qi);
+    end if;
+    if old = 1 then
+      removeOne(qi);
+    end if;
+    if newExp = 1 then
+      addOne(qi);
+    end if;
+  end func;
+
+const proc: undoTo (in integer: base) is func
+  local
+    var integer: qi is 0;
+    var integer: old is 0;
+  begin
+    while chCount > base do
+      qi := chQi[chCount];
+      old := chOld[chCount];
+      phiExpG[qi] := old;
+      if old = 1 then
+        addOne(qi);
+      else
+        removeOne(qi);
+      end if;
+      if old = 0 then
+        removeActive(qi);
+      end if;
+      decr(chCount);
+    end while;
+  end func;
+
+const func boolean: phiGcdIsOne is func
+  result
+    var boolean: coprime is FALSE;
+  local
+    var integer: g is 0;
+    var integer: e is 0;
+    var integer: t is 1;
+  begin
+    g := 0;
+    t := 1;
+    while t <= activeCount do
+      e := phiExpG[activeList[t]];
+      g := gcdInt(g, e);
+      if g = 1 then
+        coprime := TRUE;
+        t := activeCount + 1;
+      else
+        incr(t);
+      end if;
+    end while;
+  end func;
+
+const func integer: lastIndexLE (in integer: value) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := primeCountG;
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if primesG[mid] <= value then
+        answer := mid;
+        lo := mid + 1;
+      else
+        hi := mid - 1;
+      end if;
+    end while;
+  end func;
+
+const func integer: firstIndexGE (in integer: value) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: lo is 1;
+    var integer: hi is 0;
+    var integer: mid is 0;
+  begin
+    hi := primeCountG;
+    answer := primeCountG + 1;
+    while lo <= hi do
+      mid := (lo + hi) div 2;
+      if primesG[mid] >= value then
+        answer := mid;
+        hi := mid - 1;
+      else
+        lo := mid + 1;
+      end if;
+    end while;
+  end func;
+
+const func integer: dfs (in integer: maxIdx, in integer: n, in integer: gcdN,
+                         in integer: numPrimes) is func
+  result
+    var integer: cnt is 0;
+  local
+    var boolean: stop is FALSE;
+    var integer: qmaxIdx is 0;
+    var integer: qmax is 0;
+    var integer: lb is 2;
+    var integer: t is 1;
+    var integer: rem is 0;
+    var integer: maxP2 is 0;
+    var integer: upperVal is 0;
+    var integer: upperIdx is 0;
+    var integer: loIdx is 0;
+    var integer: i is 0;
+    var integer: p is 0;
+    var integer: minE is 0;
+    var integer: pPow is 0;
+    var integer: e is 0;
+    var integer: base is 0;
+  begin
+    if numPrimes = 1 and n > limitG div 4 then
+      cnt := 0;
+    else
+      lb := 2;
+      if onesCount > 0 then
+        qmaxIdx := onesList[1];
+        for t range 2 to onesCount do
+          if onesList[t] > qmaxIdx then
+            qmaxIdx := onesList[t];
+          end if;
+        end for;
+        qmax := primesG[qmaxIdx];
+        if n > limitG div (qmax * qmax) then
+          stop := TRUE;
+        else
+          lb := qmax;
+        end if;
+      end if;
+      if not stop then
+        if onesCount = 0 and numPrimes >= 2 and gcdN = 1 then
+          if phiGcdIsOne() then
+            incr(cnt);
+          end if;
+        end if;
+        if maxIdx >= 1 then
+          rem := limitG div n;
+          if rem >= 4 then
+            maxP2 := sqrt(rem);
+            upperVal := primesG[maxIdx];
+            if maxP2 < upperVal then
+              upperVal := maxP2;
+            end if;
+            if upperVal >= lb then
+              upperIdx := lastIndexLE(upperVal);
+              if upperIdx > maxIdx then
+                upperIdx := maxIdx;
+              end if;
+              loIdx := firstIndexGE(lb);
+              if loIdx <= upperIdx then
+                for i range upperIdx downto loIdx do
+                  p := primesG[i];
+                  if phiExpG[i] <> 0 then
+                    minE := 2;
+                    pPow := p * p;
+                  else
+                    minE := 3;
+                    pPow := p * p * p;
+                  end if;
+                  if pPow <= rem then
+                    e := minE;
+                    while pPow <= rem do
+                      base := chCount;
+                      updateExp(i, e - 1);
+                      t := 1;
+                      while t <= pm1Count[i] do
+                        updateExp(primeIndexG[pm1P[i][t]], pm1E[i][t]);
+                        incr(t);
+                      end while;
+                      cnt +:= dfs(i - 1, n * pPow, gcdInt(gcdN, e),
+                                  numPrimes + 1);
+                      undoTo(base);
+                      if pPow > rem div p then
+                        pPow := rem + 1;
+                      else
+                        pPow *:= p;
+                      end if;
+                      incr(e);
+                    end while;
+                  end if;
+                end for;
+              end if;
+            end if;
+          end if;
+        end if;
+      end if;
+    end if;
+  end func;
+
+const func integer: countStrongAchilles (in integer: upperExclusive) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: limit is 0;
+    var integer: maxP is 0;
+    var integer: idx is 0;
+    var integer: p is 0;
+    var integer: pPow is 0;
+    var integer: e is 0;
+    var integer: t is 1;
+    var integer: base is 0;
+  begin
+    limit := upperExclusive - 1;
+    if limit >= 1 then
+      maxP := icbrt(limit div 4);
+      if maxP >= 3 then
+        limitG := limit;
+        prepare(maxP);
+        onesCount := 0;
+        activeCount := 0;
+        chCount := 0;
+        answer := 0;
+        for idx range primeCountG downto 2 do
+          p := primesG[idx];
+          pPow := p * p * p;
+          e := 3;
+          while pPow * 4 <= limitG do
+            base := chCount;
+            updateExp(idx, e - 1);
+            t := 1;
+            while t <= pm1Count[idx] do
+              updateExp(primeIndexG[pm1P[idx][t]], pm1E[idx][t]);
+              incr(t);
+            end while;
+            answer +:= dfs(idx - 1, pPow, e, 1);
+            undoTo(base);
+            if pPow > (limitG div 4) div p then
+              pPow := limitG div 4 + 1;
+            else
+              pPow *:= p;
+            end if;
+            incr(e);
+          end while;
+        end for;
+      end if;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(countStrongAchilles(10000) = 7, "example 10000");
+    check(countStrongAchilles(100000000) = 656, "example 100000000");
+    check(countStrongAchilles(1000000000000000000) = 1170060, "problem 302");
+    finishTests("problem_302");
+  end func;

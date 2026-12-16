@@ -1,0 +1,164 @@
+(********************************************************************)
+(*  Special partitions                                               *)
+(*  Ported from TheAlgorithms/Python: project_euler/problem_333      *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "test.s7i";
+
+const func integer: pow23 (in integer: expTwo, in integer: expThree) is func
+  result
+    var integer: value is 1;
+  local
+    var integer: base is 3;
+    var integer: exponent is 0;
+  begin
+    exponent := expThree;
+    while exponent > 0 do
+      if exponent mod 2 = 1 then
+        value *:= base;
+      end if;
+      base *:= base;
+      exponent := exponent div 2;
+    end while;
+    value := value << expTwo;
+  end func;
+
+const func integer: solve (in integer: limit) is func
+  result
+    var integer: total is 0;
+  local
+    var integer: numPowerTwo is 0;
+    var integer: numPowerThree is 0;
+    var integer: count is 0;
+    var integer: a is 0;
+    var integer: b is 0;
+    var integer: current is 0;
+    var integer: idx is 0;
+    var integer: value is 0;
+    var integer: words is 0;
+    var integer: totalWords is 0;
+    var integer: pos is 0;
+    var integer: wordIndex is 0;
+    var integer: bitIndex is 0;
+    var integer: nextA is 0;
+    var integer: nextB is 0;
+    var integer: nextId is 0;
+    var integer: nextValue is 0;
+    var integer: nPos is 0;
+    var integer: nWord is 0;
+    var integer: nBit is 0;
+    var integer: i is 0;
+    var integer: j is 0;
+    var boolean: possible is FALSE;
+    var boolean: unique is TRUE;
+    var boolean: stopB is FALSE;
+    var array array integer: ids is 0 times (0 times 0);
+    var array array integer: powers is 0 times (0 times 0);
+    var array integer: revA is 0 times 0;
+    var array integer: revB is 0 times 0;
+    var array integer: reachable is 0 times 0;
+    var array integer: multiple is 0 times 0;
+    var array boolean: prime is 0 times FALSE;
+  begin
+    while pow23(numPowerTwo, 0) <= limit do
+      incr(numPowerTwo);
+    end while;
+    while pow23(0, numPowerThree) <= limit do
+      incr(numPowerThree);
+    end while;
+
+    ids := numPowerTwo times (numPowerThree times 0);
+    powers := numPowerTwo times (numPowerThree times 0);
+
+    for a range 0 to numPowerTwo - 1 do
+      for b range 0 to numPowerThree - 1 do
+        current := pow23(a, b);
+        powers[a + 1][b + 1] := current;
+        if current <= limit then
+          incr(count);
+          revA &:= [] (a);
+          revB &:= [] (b);
+          ids[a + 1][b + 1] := count;
+        end if;
+      end for;
+    end for;
+
+    words := limit div 32 + 1;
+    totalWords := (count + 1) * words;
+    reachable := totalWords times 0;
+    multiple := totalWords times 0;
+
+    for idx range 1 to count do
+      value := pow23(revA[idx], revB[idx]);
+      pos := idx * words + value div 32;
+      reachable[pos] +:= 1 << (value mod 32);
+    end for;
+
+    prime := (limit + 1) times TRUE;
+    prime[1] := FALSE;
+    for i range 2 to limit do
+      if prime[i] then
+        j := i * i;
+        while j <= limit do
+          prime[j] := FALSE;
+          j +:= i;
+        end while;
+      end if;
+    end for;
+
+    for value range 1 to limit do
+      wordIndex := value div 32;
+      bitIndex := value mod 32;
+      possible := FALSE;
+      unique := TRUE;
+      for idx range 1 to count do
+        pos := idx * words + wordIndex;
+        if (reachable[pos] >> bitIndex) mod 2 <> 0 then
+          if possible or (multiple[pos] >> bitIndex) mod 2 <> 0 then
+            unique := FALSE;
+          end if;
+          possible := TRUE;
+          nextA := revA[idx] + 1;
+          while nextA < numPowerTwo do
+            nextB := 0;
+            stopB := FALSE;
+            while nextB < revB[idx] and not stopB do
+              nextId := ids[nextA + 1][nextB + 1];
+              if nextId = 0 then
+                stopB := TRUE;
+              else
+                nextValue := value + powers[nextA + 1][nextB + 1];
+                if nextValue > limit then
+                  stopB := TRUE;
+                else
+                  nWord := nextValue div 32;
+                  nBit := nextValue mod 32;
+                  nPos := nextId * words + nWord;
+                  if (reachable[nPos] >> nBit) mod 2 <> 0 then
+                    if (multiple[nPos] >> nBit) mod 2 = 0 then
+                      multiple[nPos] +:= 1 << nBit;
+                    end if;
+                  else
+                    reachable[nPos] +:= 1 << nBit;
+                  end if;
+                  incr(nextB);
+                end if;
+              end if;
+            end while;
+            incr(nextA);
+          end while;
+        end if;
+      end for;
+      if possible and unique and prime[value] then
+        total +:= value;
+      end if;
+    end for;
+  end func;
+
+const proc: main is func
+  begin
+    check(solve(100) = 233, "problem statement example");
+    check(solve(1000000) = 3053105, "problem 333");
+    finishTests("problem_333");
+  end func;

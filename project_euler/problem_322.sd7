@@ -1,0 +1,316 @@
+(********************************************************************)
+(*  Binomial Coefficients Divisible by 10                          *)
+(********************************************************************)
+
+$ include "seed7_05.s7i";
+  include "bin64.s7i";
+  include "test.s7i";
+
+(**
+ *  Digits of x in the given base, least-significant digit first.
+ *)
+const func array integer: digitsBase (in integer: x, in integer: base) is func
+  result
+    var array integer: digits is 0 times 0;
+  local
+    var integer: value is 0;
+  begin
+    value := x;
+    if value = 0 then
+      digits &:= 0;
+    else
+      while value > 0 do
+        digits &:= value mod base;
+        value := value div base;
+      end while;
+    end if;
+  end func;
+
+(**
+ *  Count x with 0 <= x < limit and (x & mask) = mask, using a binary
+ *  digit DP.
+ *)
+const func integer: countSupermaskLt (in integer: limit,
+                                      in integer: mask) is func
+  result
+    var integer: count is 0;
+  local
+    var integer: bits is 0;
+    var integer: p is 0;
+    var integer: limBit is 0;
+    var integer: forced is 0;
+    var integer: dpTight is 1;
+    var integer: dpLoose is 0;
+    var integer: newTight is 0;
+    var integer: newLoose is 0;
+  begin
+    if limit <= 0 then
+      count := 0;
+    else
+      bits := bitLength(limit);
+      for p range bits - 1 downto 0 do
+        limBit := (limit >> p) mod 2;
+        forced := (mask >> p) mod 2;
+        newTight := 0;
+        newLoose := 0;
+        if dpLoose > 0 then
+          if forced = 1 then
+            newLoose +:= dpLoose;
+          else
+            newLoose +:= dpLoose * 2;
+          end if;
+        end if;
+        if dpTight > 0 then
+          if forced = 1 then
+            if limBit = 1 then
+              newTight +:= dpTight;
+            end if;
+          else
+            if limBit = 0 then
+              newTight +:= dpTight;
+            else
+              newLoose +:= dpTight;
+              newTight +:= dpTight;
+            end if;
+          end if;
+        end if;
+        dpTight := newTight;
+        dpLoose := newLoose;
+      end for;
+      count := dpLoose;
+    end if;
+  end func;
+
+(**
+ *  Count i with 0 <= i < limit such that iCn is not divisible by
+ *  the prime base.  By Lucas' theorem this holds exactly when every
+ *  base-p digit of i is at least the corresponding digit of n.
+ *)
+const func integer: countLucasNotDivisibleLt (in integer: limit,
+                                              in integer: n,
+                                              in integer: base) is func
+  result
+    var integer: count is 0;
+  local
+    var array integer: limDigits is 0 times 0;
+    var array integer: nDigits is 0 times 0;
+    var integer: upper is 0;
+    var integer: lengthDigits is 0;
+    var integer: pos is 0;
+    var integer: limd is 0;
+    var integer: mind is 0;
+    var integer: tight is 1;
+    var integer: loose is 0;
+    var integer: newTight is 0;
+    var integer: newLoose is 0;
+    var integer: delta is 0;
+  begin
+    if limit <= 0 then
+      count := 0;
+    else
+      upper := limit - 1;
+      limDigits := digitsBase(upper, base);
+      nDigits := digitsBase(n, base);
+      lengthDigits := length(limDigits);
+      if length(nDigits) > lengthDigits then
+        lengthDigits := length(nDigits);
+      end if;
+      while length(limDigits) < lengthDigits do
+        limDigits &:= 0;
+      end while;
+      while length(nDigits) < lengthDigits do
+        nDigits &:= 0;
+      end while;
+      tight := 1;
+      loose := 0;
+      for pos range 1 to lengthDigits do
+        limd := limDigits[lengthDigits - pos + 1];
+        mind := nDigits[lengthDigits - pos + 1];
+        newTight := 0;
+        newLoose := loose * (base - mind);
+        if tight > 0 and mind <= limd then
+          newTight := tight;
+          if limd > mind then
+            delta := limd - mind;
+            newLoose +:= tight * delta;
+          end if;
+        end if;
+        tight := newTight;
+        loose := newLoose;
+      end for;
+      count := tight + loose;
+    end if;
+  end func;
+
+(**
+ *  Enumerate the low base-5 parts low < B whose digits are all at
+ *  least the corresponding base-5 digits of n.  Also returns B = 5^L.
+ *)
+const proc: generateLowsBase5 (in integer: n,
+                               inout array integer: lows,
+                               inout integer: bound) is func
+  local
+    var array integer: nDigits is 0 times 0;
+    var array integer: newLows is 0 times 0;
+    var integer: pow5 is 1;
+    var integer: idx is 0;
+    var integer: dmin is 0;
+    var integer: low is 0;
+    var integer: d is 0;
+    var integer: li is 0;
+  begin
+    nDigits := digitsBase(n, 5);
+    lows := 0 times 0;
+    lows &:= 0;
+    pow5 := 1;
+    for idx range 1 to length(nDigits) do
+      dmin := nDigits[idx];
+      newLows := 0 times 0;
+      for li range 1 to length(lows) do
+        low := lows[li];
+        for d range dmin to 4 do
+          newLows &:= low + d * pow5;
+        end for;
+      end for;
+      lows := newLows;
+      pow5 *:= 5;
+    end for;
+    bound := pow5;
+  end func;
+
+(**
+ *  Modular inverse of an odd number modulo a power of two.
+ *)
+const func integer: inversePowerOfTwo (in integer: value,
+                                       in integer: modulus) is func
+  result
+    var integer: inv is 1;
+  local
+    var integer: bInv is 0;
+    var integer: factor is 0;
+    var integer: iteration is 0;
+  begin
+    for iteration range 1 to 64 do
+      bInv := ((value mod modulus) * inv) mod modulus;
+      factor := (2 - bInv) mod modulus;
+      inv := (inv * factor) mod modulus;
+    end for;
+  end func;
+
+(**
+ *  Count i with 0 <= i < m such that iCn is coprime to 10, i.e.
+ *  not divisible by 2 and not divisible by 5.
+ *)
+const func integer: countNotDivisibleBy10Lt (in integer: m,
+                                             in integer: n) is func
+  result
+    var integer: count is 0;
+  local
+    var array integer: lows is 0 times 0;
+    var integer: bound is 0;
+    var integer: maxH is 0;
+    var integer: k is 1;
+    var integer: modulus is 2;
+    var integer: invB is 1;
+    var integer: requiredLow is 0;
+    var array integer: freeBits is 0 times 0;
+    var integer: bit is 0;
+    var array integer: iMods is 0 times 0;
+    var integer: subsets is 0;
+    var integer: subset is 0;
+    var integer: value is 0;
+    var integer: j is 0;
+    var integer: li is 0;
+    var integer: low is 0;
+    var integer: hMax is 0;
+    var integer: lowMod is 0;
+    var integer: imi is 0;
+    var integer: iMod is 0;
+    var integer: h is 0;
+    var integer: i is 0;
+    var bin64: bn is bin64(0);
+  begin
+    if m <= 0 then
+      count := 0;
+    else
+      generateLowsBase5(n, lows, bound);
+      maxH := (m - 1) div bound;
+      k := bitLength(maxH);
+      if k = 0 then
+        k := 1;
+      end if;
+      modulus := 1 << k;
+      invB := inversePowerOfTwo(bound, modulus);
+      requiredLow := n mod modulus;
+      freeBits := 0 times 0;
+      for bit range 0 to k - 1 do
+        if ((requiredLow >> bit) mod 2) = 0 then
+          freeBits &:= bit;
+        end if;
+      end for;
+      iMods := 0 times 0;
+      subsets := 1 << length(freeBits);
+      for subset range 0 to subsets - 1 do
+        value := requiredLow;
+        for j range 1 to length(freeBits) do
+          if ((subset >> (j - 1)) mod 2) = 1 then
+            value := value + (1 << freeBits[j]);
+          end if;
+        end for;
+        iMods &:= value;
+      end for;
+      bn := bin64(n);
+      count := 0;
+      for li range 1 to length(lows) do
+        low := lows[li];
+        if low < m then
+          hMax := (m - 1 - low) div bound;
+          if hMax >= 0 then
+            lowMod := low mod modulus;
+            for imi range 1 to length(iMods) do
+              iMod := iMods[imi];
+              h := (((iMod - lowMod) * invB) mod modulus);
+              if h <= hMax then
+                i := low + bound * h;
+                if i < m and (bin64(i) & bn) = bn then
+                  incr(count);
+                end if;
+              end if;
+            end for;
+          end if;
+        end if;
+      end for;
+    end if;
+  end func;
+
+(**
+ *  Count binomial coefficients iCn divisible by 10 for n <= i < m.
+ *)
+const func integer: T (in integer: m, in integer: n) is func
+  result
+    var integer: answer is 0;
+  local
+    var integer: total is 0;
+    var integer: not2 is 0;
+    var integer: not5 is 0;
+    var integer: not10 is 0;
+  begin
+    if m <= n then
+      answer := 0;
+    else
+      total := m - n;
+      not2 := countSupermaskLt(m, n);
+      not5 := countLucasNotDivisibleLt(m, n, 5);
+      not10 := countNotDivisibleBy10Lt(m, n);
+      answer := total - not2 - not5 + not10;
+    end if;
+  end func;
+
+const proc: main is func
+  begin
+    check(T(10 ** 9, 10 ** 7 - 10) = 989697000, "problem example");
+    check(T(100, 10) = 21, "small binomial check");
+    check(T(10 ** 18, 10 ** 12 - 10) = 999998760323313995,
+          "problem 322");
+    finishTests("problem_322");
+  end func;
