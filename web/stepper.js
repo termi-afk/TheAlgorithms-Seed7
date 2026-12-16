@@ -62,6 +62,7 @@ window.Stepper = (() => {
   class Run {
     constructor(jsonl, bin) {
       this.files = new Map();     // id -> { path, name, lines }
+      this.alias = new Map();     // id -> id of the first file with the same path
       this.funcs = [];            // id -> { name, f, l, vars }
       this.exceptions = new Map(); // step -> name
       this.end = null;
@@ -73,6 +74,13 @@ window.Stepper = (() => {
 
     addMeta(e) {
       if (e.t === "file") {
+        // A program that parses and runs another program (parseStri) can
+        // include the same file twice, once per program, under two ids.
+        const first = [...this.files].find(([, f]) => f.path === e.path);
+        if (first) {
+          this.alias.set(e.id, first[0]);
+          return;
+        }
         const name = e.path.replace(/^\/work\//, "");
         this.files.set(e.id, { path: e.path, name, lines: e.src.replace(/\n$/, "").split("\n") });
       } else if (e.t === "fn") {
@@ -119,7 +127,8 @@ window.Stepper = (() => {
     }
 
     tag(k) { return this.stepWord[k - this.base] >>> 29; }
-    file(k) { return (this.stepWord[k - this.base] >>> 20) & 0x1FF; }
+    fileId(id) { return this.alias.get(id) ?? id; }
+    file(k) { return this.fileId((this.stepWord[k - this.base] >>> 20) & 0x1FF); }
     line(k) { return this.stepWord[k - this.base] & 0xFFFFF; }
     depth(k) { const f = this.stepFrame[k - this.base]; return f < 0 ? -1 : this.frameDepth[f]; }
 
@@ -383,7 +392,7 @@ window.Stepper = (() => {
       const frame = stack[i];
       const fn = run.funcs[run.frameFunc[frame]] || { name: "?", vars: [] };
       const inner = i === stack.length - 1;
-      const fileName = run.files.get(fn.f)?.name || "";
+      const fileName = run.files.get(run.fileId(fn.f))?.name || "";
       let body = "";
       if (stack.length - i > SHOWN_FRAMES) {
         if (i === stack.length - 1 - SHOWN_FRAMES) {
