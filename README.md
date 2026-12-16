@@ -5,6 +5,20 @@
 A [Seed7](https://seed7.net/) port of the algorithms and data structures from
 [TheAlgorithms/Python](https://github.com/TheAlgorithms/Python).
 
+**[Browse and debug the algorithms in your browser](https://termi-afk.github.io/TheAlgorithms-Seed7/)**
+
+Choose **Run & debug** to execute a program's examples locally with Seed7
+in WebAssembly. Step forward or backward with the arrow keys, click a line
+number to set a breakpoint, and use F8 to continue. The debugger shows the
+call stack, variables and full program output. The four network examples
+use local fixtures. Their source links open the original implementations.
+
+The debugger records up to 250,000 steps (1,000 for blockchain programs)
+and lets longer programs continue running. It replays the program to load
+variables outside the current window, so random inputs may differ on replay.
+[GitHub Actions](.github/workflows/pages.yml) publishes the catalog on
+pushes to `main` and `master`. See [the build instructions](web/BUILD.md).
+
 Every program is standalone and self-testing. It implements one algorithm,
 reuses the examples and edge cases from the upstream Python doctests as
 assertions, prints `PASS <name>` and exits with status 0 on success. A failing
@@ -117,3 +131,10 @@ program.
 ## License
 
 MIT, following TheAlgorithms/Python. See [LICENSE.md](LICENSE.md).
+
+The debugger and build tools are adapted from
+[Josef H.B. Schneider’s aoc2026](https://github.com/J0s3f/aoc2026/tree/e939e10b844bb1a74244e982eb3f026f4e5db8e1)
+under the [MIT license](web/LICENSE-stepper.txt). The site distributes
+Thomas Mertes’ Seed7 interpreter under GPL-2.0-or-later and the runtime
+library under LGPL-2.1-or-later. The [corresponding modified source and build scripts](https://termi-afk.github.io/TheAlgorithms-Seed7/s7/seed7-source.tar.gz)
+are packaged with each deployment.

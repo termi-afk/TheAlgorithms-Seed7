@@ -1,0 +1,62 @@
+name: Algorithm explorer
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        id: engine
+        with:
+          path: web/engine
+          key: seed7-web-v1-${{ hashFiles('web/ci/**', 'web/BUILD.md', 'web/LICENSE-stepper.txt') }}
+      - name: Build traced interpreter and package matching source
+        if: steps.engine.outputs.cache-hit != 'true'
+        run: |
+          bash web/ci/install-emsdk.sh "$HOME/emsdk"
+          source "$HOME/emsdk/emsdk_env.sh"
+          bash web/ci/build-seed7.sh "$PWD/web/engine"
+      - name: Generate catalog and check the debugger
+        run: |
+          python3 web/build.py --engine web/engine
+          node --check _site/app.js
+          node --check _site/stepper.js
+          node --check _site/stepper-worker.js
+          python3 web/test.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+          name: pages-${{ github.run_attempt }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+        with:
+          artifact_name: pages-${{ github.run_attempt }}

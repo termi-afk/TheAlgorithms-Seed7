@@ -9,6 +9,7 @@ results=$(mktemp)
 trap 'rm -f "$results"' EXIT
 
 mapfile -d '' sources < <(find "$root" -name '*.sd7' -not -path "$root/lib/*" -not -path "*/other/quine.sd7" \
+    -not -path "$root/_site/*" -not -path "$root/.web-test/*" -not -path "$root/web/engine/*" \
     -not -path "*/file_transfer/send_file.sd7" \
     -not -path "*/file_transfer/receive_file.sd7" \
     -not -path "*/web_programming/crawl_google_results.sd7" \
