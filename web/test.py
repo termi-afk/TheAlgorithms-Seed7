@@ -46,3 +46,38 @@ with tempfile.TemporaryDirectory() as work:
         assert any(e["t"] == "file" and e["src"] == source for e in events), item
         assert any(e["t"] == "s" and e["c"] for e in events), item
         print(item["path"], steps, "steps")
+
+    def trace(path, window):
+        source = (SITE / "src" / path).read_bytes()
+        (root / "main.sd7").write_bytes(source)
+        result = subprocess.run(
+            ["node", str(S7 / "s7step.js"), "-q", "-l", "lib", "-y", "trace",
+             "-W", window, "main.sd7"], cwd=root, capture_output=True, timeout=90)
+        assert result.returncode == 0 and b"PASS " in result.stdout, result
+        events = [json.loads(line) for line in (root / "trace").read_bytes().splitlines()]
+        words = [w for w, in struct.iter_unpack("<I", (root / "trace.bin").read_bytes())]
+        assert events[-1]["t"] == "end" and not events[-1]["limit"]
+        return events, words
+
+    # The full run must stay navigable without allocating a line table for
+    # millions of steps. Replay across the final return into the main frame.
+    euler = "project_euler/problem_010.sd7"
+    events, words = trace(euler, "0:100:full")
+    total = events[-1]["steps"]
+    assert total > 5_000_000 and len(words) < 300
+    events, words = trace(euler, f"{total - 5}:10:page")
+    assert [e["n"] for e in events if e["t"] == "s"] == list(range(total - 5, total))
+    assert any(e.get("rv") == 142913828922 for e in events)
+    assert [w >> 29 for w in words[:2]] == [3, 3]  # main and sumOfPrimes
+    assert words[-2] >> 29 == 4 and words[-1] >> 29 == 0
+    print(euler, total, "steps, final window verified")
+
+    # Compare searches across a window boundary to the complete small trace.
+    bubble = "sorts/bubble_sort.sd7"
+    events, words = trace(bubble, "0:3000:full")
+    steps = [w for w in words if w >> 29 <= 2]
+    line = next(w & 0xfffff for w in steps if w >> 29 == 0 and steps.count(w) >= 3)
+    hits = [n for n, w in enumerate(steps) if w >> 29 == 0 and w & 0xfffff == line]
+    for mode, expected in (("prev", hits[0]), ("next", hits[1])):
+        events, words = trace(bubble, f"{hits[1]}:1:{mode}:-1,{line}")
+        assert events[-1]["match"] == expected and not words, (mode, events[-1])

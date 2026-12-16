@@ -13,9 +13,10 @@ number to set a breakpoint, and use F8 to continue. The debugger shows the
 call stack, variables and full program output. The four network examples
 use local fixtures. Their source links open the original implementations.
 
-The debugger records up to 250,000 steps (1,000 for blockchain programs)
-and lets longer programs continue running. It replays the program to load
-variables outside the current window, so random inputs may differ on replay.
+The timeline grows while the example runs. After it finishes, enter any
+step number or press End to jump to the last step. The debugger replays
+the program with the same random seed to load distant steps. Long jumps
+can take about as long as running the program to that point.
 [GitHub Actions](.github/workflows/pages.yml) publishes the catalog on
 pushes to `main` and `master`. See [the build instructions](web/BUILD.md).
 

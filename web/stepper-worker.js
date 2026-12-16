@@ -4,11 +4,24 @@
 
 function s7stepStart(job, send) {
   const trace = "/trace.jsonl";
+  function readTrace(type, steps) {
+    try {
+      let jsonl = FS.readFile(trace, { encoding: "utf8" });
+      if (type === "preview") {
+        jsonl += JSON.stringify({ t: "end", steps, from: 0, to: steps });
+      }
+      const bin = FS.readFile(trace + ".bin").slice().buffer;
+      send({ type, jsonl, bin }, [bin]);
+    } catch (e) {
+      send({ type: "fail", message: "Could not read the trace. " + e });
+    }
+  }
   const settings = {
+    replaySeed: job.seed,
     arguments: [
       "-q", "-l", "/seed7/lib",
-      "-y", `${job.maxSteps}:${trace}`, "-Y", "/work/",
-      "-W", `${job.winFrom}:${job.winCount}${job.stopAfterWindow ? ":stop" : ""}`,
+      "-y", trace, "-Y", "/work/",
+      "-W", `${job.winFrom}:${job.winCount}:${job.mode}`,
       job.main,
     ],
     print: text => send({ type: "out", text }),
@@ -28,17 +41,11 @@ function s7stepStart(job, send) {
       }
       FS.chdir("/work");
     }],
-    s7stepDone() {
-      let jsonl = "", bin = new ArrayBuffer(0);
-      try {
-        jsonl = FS.readFile(trace, { encoding: "utf8" });
-        bin = FS.readFile(trace + ".bin").slice().buffer;
-      } catch (e) {
-        send({ type: "fail", message: "no trace was written: " + e });
-        return;
-      }
-      send({ type: "trace", jsonl, bin }, [bin]);
+    s7stepProgress(steps) {
+      if (steps === job.winCount) readTrace("preview", steps);
+      else send({ type: "progress", steps });
     },
+    s7stepDone() { readTrace("trace"); },
     onExit: code => send({ type: "exit", code }),
     onAbort: what => send({ type: "fail", message: "aborted: " + what }),
   };

@@ -28,7 +28,7 @@ def edit(path: Path, replacements: list[tuple[str, str]]) -> None:
         if text.count(old) != 1:
             sys.exit(f"error: {path.name}: expected exactly one occurrence of:\n{old}")
         text = text.replace(old, new)
-    notice = "/* Modified 2026-12-16 to trace Seed7 execution for TheAlgorithms-Seed7. */\n"
+    notice = "/* Modified 2026-12-16 for replayable execution in TheAlgorithms-Seed7. */\n"
     path.write_text(notice + text, encoding="latin-1")
     print(f"{path.name}: patched")
 
@@ -38,6 +38,21 @@ def main() -> None:
         sys.exit(__doc__)
     src = Path(sys.argv[1])
     shutil.copy2(HERE / "s7step.c", src / "s7step.c")
+
+    # Keep rand() repeatable when a worker replays a section of this run.
+    edit(src / "int_rtl.c", [
+        ('#include "int_rtl.h"\n',
+         '#include "int_rtl.h"\n#ifdef __EMSCRIPTEN__\n#include <emscripten.h>\n#endif\n'),
+        ('    micro_sec = (uintType) timMicroSec();\n',
+         '#ifdef __EMSCRIPTEN__  ' + MARK + '\n'
+         '    micro_sec = (uintType) EM_ASM_INT({ return Module.replaySeed || 1; });\n'
+         '    high_seed = micro_sec;\n'
+         '    low_seed = micro_sec;\n'
+         '#else\n'
+         '    micro_sec = (uintType) timMicroSec();\n'),
+        ('    low_seed = (low_seed ^ (low_seed << 16)) ^ high_seed;\n',
+         '    low_seed = (low_seed ^ (low_seed << 16)) ^ high_seed;\n#endif\n'),
+    ])
 
     edit(src / "exec.c", [
         ('#include "exec.h"\n',

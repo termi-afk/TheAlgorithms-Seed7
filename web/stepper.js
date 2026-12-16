@@ -4,20 +4,14 @@
 // recorded run: the current line, the call stack with the values of all parameters,
 // local variables and results, and the full program output.
 //
-// The tracer writes two files (format described in ci/seed7-stepper/s7step.c):
-//  - a binary "skeleton" with one word per step, call and return of the whole run, so
-//    the position and the call stack are known for every step;
-//  - JSON events with the variable values, but only for a window of steps (WINDOW).
-// Going to a step outside the window runs the program again, recording a new window
-// around that step (and stopping after it). The program is deterministic, so the
-// second run reaches the same steps in the same order.
+// The first run counts every step but stores only the first window. Seek
+// requests replay with the same seed. Each window has its own call stack,
+// source locations and variable changes, indexed by absolute step number.
 "use strict";
 
 window.Stepper = (() => {
-  const MAX_STEPS = 250000;   // steps recorded in the skeleton
-  const WINDOW = 3000;        // steps with values recorded by the first run
-  const REWINDOW = 3000;       // ... and by a run for another part of the program
-  const WINDOW_BEFORE = 750;  // when recording values around step k, start this far before k
+  const WINDOW = 3000;
+  const WINDOW_BEFORE = 750;
   const SHOWN_FRAMES = 24;     // the tracer keeps values for the innermost frames only (s7step.c)
   const TAG_STEP = 0, TAG_RET = 1, TAG_EXC = 2, TAG_CALL = 3, TAG_POP = 4;
 
@@ -29,10 +23,10 @@ window.Stepper = (() => {
   let assets = null;
   function loadAssets() {
     if (!assets) {
-      const wasm = fetch("s7/s7step.wasm").then(res => {
+      const wasm = fetch("s7/s7step.wasm?v=2").then(res => {
         if (!res.ok) throw new Error("s7step.wasm: HTTP " + res.status);
         return WebAssembly.compileStreaming
-          ? WebAssembly.compileStreaming(res).catch(() => fetch("s7/s7step.wasm")
+          ? WebAssembly.compileStreaming(res).catch(() => fetch("s7/s7step.wasm?v=2")
             .then(r => r.arrayBuffer()).then(b => WebAssembly.compile(b)))
           : res.arrayBuffer().then(b => WebAssembly.compile(b));
       });
@@ -48,10 +42,10 @@ window.Stepper = (() => {
 
   // Keep the UI responsive and long examples cancellable.
   function runInterpreter(job, handlers) {
-    const worker = new Worker("stepper-worker.js");
+    const worker = new Worker("stepper-worker.js?v=2");
     worker.onmessage = ({ data }) => handlers[data.type]?.(data);
     worker.onerror = e => handlers.fail({message: e.message || "Worker error"});
-    worker.postMessage({ ...job, script: new URL("s7/s7step.js", location.href).href });
+    worker.postMessage({ ...job, script: new URL("s7/s7step.js?v=2", location.href).href });
     return worker;
   }
 
@@ -97,7 +91,11 @@ window.Stepper = (() => {
         if (tag <= TAG_EXC) numSteps++;
         else if (tag === TAG_CALL) numCalls++;
       }
-      this.numSteps = numSteps;
+      this.base = this.end.from;
+      this.numSteps = this.end.steps;
+      if (numSteps !== Math.min(this.numSteps, this.end.to) - this.base) {
+        throw new Error("Missing step records. Refresh the page to reload the interpreter.");
+      }
       this.stepWord = new Uint32Array(numSteps);   // file << 20 | line, tag in the top bits
       this.stepFrame = new Int32Array(numSteps);   // innermost frame at that step
       this.frameFunc = new Int32Array(numCalls);
@@ -120,15 +118,15 @@ window.Stepper = (() => {
       }
     }
 
-    tag(k) { return this.stepWord[k] >>> 29; }
-    file(k) { return (this.stepWord[k] >>> 20) & 0x1FF; }
-    line(k) { return this.stepWord[k] & 0xFFFFF; }
-    depth(k) { const f = this.stepFrame[k]; return f < 0 ? -1 : this.frameDepth[f]; }
+    tag(k) { return this.stepWord[k - this.base] >>> 29; }
+    file(k) { return (this.stepWord[k - this.base] >>> 20) & 0x1FF; }
+    line(k) { return this.stepWord[k - this.base] & 0xFFFFF; }
+    depth(k) { const f = this.stepFrame[k - this.base]; return f < 0 ? -1 : this.frameDepth[f]; }
 
     // frames from outermost (index 0) to innermost
     stack(k) {
       const frames = [];
-      for (let f = this.stepFrame[k]; f >= 0; f = this.frameParent[f]) frames.push(f);
+      for (let f = this.stepFrame[k - this.base]; f >= 0; f = this.frameParent[f]) frames.push(f);
       return frames.reverse();
     }
 
@@ -310,7 +308,10 @@ window.Stepper = (() => {
   let codeLines = [];      // line elements of the shown file
   const breakpoints = new Set();   // "file:line"
   let windowWorker = null;
-  let pendingWindowStep = null;
+  let timer;
+  let firstWindow, previousWindow;
+  let total = 0;
+  let job = null;
   let mainWorker = null;
   let generation = 0;
 
@@ -353,7 +354,7 @@ window.Stepper = (() => {
     for (const el of $("dbgCode").querySelectorAll(".dbg-cur, .dbg-prev")) {
       el.classList.remove("dbg-cur", "dbg-prev", "bg-warning/30", "bg-error/30", "bg-base-300/60");
     }
-    if (k > 0 && run.file(k - 1) === shownFile) {
+    if (k > run.base && run.file(k - 1) === shownFile) {
       codeLines[run.line(k - 1) - 1]?.classList.add("dbg-prev", "bg-base-300/60");
     }
     if (run.file(k) === shownFile) {
@@ -419,128 +420,140 @@ window.Stepper = (() => {
     $("dbgFrames").innerHTML = parts.join("");
   }
 
+  function updateTotal(steps) {
+    total = steps;
+    $("dbgSlider").max = String(steps - 1);
+    $("stepNumber").max = String(steps);
+    updatePosition();
+  }
+
+  function updatePosition() {
+    $("dbgSlider").value = String(k);
+    let where = "";
+    if (run.hasValues(k)) {
+      const kind = run.tag(k) === TAG_RET ? " (return)" : run.tag(k) === TAG_EXC ? " (exception)" : "";
+      where = `${kind} · line ${run.line(k)}`;
+    }
+    $("dbgStep").textContent = `Step ${(k + 1).toLocaleString()} of ${total.toLocaleString()}${where}`;
+    const w = run.window;
+    showStatus(w.from || w.to < total ?
+      `Steps ${(w.from+1).toLocaleString()}–${w.to.toLocaleString()} loaded. Jumping farther replays the program to load that section.` : "");
+  }
+
   function render() {
-    if (!run || run.numSteps === 0) return;
-    k = Math.max(0, Math.min(k, run.numSteps - 1));
+    updatePosition();
     if (run.file(k) !== shownFile) showFile(run.file(k));
     markLines();
     renderFrames();
-    $("dbgSlider").value = String(k);
-    const kind = run.tag(k) === TAG_RET ? " (return)" : run.tag(k) === TAG_EXC ? " (exception)" : "";
-    $("dbgStep").textContent = `Step ${(k + 1).toLocaleString()} of ${run.numSteps.toLocaleString()}${kind} · line ${run.line(k)}`;
-    if (!run.hasValues(k)) requestWindow(k);
   }
 
-  function goTo(step) {
-    if (!run) return;
-    k = Math.max(0, Math.min(step, run.numSteps - 1));
-    render();
-  }
-
-  // ---------- navigation ----------
-
-  const nav = {
-    first: () => goTo(0),
-    last: () => goTo(run.numSteps - 1),
-    back: () => goTo(k - 1),
-    next: () => goTo(k + 1),
-    over() {
-      const d = run.depth(k);
-      for (let s = k + 1; s < run.numSteps; s++) if (run.depth(s) <= d) return goTo(s);
-      goTo(run.numSteps - 1);
-    },
-    backOver() {
-      const d = run.depth(k);
-      for (let s = k - 1; s >= 0; s--) if (run.depth(s) <= d) return goTo(s);
-      goTo(0);
-    },
-    out() {
-      const d = run.depth(k);
-      for (let s = k + 1; s < run.numSteps; s++) if (run.depth(s) < d) return goTo(s);
-      goTo(run.numSteps - 1);
-    },
-    continue() {
-      if (!breakpoints.size) return nav.last();
-      for (let s = k + 1; s < run.numSteps; s++) {
-        if (run.tag(s) === TAG_STEP && breakpoints.has(run.file(s) + ":" + run.line(s))) return goTo(s);
-      }
-      goTo(run.numSteps - 1);
-    },
-    reverse() {
-      if (!breakpoints.size) return nav.first();
-      for (let s = k - 1; s >= 0; s--) {
-        if (run.tag(s) === TAG_STEP && breakpoints.has(run.file(s) + ":" + run.line(s))) return goTo(s);
-      }
-      goTo(0);
-    },
-  };
-
-  // ---------- loading another window of values ----------
-
-  let job = null;   // the job of the main run, reused for window runs
-
-  function requestWindow(step) {
-    if (pendingWindowStep !== null && step >= pendingWindowStep - WINDOW_BEFORE &&
-        step < pendingWindowStep - WINDOW_BEFORE + REWINDOW) return;
-    pendingWindowStep = step;
-    clearTimeout(requestWindow.timer);
-    // wait until the slider rests, so dragging it does not start a run per position
-    requestWindow.timer = setTimeout(() => loadWindow(step), 150);
-  }
-
-  function loadWindow(step) {
+  function cancelReplay() {
+    clearTimeout(timer);
     windowWorker?.terminate();
-    const from = Math.max(0, step - WINDOW_BEFORE);
-    showStatus(`Running the program again to record the values of steps ${(from + 1).toLocaleString()}–${(from + REWINDOW).toLocaleString()}…`);
+    windowWorker = null;
+    $("dbgLoading").classList.add("hidden");
+  }
+
+  function replay(from, mode, label, done) {
+    cancelReplay();
+    $("dbgLoading").textContent = label;
     $("dbgLoading").classList.remove("hidden");
-    const started = performance.now();
-    const worker = runInterpreter({ ...job, winFrom: from, winCount: REWINDOW, stopAfterWindow: true }, {
-      trace({ jsonl }) {
-        worker.terminate();
+    const fail = ({ message }) => {
+      if (worker !== windowWorker) return;
+      cancelReplay();
+      showStatus("Replay failed. " + message);
+    };
+    const worker = runInterpreter({ ...job, winFrom: from, winCount: WINDOW, mode }, {
+      trace(data) {
         if (worker !== windowWorker) return;
-        windowWorker = null;
-        pendingWindowStep = null;
-        $("dbgLoading").classList.add("hidden");
         try {
-          run.addWindow(jsonl);
-          if (!run.hasValues(step)) throw new Error("The new run did not reach this step.");
+          done(data);
         } catch (e) {
-          showStatus("Could not replay this step. " + e.message);
-          return;
+          fail(e);
         }
-        showStatus(windowStatus() + ` (recorded in ${((performance.now() - started) / 1000).toFixed(1)} s)`);
-        render();
       },
-      fail({ message }) {
-        worker.terminate();
-        if (worker !== windowWorker) return;
-        windowWorker = null;
-        $("dbgLoading").classList.add("hidden");
-        pendingWindowStep = null;
-        showStatus("Could not record the values: " + message);
-      },
+      fail,
+      exit() { fail({ message: "No trace returned." }); },
     });
     windowWorker = worker;
   }
 
-  function windowStatus() {
-    const w = run.window;
-    return w.to === run.numSteps && !w.from ? "" :
-      `Values loaded for steps ${w.from+1}–${w.to}. Other steps replay the program and may differ for random inputs.`;
+  function goTo(step, debounce = false) {
+    if (!run) return;
+    cancelReplay();
+    k = Math.max(0, Math.min(step, total - 1));
+    const cached = [run, firstWindow, previousWindow].find(page => page?.hasValues(k));
+    if (cached) {
+      if (cached !== run) {
+        previousWindow = run;
+        run = cached;
+      }
+      render();
+      return;
+    }
+    updatePosition();
+    $("dbgFrames").textContent = "Replaying…";
+    markLines();
+    const load = () => {
+      const from = Math.max(0, k - WINDOW_BEFORE);
+      replay(from, "page", `Replaying to step ${(k+1).toLocaleString()}…`, ({ jsonl, bin }) => {
+        const page = new Run(jsonl, bin);
+        if (!page.hasValues(k)) throw new Error("The new run did not reach this step.");
+        previousWindow = run;
+        run = page;
+        cancelReplay();
+        render();
+      });
+    };
+    if (debounce) timer = setTimeout(load, 150);
+    else load();
   }
+
+  // Search locally first. For a distant target the interpreter scans in
+  // constant space, tracking either the first forward or last reverse match.
+  function seek(direction, byLine, out = false) {
+    if (!run.hasValues(k)) return;
+    const edge = direction > 0 ? total - 1 : 0;
+    if (byLine && !breakpoints.size) return goTo(edge);
+    const depth = run.depth(k) - Number(out);
+    for (let s = k + direction; run.hasValues(s); s += direction) {
+      const hit = byLine ? run.tag(s) === TAG_STEP && breakpoints.has(run.file(s) + ":" + run.line(s))
+                         : run.depth(s) <= depth;
+      if (hit) return goTo(s);
+    }
+    if (run.hasValues(edge) || (!byLine && depth < 0)) return goTo(edge);
+    const lines = [...breakpoints].map(bp => bp.split(":")[1]);
+    const target = byLine ? "-1," + lines.join(",") : String(depth + 1);
+    const mode = (direction > 0 ? "next:" : "prev:") + target;
+    replay(direction > 0 ? run.window.to : run.window.from, mode, "Finding the next matching step…",
+      ({ jsonl }) => {
+        const end = parseEvents(jsonl).at(-1);
+        goTo(end.match ?? edge);
+      });
+  }
+
+  const nav = {
+    first: () => goTo(0),
+    last: () => goTo(total - 1),
+    back: () => goTo(k - 1),
+    next: () => goTo(k + 1),
+    over: () => seek(1, false),
+    backOver: () => seek(-1, false),
+    out: () => seek(1, false, true),
+    continue: () => seek(1, true),
+    reverse: () => seek(-1, true),
+  };
 
   function stop(keepTrace = false) {
     generation++;
-    clearTimeout(requestWindow.timer);
+    cancelReplay();
     mainWorker?.terminate();
-    windowWorker?.terminate();
-    mainWorker = windowWorker = null;
-    pendingWindowStep = null;
+    mainWorker = null;
     if (!keepTrace || !run) {
-      run = job = null;
+      firstWindow = previousWindow = run = job = null;
+      $("stepNumber").value = "";
       $("dbg").classList.add("hidden");
     }
-    $("dbgLoading").classList.add("hidden");
   }
 
   async function start(path, ui) {
@@ -558,33 +571,37 @@ window.Stepper = (() => {
         }),
       ]);
       if (id !== generation) return;
-      // SHA-256 runs in the standard library, outside the traced source.
-      // Expose the first mining attempts while the rest continue in the worker.
-      const maxSteps = path.startsWith("blockchain/") ? 1000 : MAX_STEPS;
-      job = { module, lib: libFiles, files: { [path]: source }, main: path, maxSteps };
+      const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+      job = { module, lib: libFiles, files: { [path]: source }, main: path, seed };
     } catch (e) {
       if (id === generation) ui.onDone("Could not load the interpreter or source. " + e.message, true);
       return;
     }
     ui.onStatus("Running the program and recording steps…");
     const started = performance.now();
-    const worker = runInterpreter({ ...job, winFrom: 0, winCount: WINDOW, stopAfterWindow: false }, {
-      out({ text }) { ui.onLog(text); },
-      trace({ jsonl, bin }) {
-        try {
-          run = new Run(jsonl, bin);
-          if (!run.numSteps) return;
+    const receive = ({ jsonl, bin }, preview) => {
+      try {
+        const page = new Run(jsonl, bin);
+        if (!page.numSteps) return;
+        if (!run) {
+          firstWindow = run = page;
           $("dbg").classList.remove("hidden");
-          $("dbgSlider").max = String(run.numSteps - 1);
-          if (run.end?.limit) ui.onStatus("First " + job.maxSteps.toLocaleString() +
-            " steps available. The program is still running…");
-          showStatus(windowStatus());
+          updateTotal(page.numSteps);
           render();
-        } catch (e) {
-          worker.terminate();
-          ui.onDone("Could not read the recorded steps. " + e.message, true);
+        } else {
+          updateTotal(page.numSteps);
         }
-      },
+        if (preview) ui.onStatus("You can start stepping while the program runs. The timeline will grow as it executes.");
+      } catch (e) {
+        worker.terminate();
+        ui.onDone("Could not read the recorded steps. " + e.message, true);
+      }
+    };
+    const worker = runInterpreter({ ...job, winFrom: 0, winCount: WINDOW, mode: "full" }, {
+      out({ text }) { ui.onLog(text); },
+      preview: data => receive(data, true),
+      progress: ({ steps }) => { if (run) updateTotal(steps); },
+      trace: data => receive(data, false),
       exit({ code }) {
         worker.terminate();
         mainWorker = null;
@@ -592,8 +609,7 @@ window.Stepper = (() => {
         if (code !== 0 || !run?.numSteps) {
           ui.onDone(`Program exited with code ${code}. See program output.`, true);
         } else {
-          const status = run.end.limit ? "Showing the first " : "Recorded ";
-          ui.onDone(`Completed in ${secs} s. ${status}${run.numSteps.toLocaleString()} steps.`);
+          ui.onDone(`Completed in ${secs} s. All ${total.toLocaleString()} steps available.`);
         }
       },
       fail({ message }) {
@@ -614,7 +630,11 @@ window.Stepper = (() => {
       dbgNext: nav.next, dbgOver: nav.over, dbgOut: nav.out, dbgContinue: nav.continue, dbgLast: nav.last,
     };
     for (const [id, fn] of Object.entries(buttons)) $(id).addEventListener("click", () => run && fn());
-    $("dbgSlider").addEventListener("input", e => goTo(Number(e.target.value)));
+    $("dbgSlider").addEventListener("input", e => goTo(Number(e.target.value), true));
+    $("jump").addEventListener("submit", e => {
+      e.preventDefault();
+      goTo($("stepNumber").valueAsNumber - 1);
+    });
     $("dbgCode").addEventListener("click", e => {
       const gutter = e.target.closest(".dbg-gutter");
       if (!gutter || shownFile === null) return;

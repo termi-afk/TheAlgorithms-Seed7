@@ -8,7 +8,9 @@ This software comes without warranty.
 The step tracer, patcher, Emscripten setup, build script and debugger are
 adapted from [Josef H.B. Schneider's aoc2026](https://github.com/J0s3f/aoc2026/tree/e939e10b844bb1a74244e982eb3f026f4e5db8e1)
 under the [MIT license](LICENSE-stepper.txt). The build adds hooks in exec.c
-and options in s7.c to record steps and variable changes. This distribution
+and options in s7.c to count steps and record variable changes in a window.
+The WebAssembly build of int_rtl.c uses a per-run seed so replays repeat
+the original random sequence. This distribution
 packages the modified interpreter under GPL-2.0-or-later. The standalone
 algorithms and web interface retain their MIT licenses.
 

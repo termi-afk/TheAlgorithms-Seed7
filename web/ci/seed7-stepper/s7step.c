@@ -57,6 +57,11 @@
 /*                                                                  */
 /********************************************************************/
 
+/* TheAlgorithms-Seed7, 2026-12-16: -W from:count:full counts the entire
+ * run but stores only the requested window, including its initial call stack.
+ * :page stops recording at the window end. :next and :prev search for a
+ * breakpoint or target depth outside the loaded window without storing steps.
+ * These modes use 64-bit step numbers. The original CLI modes are unchanged. */
 #include "limits.h"
 
 #ifdef __EMSCRIPTEN__
@@ -130,11 +135,16 @@ static boolType s7step_active = FALSE;
 static FILE *s7step_out = NULL;
 static FILE *s7step_bin = NULL;
 static char *s7step_prefix = NULL;
-static unsigned long s7step_maxSteps = S7STEP_DEFAULT_MAX_STEPS;
-static unsigned long s7step_winFrom = 0;
-static unsigned long s7step_winTo = S7STEP_DEFAULT_WINDOW;
+static unsigned long long s7step_maxSteps = S7STEP_DEFAULT_MAX_STEPS;
+static unsigned long long s7step_winFrom = 0;
+static unsigned long long s7step_winTo = S7STEP_DEFAULT_WINDOW;
 static boolType s7step_stopAfterWindow = FALSE;
-static unsigned long s7step_steps = 0;
+static unsigned long long s7step_steps = 0;
+static boolType s7step_paged = FALSE;
+static int s7step_search = 0; /* 1 forward, -1 reverse */
+static long long s7step_match = -1;
+static int s7step_targetDepth = -1;
+static unsigned char *s7step_breakpoints = NULL;
 static boolType s7step_limitHit = FALSE;
 static boolType s7step_exceptionShown = FALSE;
 static boolType s7step_finished = FALSE;
@@ -200,13 +210,13 @@ static void s7step_puts (s7stepBufType *buf, const char *text)
 
 
 
-static void s7step_putUnsigned (s7stepBufType *buf, unsigned long number)
+static void s7step_putUnsigned (s7stepBufType *buf, unsigned long long number)
 
   {
     char digits[32];
 
   /* s7step_putUnsigned */
-    sprintf(digits, "%lu", number);
+    sprintf(digits, "%llu", number);
     s7step_puts(buf, digits);
   } /* s7step_putUnsigned */
 
@@ -624,6 +634,10 @@ static void s7step_writeWord (unsigned int tag, unsigned long payload)
     uint32Type word;
 
   /* s7step_writeWord */
+    if (s7step_paged && (s7step_search || s7step_steps < s7step_winFrom ||
+                         s7step_steps >= s7step_winTo)) {
+      return;
+    }
     if (s7step_bin != NULL) {
       word = (uint32Type) ((tag << 29) | (payload & 0x1FFFFFFF));
       bytes[0] = (unsigned char) (word & 0xFF);
@@ -1077,6 +1091,10 @@ static void s7step_finish (void)
       s7step_putUnsigned(&s7step_line, s7step_winFrom);
       s7step_puts(&s7step_line, ",\"to\":");
       s7step_putUnsigned(&s7step_line, s7step_winTo);
+      if (s7step_match >= 0) {
+        s7step_puts(&s7step_line, ",\"match\":");
+        s7step_putUnsigned(&s7step_line, (unsigned long long) s7step_match);
+      }
       s7step_puts(&s7step_line, "}");
       s7step_writeLine();
       fclose(s7step_out);
@@ -1110,6 +1128,23 @@ static boolType s7step_beginStep (unsigned int tag, unsigned int file, unsigned 
     unsigned int varIdx;
 
   /* s7step_beginStep */
+    if (s7step_search) {
+      if ((s7step_search > 0 ? s7step_steps >= s7step_winFrom : s7step_steps < s7step_winFrom) &&
+          ((int) s7step_depth <= s7step_targetDepth ||
+           (tag == S7STEP_TAG_STEP && s7step_breakpoints != NULL &&
+            line <= S7STEP_MAX_LINE && s7step_breakpoints[line]))) {
+        s7step_match = (long long) s7step_steps;
+      }
+      return FALSE;
+    }
+    if (s7step_paged && !s7step_inWindow()) return FALSE;
+    if (s7step_paged && s7step_steps == s7step_winFrom) {
+      /* Calls made before this window are still live. Reconstruct their
+         frame IDs before writing the first step, even in recursive calls. */
+      for (frameIdx = 0; frameIdx < s7step_depth; frameIdx++) {
+        s7step_writeWord(S7STEP_TAG_CALL, s7step_frames[frameIdx].funcId);
+      }
+    }
     s7step_writeWord(tag, ((unsigned long) file << 20) |
                           (line > S7STEP_MAX_LINE ? S7STEP_MAX_LINE : line));
     if (!s7step_inWindow()) {
@@ -1140,7 +1175,23 @@ static void s7step_endStep (boolType started)
       s7step_writeLine();
     } /* if */
     s7step_steps++;
-    if (s7step_steps >= s7step_maxSteps) {
+    if (s7step_paged) {
+      if ((s7step_search == 1 && s7step_match >= 0) ||
+          (s7step_search == -1 && s7step_steps >= s7step_winFrom) ||
+          (s7step_stopAfterWindow && s7step_steps >= s7step_winTo)) {
+        s7step_finish();
+      }
+#ifdef __EMSCRIPTEN__
+      else if (!s7step_search && !s7step_stopAfterWindow &&
+               (s7step_steps == s7step_winTo || s7step_steps % 250000 == 0)) {
+        if (s7step_steps == s7step_winTo) {
+          fflush(s7step_out);
+          fflush(s7step_bin);
+        }
+        EM_ASM({ if (Module.s7stepProgress) Module.s7stepProgress($0); }, (double) s7step_steps);
+      }
+#endif
+    } else if (s7step_steps >= s7step_maxSteps) {
       s7step_limitHit = TRUE;
       s7step_finish();
     } else if (s7step_stopAfterWindow && s7step_steps >= s7step_winTo) {
@@ -1396,7 +1447,9 @@ static boolType s7step_onEnter (const_blockType block, objectType object,
       frame->pos[idx++] = pos;
     } /* for */
     frame->funcId = s7step_funcId(frame, name);
-    s7step_writeWord(S7STEP_TAG_CALL, frame->funcId);
+    if (!s7step_paged || s7step_steps > s7step_winFrom) {
+      s7step_writeWord(S7STEP_TAG_CALL, frame->funcId);
+    }
     s7step_depth++;
     return TRUE;
   } /* s7step_onEnter */
@@ -1430,7 +1483,7 @@ static void s7step_onLeave (objectType bodyResult, const_blockType block)
           s7step_puts(&s7step_line, ",\"x\":");
           s7step_putJsonCstri(&s7step_line, excName != NULL ? excName : "exception");
           s7step_puts(&s7step_line, "}");
-          s7step_writeLine();
+          if (!s7step_paged || (!s7step_search && s7step_inWindow())) s7step_writeLine();
           s7step_endStep(s7step_beginStep(S7STEP_TAG_EXC, file, line));
         } /* if */
       } else {
@@ -1453,7 +1506,7 @@ static void s7step_onLeave (objectType bodyResult, const_blockType block)
         s7step_endStep(started);
       } /* if */
     } /* if */
-    if (s7step_active) {
+    if (s7step_active && (!s7step_paged || s7step_steps > s7step_winFrom)) {
       s7step_writeWord(S7STEP_TAG_POP, 0);
     } /* if */
     s7step_freeFrame(frame);
@@ -1515,12 +1568,27 @@ void s7step_setOption (char option, const_striType value)
       s7step_prefix = spec;
     } else if (option == 'W') {
       /* "-W from:count" or "-W from:count:stop" */
-      s7step_winFrom = strtoul(spec, &rest, 10);
+      s7step_winFrom = strtoull(spec, &rest, 10);
       s7step_winTo = s7step_winFrom + S7STEP_DEFAULT_WINDOW;
       if (*rest == ':') {
-        s7step_winTo = s7step_winFrom + strtoul(rest + 1, &rest, 10);
+        s7step_winTo = s7step_winFrom + strtoull(rest + 1, &rest, 10);
       } /* if */
-      s7step_stopAfterWindow = strcmp(rest, ":stop") == 0;
+      s7step_stopAfterWindow = strcmp(rest, ":stop") == 0 || strcmp(rest, ":page") == 0;
+      s7step_paged = strcmp(rest, ":page") == 0 || strcmp(rest, ":full") == 0;
+      if (strncmp(rest, ":next:", 6) == 0 || strncmp(rest, ":prev:", 6) == 0) {
+        /* Only the .sd7 main file is traced by the explorer. The optional
+           comma-separated breakpoint list uses its 1-based line numbers. */
+        s7step_paged = TRUE;
+        s7step_search = rest[1] == 'n' ? 1 : -1;
+        s7step_targetDepth = (int) strtol(rest + 6, &rest, 10);
+        if (*rest == ',') {
+          s7step_breakpoints = (unsigned char *) calloc(S7STEP_MAX_LINE + 1, 1);
+          while (*rest == ',' && s7step_breakpoints != NULL) {
+            unsigned long line = strtoul(rest + 1, &rest, 10);
+            if (line <= S7STEP_MAX_LINE) s7step_breakpoints[line] = 1;
+          }
+        }
+      }
       free(spec);
     } else {
       free(spec);
