@@ -35,5 +35,7 @@ python3 -m http.server --directory _site
 ```
 
 Open http://localhost:8000/. The catalog is generated from tracked .sd7
-files, including nested directories. Start with an empty _site for release
+files, including nested directories. Programs listed in `VIEWS` in build.py,
+such as the COW interpreter, also ship the other tracked files of their
+directory and get their own page. Start with an empty _site for release
 builds. Only the generated site is uploaded to Pages.

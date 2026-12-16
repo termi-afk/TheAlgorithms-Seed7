@@ -1,0 +1,477 @@
+(********************************************************************)
+(*                                                                  *)
+(*  cow.s7i       Syntax and semantics of the COW esoteric language *)
+(*                                                                  *)
+(*  COW has twelve instructions, all spelled with m, M, o and O.    *)
+(*  Every one of them is a plain Seed7 identifier, so the Seed7     *)
+(*  scanner reads a COW program unchanged. This library only adds   *)
+(*  grammar (with $ syntax) and meaning (with declarations).        *)
+(*                                                                  *)
+(*  A COW program is a sequence of instructions without separators. *)
+(*  Each instruction K therefore exists twice:                      *)
+(*    K              the first instruction (a plain proc constant)  *)
+(*    (before) K     every later one: a postfix operator whose left *)
+(*                   operand is the program read so far             *)
+(*  The loop MOO ... moo is a bracket syntax around its body, so    *)
+(*  Seed7's parser matches the loops.                               *)
+(*                                                                  *)
+(*  Seed7 comments (# to the end of the line, and (* ... *)) are    *)
+(*  allowed between instructions, because the scanner skips them.   *)
+(*                                                                  *)
+(********************************************************************)
+
+
+include "getf.s7i";
+
+$ syntax expr: .().mOo   is -> 20;
+$ syntax expr: .().moO   is -> 20;
+$ syntax expr: .().mOO   is -> 20;
+$ syntax expr: .().Moo   is -> 20;
+$ syntax expr: .().MOo   is -> 20;
+$ syntax expr: .().MoO   is -> 20;
+$ syntax expr: .().OOO   is -> 20;
+$ syntax expr: .().MMM   is -> 20;
+$ syntax expr: .().OOM   is -> 20;
+$ syntax expr: .().oom   is -> 20;
+
+$ syntax expr: .MOO.().moo     is -> 20;
+$ syntax expr: .().MOO.().moo  is -> 20;
+$ syntax expr: .MOO.moo        is -> 20;
+$ syntax expr: .().MOO.moo     is -> 20;
+
+
+(* Opcodes of the instructions, as in the original COW definition. *)
+
+const array string: cowWords is [0] ("moo", "mOo", "moO", "mOO", "Moo",
+    "MOo", "MoO", "MOO", "OOO", "MMM", "OOM", "oom");
+
+
+(* Machine state *)
+
+var array integer: cowMemory is [] (0);
+var integer: cowPointer is 1;
+var integer: cowRegister is 0;
+var boolean: cowRegisterFull is FALSE;
+
+var file: cowIn is STD_IN;
+var file: cowOut is STD_OUT;
+var boolean: cowOwnIn is FALSE;
+var boolean: cowOwnOut is FALSE;
+
+var boolean: cowHalted is FALSE;
+var string: cowStatus is "done";
+var string: cowMessage is "";
+var integer: cowSteps is 0;
+var integer: cowLimit is 0;          # 0: no limit
+
+(* Tracing: one line per executed instruction, see cowRecord. *)
+var boolean: cowTracing is FALSE;
+var file: cowTrace is STD_NULL;
+var integer: cowPc is 1;             # index of the next instruction
+var array integer: cowMatch is 0 times 0;
+
+
+const func boolean: cowAt (in string: text, in integer: pos, in string: pair) is
+  return pos < length(text) and text[pos] = pair[1] and text[succ(pos)] = pair[2];
+
+
+(**
+ *  Replace the characters of Seed7 comments in COW source text with
+ *  '\0;' (line ends stay), so the instructions keep their places.
+ *)
+const func string: cowWithoutComments (in string: source) is func
+  result
+    var string: text is "";
+  local
+    var integer: pos is 1;
+    var integer: depth is 0;
+  begin
+    text := source;
+    while pos <= length(text) do
+      if text[pos] = '#' then
+        while pos <= length(text) and text[pos] <> '\n' do
+          text @:= [pos] '\0;';
+          incr(pos);
+        end while;
+      elsif cowAt(text, pos, "(*") then
+        depth := 0;
+        repeat
+          if cowAt(text, pos, "(*") then
+            incr(depth);
+            text @:= [pos] "\0;\0;";
+            pos +:= 2;
+          elsif cowAt(text, pos, "*)") then
+            decr(depth);
+            text @:= [pos] "\0;\0;";
+            pos +:= 2;
+          else
+            if text[pos] <> '\n' then
+              text @:= [pos] '\0;';
+            end if;
+            incr(pos);
+          end if;
+        until depth = 0 or pos > length(text);
+      else
+        incr(pos);
+      end if;
+    end while;
+  end func;
+
+
+(**
+ *  TRUE when the source holds nothing but whitespace and comments.
+ *)
+const func boolean: cowIsBlank (in string: source) is
+  return trim(cowWithoutComments(source)) = "";
+
+
+(**
+ *  A word of COW source text: where it starts and ends, and its
+ *  opcode, or -1 for a word that is not a COW instruction.
+ *)
+const type: cowToken is new struct
+    var integer: start is 0;
+    var integer: stop is 0;
+    var integer: opcode is -1;
+  end struct;
+
+const set of char: cowWordChars is {'a' .. 'z'} | {'A' .. 'Z'} | {'0' .. '9'} | {'_'};
+
+
+(**
+ *  Split COW source text into words, skipping Seed7 comments.
+ *)
+const func array cowToken: cowTokens (in string: source) is func
+  result
+    var array cowToken: tokens is 0 times cowToken.value;
+  local
+    var string: text is "";
+    var integer: pos is 1;
+    var cowToken: token is cowToken.value;
+    var integer: opcode is 0;
+  begin
+    text := cowWithoutComments(source);
+    while pos <= length(text) do
+      if text[pos] in cowWordChars then
+        token.start := pos;
+        while pos <= length(text) and text[pos] in cowWordChars do
+          incr(pos);
+        end while;
+        token.stop := pred(pos);
+        token.opcode := -1;
+        for opcode range 0 to 11 do
+          if cowWords[opcode] = text[token.start .. token.stop] then
+            token.opcode := opcode;
+          end if;
+        end for;
+        tokens &:= token;
+      else
+        incr(pos);
+      end if;
+    end while;
+  end func;
+
+
+(**
+ *  The opcodes of the instructions of COW source text, in program order.
+ *)
+const func array integer: cowInstructions (in string: source) is func
+  result
+    var array integer: opcodes is 0 times 0;
+  local
+    var cowToken: token is cowToken.value;
+  begin
+    for token range cowTokens(source) do
+      if token.opcode >= 0 then
+        opcodes &:= token.opcode;
+      end if;
+    end for;
+  end func;
+
+
+(**
+ *  For every MOO and moo, the index of its partner instruction.
+ *)
+const func array integer: cowMatches (in array integer: opcodes) is func
+  result
+    var array integer: partner is 0 times 0;
+  local
+    var array integer: open is 0 times 0;
+    var integer: index is 0;
+  begin
+    partner := length(opcodes) times 0;
+    for index range 1 to length(opcodes) do
+      if opcodes[index] = 7 then
+        open &:= index;
+      elsif opcodes[index] = 0 and length(open) <> 0 then
+        partner[index] := open[length(open)];
+        partner[open[length(open)]] := index;
+        open := open[.. pred(length(open))];
+      end if;
+    end for;
+  end func;
+
+
+const proc: cowHalt (in string: status, in string: message) is func
+  begin
+    if not cowHalted then
+      cowHalted := TRUE;
+      cowStatus := status;
+      cowMessage := message;
+    end if;
+  end func;
+
+
+(**
+ *  Count one executed instruction and write its trace line:
+ *    <instruction index> <pointer> <current cell> <register or ->
+ *  The line shows the state after the instruction ran. Every COW
+ *  instruction changes at most the current cell, so these lines
+ *  are enough to rebuild the whole memory at any step.
+ *)
+const proc: cowRecord is func
+  begin
+    if cowTracing then
+      write(cowTrace, cowPc <& " " <& cowPointer <& " " <& cowMemory[cowPointer]);
+      if cowRegisterFull then
+        writeln(cowTrace, " " <& cowRegister);
+      else
+        writeln(cowTrace, " -");
+      end if;
+      incr(cowPc);
+    end if;
+  end func;
+
+
+const func boolean: cowCanStep is func
+  result
+    var boolean: canStep is FALSE;
+  begin
+    if not cowHalted then
+      if cowLimit <> 0 and cowSteps >= cowLimit then
+        cowHalt("limit", "Stopped after " <& cowLimit <& " steps.");
+      else
+        incr(cowSteps);
+        canStep := TRUE;
+      end if;
+    end if;
+  end func;
+
+
+(* The instructions, by opcode *)
+
+const proc: cowMoveLeft is func            # 1  mOo
+  begin
+    if cowPointer = 1 then
+      cowHalt("error", "mOo moved the pointer left of the first memory block.");
+    else
+      decr(cowPointer);
+    end if;
+  end func;
+
+const proc: cowMoveRight is func           # 2  moO
+  begin
+    incr(cowPointer);
+    if cowPointer > length(cowMemory) then
+      cowMemory &:= 0;
+    end if;
+  end func;
+
+const proc: cowCharIO is func              # 4  Moo
+  begin
+    if cowMemory[cowPointer] = 0 then
+      cowMemory[cowPointer] := ord(getc(cowIn));
+    else
+      write(cowOut, chr(cowMemory[cowPointer] mod 256));
+    end if;
+  end func;
+
+const proc: cowDecrement is func           # 5  MOo
+  begin
+    decr(cowMemory[cowPointer]);
+  end func;
+
+const proc: cowIncrement is func           # 6  MoO
+  begin
+    incr(cowMemory[cowPointer]);
+  end func;
+
+const proc: cowClear is func               # 8  OOO
+  begin
+    cowMemory[cowPointer] := 0;
+  end func;
+
+const proc: cowRegisterOp is func          # 9  MMM
+  begin
+    if cowRegisterFull then
+      cowMemory[cowPointer] := cowRegister;
+      cowRegisterFull := FALSE;
+    else
+      cowRegister := cowMemory[cowPointer];
+      cowRegisterFull := TRUE;
+    end if;
+  end func;
+
+const proc: cowPrintInt is func            # 10 OOM
+  begin
+    writeln(cowOut, cowMemory[cowPointer]);
+  end func;
+
+const proc: cowReadInt is func             # 11 oom
+  local
+    var string: line is "";
+  begin
+    line := getln(cowIn);
+    block
+      cowMemory[cowPointer] := integer(trim(line));
+    exception
+      catch RANGE_ERROR: cowMemory[cowPointer] := 0;
+    end block;
+  end func;
+
+const proc: cowExecCell is func            # 3  mOO
+  begin
+    case cowMemory[cowPointer] of
+      when {1}:  cowMoveLeft;
+      when {2}:  cowMoveRight;
+      when {4}:  cowCharIO;
+      when {5}:  cowDecrement;
+      when {6}:  cowIncrement;
+      when {8}:  cowClear;
+      when {9}:  cowRegisterOp;
+      when {10}: cowPrintInt;
+      when {11}: cowReadInt;
+      when {0, 7}:
+        cowHalt("error", "mOO cannot run the loop instruction " <&
+                cowWords[cowMemory[cowPointer]] <& " from memory.");
+      otherwise:   # 3 would call itself forever; other values are invalid
+        cowHalt("done", "mOO found " <& cowMemory[cowPointer] <&
+                " and ended the program.");
+    end case;
+  end func;
+
+
+(**
+ *  Run one plain instruction: count it, execute it and trace it.
+ *)
+const proc: cowDo (in proc: instruction) is func
+  begin
+    if cowCanStep then
+      instruction;
+      cowRecord;
+    end if;
+  end func;
+
+
+(**
+ *  MOO body moo: MOO skips past its moo while the current cell is 0;
+ *  moo jumps back to its MOO, which checks again.
+ *)
+const proc: cowLoop (in proc: body) is func
+  local
+    var integer: start is 0;
+  begin
+    start := cowPc;
+    if cowCanStep then
+      cowRecord;                                  # MOO
+      while not cowHalted and cowMemory[cowPointer] <> 0 do
+        body;
+        if cowCanStep then
+          cowRecord;                              # moo
+          cowPc := start;
+          if cowCanStep then
+            cowRecord;                            # MOO again
+          end if;
+        end if;
+      end while;
+      if cowTracing and not cowHalted then
+        cowPc := succ(cowMatch[start]);
+      end if;
+    end if;
+  end func;
+
+
+(**
+ *  Prepare a run. The runner calls this before the program.
+ *  Empty names keep standard input and output; an empty traceName
+ *  turns tracing off. sourceName is needed only for tracing.
+ *)
+const proc: cowStart (in string: sourceName, in string: inName,
+    in string: outName, in string: traceName, in integer: limit) is func
+  begin
+    if inName <> "" then
+      cowIn := open(inName, "r");
+      cowOwnIn := TRUE;
+    end if;
+    if outName <> "" then
+      cowOut := open(outName, "w");
+      cowOwnOut := TRUE;
+    end if;
+    cowLimit := limit;
+    if traceName <> "" then
+      cowMatch := cowMatches(cowInstructions(getf(sourceName)));
+      cowTrace := open(traceName, "w");
+      cowTracing := TRUE;
+    end if;
+  end func;
+
+
+(**
+ *  Finish a run: the last trace line is
+ *    end <steps> <status> <message>
+ *  with status done, limit or error.
+ *)
+const proc: cowFinish is func
+  begin
+    if cowTracing then
+      writeln(cowTrace, "end " <& cowSteps <& " " <& cowStatus <& " " <& cowMessage);
+      close(cowTrace);
+    end if;
+    if cowOwnOut then
+      close(cowOut);
+    else
+      flush(cowOut);
+    end if;
+    if cowOwnIn then
+      close(cowIn);
+    end if;
+    if cowStatus <> "done" and not cowTracing then
+      writeln(STD_ERR, "*** COW: " <& cowMessage);
+    end if;
+  end func;
+
+
+(* First instruction of a program or loop body *)
+
+const proc: mOo is func begin cowDo(cowMoveLeft);   end func;
+const proc: moO is func begin cowDo(cowMoveRight);  end func;
+const proc: mOO is func begin cowDo(cowExecCell);   end func;
+const proc: Moo is func begin cowDo(cowCharIO);     end func;
+const proc: MOo is func begin cowDo(cowDecrement);  end func;
+const proc: MoO is func begin cowDo(cowIncrement);  end func;
+const proc: OOO is func begin cowDo(cowClear);      end func;
+const proc: MMM is func begin cowDo(cowRegisterOp); end func;
+const proc: OOM is func begin cowDo(cowPrintInt);   end func;
+const proc: oom is func begin cowDo(cowReadInt);    end func;
+
+const proc: MOO (in proc: body) moo is func begin cowLoop(body); end func;
+const proc: MOO moo is func begin cowLoop(noop); end func;
+
+
+(* Every later instruction: run what came before, then this one *)
+
+const proc: (in proc: before) mOo is func begin before; cowDo(cowMoveLeft);   end func;
+const proc: (in proc: before) moO is func begin before; cowDo(cowMoveRight);  end func;
+const proc: (in proc: before) mOO is func begin before; cowDo(cowExecCell);   end func;
+const proc: (in proc: before) Moo is func begin before; cowDo(cowCharIO);     end func;
+const proc: (in proc: before) MOo is func begin before; cowDo(cowDecrement);  end func;
+const proc: (in proc: before) MoO is func begin before; cowDo(cowIncrement);  end func;
+const proc: (in proc: before) OOO is func begin before; cowDo(cowClear);      end func;
+const proc: (in proc: before) MMM is func begin before; cowDo(cowRegisterOp); end func;
+const proc: (in proc: before) OOM is func begin before; cowDo(cowPrintInt);   end func;
+const proc: (in proc: before) oom is func begin before; cowDo(cowReadInt);    end func;
+
+const proc: (in proc: before) MOO (in proc: body) moo is func
+  begin before; cowLoop(body); end func;
+const proc: (in proc: before) MOO moo is func
+  begin before; cowLoop(noop); end func;

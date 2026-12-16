@@ -1,0 +1,328 @@
+(********************************************************************)
+(*  COW interpreter                                                 *)
+(*  Runs unmodified COW programs with Seed7's extensible syntax.    *)
+(********************************************************************)
+
+(*
+ *  Usage:
+ *    cow [options] program.cow    run a COW program
+ *    cow [--lib dir]              run the self-test
+ *
+ *  Options:
+ *    --input file    read program input from file instead of stdin
+ *    --trace file    write one line per executed instruction
+ *    --limit n       stop after n instructions
+ *    --lib dir       extra directory with the Seed7 standard library
+ *
+ *  The runner does not interpret COW itself. It wraps the program
+ *  text in memory, never on disk, into
+ *    $ include "seed7_05.s7i"; include "cow.s7i";
+ *    const proc: main is func begin cowStart(...); <program>
+ *    ; cowFinish; end func;
+ *  and hands that to Seed7's own parser (parseStri), which is part
+ *  of the runtime library. The COW grammar lives in cow.s7i. The
+ *  header stays on the first line, so parse errors report the line
+ *  numbers of the COW file.
+ *)
+
+$ include "seed7_05.s7i";
+  include "progs.s7i";
+  include "getf.s7i";
+  include "cow.s7i";
+  include "test.s7i";
+
+
+const type: cowRun is new struct
+    var string: source is "";
+    var string: sourceName is "";
+    var string: inName is "";
+    var string: outName is "";
+    var string: traceName is "";
+    var integer: limit is 0;
+  end struct;
+
+var array string: libraryDirs is 0 times "";
+
+
+const func string: header (in cowRun: run) is
+  return "$ include \"seed7_05.s7i\"; include \"cow.s7i\"; \
+         \const proc: main is func begin cowStart(" <&
+         literal(run.sourceName) <& ", " <& literal(run.inName) <& ", " <&
+         literal(run.outName) <& ", " <& literal(run.traceName) <& ", " <&
+         run.limit <& "); ";
+
+
+(**
+ *  The Seed7 interpreter evaluates nested calls recursively, and a
+ *  run of n instructions nests n calls deep. Browsers allow a few
+ *  thousand levels, so long runs are cut into Seed7 statements:
+ *  after every chunk of instructions, one space or tab between two
+ *  instructions of the same loop body becomes ";". Lines, columns
+ *  and the order of execution stay the same, and the nesting depth
+ *  grows with the square root of the program length.
+ *)
+const func string: breakLongRuns (in string: source) is func
+  result
+    var string: text is "";
+  local
+    var string: code is "";
+    var array cowToken: tokens is 0 times cowToken.value;
+    var integer: chunk is 0;
+    var array integer: runLength is [] (0);
+    var integer: index is 0;
+    var integer: pos is 0;
+    var boolean: broken is FALSE;
+  begin
+    text := source;
+    code := cowWithoutComments(source);
+    tokens := cowTokens(source);
+    chunk := max(100, sqrt(length(tokens)));
+    for index range 1 to length(tokens) do
+      if tokens[index].opcode = 0 and length(runLength) > 1 then
+        runLength := runLength[.. pred(length(runLength))];
+      else
+        if runLength[length(runLength)] >= chunk then
+          broken := FALSE;
+          for pos range succ(tokens[pred(index)].stop) to pred(tokens[index].start)
+              until broken do
+            if code[pos] in {' ', '\t'} then
+              text @:= [pos] ';';
+              broken := TRUE;
+            end if;
+          end for;
+          if broken then
+            runLength[length(runLength)] := 0;
+          end if;
+        end if;
+        incr(runLength[length(runLength)]);
+        if tokens[index].opcode = 7 then
+          runLength &:= 0;
+        end if;
+      end if;
+    end for;
+  end func;
+
+
+(**
+ *  Parse and execute a COW program. Returns its first parse error
+ *  as name(line):column: message, or "" on success.
+ *)
+const func string: runCow (in cowRun: run) is func
+  result
+    var string: errors is "";
+  local
+    var string: start is "";
+    var string: text is "";
+    var integer: lines is 0;
+    var program: cowProgram is program.value;
+    var parseError: error is parseError.value;
+  begin
+    start := header(run);
+    if cowIsBlank(run.source) then
+      text := start & run.source & "\ncowFinish; end func;\n";
+    else
+      text := start & breakLongRuns(run.source) & "\n; cowFinish; end func;\n";
+    end if;
+    lines := length(split(run.source, '\n'));
+    cowProgram := parseStri(text, parseOptions.value,
+                            [] (dir(PROGRAM)) & libraryDirs, CLIB_NULL_FILE);
+    if errorCount(cowProgram) = 0 then
+      execute(cowProgram);
+    else
+      # Later errors mostly follow from the first one.
+      error := getError(cowProgram, 1);
+      if error.message = "\"end\" expected found \"moo\"" then
+        error.message := "moo without a matching MOO";
+      elsif startsWith(error.message, "\"end\" expected found ") then
+        error.message := "not a COW instruction: " &
+                         error.message[length("\"end\" expected found ") + 1 ..];
+      elsif error.message = "\"moo\" expected found \"end\"" then
+        error.message := "MOO without a matching moo";
+      end if;
+      if error.lineNumber = 1 then
+        error.columnNumber -:= length(start);
+      end if;
+      if error.lineNumber > lines then
+        errors := run.sourceName <& ": at the end: " <& error.message <& "\n";
+      else
+        errors := run.sourceName <& "(" <& error.lineNumber <& "):" <&
+                  error.columnNumber <& ": " <& error.message <& "\n";
+      end if;
+    end if;
+  end func;
+
+
+(* Self-test *)
+
+const string: outFile is "tmp_cow_output.txt";
+const string: traceFile is "tmp_cow_trace.txt";
+const string: sourceFile is "tmp_cow_source.cow";
+
+
+const func string: example (in string: name) is
+  return dir(PROGRAM) & "/examples/" & name;
+
+
+const func string: runText (in string: source, in string: inName,
+    in string: traceName, in integer: limit) is func
+  result
+    var string: output is "";
+  local
+    var cowRun: run is cowRun.value;
+    var string: errors is "";
+  begin
+    putf(sourceFile, source);
+    run.source := source;
+    run.sourceName := sourceFile;
+    run.inName := inName;
+    run.outName := outFile;
+    run.traceName := traceName;
+    run.limit := limit;
+    errors := runCow(run);
+    if errors = "" then
+      output := getf(outFile);
+    else
+      output := "ERROR " & errors;
+    end if;
+  end func;
+
+
+const func array string: traceLines (in string: source, in integer: limit) is func
+  result
+    var array string: lines is 0 times "";
+  local
+    var string: output is "";
+  begin
+    output := runText(source, "", traceFile, limit);
+    lines := split(getf(traceFile), '\n');
+    lines := lines[.. pred(length(lines))];   # text ends with a newline
+  end func;
+
+
+const proc: checkExample (in string: name) is func
+  local
+    var string: inName is "";
+    var string: expected is "";
+    var string: output is "";
+  begin
+    if fileType(example(name & ".input")) = FILE_REGULAR then
+      inName := example(name & ".input");
+    end if;
+    expected := replace(getf(example(name & ".expected")), "\r\n", "\n");
+    output := runText(getf(example(name & ".cow")), inName, "", 0);
+    check(output = expected, "example " <& name <& ".cow prints " <&
+          literal(expected) <& ", got " <& literal(output));
+  end func;
+
+
+const proc: selfTest is func
+  local
+    var string: name is "";
+    var array string: lines is 0 times "";
+    var string: output is "";
+  begin
+    for name range [] ("countdown", "hello", "fibonacci", "squares",
+                       "echo", "register", "comments", "sentence") do
+      checkExample(name);
+    end for;
+
+    check(runText("MoO MoO OOM", "", "", 0) = "2\n", "increments and prints");
+    check(runText("", "", "", 0) = "", "runs an empty program");
+    check(runText("# only a comment\n", "", "", 0) = "",
+          "runs a program that is only a comment");
+    check(runText("OOO MOO MoO OOM moo MoO OOM", "", "", 0) = "1\n",
+          "skips a loop when the cell is zero");
+    check(runText("MoO MoO MoO MOO MOo moo OOM", "", "", 0) = "0\n",
+          "runs a loop until the cell is zero");
+    check(runText("MoO MoO MoO MoO MoO MoO mOO OOM", "", "", 0) = "7\n",
+          "mOO runs the instruction stored in the cell");
+    check(runText("MoO MoO MoO MoO MoO MoO MoO MoO MoO MoO MoO MoO mOO OOM", "", "", 0) = "",
+          "mOO ends the program on an invalid instruction");
+
+    output := runText("MoO\nMoO hello OOM", "", "", 0);
+    check(startsWith(output, "ERROR " & sourceFile & "(2):"),
+          "reports an unknown word on its line, got " <& literal(output));
+    output := runText("MOO MoO", "", "", 0);
+    check(startsWith(output, "ERROR "), "rejects a loop without moo");
+    output := runText("MoO moo", "", "", 0);
+    check(startsWith(output, "ERROR "), "rejects a moo without MOO");
+
+    lines := traceLines("MoO MoO OOM", 0);
+    check(lines = [] ("1 1 1 -", "2 1 2 -", "3 1 2 -", "end 3 done "),
+          "traces straight-line code");
+    lines := traceLines("MoO MoO MOO MOo moo OOM", 0);
+    check(lines = [] ("1 1 1 -", "2 1 2 -", "3 1 2 -", "4 1 1 -", "5 1 1 -",
+                      "3 1 1 -", "4 1 0 -", "5 1 0 -", "3 1 0 -", "6 1 0 -",
+                      "end 10 done "),
+          "traces loops at the positions of MOO and moo");
+    lines := traceLines("OOO MOO MoO moo moO MoO MMM", 0);
+    check(lines = [] ("1 1 0 -", "2 1 0 -", "5 2 0 -", "6 2 1 -", "7 2 1 1",
+                      "end 5 done "),
+          "traces a skipped loop and the register");
+    lines := traceLines("MoO MOO moo", 50);
+    check(lines[length(lines)] = "end 50 limit Stopped after 50 steps.",
+          "stops an endless loop at the step limit");
+    lines := traceLines("MoO moO mOo mOo MoO", 0);
+    check(lines[length(lines)] = "end 4 error mOo moved the pointer left of the first memory block.",
+          "stops when the pointer leaves the memory");
+
+    removeFile(outFile);
+    removeFile(traceFile);
+    removeFile(sourceFile);
+    finishTests("cow");
+  end func;
+
+
+const proc: usage is func
+  begin
+    writeln(STD_ERR, "usage: cow [--input file] [--trace file] [--limit n] [--lib dir] program.cow");
+    exit(2);
+  end func;
+
+
+const proc: main is func
+  local
+    var array string: arguments is 0 times "";
+    var integer: index is 1;
+    var cowRun: run is cowRun.value;
+    var string: errors is "";
+  begin
+    arguments := argv(PROGRAM);
+    while index <= length(arguments) and startsWith(arguments[index], "--") do
+      if index = length(arguments) then
+        usage;
+      elsif arguments[index] = "--input" then
+        run.inName := arguments[succ(index)];
+      elsif arguments[index] = "--trace" then
+        run.traceName := arguments[succ(index)];
+      elsif arguments[index] = "--limit" then
+        block
+          run.limit := integer(arguments[succ(index)]);
+        exception
+          catch RANGE_ERROR: usage;
+        end block;
+      elsif arguments[index] = "--lib" then
+        libraryDirs &:= arguments[succ(index)];
+      else
+        usage;
+      end if;
+      index +:= 2;
+    end while;
+    if index > length(arguments) then
+      selfTest;
+    elsif index < length(arguments) then
+      usage;
+    else
+      run.sourceName := arguments[index];
+      if fileType(run.sourceName) <> FILE_REGULAR then
+        writeln(STD_ERR, "cow: cannot read " <& run.sourceName);
+        exit(1);
+      end if;
+      run.source := getf(run.sourceName);
+      errors := runCow(run);
+      if errors <> "" then
+        write(STD_ERR, errors);
+        exit(1);
+      end if;
+    end if;
+  end func;

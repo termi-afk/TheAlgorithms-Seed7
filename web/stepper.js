@@ -42,7 +42,7 @@ window.Stepper = (() => {
 
   // Keep the UI responsive and long examples cancellable.
   function runInterpreter(job, handlers) {
-    const worker = new Worker("stepper-worker.js?v=2");
+    const worker = new Worker("stepper-worker.js?v=3");
     worker.onmessage = ({ data }) => handlers[data.type]?.(data);
     worker.onerror = e => handlers.fail({message: e.message || "Worker error"});
     worker.postMessage({ ...job, script: new URL("s7/s7step.js?v=2", location.href).href });
@@ -556,7 +556,8 @@ window.Stepper = (() => {
     }
   }
 
-  async function start(path, ui) {
+  // extra.files: more files for /work, by path; extra.args: program arguments.
+  async function start(path, ui, extra = {}) {
     stop();
     const id = generation;
     breakpoints.clear();
@@ -572,7 +573,8 @@ window.Stepper = (() => {
       ]);
       if (id !== generation) return;
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-      job = { module, lib: libFiles, files: { [path]: source }, main: path, seed };
+      job = { module, lib: libFiles, files: { ...extra.files, [path]: source }, main: path,
+        args: extra.args || [], seed };
     } catch (e) {
       if (id === generation) ui.onDone("Could not load the interpreter or source. " + e.message, true);
       return;
@@ -658,5 +660,5 @@ window.Stepper = (() => {
     });
   }
 
-  return { start, stop, init };
+  return { start, stop, init, loadAssets, runInterpreter };
 })();

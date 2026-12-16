@@ -58,13 +58,45 @@ def browser_example(path, source):
     return source
 
 
-def bundle_library(directory, sources):
+# Programs with their own page in the explorer. They ship the other tracked
+# files of their directory (local libraries, examples) except sources, notes
+# and tools.
+VIEWS = {"interpreters/cow/cow.sd7": "cow"}
+SKIPPED_SUFFIXES = {".sd7", ".md", ".py"}
+
+
+def support_files(name, tracked):
+    folder = name.rsplit("/", 1)[0] + "/"
+    return sorted(path for path in tracked
+                  if path.startswith(folder) and Path(path).suffix not in SKIPPED_SUFFIXES)
+
+
+def cow_examples(files):
+    """List the example programs by size, titled by their first comment line."""
+    examples = []
+    for path in files:
+        if not path.endswith(".cow"):
+            continue
+        source = (ROOT / path).read_text(encoding="utf-8")
+        title = re.match(r"#\s*(.+)", source)
+        stem = path[:-len(".cow")]
+        examples.append(dict(
+            path=path,
+            title=title[1].rstrip(".") if title else Path(path).stem,
+            instructions=len(re.findall(r"\b(?:moo|mOo|moO|mOO|Moo|MOo|MoO|MOO|OOO|MMM|OOM|oom)\b",
+                                        re.sub(r"#[^\n]*|\(\*.*?\*\)", " ", source, flags=re.S))),
+            input=stem + ".input" if stem + ".input" in files else None))
+    first = [e for e in examples if e["path"].endswith("/hello.cow")]
+    return first + sorted((e for e in examples if e not in first), key=lambda e: e["instructions"])
+
+
+def bundle_library(directory, sources, local=()):
     """Collect the transitive standard library includes for the virtual filesystem."""
     libs = {"test.s7i": (ROOT / "lib/test.s7i").read_text(encoding="utf-8")}
     pending = [*sources, *libs.values()]
     while pending:
         for name in re.findall(r'\binclude\s+"([\w.-]+\.s7i)"', pending.pop()):
-            if name not in libs:
+            if name not in libs and name not in local:
                 libs[name] = (directory / name).read_text(encoding="utf-8")
                 pending.append(libs[name])
     (OUT / "s7").mkdir(exist_ok=True)
@@ -75,19 +107,35 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine", type=Path, required=True, help="output of ci/build-seed7.sh")
     args = parser.parse_args()
-    paths = subprocess.check_output(["git", "ls-files", "-z", "*.sd7"], cwd=ROOT).decode().split("\0")
-    catalog, sources = [], []
+    tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT).decode().split("\0")
+    paths = [name for name in tracked if name.endswith(".sd7")]
+    catalog, sources, local = [], [], set()
     OUT.mkdir(exist_ok=True)
-    for name in filter(None, paths):
+
+    def publish(name, text):
+        target = OUT / "src" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="\n")
+
+    for name in paths:
         path = ROOT / name
         original = path.read_text(encoding="utf-8")
         source = browser_example(name, original)
         sources.append(source)
-        catalog.append(dict(path=name, title=program_title(path, original), fixture=source != original))
-        target = OUT / "src" / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(source, encoding="utf-8", newline="\n")
-    bundle_library(args.engine / "lib", sources)
+        item = dict(path=name, title=program_title(path, original), fixture=source != original)
+        if name in VIEWS:
+            item.update(view=VIEWS[name], files=support_files(name, tracked))
+            for extra in item["files"]:
+                text = (ROOT / extra).read_text(encoding="utf-8")
+                publish(extra, text)
+                if extra.endswith(".s7i"):
+                    sources.append(text)
+                    local.add(Path(extra).name)
+            if VIEWS[name] == "cow":
+                item["examples"] = cow_examples(item["files"])
+        catalog.append(item)
+        publish(name, source)
+    bundle_library(args.engine / "lib", sources, local)
     for name in ("s7step.js", "s7step.wasm", "GPL.txt", "LGPL.txt", "seed7-source.tar.gz"):
         shutil.copyfile(args.engine / name, OUT / "s7" / name)
     shutil.copyfile(WEB / "LICENSE-stepper.txt", OUT / "LICENSE-stepper.txt")

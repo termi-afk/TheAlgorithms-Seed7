@@ -81,3 +81,28 @@ with tempfile.TemporaryDirectory() as work:
     for mode, expected in (("prev", hits[0]), ("next", hits[1])):
         events, words = trace(bubble, f"{hits[1]}:1:{mode}:-1,{line}")
         assert events[-1]["match"] == expected and not words, (mode, events[-1])
+
+    # The COW interpreter runs its self-test and records an example trace.
+    cow = next(item for item in catalog if item.get("view") == "cow")
+    assert cow["examples"] and all(e["path"] in cow["files"] for e in cow["examples"]), cow
+    for name in [cow["path"], *cow["files"]]:
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((SITE / "src" / name).read_bytes())
+
+    def run_cow(*args):
+        result = subprocess.run(["node", str(S7 / "s7step.js"), "-q", "-l", "lib", cow["path"],
+                                 "--lib", "lib", *args], cwd=root, capture_output=True, timeout=120)
+        assert result.returncode == 0, result
+        return result.stdout
+
+    assert b"PASS cow" in run_cow(), "COW self-test"
+    for example in cow["examples"]:
+        stem = example["path"][:-len(".cow")]
+        options = ["--input", example["input"]] if example["input"] else []
+        output = run_cow("--trace", "cow.trace", "--limit", "500000", *options, example["path"])
+        expected = (root / (stem + ".expected")).read_bytes()
+        assert output.rstrip(b"\n") == expected.rstrip(b"\n"), (example, output)
+        end = (root / "cow.trace").read_text().splitlines()[-1].split(" ")
+        assert end[0] == "end" and end[2] == "done", (example, end)
+        print(example["path"], end[1], "COW steps")

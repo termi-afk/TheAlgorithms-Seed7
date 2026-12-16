@@ -13,6 +13,10 @@ number to set a breakpoint, and use F8 to continue. The debugger shows the
 call stack, variables and full program output. The four network examples
 use local fixtures. Their source links open the original implementations.
 
+The [COW interpreter](interpreters/cow/) has its own page: pick an example
+or type a COW program, then step through every instruction it executes
+while the memory, register and output update.
+
 The timeline grows while the example runs. After it finishes, enter any
 step number or press End to jump to the last step. The debugger replays
 the program with the same random seed to load distant steps. Long jumps
@@ -112,6 +116,7 @@ shared assertion module available to the include statement.
 | `web_programming/`, `file_transfer/` | HTTP clients and chunked TCP file transfer, integration-tested |
 | `project_euler/` | Self-contained solutions to the first 100 Project Euler problems at `HEAD` |
 | `other/` | Small classics that fit no other category |
+| `interpreters/` | A COW interpreter built from Seed7's extensible syntax, not an upstream port |
 
 `PORTING.md` tracks upstream coverage and `DIRECTORY.md` lists every ported
 program.

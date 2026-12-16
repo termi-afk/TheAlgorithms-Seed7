@@ -16,14 +16,26 @@ function s7stepStart(job, send) {
       send({ type: "fail", message: "Could not read the trace. " + e });
     }
   }
+  // A plain job runs without the step tracer and returns the files
+  // named in job.collect when the program exits.
+  const tracing = job.plain ? [] : [
+    "-y", trace, "-Y", "/work/",
+    "-W", `${job.winFrom}:${job.winCount}:${job.mode}`,
+  ];
+  function collect() {
+    const files = {};
+    for (const path of job.collect || []) {
+      try {
+        files[path] = FS.readFile("/work/" + path, { encoding: "utf8" });
+      } catch (e) {
+        files[path] = null;
+      }
+    }
+    return files;
+  }
   const settings = {
     replaySeed: job.seed,
-    arguments: [
-      "-q", "-l", "/seed7/lib",
-      "-y", trace, "-Y", "/work/",
-      "-W", `${job.winFrom}:${job.winCount}:${job.mode}`,
-      job.main,
-    ],
+    arguments: ["-q", "-l", "/seed7/lib", ...tracing, job.main, ...(job.args || [])],
     print: text => send({ type: "out", text }),
     printErr: text => send({ type: "out", text, err: true }),
     instantiateWasm(imports, done) {
@@ -46,7 +58,10 @@ function s7stepStart(job, send) {
       else send({ type: "progress", steps });
     },
     s7stepDone() { readTrace("trace"); },
-    onExit: code => send({ type: "exit", code }),
+    onExit: code => {
+      if (job.plain) send({ type: "files", files: collect() });
+      send({ type: "exit", code });
+    },
     onAbort: what => send({ type: "fail", message: "aborted: " + what }),
   };
   self.addEventListener("error", e => send({ type: "fail", message: String(e.message || e) }));

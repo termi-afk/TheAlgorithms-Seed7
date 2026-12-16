@@ -25,6 +25,7 @@ const paths = {
   undo: "M21 15A9 9 0 0 0 3 15m6-4-6 5-1-7M11 18h2",
   out: "M6 10l6-6 6 6m-6-6v10q0 6 6 6",
   refresh: "M20 10a8 8 0 1 0-1 7m1-13v6h-6",
+  interpreters: "M4 17l6-5-6-5m8 12h8",
 };
 paths.searches = paths.search;
 const icon = name => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name] || paths.code}"/></svg>`;
@@ -64,7 +65,7 @@ function illustration() {
 $("art").innerHTML = illustration();
 
 const repo = "https://github.com/termi-afk/TheAlgorithms-Seed7";
-const featured = ["sorts/bubble_sort", "searches/binary_search", "graphs/dijkstra", "maths/fibonacci",
+const featured = ["interpreters/cow/cow", "sorts/bubble_sort", "searches/binary_search", "graphs/dijkstra", "maths/fibonacci",
   "sorts/quick_sort", "data_structures/trie", "graphs/breadth_first_search", "backtracking/n_queens",
   "sorts/merge_sort", "strings/knuth_morris_pratt"];
 const labels = {sorts:"Sorting", searches:"Searching", maths:"Mathematics", "":"All algorithms"};
@@ -146,7 +147,7 @@ function execute() {
       $("stop").hidden = true;
       $("restart").hidden = false;
     },
-  });
+  }, active.view === "cow" ? CowView.debuggerExtra() : {});
 }
 
 function route() {
@@ -154,6 +155,7 @@ function route() {
   if (!active && found) scrollYBefore = window.scrollY;
   active = found;
   Stepper.stop();
+  CowView.close();
   $("browse").hidden = !!active;
   $("detail").hidden = !active;
   document.title = (active ? active.title : "Algorithm Explorer") + " · Seed7";
@@ -166,7 +168,8 @@ function route() {
   $("filename").textContent = active.path;
   $("fixture").hidden = !active.fixture;
   window.scrollTo(0,0);
-  execute();
+  if (active.view === "cow") CowView.open(active, execute);
+  else execute();
 }
 
 async function init() {
@@ -206,14 +209,16 @@ async function init() {
       $("query").focus();
     }
   });
-  $("restart").onclick = execute;
+  $("restart").onclick = () => active.view === "cow" ? CowView.run() : execute();
   $("stop").onclick = () => {
     Stepper.stop(true);
+    CowView.stop();
     $("stop").hidden = true;
     $("restart").hidden = false;
     $("status").textContent = "Execution stopped.";
   };
   Stepper.init();
+  CowView.init();
   selectCategory("");
   window.addEventListener("hashchange",route);
   history.scrollRestoration = "manual";

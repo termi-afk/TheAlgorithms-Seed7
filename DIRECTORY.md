@@ -1427,3 +1427,7 @@ Every program below is self-testing: run it and expect `PASS <name> (N checks)`.
 
 * `file_transfer/receive_file.sd7`
 * `file_transfer/send_file.sd7`
+
+## interpreters (1)
+
+* `interpreters/cow/cow.sd7`

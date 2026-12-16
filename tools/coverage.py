@@ -33,6 +33,9 @@ CATEGORIES = [
     "digital_image_processing", "web_programming", "file_transfer",
 ]
 
+# Local additions without an upstream counterpart: listed in DIRECTORY.md only.
+LOCAL_CATEGORIES = ["interpreters"]
+
 # Upstream directories whose ports need a note (kept short on purpose).
 NOTES = {
     "data_structures": "Pointer-based structures use parallel arrays with 1-based indices.",
@@ -151,7 +154,7 @@ def main() -> None:
         "Every program below is self-testing: run it and expect `PASS <name> (N checks)`.",
         "",
     ]
-    for category in CATEGORIES:
+    for category in CATEGORIES + LOCAL_CATEGORIES:
         programs = sorted((ROOT / category).rglob("*.sd7")) if (ROOT / category).is_dir() else []
         if not programs:
             continue
